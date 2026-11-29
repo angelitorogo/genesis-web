@@ -1,11 +1,15 @@
 import { DiscoveryState, type DiscoveryStateValue } from '../../domain/discovery/discovery-state';
 import { ExtremeType } from '../../domain/galactic-object/extreme-object-type';
+import {compactInspectionLightingSTARVIS2R1} from './system-scene-stellar-calibration-starvis2r1';
+import {compactAccretionLightSTARVIS2R2,compactBlackHoleContextSTARVIS2R2} from './system-scene-stellar-calibration-starvis2r2';
 import { type CompactHostPlanetarySystem } from '../../domain/planetary/compact-host-planetary-system';
 import { CompactHostEnvironmentEngine } from '../../simulation/planetary/compact-host-environment-engine';
 import { buildSystemScenePlanetSurfacePresentationV1 } from './system-scene-planet-surface-presentation';
 import { type ArchiveStellarSystemCardModel } from '../genesis-archive/archive-stellar-system-card';
 import { buildLinearFitSystemScale } from './system-scene-scale-projection';
 import { projectCompactHostSecondaries } from './system-compact-host-secondary-scene';
+import {starvisDenseOrbitSceneRadiiSTARVIS2R3} from './system-scene-starvis2r3-contract';
+import {compactBlackHoleOrbitRadiiSTARVIS2R5} from './system-scene-starvis2r5-contract';
 import { type SystemSceneSnapshot, type SystemSceneBodySnapshot, type SystemSceneOrbitalMotionSnapshot, type SystemSceneOrbitSnapshot } from './system-scene-snapshot';
 
 const UNRESOLVED_SPIN = Object.freeze({ source:'UNAVAILABLE' as const, rotationPeriodHours:null,
@@ -14,12 +18,15 @@ const CENTER = Object.freeze({x:0,y:0,z:0});
 
 /** Presentation-only: an illustrative disk can help the viewer inspect worlds.
  * These magnitudes never enter host emission, atmospheric or climate engines. */
-export const COMPACT_BLACK_HOLE_INSPECTION_LIGHT_FLUX = 0.65;
-export const COMPACT_BLACK_HOLE_INSPECTION_PLANET_FILL01 = 0.42;
+export const COMPACT_BLACK_HOLE_INSPECTION_LIGHT_FLUX = 1.10;
+export const COMPACT_BLACK_HOLE_INSPECTION_PLANET_FILL01 = 0.68;
 
 /** Only the four neutron-star families shrink; approved BH geometry stays as is. */
-export function compactHostVisualRadiusScene(kind: CompactHostPlanetarySystem['host']['type']): number {
-  return kind === ExtremeType.STELLAR_MASS_BLACK_HOLE ? 0.38 : 0.32 * 0.25;
+export function compactHostVisualRadiusScene(kind: CompactHostPlanetarySystem['host']['type'],
+  visiblePlanetCount: number = 1): number {
+  return kind === ExtremeType.STELLAR_MASS_BLACK_HOLE
+    ? 0.38 * compactBlackHoleContextSTARVIS2R2(visiblePlanetCount).radiusMultiplier
+    : 0.32 * 0.25;
 }
 
 /** 31.4 public 3D projection: this NEVER touches the conventional stellar world. */
@@ -49,13 +56,18 @@ export function projectCompactHostScene(
   // measurement, even when the scientific bolometric channel is modeled.
   const presentationFlux = referenceEmitted > 0 ?
     Math.min(6, 1.8 + 1.8 * Math.log1p(20 * referenceEmitted)) : 0;
+  const inspection=compactInspectionLightingSTARVIS2R1(kind,presentationFlux,
+    system.host.scientificState.accretionLuminositySolar);
+  const accretionVisual=compactAccretionLightSTARVIS2R2(kind,
+    system.host.scientificState.accretionLuminositySolar,planets.length>0);
   const stars: readonly SystemSceneBodySnapshot[] = Object.freeze([Object.freeze({
     id:'compact-host-A', kind:'star' as const, compactHostKind:kind,
     compactHostPresentationFlux:presentationFlux,
-    compactHostInspectionLightFlux:blackHole ? COMPACT_BLACK_HOLE_INSPECTION_LIGHT_FLUX : 0,
+    compactHostInspectionLightFlux:Math.max(inspection.inspectionFlux,accretionVisual.inspectionFlux),
+    compactHostHasOrbitingPlanets:planets.length>0,
     compactHostAccretionLuminositySolar:system.host.scientificState.accretionLuminositySolar,
     label:'A', title:`${card.title} A`, colorHex:blackHole?'#141A20':'#88BFEA',
-    radiusScene:compactHostVisualRadiusScene(kind), position:CENTER, orbitId:null, motionContributions:Object.freeze([]),
+    radiusScene:compactHostVisualRadiusScene(kind,planets.length), position:CENTER, orbitId:null, motionContributions:Object.freeze([]),
     surfaceStyle:'emissive' as const, lightIntensity:0,
     sourceLuminositySolar:null, spin:UNRESOLVED_SPIN,
     surfaceEnvironment:null, giantAtmosphere:null, specialPresentation:null,
@@ -63,6 +75,17 @@ export function projectCompactHostScene(
   const motions: SystemSceneOrbitalMotionSnapshot[] = [];
   const orbits: SystemSceneOrbitSnapshot[] = [];
   const bodies: SystemSceneBodySnapshot[] = [];
+  const orbitalBodies=planets.map(planet => ({
+    id:String(planet.ordinal),semiMajorScene:planet.semiMajorAxisAu*scale.orbitScaleScenePerAu,
+    eccentricity:planet.eccentricity,
+    radiusScene:0.105*Math.max(0.75,Math.min(1.5,planet.radiusEarth**0.4)),
+    moonEnvelopeScene:system.secondaries.moons.some(moon=>moon.parentPlanetOrdinal===planet.ordinal)
+      ?0.15:0,
+  }));
+  const denseRadii=blackHole
+    ? compactBlackHoleOrbitRadiiSTARVIS2R5(orbitalBodies)
+    : starvisDenseOrbitSceneRadiiSTARVIS2R3(orbitalBodies,0.15);
+
   for (const planet of planets) {
     const environment = system.environments[planet.ordinal - 1];
     const characterized = system.characterizations[planet.ordinal - 1]!;
@@ -88,22 +111,26 @@ export function projectCompactHostScene(
     // bright but bounded *visual* daylight. Real spectra/optical albedo remain
     // unknown. An illustrative BH disk provides a restrained inspection fill.
     const normalizedIrradiance = Math.max(0, (environment?.modeledIncludedFluxWm2 ?? 0) / 1361);
-    const presentationFill = normalizedIrradiance > 0
-      ? Math.min(1, 0.30 + 0.70 * (1 - Math.exp(-Math.sqrt(normalizedIrradiance / 2))))
-      : blackHole ? COMPACT_BLACK_HOLE_INSPECTION_PLANET_FILL01 : 0.08;
+    const presentationFill = Math.max(inspection.planetFill01,accretionVisual.planetFill01,
+      normalizedIrradiance > 0
+        ? Math.min(0.88, 0.30 + 0.70 * (1 - Math.exp(-Math.sqrt(normalizedIrradiance / 2))))
+        : 0);
     const id = `planet-${planet.ordinal}`;
     const orbitId = `compact-orbit-${planet.ordinal}`;
     const motionId = `compact-motion-${planet.ordinal}`;
     const e = planet.eccentricity;
+    const presentedSemiMajor=denseRadii.get(String(planet.ordinal))!;
+    const presentationLinearScale=presentedSemiMajor/planet.semiMajorAxisAu;
     motions.push(Object.freeze({ id:motionId, semiMajorAxisAu:planet.semiMajorAxisAu,
       eccentricity:e, periodDays:planet.orbitalPeriodDays, rotationDegrees:0,
       inclinationDegrees:0, epochMeanAnomalyDegrees:planet.ordinal * 47 % 360 }));
     orbits.push(Object.freeze({ id:orbitId, kind:'planetary' as const,
       label:`Órbita ${planet.ordinal}`, colorHex:'#6488A6', opacity:0.48,
-      semiMajorScene:planet.semiMajorAxisAu*scale.orbitScaleScenePerAu,
-      semiMinorScene:planet.semiMajorAxisAu*Math.sqrt(1-e*e)*scale.orbitScaleScenePerAu,
-      focusOffsetScene:e*planet.semiMajorAxisAu*scale.orbitScaleScenePerAu,
+      semiMajorScene:presentedSemiMajor,
+      semiMinorScene:presentedSemiMajor*Math.sqrt(1-e*e),
+      focusOffsetScene:e*presentedSemiMajor,
       rotationDegrees:0, inclinationDegrees:0, motionId, motionScale:1,
+      linearScenePerAu:presentationLinearScale,
       anchorMotionContributions:Object.freeze([]),
     }));
     bodies.push(Object.freeze({ id, kind:'planet' as const,
@@ -111,7 +138,8 @@ export function projectCompactHostScene(
       colorHex:planet.bulkKind==='SUPER_EARTH'?'#9C8D83':'#9D8F7C',
       radiusScene:0.105*Math.max(0.75,Math.min(1.5,planet.radiusEarth**0.4)),
       position:CENTER, orbitId,
-      motionContributions:Object.freeze([Object.freeze({motionId,scale:1})]),
+      motionContributions:Object.freeze([Object.freeze({motionId,scale:1,
+        linearScenePerAu:presentationLinearScale})]),
       surfaceStyle:'rocky' as const, lightIntensity:0, sourceLuminositySolar:null,
       compactPlanetPresentationFill01:presentationFill,
       spin:Object.freeze({source:'COMPACT_31_4F' as const,

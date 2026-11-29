@@ -39,6 +39,22 @@ describe('STARCAT.1 — archivo global y migración sin reconstruir otras catego
     expect(archiveSortValue38BisB3(row,
       options.find(option=>option.key==='temperature')!)).toBe(12500.5);
   });
+  it('STARVIS.2R1: encola solo las estrellas con versión de catálogo anterior',async()=>{
+    const store=createArchiveTestStore38Bis('archive-starvis2r1-migrate-'+Date.now());
+    try{
+      // Dos fragmentos vacíos pero coherentes: count debe coincidir con rows.length.
+      // La migración usa la versión de sourceRevision, no el número de filas.
+      const base={scope,galaxyIndex:'4',count:0,indexedAtEpochMs:1,knowledgeComplete:true};
+      await store.publish({...base,category:'systems',sourceRevision:'sistemas-vigentes'},[]);
+      await store.publish({...base,category:'stars',sourceRevision:'individual-stellar-components-starcat1-v1'},[]);
+      expect(await store.enqueueMissingStarsStarcat1()).toBe(1);
+      expect(await store.enqueueMissingStarsStarcat1()).toBe(0);
+      expect((await store.sections.get([scope,'stars','4']))?.sourceRevision)
+        .toBe('individual-stellar-components-starcat1-v1');
+      expect((await store.sections.get([scope,'systems','4']))?.sourceRevision)
+        .toBe('sistemas-vigentes');
+    }finally{store.close();await store.delete();}
+  });
   it('añade solo trabajos faltantes, idempotentemente, preservando los fragmentos ya guardados',async()=>{
     const store=createArchiveTestStore38Bis('archive-starcat-migrate-'+Date.now());
     const systemSection:UniversalArchiveSection38Bis={scope,category:'systems',galaxyIndex:'7',

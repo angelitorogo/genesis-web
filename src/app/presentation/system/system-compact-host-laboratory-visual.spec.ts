@@ -36,6 +36,30 @@ describe('31.4c reusable compact laboratory renderers', () => {
     }
   });
 
+  it('R5: boosts laboratory photospheres, not just sprites, without changing lab materials', () => {
+    const scale: number[] = [];
+    for (const kind of [ExtremeType.NEUTRON_STAR, ExtremeType.PULSAR,
+      ExtremeType.MILLISECOND_PULSAR, ExtremeType.MAGNETAR]) {
+      const graph=createCompactHostLaboratoryVisual(kind,'r5-core-emission',.20,null);
+      try {
+        const values:number[]=[];
+        graph.root.traverse(child=>{
+          if (!(child instanceof THREE.Mesh)) return;
+          if (!(child.material instanceof THREE.ShaderMaterial)) return;
+          const brightness=child.material.uniforms['uBrightness'];
+          if (brightness && typeof brightness.value === 'number') values.push(brightness.value);
+        });
+        expect(values.length).toBeGreaterThan(0);
+        const factor=graph.root.userData['genesisCompactCoreScaleSTARVIS2R5'] as number;
+        expect(factor).toBeGreaterThan(2);
+        scale.push(factor);
+        expect(values.some(value=>value>factor*.2)).toBe(true);
+      } finally { graph.dispose(); }
+    }
+    // R5f equipara el magnetar al púlsar de milisegundos, sin alterar el laboratorio.
+    expect(scale).toEqual([6.45, 14.00, 28.00, 28.00]);
+  });
+
   it('uses bounded albedo-following presentation fill exclusively for compact planets', () => {
     const body: SystemSceneBodySnapshot = {
       id: 'planet-1', kind: 'planet', label: '1', title: 'Sample 1',
@@ -85,6 +109,30 @@ describe('31.4c reusable compact laboratory renderers', () => {
     } finally {
       unknown.dispose();
       accreting.dispose();
+    }
+  });
+
+  it('R2: isolated black holes reuse the laboratory quiescent geometry, not an accretion disk', () => {
+    const full = createCompactHostLaboratoryVisual(
+      ExtremeType.STELLAR_MASS_BLACK_HOLE, 'r2-black-hole', 0.38, null, true);
+    const isolated = createCompactHostLaboratoryVisual(
+      ExtremeType.STELLAR_MASS_BLACK_HOLE, 'r2-black-hole', 0.14, null, false);
+    try {
+      const count = (root: THREE.Object3D): number => {
+        let meshes = 0;
+        root.traverse(child => { if (child instanceof THREE.Mesh) meshes++; });
+        return meshes;
+      };
+      expect(isolated.root.scale.x).toBeLessThan(full.root.scale.x);
+      expect(count(isolated.root)).toBeLessThan(count(full.root));
+      const names:string[]=[];
+      isolated.root.traverse(node=>names.push(node.name));
+      expect(names.join('|')).toContain('Horizonte oscuro sin disco de acreción');
+      expect(names.join('|')).not.toContain('accretion disk');
+      expect(() => isolated.update(2)).not.toThrow();
+    } finally {
+      isolated.dispose();
+      full.dispose();
     }
   });
 

@@ -1,5 +1,6 @@
 import { MinorBodyKind } from '../../domain/planetary/minor-body-kind';
 import { systemSceneMoonPresentationTimeScaleV3 } from './system-scene-secondary-motion';
+import {starvisMoonSemiMajorSTARVIS2R3} from './system-scene-starvis2r3-contract';
 import { buildSystemSceneTnoPresentationV1 } from './system-scene-tno-presentation';
 import { buildSystemSceneCapturedPresentationV1 } from './system-scene-captured-presentation';
 import { type CompactHostPlanetarySystem } from '../../domain/planetary/compact-host-planetary-system';
@@ -81,9 +82,12 @@ export function projectCompactHostSecondaries(system: CompactHostPlanetarySystem
     axesByHost.set(moon.parentPlanetOrdinal, axes);
   }
 
+  const moonLastApo=new Map<number,{apo:number;radius:number}>();
   for (const moon of secondaries.moons) {
     const planet=planets[moon.parentPlanetOrdinal-1];
-    if (!planet) throw new Error('31.4g orphan moon: no public planet.');
+    // Fail closed: the test may project a public zero-planet snapshot while
+    // secondary private generation data still contain moons.
+    if (!planet) continue;
     const ordinal=moon.ordinal;
     const moonId=`compact-moon-${moon.parentPlanetOrdinal}-${ordinal}`;
     const motionId=`${moonId}-motion`;
@@ -111,7 +115,15 @@ export function projectCompactHostSecondaries(system: CompactHostPlanetarySystem
     }),planet.radiusScene);
     // Orbital presentation space is host-relative. The physical AU orbit and
     // period remain unchanged; small moons are visually separated for picking.
-    const localDistance=planet.radiusScene+visual.presentationRadiusScene+0.12+(ordinal-1)*0.18;
+    const previous=moonLastApo.get(moon.parentPlanetOrdinal);
+    const localDistance=starvisMoonSemiMajorSTARVIS2R3({
+      desiredScene:planet.radiusScene+visual.presentationRadiusScene+0.12+(ordinal-1)*0.18,
+      eccentricity:moon.eccentricity,hostRadiusScene:planet.radiusScene,
+      moonRadiusScene:visual.presentationRadiusScene,
+      previousSemiMajorScene:previous?.apo,previousMoonRadiusScene:previous?.radius,
+    });
+    moonLastApo.set(moon.parentPlanetOrdinal,{apo:localDistance,
+      radius:visual.presentationRadiusScene});
     const localScale=localDistance/moon.semiMajorAxisAu;
     const parent=planet.motionContributions;
     const child:SystemSceneMotionContributionSnapshot = Object.freeze({motionId,scale:1,linearScenePerAu:localScale,

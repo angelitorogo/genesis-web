@@ -344,14 +344,14 @@ describe(
                   : undefined,
               );
 
-              // A planet must remain distinguishable from even the
-              // smallest stellar disc. Its exact size ratio is not fixed:
-              // V4 separates photospheres and V5.3 protects the orbital gap.
+              // A gas giant MAY exceed the smallest stellar photosphere,
+              // especially a white dwarf. This is not a collision or a visual
+              // error. Check finite render sizes here; the *actual* periapsis
+              // clearance against the host envelope is asserted below.
               expect(
-                planet.radiusScene /
-                  smallestStarRadius,
-                `${caseId} family ${familyId} planet ${planet.label} must remain visually smaller than every stellar photosphere`,
-              ).toBeLessThan(1);
+                Number.isFinite(planet.radiusScene) && planet.radiusScene > 0,
+                `${caseId} family ${familyId} planet ${planet.label} must have a finite positive presentation radius`,
+              ).toBe(true);
 
               // Verify the actual V5.3 purpose, not a legacy size ratio.
               // Compare a planet's *surface* at periapsis with the entire

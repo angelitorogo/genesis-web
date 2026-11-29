@@ -19,7 +19,13 @@ export interface OrbitalSurfaceShadowBindingVISCIV6n {
 }
 
 export const ORBITAL_SURFACE_SHADOW_MAX_RINGS_VISCIV6n = 3;
+// 25.6 initially ended its day/night pass after `genesisNightTint`.
+// STARVIS.2R3 appended the host's chromatic tint to that very statement.
+// VISCIV.6n must accept BOTH supported generations without dropping the
+// scientific day/night pass, the host tint, or VISCIV.6d urban lights.
 const SHADOW_SHADER_MARKER = 'outgoingLight *= genesisNightVisibility * genesisNightTint;';
+const SHADOW_SHADER_MARKER_COLORED =
+  'outgoingLight *= genesisNightVisibility * genesisNightTint * genesisStellarTint;';
 const VISUAL_MIN_HALF_WIDTH_VISCIV6na = 0.155;
 const VISUAL_PENUMBRA_WIDTH_VISCIV6na = 0.024;
 // VISCIV.6o — two wide, smooth silhouettes of major integrated orbital hubs.
@@ -115,7 +121,7 @@ export function installOrbitalSurfaceShadowVISCIV6n(
     shader.uniforms['uGenesisRingBandsVISCIV6n'] = ringBands;
     shader.fragmentShader = patchOrbitalSurfaceShadowShaderVISCIV6n(shader.fragmentShader);
   };
-  material.customProgramCacheKey = () => `${upstreamCacheKey}|GENESIS-VISCIV-6n-RING-SHADOW`;
+  material.customProgramCacheKey = () => `${upstreamCacheKey}|GENESIS-VISCIV-6n-RING-SHADOW-STARVIS-R1`;
   material.userData['genesisOrbitalSurfaceShadowVISCIV6n'] = { version: 1, ringCount: rings.length };
   material.needsUpdate = true;
 
@@ -154,7 +160,10 @@ export function installOrbitalSurfaceShadowVISCIV6n(
 }
 
 export function patchOrbitalSurfaceShadowShaderVISCIV6n(fragment: string): string {
-  if (!fragment.includes('#include <common>') || !fragment.includes(SHADOW_SHADER_MARKER) ||
+  const insertionMarker = fragment.includes(SHADOW_SHADER_MARKER_COLORED)
+    ? SHADOW_SHADER_MARKER_COLORED
+    : SHADOW_SHADER_MARKER;
+  if (!fragment.includes('#include <common>') || !fragment.includes(insertionMarker) ||
       !fragment.includes('genesisWeightedDay0') || !fragment.includes('uGenesisLightDirectionsView')) {
     throw new RangeError('VISCIV.6n requires the GENESIS 25.6 day/night shader with stellar weights.');
   }
@@ -227,5 +236,5 @@ if (uGenesisRingShadowCountVISCIV6n > 0.5) {
 `;
   return fragment
     .replace('#include <common>', `#include <common>\n${uniforms}`)
-    .replace(SHADOW_SHADER_MARKER, `${SHADOW_SHADER_MARKER}${shadow}`);
+    .replace(insertionMarker, `${insertionMarker}${shadow}`);
 }

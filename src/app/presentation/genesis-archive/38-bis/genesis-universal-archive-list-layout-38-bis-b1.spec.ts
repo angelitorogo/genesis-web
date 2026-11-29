@@ -23,7 +23,7 @@ describe('38.bis-b1 · listados compactos, campos científicos y navegación',()
     expect(keys('moons')).toEqual(['Planeta','Sistema','Galaxia','Composición','Masa','Radio','Vida','Colonias']);
   });
   it('STARCAT.1a presenta campos científicos y conserva únicamente acciones certificadas',()=>{
-    expect(keys('stars')).toEqual(['Sistema','Componente','Estado evolutivo',
+    expect(keys('stars')).toEqual(['Sistema','Componente','Estado evolutivo','Tipo compacto',
       'Etapa evolutiva','Clase espectral','Familia espectral',
       'Radio físico','Masa','Temperatura efectiva','Luminosidad','Edad']);
     const fiche=action('Abrir ficha del sistema',['/archive/system','7','2','1']);

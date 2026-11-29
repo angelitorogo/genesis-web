@@ -1,5 +1,7 @@
 import type { Vida38InfrastructurePlan386 } from '../infrastructure/vida38-infrastructure-plan-38-6';
 import { type CompactPlanetaryHostType } from '../../domain/stellar/compact-planetary-host';
+import { compactStellarHostKindSTARVIS2 } from './system-scene-starvis2-contract';
+import {starvisDenseOrbitSceneRadiiSTARVIS2R3,starvisMoonSemiMajorSTARVIS2R3} from './system-scene-starvis2r3-contract';
 import { buildSystemSceneTnoPresentationV1, type SystemSceneTnoPresentationV1 } from './system-scene-tno-presentation';
 import { buildSystemSceneCapturedPresentationV1, type SystemSceneCapturedPresentationV1 } from './system-scene-captured-presentation';
 import { type RelevantTransNeptunianObject } from '../../domain/planetary/relevant-trans-neptunian-object';
@@ -438,6 +440,8 @@ export interface SystemSceneBodySnapshot {
 
   /** 31.4: no conventional photosphere or invented stellar lighting. */
   readonly compactHostKind?: CompactPlanetaryHostType;
+  /** STARVIS.2R2: only disclosed planets determine the contextual render. */
+  readonly compactHostHasOrbitingPlanets?: boolean;
   /** 31.4c visual-only illumination, derived from the 31.3 reference channels.
    * NOT a measured luminosity, heating source or new scientific fact. Zero for
    * quiescent black holes with no accredited accretion. */
@@ -3500,6 +3504,16 @@ function projectSceneGeometry(
             frozenContributions,
           surfaceStyle:
             'emissive' as const,
+          // Ordinary stars do not gain an undefined compact-host property.
+          ...(compactStellarHostKindSTARVIS2(star.evolutionStateStarvis1) === undefined
+            ? {} : {
+              compactHostKind: compactStellarHostKindSTARVIS2(star.evolutionStateStarvis1),
+              compactHostHasOrbitingPlanets: world.planets.length > 0,
+              // Illumination of an artistically depicted accretion disk is
+              // explicitly inspection-only, not a newly inferred luminosity.
+              ...(compactStellarHostKindSTARVIS2(star.evolutionStateStarvis1) === 'STELLAR_MASS_BLACK_HOLE' &&
+                world.planets.length > 0 ? { compactHostInspectionLightFlux: 1.10 } : {}),
+            }),
           lightIntensity:
             systemSceneStellarLightIntensity(
               star.luminositySolar,
@@ -3568,6 +3582,23 @@ function projectSceneGeometry(
       ),
     );
 
+  // STARVIS.2R3 — after the scientific projection, derive optional extra
+  // separation for crowded SINGLE presentation orbits. This mapping never
+  // writes into planet.orbit, scientific motion periods, identity or storage.
+  // The same target must govern BOTH the visible ellipse and motion.
+  const denseSceneRadii = world.multiplicityName === 'SINGLE' && world.planets.length > 1
+    ? starvisDenseOrbitSceneRadiiSTARVIS2R3(world.planets.map(planet => ({
+      id: String(planet.planetOrdinal),
+      semiMajorScene: systemSceneProjectedRadiusAuInSpace(planet.orbit.semiMajorAxisAu,
+        sceneScale,SystemSceneProjectionSpace.GLOBAL),
+      eccentricity: planet.orbit.eccentricity,
+      radiusScene: planetRadiusSceneByOrdinal.get(planet.planetOrdinal) ?? 0,
+      moonEnvelopeScene: world.moonSystems.some(moon =>
+        moon.hostPlanet.planetOrdinal === planet.planetOrdinal && moon.relevantMoons.length>0)
+        ? Math.max(0.14,(planetRadiusSceneByOrdinal.get(planet.planetOrdinal) ?? 0)*0.8)
+        : 0,
+    })),0.16) : null;
+
   const planets =
     world.planets.map(
       planet => {
@@ -3621,6 +3652,11 @@ function projectSceneGeometry(
                 motion.id,
               scale:
                 1,
+              ...(denseSceneRadii !== null &&
+                denseSceneRadii.get(String(planet.planetOrdinal))! >
+                  systemSceneProjectedRadiusAuInSpace(planet.orbit.semiMajorAxisAu,sceneScale,SystemSceneProjectionSpace.GLOBAL)+1e-8
+                ? {linearScenePerAu:denseSceneRadii.get(String(planet.planetOrdinal))!/planet.orbit.semiMajorAxisAu}
+                : {}),
               ...(
                 world.multiplicityName ===
                   'TRIPLE'
@@ -3645,6 +3681,8 @@ function projectSceneGeometry(
             sceneScale,
             planetProjectionSpace,
           );
+        const denseSemiMajorScene = denseSceneRadii?.get(String(planet.planetOrdinal)) ?? semiMajorScene;
+        const denseAdjusted = denseSemiMajorScene > semiMajorScene + 1e-8;
 
         orbits.push(
           Object.freeze({
@@ -3658,8 +3696,8 @@ function projectSceneGeometry(
               '#99BCCD',
             opacity:
               0.26,
-            semiMajorScene,
-            semiMinorScene:
+            semiMajorScene: denseSemiMajorScene,
+            semiMinorScene: denseAdjusted ? denseSemiMajorScene*Math.sqrt(1-planet.orbit.eccentricity**2) :
               systemSceneProjectedRadiusAuInSpace(
                 planet.orbit.semiMajorAxisAu *
                   Math.sqrt(
@@ -3669,7 +3707,7 @@ function projectSceneGeometry(
                 sceneScale,
                 planetProjectionSpace,
               ),
-            focusOffsetScene:
+            focusOffsetScene: denseAdjusted ? denseSemiMajorScene*planet.orbit.eccentricity :
               systemSceneProjectedRadiusAuInSpace(
                 planet.orbit.semiMajorAxisAu *
                   planet.orbit.eccentricity,
@@ -3684,6 +3722,7 @@ function projectSceneGeometry(
               motion.id,
             motionScale:
               1,
+            ...(denseAdjusted ? {linearScenePerAu:denseSemiMajorScene/planet.orbit.semiMajorAxisAu} : {}),
             anchorMotionContributions:
               anchorContributions,
             ...(
@@ -4616,6 +4655,8 @@ function projectMoonLayer(
         );
     // MOONCAD.3: stable radius-aware cadence by host, independent of focus.
     const moonAxes = relevantMoons.map(moon => moon.orbit.semiMajorAxisKilometers);
+    let previousMoonSemiMajorScene = 0;
+    let previousMoonRadiusScene = 0;
 
     for (
       let index = 0;
@@ -4693,12 +4734,15 @@ function projectMoonLayer(
       const moonRadiusScene =
         visualPresentation.presentationRadiusScene;
 
-      const targetSemiMajorScene =
-        hostPlanet.radiusScene +
-        0.070 +
-        moonRadiusScene +
-        index *
-          0.075;
+      const targetSemiMajorScene = starvisMoonSemiMajorSTARVIS2R3({
+        desiredScene:hostPlanet.radiusScene+0.070+moonRadiusScene+index*0.075,
+        eccentricity:moon.orbit.eccentricity,
+        hostRadiusScene:hostPlanet.radiusScene,moonRadiusScene,
+        previousSemiMajorScene:previousMoonSemiMajorScene,
+        previousMoonRadiusScene,
+      });
+      previousMoonSemiMajorScene=targetSemiMajorScene;
+      previousMoonRadiusScene=moonRadiusScene;
 
       const semiMajorAxisAu =
         moon.orbit.semiMajorAxisKilometers /
@@ -5004,6 +5048,7 @@ function projectMinorBodyLayer(
           physicalSemiMajorScene: semiMajorScene,
           physicalEccentricity: orbital.eccentricity,
           starOpticalRadiusScene: maximumOpticalStarRadiusScene,
+          starPhotosphereRadiusScene: maximumVisibleStarRadiusScene,
           cometRadiusScene: minorBodyRadiusScene(entry.body, orbital.kind),
           maximumApoapsisScene: 4.8,
         }) : null;

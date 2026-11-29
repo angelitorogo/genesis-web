@@ -12,6 +12,8 @@ export interface SystemSceneDayNightMaterialProfileV1 {
   readonly atmospherePresent: boolean;
   readonly dayTintHex: string;
   readonly nightTintHex: string;
+  /** Renderer-only stronger host tint for multi-layer giant cloud decks. */
+  readonly stellarColorBlend01?: number;
 }
 
 export interface SystemScenePlanetLightBindingV1 {
@@ -21,6 +23,8 @@ export interface SystemScenePlanetLightBindingV1 {
     THREE.Vector3,
   ];
   readonly lightWeightsView: THREE.Vector3;
+  /** STARVIS.2R3: color of each ranked visible illuminator, in linear RGB. */
+  readonly lightColorsView?: readonly [THREE.Color, THREE.Color, THREE.Color];
   /** Direction and active flag of each stellar orbital host, independent of flux rank. */
   readonly orbitalHomeDirectionsView?: readonly [THREE.Vector3, THREE.Vector3];
   readonly orbitalHomeFlagsView?: THREE.Vector2;
@@ -94,6 +98,9 @@ export function installSystemSceneDayNightMaterialV1(
       shader.uniforms['uGenesisLightWeights'] = {
         value: binding.lightWeightsView,
       };
+      shader.uniforms['uGenesisLightColors'] = {
+        value: binding.lightColorsView ?? [new THREE.Color(1,1,1), new THREE.Color(1,1,1), new THREE.Color(1,1,1)],
+      };
       shader.uniforms['uGenesisTerminatorSoftness'] = {
         value: profile.terminatorSoftness01,
       };
@@ -105,6 +112,9 @@ export function installSystemSceneDayNightMaterialV1(
       };
       shader.uniforms['uGenesisAtmospherePresent'] = {
         value: profile.atmospherePresent ? 1 : 0,
+      };
+      shader.uniforms['uGenesisHostColorBlend'] = {
+        value: Math.min(1, Math.max(0, profile.stellarColorBlend01 ?? 0.55)),
       };
       shader.uniforms['uGenesisAtmosphereDayTint'] = {
         value: dayTint,
@@ -190,7 +200,7 @@ export function patchSystemSceneDayNightFragmentShaderV1(
   const withUniforms =
     fragmentShader.replace(
       GLSL_COMMON_MARKER,
-      `${GLSL_COMMON_MARKER}${civilizationLights ? '\nuniform sampler2D uGenesisCivilizationLights;\nuniform vec3 uGenesisOrbitalHomeDirectionsView[2];\nuniform vec2 uGenesisOrbitalHomeFlags;' : ''}\nvarying vec3 vGenesisGeometricNormalView;\nuniform vec3 uGenesisLightDirectionsView[3];\nuniform vec3 uGenesisLightWeights;\nuniform float uGenesisTerminatorSoftness;\nuniform float uGenesisNightFloor;\nuniform float uGenesisTwilightGlow;\nuniform float uGenesisAtmospherePresent;\nuniform vec3 uGenesisAtmosphereDayTint;\nuniform vec3 uGenesisAtmosphereNightTint;`,
+      `${GLSL_COMMON_MARKER}${civilizationLights ? '\nuniform sampler2D uGenesisCivilizationLights;\nuniform vec3 uGenesisOrbitalHomeDirectionsView[2];\nuniform vec2 uGenesisOrbitalHomeFlags;' : ''}\nvarying vec3 vGenesisGeometricNormalView;\nuniform vec3 uGenesisLightDirectionsView[3];\nuniform vec3 uGenesisLightWeights;\nuniform vec3 uGenesisLightColors[3];\nuniform float uGenesisTerminatorSoftness;\nuniform float uGenesisHostColorBlend;\nuniform float uGenesisNightFloor;\nuniform float uGenesisTwilightGlow;\nuniform float uGenesisAtmospherePresent;\nuniform vec3 uGenesisAtmosphereDayTint;\nuniform vec3 uGenesisAtmosphereNightTint;`,
     );
 
   return withUniforms.replace(
@@ -201,7 +211,17 @@ float genesisWeightedDay2 = genesisDayFactor2 * genesisWeight2;
 float genesisDayFactor = clamp(genesisWeightedDay0 + genesisWeightedDay1 + genesisWeightedDay2, 0.0, 1.0);
 float genesisNightVisibility = mix(uGenesisNightFloor, 1.0, genesisDayFactor);
 vec3 genesisNightTint = mix(vec3(1.0), uGenesisAtmosphereNightTint, 0.12 * (1.0 - genesisDayFactor));
-outgoingLight *= genesisNightVisibility * genesisNightTint;
+// STARVIS.2R3: display tint belongs to actual ranked stellar illuminators.
+// Only the lit hemisphere is chromatically adjusted; the scientific irradiance
+// and retained atmosphere do not change. The weighting retains the correct
+// emitter in binary/triple and compact-host scenes.
+vec3 genesisHostLightColor = (
+  uGenesisLightColors[0] * genesisWeightedDay0 +
+  uGenesisLightColors[1] * genesisWeightedDay1 +
+  uGenesisLightColors[2] * genesisWeightedDay2) / max(0.0001,
+    genesisWeightedDay0 + genesisWeightedDay1 + genesisWeightedDay2);
+vec3 genesisStellarTint = mix(vec3(1.0), genesisHostLightColor, uGenesisHostColorBlend);
+outgoingLight *= genesisNightVisibility * genesisNightTint * genesisStellarTint;
 ${civilizationLights ? `// VISCIV.6d: native orbital home star(s), NOT the brightest star.
 // S-type worlds have one home star; circumbinary P-type worlds have two.
 // Any direct home-star illumination switches off the local urban network.
@@ -242,6 +262,9 @@ export function createSystemSceneAtmosphereShellMaterialV1(
         },
         uGenesisLightWeights: {
           value: binding.lightWeightsView,
+        },
+        uGenesisLightColors: {
+          value: binding.lightColorsView ?? [new THREE.Color(1,1,1), new THREE.Color(1,1,1), new THREE.Color(1,1,1)],
         },
         uGenesisDayTint: {
           value: new THREE.Color(optics.presentationDayTintHex),
@@ -311,6 +334,7 @@ void main() {
 export const ATMOSPHERE_FRAGMENT_SHADER_V1 = `
 uniform vec3 uGenesisLightDirectionsView[3];
 uniform vec3 uGenesisLightWeights;
+uniform vec3 uGenesisLightColors[3];
 uniform vec3 uGenesisDayTint;
 uniform vec3 uGenesisNightTint;
 uniform float uGenesisRimStrength;
@@ -346,7 +370,12 @@ void main() {
   float genesisTwilight2 = exp(-abs(genesisLightDot2) / max(0.025, genesisWidth * 1.25));
   float genesisTwilight = clamp(genesisTwilight0 * genesisWeight0 + genesisTwilight1 * genesisWeight1 + genesisTwilight2 * genesisWeight2, 0.0, 1.0);
 
-  vec3 genesisTint = mix(uGenesisNightTint, uGenesisDayTint, genesisDay);
+  vec3 genesisStellarColor = (uGenesisLightColors[0] * genesisDay0 * genesisWeight0 +
+    uGenesisLightColors[1] * genesisDay1 * genesisWeight1 +
+    uGenesisLightColors[2] * genesisDay2 * genesisWeight2) / max(0.0001,
+      genesisDay0*genesisWeight0 + genesisDay1*genesisWeight1 + genesisDay2*genesisWeight2);
+  vec3 genesisTint = mix(uGenesisNightTint, uGenesisDayTint, genesisDay) *
+    mix(vec3(1.0), genesisStellarColor, uGenesisDeepEnvelopeClarity > 0.5 ? 0.74 : 0.35);
   // D.4c: shell traversal, not a painted Fresnel ring. The camera ray
   // traverses more gas at the limb and near the apparent horizon of the
   // surface. Beyond the surface silhouette the shell still scatters light.

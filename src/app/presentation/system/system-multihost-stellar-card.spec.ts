@@ -61,6 +61,8 @@ describe('Stage 9: canonical multihost stellar fiche is physically coherent and 
         const star = session.scene.stars.find(item => item.label === host.label)!;
         expect(component.colorHex).toBe(host.spectral.color.hex);
         expect(component.spectralType).toBe(host.spectral.spectralType.designation);
+        expect(component.evolutionStateLabel).not.toMatch(/^[A-Z_]+$/);
+        expect(component.evolutionStateLabel).not.toContain('_');
         expect(render.massSolar).toBe(host.physical.initialMassSolar);
         expect(render.colorHex).toBe(star.colorHex);
         // Scene and scientific fiche must consume the same canonical public component name.
@@ -79,6 +81,17 @@ describe('Stage 9: canonical multihost stellar fiche is physically coherent and 
       }
       expect(card.circumbinaryFacts.find(f => f.label === 'Planetas circumbinarios reales (AB)')?.value)
         .toBe(String(source.circumbinary.planets.length));
+      const generationState = card.circumbinaryFacts.find(f => f.label === 'Estado de generación P')?.value;
+      expect(generationState).toBeDefined();
+      expect(generationState).not.toMatch(/^[A-Z_]+$/);
+      const radiativeValidity = card.habitabilityFacts.find(f => f.label === 'Validez radiativa')?.value;
+      if (source.circumbinary.habitability === null) {
+        // No inventar una validez radiativa cuando el generador no la evaluó.
+        expect(card.habitabilityFacts).toEqual([]);
+      } else {
+        expect(radiativeValidity).toBeDefined();
+        expect(radiativeValidity).not.toMatch(/^[A-Z_]+$/);
+      }
       expect(card.systemFacts.find(f => f.label === 'Planetas generados')?.value)
         .toBe(String(session.planetCount));
       expect(card.systemFacts.some(f => f.label === 'SystemSeed')).toBe(false);

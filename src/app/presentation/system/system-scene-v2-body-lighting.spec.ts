@@ -33,6 +33,9 @@ describe('15.3 — V2 common stellar lighting for every reflected body', () => {
     moon.lightDirectionsView[1].set(0, 1, 0);
     moon.lightDirectionsView[2].set(0, 0, 1);
     expect(moon.lightWeightsView.toArray()).toEqual([0.55, 0.32, 0.13]);
+    expect(moon.lightColorsView).toBeDefined();
+    moon.lightColorsView![0].set('#E2684C');
+    expect(planet.lightColorsView![0].getHexString()).not.toBe(moon.lightColorsView![0].getHexString());
     expect(moon.lightDirectionsView.map(vector => vector.toArray()))
       .toEqual([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
     expect(planet.lightWeightsView.toArray()).toEqual([1, 0, 0]);
@@ -63,6 +66,8 @@ describe('15.3 — V2 common stellar lighting for every reflected body', () => {
     surface.material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
     expect(shader.uniforms['uGenesisLightDirectionsView'].value).toBe(binding.lightDirectionsView);
     expect(shader.uniforms['uGenesisLightWeights'].value).toBe(binding.lightWeightsView);
+    expect(shader.uniforms['uGenesisLightColors'].value).toBe(binding.lightColorsView);
+    expect(shader.fragmentShader).toContain('genesisHostLightColor');
     expect(shader.fragmentShader).toContain('genesisDayFactor2');
     expect(shader.fragmentShader).toContain('genesisNightVisibility');
     expect(cometTail.material.onBeforeCompile).not.toBe(surface.material.onBeforeCompile);

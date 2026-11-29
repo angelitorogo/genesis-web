@@ -250,7 +250,9 @@ export class GenesisUniversalArchiveFacade38Bis {
     this.selectedGalaxySignal.set(galaxyIndex);
     this.selectedSubtypeSignal.set(raw.subtype==='PRIMITIVE'||raw.subtype==='ADVANCED'||
       raw.subtype==='VERY_ADVANCED'||raw.subtype==='PLANET'||raw.subtype==='MOON'||
-      ['WHITE_DWARF','BROWN_DWARF','MAIN_SEQUENCE','GIANT','SUPERGIANT','NEUTRON_STAR','STELLAR_BLACK_HOLE'].includes(raw.subtype??'')||
+      ['WHITE_DWARF','BROWN_DWARF','MAIN_SEQUENCE','GIANT','SUPERGIANT',
+        'NEUTRON_STAR','PULSAR','MILLISECOND_PULSAR','MAGNETAR',
+        'STELLAR_BLACK_HOLE','STELLAR_MASS_BLACK_HOLE'].includes(raw.subtype??'')||
       ['BLACK_HOLE','NEUTRON_STAR','GALACTIC_NUCLEUS','SUPERNOVA_REMNANT','COMPACT_BINARY','HIGH_ENERGY_SOURCE'].includes(raw.subtype??'')?raw.subtype:null);
     this.selectedDirectionSignal.set(raw.direction==='desc'?'desc':'asc');
     const sortCategory=currentCategory===null||currentCategory==='galaxies'?'sectors':currentCategory;

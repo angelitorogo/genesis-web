@@ -25,6 +25,9 @@ import {StellarMultihostFormation} from '../../simulation/stellar/stellar-multih
 import {multihostPhysicalSourceKey} from '../../simulation/stellar/stellar-multihost-physical-source-key';
 import {StellarSystemMultiplicitySelector} from '../../simulation/stellar/stellar-system-multiplicity-selector';
 import {StellarSystemMultiplicity} from '../../domain/stellar/stellar-system-multiplicity';
+import {CompactHostPlanetarySystemGenerator} from '../../simulation/planetary/compact-host-planetary-system-generator';
+import {type CompactPlanetaryHostType} from '../../domain/stellar/compact-planetary-host';
+import {ExtremeType} from '../../domain/galactic-object/extreme-object-type';
 import {ProceduralTargetResolver} from '../../simulation/regeneration/procedural-target-resolver';
 import {type SystemSeed} from '../../domain/seed/hierarchical-seeds';
 import {GENESIS_LOCAL_REPOSITORIES} from '../runtime/genesis-local-repositories';
@@ -45,14 +48,16 @@ export interface ConfirmedStarCatalogRecord {
   readonly component:ComponentLabel;
   readonly sectorKey:string;
   readonly evolution:StellarEvolutionStateName;
+  /** Fuente compacta acreditada por el mismo generador que usa SystemScene. */
+  readonly compactType?:CompactPlanetaryHostType;
   readonly stage:string;
   readonly spectral:string;
   readonly family:string;
-  readonly radiusSolar:number;
+  readonly radiusSolar:number|null;
   readonly massSolar:number;
-  readonly temperatureKelvin:number;
-  readonly luminositySolar:number;
-  readonly ageBillionYears:number;
+  readonly temperatureKelvin:number|null;
+  readonly luminositySolar:number|null;
+  readonly ageBillionYears:number|null;
   readonly route:readonly string[];
 }
 
@@ -79,6 +84,27 @@ export function starCatalogComponent(
   });
 }
 
+
+/** A compact host is a mutually exclusive physical source at the same system
+ * address. Never materialize a second, unrelated WHITE_DWARF at that address. */
+export function compactStarCatalogComponent(
+  locator:SystemLocator, systemDesignation:string,
+  kind:CompactPlanetaryHostType,massSolar:number,
+):ConfirmedStarCatalogRecord {
+  const evolution:StellarEvolutionStateName=kind===ExtremeType.STELLAR_MASS_BLACK_HOLE
+    ?'STELLAR_BLACK_HOLE':'NEUTRON_STAR';
+  return Object.freeze({
+    id:[locator.galaxyIndex,locator.sectorKey,locator.galacticObjectIndex,'A'].join('/'),
+    designation:`${systemDesignation} A`,systemDesignation,component:'A' as const,
+    sectorKey:locator.sectorKey.toString(),evolution,compactType:kind,
+    stage:'—',spectral:'—',family:'COMPACTO',
+    radiusSolar:null,massSolar,temperatureKelvin:null,
+    luminositySolar:null,ageBillionYears:null,
+    route:Object.freeze(['/archive/system',locator.galaxyIndex.toString(),
+      locator.sectorKey.toString(),locator.galacticObjectIndex.toString()]),
+  });
+}
+
 const SORTS=Object.freeze([
   {key:'designation',label:'Nombre / designación'},
   {key:'radius',label:'Radio físico (R☉)'},
@@ -88,13 +114,15 @@ const SORTS=Object.freeze([
   {key:'age',label:'Edad (Ga)'},
   {key:'evolution',label:'Estado evolutivo'},
   {key:'stage',label:'Etapa gigante (RGB / AGB)'},
+  {key:'compactType',label:'Tipo compacto'},
   {key:'spectral',label:'Tipo espectral'},
   {key:'family',label:'Familia espectral'},
   {key:'system',label:'Sistema anfitrión'},
   {key:'component',label:'Componente A/B/C'},
 ] as const);
 const FILTERS=new Set(['MAIN_SEQUENCE','BROWN_DWARF','WHITE_DWARF','GIANT','SUPERGIANT',
-  'NEUTRON_STAR','STELLAR_BLACK_HOLE','RGB','AGB','RED_GIANT_BRANCH',
+  'NEUTRON_STAR','STELLAR_BLACK_HOLE','PULSAR','MILLISECOND_PULSAR','MAGNETAR',
+  'STELLAR_MASS_BLACK_HOLE','RGB','AGB','RED_GIANT_BRANCH',
   'ASYMPTOTIC_GIANT_BRANCH','O','B','A','F','G','K','M','L','T','Y']);
 const numericFields:Readonly<Record<string,keyof ConfirmedStarCatalogRecord>>={
   radius:'radiusSolar',mass:'massSolar',temperature:'temperatureKelvin',
@@ -102,9 +130,10 @@ const numericFields:Readonly<Record<string,keyof ConfirmedStarCatalogRecord>>={
 };
 const stringFields:Readonly<Record<string,keyof ConfirmedStarCatalogRecord>>={
   designation:'designation',evolution:'evolution',stage:'stage',spectral:'spectral',
-  family:'family',system:'systemDesignation',component:'component',
+  family:'family',system:'systemDesignation',component:'component',compactType:'compactType',
 };
-const format=(v:number,digits=3)=>v.toLocaleString('es-ES',{maximumFractionDigits:digits});
+const format=(v:number|null,digits=3)=>v===null?'No determinado':v.toLocaleString('es-ES',{maximumFractionDigits:digits});
+const physical=(value:number|null,units:string,digits=3)=>value===null?'No determinado':`${format(value,digits)} ${units}`;
 const numeric=(row:ConfirmedStarCatalogRecord,key:string):number|null=>{
   const field=numericFields[key];
   if(!field)return null;
@@ -115,10 +144,14 @@ export function compareStarsCatalog(a:ConfirmedStarCatalogRecord,b:ConfirmedStar
   const factor=direction==='desc'?-1:1;
   const av=numeric(a,field),bv=numeric(b,field);
   let value=0;
-  if(av!==null&&bv!==null)value=av-bv;
-  else {
+  if(numericFields[field]) {
+    // Unknown physical radii/temperatures must never be sorted as zero.
+    if(av===null&&bv!==null)return 1;
+    if(bv===null&&av!==null)return -1;
+    if(av!==null&&bv!==null)value=av-bv;
+  } else {
     const prop=stringFields[field]??'designation';
-    value=String(a[prop]).localeCompare(String(b[prop]),'es',{numeric:true});
+    value=String(a[prop]??'').localeCompare(String(b[prop]??''),'es',{numeric:true});
   }
   return value!==0?Math.sign(value)*factor:a.id.localeCompare(b.id,'es',{numeric:true});
 }
@@ -126,7 +159,7 @@ function matchesSubtype(row:ConfirmedStarCatalogRecord,subtype:string|null):bool
   if(!subtype)return true;
   const type=subtype.toUpperCase();
   if(!FILTERS.has(type))return false;
-  return row.evolution===type||row.stage===type||row.family===type||
+  return row.evolution===type||row.compactType===type||row.stage===type||row.family===type||
     (type==='RGB'&&row.stage==='RED_GIANT_BRANCH')||
     (type==='AGB'&&row.stage==='ASYMPTOTIC_GIANT_BRANCH');
 }
@@ -138,14 +171,17 @@ export function projectStarCatalogRowStarcat1(record:ConfirmedStarCatalogRecord)
   return Object.freeze({id:record.id,title:record.designation,
     subtitle:`${record.systemDesignation} · componente ${record.component}`,
     cells:Object.freeze({system:record.systemDesignation,component:record.component,
-      evolution:record.evolution,stage:stageTitle(record.stage),spectral:record.spectral,family:record.family,
-      radius:`${format(record.radiusSolar,5)} R☉`,mass:`${format(record.massSolar,5)} M☉`,
-      temperature:`${format(record.temperatureKelvin,2)} K`,
-      luminosity:`${format(record.luminositySolar,6)} L☉`,
-      age:`${format(record.ageBillionYears,4)} Ga`,sector:record.sectorKey}),
-    sortNumbers:Object.freeze({radius:record.radiusSolar,mass:record.massSolar,
-      temperature:record.temperatureKelvin,luminosity:record.luminositySolar,
-      age:record.ageBillionYears}),
+      evolution:record.evolution,compactType:record.compactType??'—',
+      stage:stageTitle(record.stage),spectral:record.spectral,family:record.family,
+      radius:physical(record.radiusSolar,'R☉',5),mass:physical(record.massSolar,'M☉',5),
+      temperature:physical(record.temperatureKelvin,'K',2),
+      luminosity:physical(record.luminositySolar,'L☉',6),
+      age:physical(record.ageBillionYears,'Ga',4),sector:record.sectorKey}),
+    sortNumbers:Object.freeze({mass:record.massSolar,
+      ...(record.radiusSolar===null?{}:{radius:record.radiusSolar}),
+      ...(record.temperatureKelvin===null?{}:{temperature:record.temperatureKelvin}),
+      ...(record.luminositySolar===null?{}:{luminosity:record.luminositySolar}),
+      ...(record.ageBillionYears===null?{}:{age:record.ageBillionYears})}),
     actions:Object.freeze([{label:'Abrir ficha del sistema',route:record.route,
       emphasis:'primary' as const},
       {label:'Ver escena científica 3D',route:Object.freeze(['/system',...record.route.slice(1)])}]),
@@ -182,7 +218,8 @@ export class GalaxyKnowledgeStarsCatalogDataSource {
       identityLabel:'ESTRELLA',filterLabel:filterTitle??'TODAS',sortOptions:SORTS,
       defaultSortKey:'designation',columns:Object.freeze([
         {key:'system',label:'SISTEMA'},{key:'component',label:'COMPONENTE'},
-        {key:'evolution',label:'EVOLUCIÓN'},{key:'spectral',label:'ESPECTRO'},
+        {key:'evolution',label:'EVOLUCIÓN'},{key:'compactType',label:'TIPO COMPACTO'},
+        {key:'spectral',label:'ESPECTRO'},
         {key:'radius',label:'RADIO',align:'end' as const},
         {key:'temperature',label:'TEMPERATURA',align:'end' as const},
       ])});
@@ -266,7 +303,16 @@ export class GalaxyKnowledgeStarsCatalogDataSource {
       }
       const seed=ProceduralTargetResolver.resolveTargetSeed(physicalKey,locator) as SystemSeed;
       const multiplicity=StellarSystemMultiplicitySelector.select(physicalKey,seed);
-      if(multiplicity===StellarSystemMultiplicity.SINGLE||key.generatorVersionCode===1){
+      const compact=multiplicity===StellarSystemMultiplicity.SINGLE && key.generatorVersionCode!==1
+        ? CompactHostPlanetarySystemGenerator.generateOrNull(key,locator,multiplicity):null;
+      if(compact!==null){
+        // The scene and scientific fiche use this exact compact source. Its
+        // unknown photosphere/temperature/age cannot borrow a random dwarf's.
+        const designation=StellarSystemGenerator.generate(physicalKey,locator,population!,profile!)
+          .designation.name;
+        result.push(compactStarCatalogComponent(locator,designation,
+          compact.host.type,compact.host.scientificState.massSolar));
+      }else if(multiplicity===StellarSystemMultiplicity.SINGLE||key.generatorVersionCode===1){
         const system=StellarSystemGenerator.generate(physicalKey,locator,population!,profile!);
         const primary=StellarGenerator.generatePhysicalProperties(physicalKey,locator,population!,profile!);
         const spectral=StellarGenerator.generateSpectralAppearance(physicalKey,primary,population!);

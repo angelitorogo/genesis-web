@@ -11,7 +11,7 @@ import {
 } from '../../../domain/planetary/planet-type';
 
 import {
-  systemSceneMoonGroupPresentationTimeScaleV1,
+  systemSceneMoonPresentationTimeScaleV3,
 } from '../../system/system-scene-secondary-motion';
 
 import {
@@ -581,19 +581,19 @@ describe(
         expect(
           moonLocalContributions.every(
             contribution =>
-              contribution.presentationTimeScale !==
-                undefined &&
-              contribution.presentationTimeScale >
-                0 &&
-              contribution.presentationTimeScale <=
-                1,
+              contribution.presentationTimeScale !== undefined &&
+              Number.isFinite(contribution.presentationTimeScale) &&
+              contribution.presentationTimeScale > 0,
           ),
         ).toBe(true);
 
-        const periodByMoon = new Map(snapshot.moons.map(moon => {
+        // MOONCAD.3 usa el semieje físico relativo del grupo, la
+        // excentricidad de cada luna y un objetivo de velocidad tangencial.
+        // El antiguo contrato de 90 s por grupo ya no es el vigente.
+        const motionByMoon = new Map(snapshot.moons.map(moon => {
           const id = moon.motionContributions.at(-1)!.motionId;
           const motion = snapshot.motions.find(entry => entry.id === id)!;
-          return [moon.id, motion.periodDays] as const;
+          return [moon.id, motion] as const;
         }));
 
         for (
@@ -619,12 +619,15 @@ describe(
 
           expect(
             localContribution.presentationTimeScale,
-            `${moon.label} must use MOONCAD.1 host-group 90s cadence, shared with scientific fiches`,
+            `${moon.label} must match the MOONCAD.3 radius-aware cadence used by scientific fiches`,
           ).toBeCloseTo(
-            systemSceneMoonGroupPresentationTimeScaleV1(
+            systemSceneMoonPresentationTimeScaleV3(
+              localMotion!.periodDays,
+              localMotion!.semiMajorAxisAu,
               snapshot.moons.filter(m=>m.hostPlanetId===moon.hostPlanetId)
-                .map(m=>periodByMoon.get(m.id)!),
+                .map(m=>motionByMoon.get(m.id)!.semiMajorAxisAu),
               snapshot.simulation.playbackDaysPerRealSecond,
+              localMotion!.eccentricity,
             ),
             12,
           );

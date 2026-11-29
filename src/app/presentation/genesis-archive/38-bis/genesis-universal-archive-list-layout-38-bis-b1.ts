@@ -18,7 +18,8 @@ const DEFINITIONS:Readonly<Record<Exclude<UniversalArchiveIndexedCategory38Bis,'
   // STARCAT.1a: claves idénticas a las publicadas por projectStarCatalogRowStarcat1.
   // Los valores son físicos, nunca radios de presentación STARVIS.1.
   stars:[['system','Sistema'],['component','Componente'],
-    ['evolution','Estado evolutivo'],['stage','Etapa evolutiva'],
+    ['evolution','Estado evolutivo'],['compactType','Tipo compacto'],
+    ['stage','Etapa evolutiva'],
     ['spectral','Clase espectral'],['family','Familia espectral'],
     ['radius','Radio físico'],['mass','Masa'],
     ['temperature','Temperatura efectiva'],['luminosity','Luminosidad'],['age','Edad']],

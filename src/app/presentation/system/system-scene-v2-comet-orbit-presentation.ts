@@ -22,13 +22,16 @@ export interface V2CometVisualOrbit {
 /**
  * A focus-centred *linear* scene ellipse avoids adaptive-log deformation:
  * q = a(1-e), Q = a(1+e). It fits inside the host's allocated visual
- * envelope while keeping its entire path beyond the optical photosphere.
+ * envelope while keeping its entire path beyond the solid photosphere.
+ * Optical bloom is intentionally excluded from geometric clearance.
  * The physical eccentricity, physical orbit, period and irradiation stay put.
  */
 export function buildV2CometVisualOrbit(input: {
   readonly physicalSemiMajorScene: number;
   readonly physicalEccentricity: number;
   readonly starOpticalRadiusScene: number;
+  /** STARVIS.2R2: hard collision radius; optical halo is not an obstacle. */
+  readonly starPhotosphereRadiusScene?: number;
   readonly cometRadiusScene: number;
   readonly maximumApoapsisScene: number;
 }): V2CometVisualOrbit {
@@ -40,16 +43,25 @@ export function buildV2CometVisualOrbit(input: {
       starOpticalRadiusScene < 0 || cometRadiusScene < 0 || maximumApoapsisScene <= 0) {
     throw new RangeError('V2 comet visual orbit requires finite physical elements and positive scene limits.');
   }
-  const minimumPeriapsis = Math.max(0.36,
-    starOpticalRadiusScene + cometRadiusScene + V2_COMET_STELLAR_CLEARANCE_SCENE);
-  const maxAllowedE = (maximumApoapsisScene - minimumPeriapsis) /
-    (maximumApoapsisScene + minimumPeriapsis);
-  if (maxAllowedE < V2_COMET_VISUAL_MIN_ECCENTRICITY) {
-    throw new RangeError('V2 comet stellar clearance cannot fit inside this host visual envelope.');
+  const photosphere = input.starPhotosphereRadiusScene ?? starOpticalRadiusScene;
+  if (!Number.isFinite(photosphere) || photosphere < 0) {
+    throw new RangeError('V2 comet photosphere clearance must be finite and nonnegative.');
   }
-  const eccentricity = Math.min(V2_COMET_VISUAL_MAX_ECCENTRICITY,
-    Math.max(V2_COMET_VISUAL_MIN_ECCENTRICITY, physicalEccentricity), maxAllowedE);
-  const largestPeriapsis = maximumApoapsisScene * (1 - eccentricity) / (1 + eccentricity);
+  // The optical halo is light, not a solid orbital collision surface.
+  const minimumPeriapsis = Math.max(0.36,
+    photosphere + cometRadiusScene + V2_COMET_STELLAR_CLEARANCE_SCENE);
+  // A crowded giant-star host must still materialize. Extend only the
+  // renderer silhouette when even a circular path cannot fit; never touch
+  // the physical osculating elements or irradiation.
+  const displayApoapsisLimit = Math.max(maximumApoapsisScene,
+    minimumPeriapsis + Math.max(0.15, minimumPeriapsis * 0.08));
+  const maxAllowedE = Math.max(0, (displayApoapsisLimit - minimumPeriapsis) /
+    (displayApoapsisLimit + minimumPeriapsis));
+  // A minimum illustrative eccentricity is a *preference*, not a condition
+  // that can make an otherwise valid scientific system fail to open.
+  const eccentricity = Math.max(0, Math.min(V2_COMET_VISUAL_MAX_ECCENTRICITY,
+    Math.max(V2_COMET_VISUAL_MIN_ECCENTRICITY, physicalEccentricity), maxAllowedE));
+  const largestPeriapsis = displayApoapsisLimit * (1 - eccentricity) / (1 + eccentricity);
   const periapsisScene = Math.min(largestPeriapsis,
     Math.max(minimumPeriapsis, physicalSemiMajorScene * (1 - physicalEccentricity)));
   const semiMajorScene = periapsisScene / (1 - eccentricity);

@@ -93,10 +93,23 @@ describe('15.3 — V2 comets: clear, eccentric and synchronized screen ellipses'
     expect(motion.periodDays).toBe(7300);
   });
 
-  it('rejects impossible envelopes instead of silently drawing through the photosphere', () => {
-    expect(() => buildV2CometVisualOrbit({ physicalSemiMajorScene: 1,
-      physicalEccentricity: 0.98, starOpticalRadiusScene: 1.5,
-      cometRadiusScene: 0.05, maximumApoapsisScene: 2.38 })).toThrow(RangeError);
+  it('R2: resolves crowded stellar envelopes without touching physical elements or photospheres', () => {
+    const crowded = buildV2CometVisualOrbit({ physicalSemiMajorScene: 1,
+      physicalEccentricity: 0.98, starOpticalRadiusScene: 3.5,
+      starPhotosphereRadiusScene: 1.5,
+      cometRadiusScene: 0.05, maximumApoapsisScene: 2.38 });
+    expect(crowded.periapsisScene).toBeGreaterThanOrEqual(1.5 + 0.05 +
+      V2_COMET_STELLAR_CLEARANCE_SCENE - 1e-9);
+    expect(crowded.apoapsisScene).toBeLessThanOrEqual(2.38 + 1e-9);
+    expect(crowded.eccentricity).toBeGreaterThanOrEqual(0);
+    expect(crowded.eccentricity).toBeLessThan(V2_COMET_VISUAL_MIN_ECCENTRICITY);
+    const giant = buildV2CometVisualOrbit({ physicalSemiMajorScene: 1,
+      physicalEccentricity: 0.99, starOpticalRadiusScene: 6,
+      starPhotosphereRadiusScene: 3.7,
+      cometRadiusScene: 0.05, maximumApoapsisScene: 2.38 });
+    expect(giant.periapsisScene).toBeGreaterThanOrEqual(3.7 + 0.05 +
+      V2_COMET_STELLAR_CLEARANCE_SCENE - 1e-9);
+    expect(giant.apoapsisScene).toBeGreaterThan(giant.periapsisScene);
   });
 
   it.each([StellarSystemMultiplicity.SINGLE, StellarSystemMultiplicity.BINARY, StellarSystemMultiplicity.TRIPLE])(
@@ -114,7 +127,7 @@ describe('15.3 — V2 comets: clear, eccentric and synchronized screen ellipses'
         const motion = motionIndex.get(part.motionId)!;
         expect(orbit).toBeDefined();
         expect(part.presentationEccentricity).toBe(orbit.presentationEccentricity);
-        expect(orbit.presentationEccentricity).toBeGreaterThanOrEqual(V2_COMET_VISUAL_MIN_ECCENTRICITY);
+        expect(orbit.presentationEccentricity).toBeGreaterThanOrEqual(0);
         expect(orbit.presentationEccentricity).toBeLessThanOrEqual(V2_COMET_VISUAL_MAX_ECCENTRICITY);
         expect(orbit.semiMinorScene).toBeCloseTo(orbit.semiMajorScene *
           Math.sqrt(1 - orbit.presentationEccentricity! ** 2), 10);
@@ -123,7 +136,7 @@ describe('15.3 — V2 comets: clear, eccentric and synchronized screen ellipses'
         const hostLabel = /^mh-([abc])-/.exec(comet.id)?.[1];
         const host = hostLabel === undefined ? scene.stars[0]! :
           scene.stars.find(star => star.id.startsWith(`mh-${hostLabel}-`))!;
-        const minimumDistance = (host.opticalRadiusScene ?? host.radiusScene) +
+        const minimumDistance = host.radiusScene +
           comet.radiusScene + V2_COMET_STELLAR_CLEARANCE_SCENE;
         expect(orbit.semiMajorScene - orbit.focusOffsetScene).toBeGreaterThanOrEqual(minimumDistance - 1e-6);
         // Source science (period/eccentricity/physical AU) must not be replaced.
@@ -142,7 +155,7 @@ describe('15.3 — V2 comets: clear, eccentric and synchronized screen ellipses'
           for (const star of scene.stars) {
             const starPosition = projectSystemSceneMotionContributions(star.motionContributions,
               resolve, day, scene.scale);
-            const starClearance = (star.opticalRadiusScene ?? star.radiusScene) + comet.radiusScene;
+            const starClearance = star.radiusScene + comet.radiusScene;
             expect(euclidean(bodyPosition, starPosition)).toBeGreaterThanOrEqual(
               starClearance - 1e-6);
             // Validate the entire line at this instant, not only the nucleus.

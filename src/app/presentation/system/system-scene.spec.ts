@@ -314,7 +314,7 @@ describe(
             )
             ?.textContent,
         ).toContain(
-          'ATM · TERM · NIGHT',
+          'ESCENA LISTA',
         );
 
         expect(
@@ -325,7 +325,18 @@ describe(
             )
             ?.textContent,
         ).toContain(
-          'LOD · INST · CACHE',
+          'ATM · TERM · NOCTURNO',
+        );
+
+        expect(
+          fixture
+            .nativeElement
+            .querySelector(
+              '[data-testid="system-scene-ready"]',
+            )
+            ?.textContent,
+        ).toContain(
+          'NDD · INST · CACHÉ',
         );
       },
     );
@@ -811,7 +822,7 @@ describe(
             '[data-testid="system-scene-selection"]',
           )?.textContent,
         ).toContain(
-          'Host',
+          'Anfitrión',
         );
 
         expect(

@@ -124,6 +124,41 @@ describe('31.4: atomic public compact-host system and planet cutover',()=>{
     expect(() => assertSystemSceneProjectionSnapshot(snapshot)).not.toThrow();
   });
 
+  it('R2: isolated compact black holes shrink and show no planet-light source',()=>{
+    const model=fixture(DiscoveryState.CONFIRMED);
+    const original=SystemCompactHostScientificSession.buildOrNull(model)!;
+    const source=Object.freeze({
+      ...original.system,
+      planets:Object.freeze([]),
+      host:Object.freeze({ ...original.system.host,
+        type:ExtremeType.STELLAR_MASS_BLACK_HOLE,
+        scientificState:Object.freeze({ ...original.system.host.scientificState,
+          accretionLuminositySolar:null }),
+      }),
+    }) as unknown as CompactHostPlanetarySystem;
+    const scene=projectCompactHostScene(model,model.stellarSystemCard!,DiscoveryState.CONFIRMED,source);
+    expect(scene.planets).toHaveLength(0);
+    expect(scene.stars[0]!.compactHostHasOrbitingPlanets).toBe(false);
+    expect(scene.stars[0]!.radiusScene).toBeLessThan(0.16);
+    expect(scene.stars[0]!.compactHostAccretionLuminositySolar).toBeNull();
+  });
+
+  it('R2: resolved accretion increases visual planet light but not physical luminosity',()=>{
+    const model=fixture(DiscoveryState.CONFIRMED);
+    const original=SystemCompactHostScientificSession.buildOrNull(model)!;
+    const host=Object.freeze({ ...original.system.host,
+      type:ExtremeType.STELLAR_MASS_BLACK_HOLE,
+      scientificState:Object.freeze({ ...original.system.host.scientificState,
+        accretionLuminositySolar:0.15 }),
+    });
+    const source=Object.freeze({ ...original.system,host }) as unknown as CompactHostPlanetarySystem;
+    const scene=projectCompactHostScene(model,model.stellarSystemCard!,DiscoveryState.CONFIRMED,source);
+    expect(scene.stars[0]!.compactHostHasOrbitingPlanets).toBe(true);
+    expect(scene.stars[0]!.sourceLuminositySolar).toBeNull();
+    expect(scene.stars[0]!.compactHostInspectionLightFlux).toBeGreaterThan(1);
+    expect(scene.planets.every(body => (body.compactPlanetPresentationFill01??0)>=0.6)).toBe(true);
+  });
+
   it('31.4d uses stronger per-planet diagnostic illumination without making it a physical luminosity',()=>{
     const model=fixture(DiscoveryState.CONFIRMED);
     const session=SystemCompactHostScientificSession.buildOrNull(model)!;

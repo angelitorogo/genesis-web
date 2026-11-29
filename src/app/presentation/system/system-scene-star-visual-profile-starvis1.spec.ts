@@ -53,9 +53,13 @@ describe('GENESIS STARVIS.1 — identidad y separación geométrica', () => {
   it('la óptica de una enana blanca y una marrón es más contenida, sin agrandar el cuerpo para seleccionarlo', () => {
     const white = star('WHITE_DWARF', 'G', 0.01);
     const giant = star('GIANT', 'M', 80, 'RED_GIANT_BRANCH');
-    expect(white.opticalScale).toBeLessThan(0.25);
-    expect(white.glareScale).toBeLessThan(0.25);
-    expect(giant.glareScale).toBeLessThan(0.5);
+    // STARVIS.2: all classes visibly glow; small optical radii are still smaller than a solar star.
+    expect(white.opticalScale).toBeGreaterThan(0);
+    expect(white.opticalScale).toBeLessThan(star('MAIN_SEQUENCE').opticalScale);
+    expect(white.glareScale).toBeGreaterThan(0);
+    expect(white.glareScale).toBeLessThan(star('MAIN_SEQUENCE').glareScale);
+    expect(giant.glareScale).toBeGreaterThan(0);
+    expect(giant.glareScale).toBeLessThan(1);
     expect(star('BROWN_DWARF', 'L', .1).opticalScale).toBeLessThan(white.opticalScale);
   });
 

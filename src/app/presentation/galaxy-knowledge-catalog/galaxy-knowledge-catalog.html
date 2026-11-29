@@ -161,6 +161,10 @@
               <a [routerLink]="[]" [queryParams]="{type:'RGB',page:1}" queryParamsHandling="merge">Gigantes rojas</a>
               <a [routerLink]="[]" [queryParams]="{type:'AGB',page:1}" queryParamsHandling="merge">AGB</a>
               <a [routerLink]="[]" [queryParams]="{type:'SUPERGIANT',page:1}" queryParamsHandling="merge">Supergigantes</a>
+              <a [routerLink]="[]" [queryParams]="{type:'NEUTRON_STAR',page:1}" queryParamsHandling="merge">Estrellas de neutrones</a>
+              <a [routerLink]="[]" [queryParams]="{type:'PULSAR',page:1}" queryParamsHandling="merge">Púlsares</a>
+              <a [routerLink]="[]" [queryParams]="{type:'MAGNETAR',page:1}" queryParamsHandling="merge">Magnetares</a>
+              <a [routerLink]="[]" [queryParams]="{type:'STELLAR_MASS_BLACK_HOLE',page:1}" queryParamsHandling="merge">Agujeros negros estelares</a>
             </nav>
           }
           @if (model.descriptor.category === 'civilizations') {

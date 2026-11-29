@@ -47,6 +47,8 @@ describe(
 
         expect(patched).toContain('uGenesisLightDirectionsView[3]');
         expect(patched).toContain('genesisDayFactor');
+        expect(patched).toContain('uGenesisLightColors[3]');
+        expect(patched).toContain('genesisStellarTint');
         expect(patched).toContain('genesisTwilightEnergy');
         expect(patched).toContain('#include <opaque_fragment>');
       },
@@ -191,6 +193,30 @@ describe(
       expect(material.depthWrite).toBe(false);
       expect(material.depthTest).toBe(true);
       material.dispose();
+    });
+
+    it('STARVIS.2R4: host light color is stronger in giant cloud tops', () => {
+      const binding = {
+        lightDirectionsView: [new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),
+          new THREE.Vector3(-1,0,0)] as const,
+        lightWeightsView: new THREE.Vector3(1,0,0),
+        lightColorsView: [new THREE.Color('#D35B46'),new THREE.Color(1,1,1),
+          new THREE.Color(1,1,1)] as const,
+      };
+      const material = new THREE.MeshStandardMaterial();
+      installSystemSceneDayNightMaterialV1(material, {
+        ...buildSystemSceneDayNightMaterialProfileV1(atmosphericOptics),
+        stellarColorBlend01: 0.92,
+      }, binding);
+      const shader = {uniforms: {},fragmentShader: [
+        '#include <common>','#include <map_fragment>',
+        'vec3 outgoingLight = vec3(1.0);',
+        '#include <opaque_fragment>',
+      ].join('\n')} as unknown as Parameters<typeof material.onBeforeCompile>[0];
+      material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+      expect(shader.uniforms['uGenesisHostColorBlend'].value).toBeCloseTo(0.92);
+      expect(shader.fragmentShader).toContain('genesisHostLightColor, uGenesisHostColorBlend');
+      expect(shader.uniforms['uGenesisLightColors'].value).toBe(binding.lightColorsView);
     });
 
     it(

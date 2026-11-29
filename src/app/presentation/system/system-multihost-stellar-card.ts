@@ -10,6 +10,7 @@ import { type StellarRelativeOrbit } from '../../domain/stellar/stellar-relative
 import { GeneratorVersion } from '../../domain/generation/generator-version';
 import { CircumbinaryRadiativeReferenceRegime, CircumbinaryStellarEvolutionRegime } from '../../domain/habitability/circumbinary-habitability-assessment';
 import { systemMultihostPublicStellarComponentDesignation } from './system-multihost-public-stellar-designation';
+import { stellarEvolutionLabelSTARVIS2, circumbinaryGenerationLabelSTARVIS2, circumbinaryRadiativeLabelSTARVIS2, circumbinaryEvolutionLabelSTARVIS2 } from './system-scene-starvis2-contract';
 
 const format = (value: number): string => new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 4,
@@ -24,7 +25,7 @@ function componentCard(host: GeneratedSingleHost, parentTitle: string, v3: boole
     designation: systemMultihostPublicStellarComponentDesignation(parentTitle, host.label),
     proceduralCode: null,
     spectralType: host.spectral.spectralType.designation,
-    evolutionStateLabel: host.stellarSystem.primaryStar.evolutionState.name,
+    evolutionStateLabel: stellarEvolutionLabelSTARVIS2(host.stellarSystem.primaryStar.evolutionState.name),
     colorHex: host.spectral.color.hex,
     facts: Object.freeze([
       fact('Masa de referencia', `${format(host.physical.initialMassSolar)} M☉`),
@@ -54,6 +55,7 @@ function orbitCard(orbit: StellarRelativeOrbit, outer: boolean, v3: boolean): Ar
   });
 }
 
+
 /**
  * Stage 9: system fiche from the EXACT physical aggregate used by the scene
  * and planet/moon fiches. The old V1 multi-star fiche is a disclosure/identity
@@ -82,7 +84,7 @@ export class SystemMultihostStellarCardAssembler {
     const habitability = p.habitability;
     const pFacts = Object.freeze([
       fact('Planetas circumbinarios reales (AB)', String(p.planets.length)),
-      fact('Estado de generación P', p.status),
+      fact('Estado de generación P', circumbinaryGenerationLabelSTARVIS2(p.status)),
       ...(p.stableInnerAu === null ? [] : [fact('Límite interior P calculado', `${format(p.stableInnerAu)} UA`)]),
       ...(p.stableOuterAu === null ? [] : [fact('Límite exterior P calculado', `${format(p.stableOuterAu)} UA`)]),
     ]);
@@ -115,8 +117,8 @@ export class SystemMultihostStellarCardAssembler {
       circumbinaryFacts: pFacts,
       habitabilityFacts: confirmed && habitability !== null ? Object.freeze([
         fact('Fracción estable de la zona radiativa de referencia', format(habitability.stableHabitableZoneFraction)),
-        fact('Validez radiativa', habitability.radiativeReferenceRegime),
-        fact('Evolución estelar', habitability.stellarEvolutionRegime),
+        fact('Validez radiativa', circumbinaryRadiativeLabelSTARVIS2(habitability.radiativeReferenceRegime)),
+        fact('Evolución estelar', circumbinaryEvolutionLabelSTARVIS2(habitability.stellarEvolutionRegime)),
       ]) : Object.freeze([]),
       render: Object.freeze({
         accessibleLabel: `Sistema ${legacy.title} con ${formation.components.length} componentes generados y ${formation.publicPlanets.length} planetas.`,

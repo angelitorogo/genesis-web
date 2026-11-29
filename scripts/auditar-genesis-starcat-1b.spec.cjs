@@ -16,7 +16,7 @@ let count=0;
 function test(name,check){assert.ok(check,name);count++;}
 const labels={BROWN_DWARF:'Enana marrón',MAIN_SEQUENCE:'Secuencia principal',GIANT:'Gigante',
   SUPERGIANT:'Supergigante',WHITE_DWARF:'Enana blanca',NEUTRON_STAR:'Estrella de neutrones',
-  STELLAR_BLACK_HOLE:'Remanente de agujero negro estelar'};
+  STELLAR_BLACK_HOLE:'Agujero negro estelar'};
 for(const [key,visible] of Object.entries(labels)) {
   test('Enum científico '+key,domain.includes(`'${key}'`));
   test('Traducción '+key,lang.includes(`${key}:'${visible}'`));
@@ -36,7 +36,7 @@ test('Título del filtro en español',stars.includes('Estrellas · ${filterTitle
 test('Indicador del filtro en español',stars.includes("filterLabel:filterTitle??'TODAS'"));
 test('Archivo compacto traduce sobre el dato leído',archive.includes('stellarCatalogPublicCellLabel(row.category,key,original)'));
 test('Archivo público traduce sobre el dato leído',archivePublic.includes('stellarCatalogPublicCellLabel(row.category,key,row.cells[key])'));
-test('Identificador de subtipo persistido sigue siendo el código',index.includes("category==='stars' ? (row.cells['evolution']??'ALL')"));
+test('Identificador de subtipo persistido sigue siendo el código',index.includes("category==='stars' ? (row.cells['compactType']") && index.includes("row.cells['evolution']"));
 test('Datos de origen siguen sin traducirse antes de indexar',stars.includes('evolution:record.evolution'));
 test('Filtros siguen usando valores científicos',stars.includes('row.evolution===type'));
 console.log(`GENESIS STARCAT.1b OK · ${count}/${count} comprobaciones`);

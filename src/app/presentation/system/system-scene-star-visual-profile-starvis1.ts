@@ -31,9 +31,9 @@ const SIZE_FACTOR: Readonly<Record<StarvisFamily, number>> = Object.freeze({
   RGB: 3.25, AGB: 4.25, SUPERGIANT: 5.2,
 });
 const OPTICAL_SCALE: Readonly<Record<StarvisFamily, number>> = Object.freeze({
-  WHITE_DWARF: 0.19, BROWN_DWARF: 0.11, M: 0.43, K: 0.62,
-  G: 0.78, F: 0.89, A: 1.0, B: 1.05, O: 1.10,
-  RGB: 0.68, AGB: 0.66, SUPERGIANT: 0.80,
+  WHITE_DWARF: 0.34, BROWN_DWARF: 0.28, M: 0.54, K: 0.70,
+  G: 0.84, F: 0.94, A: 1.04, B: 1.09, O: 1.14,
+  RGB: 0.76, AGB: 0.74, SUPERGIANT: 0.88,
 });
 
 export function systemSceneStarvis1Profile(input: {
@@ -67,9 +67,9 @@ export function systemSceneStarvis1Profile(input: {
     1 + 0.045 * Math.log2(Math.max(0.01, radius))));
   const requestedRadiusScene = SOLAR_REFERENCE_SCENE * SIZE_FACTOR[family] * modulation;
   const opticalScale = OPTICAL_SCALE[family];
-  const glareScale = family === 'WHITE_DWARF' ? 0.18
-    : family === 'BROWN_DWARF' ? 0.04
-    : family === 'M' ? 0.35 : family === 'RGB' || family === 'AGB' ? 0.43 : 1;
+  const glareScale = family === 'WHITE_DWARF' ? 0.82
+    : family === 'BROWN_DWARF' ? 0.74
+    : family === 'M' ? 0.78 : family === 'RGB' || family === 'AGB' ? 0.72 : 1;
   return Object.freeze({ family, requestedRadiusScene, opticalScale,
     glareScale, surfaceEnergy: Math.min(1, Math.max(0,
       (input.effectiveTemperatureKelvin - 1700) / 23000)),

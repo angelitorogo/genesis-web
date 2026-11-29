@@ -21,7 +21,7 @@ const OPTIONS:Readonly<Record<Exclude<UniversalArchiveIndexedCategory38Bis,'sect
   readonly ArchiveSortOption38BisB3[]>>={
   systems:[name,text('state','Estado'),text('multiplicity','Tipo de sistema')],
   stars:[name,text('system','Sistema anfitrión'),text('component','Componente'),
-    text('evolution','Estado evolutivo'),text('stage','Etapa evolutiva'),
+    text('evolution','Estado evolutivo'),text('compactType','Tipo compacto'),text('stage','Etapa evolutiva'),
     text('spectral','Clase espectral'),text('family','Familia espectral'),
     number('radius','Radio (R☉)'),number('mass','Masa (M☉)'),
     number('temperature','Temperatura efectiva (K)'),number('luminosity','Luminosidad (L☉)'),

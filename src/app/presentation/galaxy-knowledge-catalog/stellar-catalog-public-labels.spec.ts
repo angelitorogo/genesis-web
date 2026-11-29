@@ -6,7 +6,7 @@ const evolution:{[key:string]:string}={
   BROWN_DWARF:'Enana marrón',MAIN_SEQUENCE:'Secuencia principal',
   GIANT:'Gigante',SUPERGIANT:'Supergigante',WHITE_DWARF:'Enana blanca',
   NEUTRON_STAR:'Estrella de neutrones',
-  STELLAR_BLACK_HOLE:'Remanente de agujero negro estelar',
+  STELLAR_BLACK_HOLE:'Agujero negro estelar',
 };
 
 describe('STARCAT.1b — valores públicos en español, códigos científicos intactos',()=>{

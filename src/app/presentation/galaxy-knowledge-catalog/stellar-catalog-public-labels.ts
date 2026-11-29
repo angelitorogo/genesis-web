@@ -9,7 +9,7 @@ const EVOLUTION_LABELS:Readonly<Record<StellarEvolutionStateName,string>>=Object
   SUPERGIANT:'Supergigante',
   WHITE_DWARF:'Enana blanca',
   NEUTRON_STAR:'Estrella de neutrones',
-  STELLAR_BLACK_HOLE:'Remanente de agujero negro estelar',
+  STELLAR_BLACK_HOLE:'Agujero negro estelar',
 });
 const STAGE_LABELS:Readonly<Record<string,string>>=Object.freeze({
   RED_GIANT_BRANCH:'Gigante roja (RGB)',
@@ -22,6 +22,8 @@ const FILTER_LABELS:Readonly<Record<string,string>>=Object.freeze({
   O:'Clase espectral O',B:'Clase espectral B',A:'Clase espectral A',
   F:'Clase espectral F',G:'Clase espectral G',K:'Clase espectral K',
   M:'Clase espectral M',L:'Clase espectral L',T:'Clase espectral T',Y:'Clase espectral Y',
+  PULSAR:'Púlsares',MILLISECOND_PULSAR:'Púlsares de milisegundos',
+  MAGNETAR:'Magnetares',STELLAR_MASS_BLACK_HOLE:'Agujeros negros estelares',
   RED_GIANT_BRANCH:'Gigantes rojas (RGB)',
   ASYMPTOTIC_GIANT_BRANCH:'Gigantes de rama asintótica (AGB)',
 });
@@ -41,6 +43,9 @@ export function stellarCatalogPublicCellLabel(category:string,key:string,
   if(value===undefined||value.trim()==='')return '—';
   if(category!=='stars')return value;
   if(key==='evolution')return stellarEvolutionPublicLabel(value);
+  if(key==='compactType')return ({NEUTRON_STAR:'Estrella de neutrones',PULSAR:'Púlsar',
+    MILLISECOND_PULSAR:'Púlsar de milisegundos',MAGNETAR:'Magnetar',
+    STELLAR_MASS_BLACK_HOLE:'Agujero negro estelar'} as Record<string,string>)[value]??value;
   if(key==='stage')return stellarStagePublicLabel(value);
   return value;
 }

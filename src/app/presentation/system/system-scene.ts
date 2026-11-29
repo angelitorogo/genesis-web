@@ -42,7 +42,17 @@ import { systemSceneColonySiteMarkerPresentationT7t,
   systemSceneColonySiteMarkerWorldDiameterT7t } from './system-scene-colony-sites-t7t';
 import { installVida38ColonialRadialOcclusion386c4 } from '../infrastructure/vida38-colonial-radial-occlusion-38-6c4';
 import { createVida38InfrastructureSurfaceVisual386, vida38MoonVisibleInfrastructurePlans386c2, type Vida38InfrastructureVisual386 } from '../infrastructure/vida38-infrastructure-render-38-6';
+import {stellarPresentationColorSTARVIS2R1,stellarOpticsSTARVIS2R1} from './system-scene-stellar-calibration-starvis2r1';
+import {stellarGlowSTARVIS2R2} from './system-scene-stellar-calibration-starvis2r2';
+import {stellarLightPresentationSTARVIS2R3} from './system-scene-starvis2r3-contract';
+import {compactHostVisualLightReferenceSTARVIS2R5l, orbitalHostDisplayFluxSTARVIS2R5l, secondaryOrbitalLightFluxSTARVIS2R5l, orbitalHomeLightingIndexSTARVIS2R5l} from './system-scene-orbital-host-light-starvis2r5l';
+import {compactBlackHoleDiskTimeSTARVIS2R5} from './system-scene-starvis2r5-contract';
+import {compactEnergeticTierSTARVIS2R4,compactVisualTimeSTARVIS2R4,
+  stellarGlareFloorSTARVIS2R4,stellarHostChromaMixSTARVIS2R4} from './system-scene-starvis2r4-contract';
+import { STELLAR_SOLID_PHOTOSPHERE_DEPTH_STARVIS2R5K } from './system-scene-stellar-solid-depth-starvis2r5k';
 import { createCompactHostLaboratoryVisual, orientCompactBlackHoleToCamera } from './system-compact-host-laboratory-visual';
+import { installBlackHoleBackdropLensingSTARVIS2R5m, type BackdropBlackHoleLensingSTARVIS2R5m,
+  type IsolatedBlackHoleLensSTARVIS2R5m } from './system-scene-black-hole-background-lensing-starvis2r5m';
 import { prepareCompactBlackHoleBodyOcclusion, updateCompactBlackHoleBodyOcclusion, type CompactBlackHoleBodyOcclusionBinding } from './system-compact-black-hole-occlusion';
 import { ExtremeType } from '../../domain/galactic-object/extreme-object-type';
 import { type LaboratoryCompactSceneGraph } from '../laboratory/galactic-objects/laboratory-compact-scene-graph';
@@ -168,7 +178,6 @@ import {
 import { buildSystemScenePlanetNightLightsV1 } from './system-scene-planet-night-lights-visciv1';
 import { systemScenePlanetTextureCacheKeyVISCIV1b } from './system-scene-planet-civilization-cache-visciv1b';
 import type { Vida7CivilizationTier } from '../../domain/life/vida7-intelligence-civilizations';
-import { resolveOrbitalHomeStarIdsVISCIV6d } from './system-scene-civilization-host-light-visciv6d';
 
 import { GIANT_ATMOSPHERE_FINE_SEGMENTS_VISCATM1C,
   giantAtmosphereFineShellRequiredVISCATM1c,
@@ -2118,6 +2127,9 @@ class ThreeSystemSceneRuntime
   private readonly compactVisualBindings = new Map<string, LaboratoryCompactSceneGraph>();
   /** Only BH graphs are screen-facing: NS beams and fields keep genuine 3D rotation. */
   private readonly compactBlackHoleBillboards: THREE.Group[] = [];
+  /** R5m: solo anfitriones negros aislados, sin disco activo ni planetas. */
+  private readonly isolatedBlackHoleLensesSTARVIS2R5m: IsolatedBlackHoleLensSTARVIS2R5m[] = [];
+  private backdropLensingSTARVIS2R5m: BackdropBlackHoleLensingSTARVIS2R5m | null = null;
   /** 31.4i.1: planets, moons and minor bodies share BH foreground/background ordering. */
   private readonly compactBlackHoleBodyOcclusion: CompactBlackHoleBodyOcclusionBinding[] = [];
 
@@ -2309,6 +2321,13 @@ class ThreeSystemSceneRuntime
 
   private readonly planetLightTopFluxes =
     [0, 0, 0];
+
+  private readonly planetLightTopColors = [
+    new THREE.Color(1,1,1), new THREE.Color(1,1,1), new THREE.Color(1,1,1),
+  ] as const;
+
+  /** 38.9: precomputed per-star visual light, never recreated per frame/body. */
+  private readonly stellarIlluminators389 = new Map<string,{color:THREE.Color;scale:number;compactReference:number}>();
 
   private readonly planetOrbitHomeDirectionScratch =
     new THREE.Vector3();
@@ -2713,9 +2732,13 @@ class ThreeSystemSceneRuntime
       ),
     );
 
-    createBackdropStarField(
+    const backdropStarsSTARVIS2R5m = createBackdropStarField(
       this.backdropRoot,
       this.persistentDisposables,
+    );
+    // Alteramos los puntos existentes, NO duplicamos estrellas ni render targets.
+    this.backdropLensingSTARVIS2R5m = installBlackHoleBackdropLensingSTARVIS2R5m(
+      backdropStarsSTARVIS2R5m.material,
     );
 
     this.cameraController =
@@ -2836,11 +2859,27 @@ class ThreeSystemSceneRuntime
     // 60 FPS. Dynamics (positions, fluxes, weights) remain live and unchanged.
     this.lightingTargets389 = systemSceneLightingTargets(snapshot);
     this.starsById389.clear();
-    for (const star of snapshot.stars) this.starsById389.set(star.id, star);
+    this.stellarIlluminators389.clear();
+    for (const star of snapshot.stars) {
+      this.starsById389.set(star.id, star);
+      const visual = stellarLightPresentationSTARVIS2R3({
+        colorHex: star.colorHex, family: star.starvisFamily,
+        effectiveTemperatureKelvin: star.sourceEffectiveTemperatureKelvin,
+      });
+      this.stellarIlluminators389.set(star.id, {
+        color: new THREE.Color(star.compactHostKind === undefined ? visual.colorHex :
+          star.compactHostKind === ExtremeType.STELLAR_MASS_BLACK_HOLE ? '#FFD4A3' : '#BCDFFF'),
+        scale: visual.intensityScale,
+        compactReference: compactHostVisualLightReferenceSTARVIS2R5l(
+          star.compactHostKind, star.compactHostPresentationFlux,
+          star.compactHostInspectionLightFlux,
+          star.compactHostHasOrbitingPlanets !== false),
+      });
+    }
     this.orbitalHomeStars389.clear();
-    for (const planet of snapshot.planets) {
-      this.orbitalHomeStars389.set(planet.id,
-        resolveOrbitalHomeStarIdsVISCIV6d(planet, snapshot.stars));
+    for (const [bodyId, homeIds] of orbitalHomeLightingIndexSTARVIS2R5l(
+      snapshot.planets, snapshot.moons, snapshot.stars)) {
+      this.orbitalHomeStars389.set(bodyId, homeIds);
     }
     this.hasCompactLightingHost389 = snapshot.stars.some(
       star => star.compactHostKind !== undefined);
@@ -2874,9 +2913,13 @@ class ThreeSystemSceneRuntime
         ),
       );
 
+    // STARVIS.2R3: follow presentation-only orbital expansion when framing
+    // dense systems, rather than clipping large illustrated corridors.
+    const presentationOuterScene = Math.max(snapshot.scale.targetOuterRadiusScene,
+      ...snapshot.orbits.filter(orbit => orbit.kind === 'planetary')
+        .map(orbit => orbit.semiMajorScene+orbit.focusOffsetScene));
     this.cameraController.frameSystem(
-      snapshot.scale
-        .targetOuterRadiusScene,
+      presentationOuterScene,
       laboratoryCloseZoom,
     );
 
@@ -4671,16 +4714,51 @@ class ThreeSystemSceneRuntime
         this.currentSnapshot?.proceduralIdentity ?? star.id,
         star.radiusScene,
         star.compactHostAccretionLuminositySolar ?? null,
+        star.compactHostHasOrbitingPlanets !== false,
       );
       group.add(graph.root);
+      // The laboratory graph stays canonical. Presentation-only sprites add
+      // a readable optical signature without inventing physical luminosity.
+      const compactTier = compactEnergeticTierSTARVIS2R4(star.compactHostKind);
+      if (compactTier.glareOpacity > 0) {
+        const coronaMaterial = stellarSpriteMaterial(
+          this.starHaloTexture, star.colorHex, compactTier.coronaOpacity,
+        );
+        const corona = new THREE.Sprite(coronaMaterial);
+        const coronaDiameter = star.radiusScene * compactTier.coronaDiameter;
+        corona.scale.set(coronaDiameter, coronaDiameter, 1);
+        corona.name = `${star.label} compact corona`;
+        const glareMaterial = stellarSpriteMaterial(
+          this.starGlareTexture, star.colorHex, compactTier.glareOpacity,
+        );
+        const glare = new THREE.Sprite(glareMaterial);
+        const glareDiameter = star.radiusScene * compactTier.glareDiameter;
+        glare.scale.set(glareDiameter, glareDiameter, 1);
+        glare.name = `${star.label} compact glare`;
+        const bloomMaterial = stellarSpriteMaterial(
+          this.starBloomTexture, star.colorHex, compactTier.bloomOpacity,
+        );
+        const bloom = new THREE.Sprite(bloomMaterial);
+        const bloomDiameter = star.radiusScene * compactTier.bloomDiameter;
+        bloom.scale.set(bloomDiameter,bloomDiameter,1);
+        bloom.name = `${star.label} compact bloom`;
+        group.add(corona, glare, bloom);
+        this.frameDisposables.push(coronaMaterial, glareMaterial, bloomMaterial);
+      }
       this.compactVisualBindings.set(star.id, graph);
       if (star.compactHostKind === ExtremeType.STELLAR_MASS_BLACK_HOLE) {
         this.compactBlackHoleBillboards.push(graph.root);
+        if (star.compactHostHasOrbitingPlanets === false) {
+          // La lente solo acompaña a la variante oscura del laboratorio.
+          this.isolatedBlackHoleLensesSTARVIS2R5m.push({
+            object: group, horizonRadiusScene: star.radiusScene,
+          });
+        }
       }
       this.frameDisposables.push(graph);
-      const referenceVisualFlux = Math.max(
-        star.compactHostPresentationFlux ?? 0,
-        star.compactHostInspectionLightFlux ?? 0,
+      const referenceVisualFlux = compactHostVisualLightReferenceSTARVIS2R5l(
+        star.compactHostKind, star.compactHostPresentationFlux,
+        star.compactHostInspectionLightFlux, star.compactHostHasOrbitingPlanets !== false,
       );
       if (referenceVisualFlux > 0) {
         // A presentation light only: scene-space compression of a *conditional*
@@ -4709,12 +4787,11 @@ class ThreeSystemSceneRuntime
       );
 
     const sphereMaterial =
-      new THREE.MeshBasicMaterial({
-        color:
-          star.colorHex,
-        toneMapped:
-          false,
-      });
+      stellarPhotosphereMaterial(
+        star,
+        stellarPresentationColorSTARVIS2R1(star.colorHex,star.starvisFamily,
+          star.sourceEffectiveTemperatureKelvin),
+      );
 
     const photosphere =
       new THREE.Mesh(
@@ -4727,6 +4804,10 @@ class ThreeSystemSceneRuntime
     );
     photosphere.name =
       `${star.label} photosphere`;
+
+    // STARVIS.2R5k: the solid photosphere itself writes depth. Do not create
+    // an overlapping invisible prepass: coplanar faces can flicker with LOD.
+    // Halos and diffraction remain additive, independent transparent sprites.
 
     this.bodyLodBindings.set(
       star.id,
@@ -4744,23 +4825,44 @@ class ThreeSystemSceneRuntime
       stellarOpticalProfile(
         star,
       );
-    const starvisOpticalScale = star.starvisOpticalScale ?? 1;
-    const starvisGlareScale = star.starvisGlareScale ?? 1;
-    // Every billboard is capped in the same scene-space orbital corridor.
-    const starvisDiameter = (scale: number): number =>
-      Math.min(opticalRadiusScene * scale * starvisOpticalScale,
-        star.starvisOpticalBudgetScene === undefined
-          ? Number.POSITIVE_INFINITY
-          : Math.max(0, star.starvisOpticalBudgetScene * 2));
+    const visualColor = stellarPresentationColorSTARVIS2R1(star.colorHex,
+      star.starvisFamily,star.sourceEffectiveTemperatureKelvin);
+    const upgradedOptics = stellarOpticsSTARVIS2R1(star.starvisFamily);
+    const r2Optics = stellarGlowSTARVIS2R2(star.starvisFamily);
+    const r4Optics = stellarGlareFloorSTARVIS2R4(star.starvisFamily);
+    const starvisOpticalScale = Math.max(star.starvisOpticalScale ?? 1,
+      star.starvisFamily==='BROWN_DWARF'?0.70:star.starvisFamily==='WHITE_DWARF'?0.75:0.78);
+    const starvisGlareScale = Math.max(0.85,star.starvisGlareScale ?? 1);
+    // STARVIS.2R2: orbital safety acts on the photosphere, never on artwork.
+    // The previous cap could hide the entire halo INSIDE a large RGB/AGB
+    // photosphere whenever the host had a nearby planet. Keep a restrained
+    // optical skirt around the solid disc; it is additive, not collision mass.
+    const starvisDiameter = (scale: number): number => {
+      const desired = opticalRadiusScene * scale * starvisOpticalScale *
+        upgradedOptics.diameterMultiplier * r2Optics.diameterMultiplier;
+      const giantVisual = star.starvisFamily === 'RGB' || star.starvisFamily === 'AGB' ||
+        star.starvisFamily === 'SUPERGIANT';
+      const visualMinimum = star.radiusScene * Math.max(
+        giantVisual ? 4.35 : 3.1, r4Optics.minimumDiameterToRadius);
+      const opticalBudget = star.starvisOpticalBudgetScene === undefined
+        ? Number.POSITIVE_INFINITY
+        : Math.max(visualMinimum, star.starvisOpticalBudgetScene * 2);
+      return Math.max(visualMinimum, Math.min(desired, opticalBudget));
+    };
 
 
 
     const coronaMaterial =
       stellarSpriteMaterial(
         this.starHaloTexture,
-        star.colorHex,
-        optics.coronaOpacity * (star.starvisFamily === 'BROWN_DWARF' ? 0.18 :
-          star.starvisFamily === 'WHITE_DWARF' ? 0.42 : 1),
+        visualColor,
+        Math.max(
+          upgradedOptics.minCoronaOpacity, r2Optics.minimumCoronaOpacity,
+          r4Optics.coronaOpacity,
+          optics.coronaOpacity * (star.starvisFamily === 'BROWN_DWARF' ? 0.58 :
+            star.starvisFamily === 'WHITE_DWARF' ? 0.78 :
+            star.starvisFamily === 'M' ? 0.92 : 1),
+        ),
       );
 
     const corona =
@@ -4782,8 +4884,13 @@ class ThreeSystemSceneRuntime
     const bloomMaterial =
       stellarSpriteMaterial(
         this.starBloomTexture,
-        star.colorHex,
-        optics.bloomOpacity * (star.starvisFamily === 'BROWN_DWARF' ? 0.2 : 1),
+        visualColor,
+        Math.max(
+          upgradedOptics.minBloomOpacity, r2Optics.minimumBloomOpacity,
+          r4Optics.bloomOpacity,
+          optics.bloomOpacity * (star.starvisFamily === 'BROWN_DWARF' ? 0.62 :
+            star.starvisFamily === 'WHITE_DWARF' ? 0.82 : 1),
+        ),
       );
 
     const bloom =
@@ -4805,8 +4912,8 @@ class ThreeSystemSceneRuntime
     const aureoleMaterial =
       stellarSpriteMaterial(
         this.starBloomTexture,
-        star.colorHex,
-        optics.aureoleOpacity,
+        visualColor,
+        Math.max(0.34,optics.aureoleOpacity),
       );
 
     const aureole =
@@ -4825,14 +4932,16 @@ class ThreeSystemSceneRuntime
     aureole.name =
       `${star.label} aureole`;
 
+    const glareScale = Math.max(0.72, starvisGlareScale);
+
     const glareMaterial =
       stellarSpriteMaterial(
         this.starGlareTexture,
-        stellarDiffractionColor(
-          star.colorHex,
-          optics.energy01,
-        ),
-        optics.glareOpacity * starvisGlareScale,
+        star.starvisFamily === 'BROWN_DWARF'
+          ? visualColor
+          : stellarDiffractionColor(visualColor, optics.energy01),
+        Math.max(upgradedOptics.minGlareOpacity,r2Optics.minimumGlareOpacity,
+          r4Optics.glareOpacity,optics.glareOpacity * glareScale),
       );
 
     const glare =
@@ -4841,17 +4950,21 @@ class ThreeSystemSceneRuntime
       );
 
     glare.scale.set(
-      starvisDiameter(optics.glareDiameterScale) * starvisGlareScale,
-      starvisDiameter(optics.glareDiameterScale) * starvisGlareScale,
+      starvisDiameter(optics.glareDiameterScale) * glareScale,
+      starvisDiameter(optics.glareDiameterScale) * glareScale,
       1,
     );
     glare.name =
       `${star.label} diffraction glare`;
 
+    const visualIlluminator = stellarLightPresentationSTARVIS2R3({
+      colorHex: star.colorHex, family: star.starvisFamily,
+      effectiveTemperatureKelvin: star.sourceEffectiveTemperatureKelvin,
+    });
     const light =
       new THREE.PointLight(
-        star.colorHex,
-        star.lightIntensity,
+        visualIlluminator.colorHex,
+        star.lightIntensity * visualIlluminator.intensityScale,
         0,
         1.45,
       );
@@ -6507,8 +6620,19 @@ class ThreeSystemSceneRuntime
     }
 
     for (const visual of this.compactVisualBindings.values()) {
-      // One simulated day advances one visual second, not physical compact spin.
-      visual.update(simulationDay);
+      // STARVIS.2R1: preserve the exact laboratory mesh/shaders but use a
+      // slow per-kind inspection clock in the scientific system scene only.
+      const kind = visual.root.name.split('/')[2];
+      const playbackDaysPerRealSecond =
+        this.currentSnapshot?.simulation.playbackDaysPerRealSecond ?? 1;
+      // R5: the R4 neutron-only tier returns zero for black holes. Their
+      // canonical accretion shaders therefore became completely static.
+      visual.update(kind === ExtremeType.STELLAR_MASS_BLACK_HOLE
+        ? compactBlackHoleDiskTimeSTARVIS2R5(simulationDay, playbackDaysPerRealSecond)
+        : compactVisualTimeSTARVIS2R4(
+          kind as Parameters<typeof compactVisualTimeSTARVIS2R4>[0], simulationDay,
+          playbackDaysPerRealSecond,
+          Number(visual.root.userData['genesisLaboratoryRotationSeconds'] ?? 10)));
     }
 
     this.updateCometActivityPresentation(
@@ -6737,6 +6861,7 @@ class ThreeSystemSceneRuntime
     // 38.9: release snapshot identity lookups together with scene resources.
     this.lightingTargets389 = [];
     this.starsById389.clear();
+    this.stellarIlluminators389.clear();
     this.orbitalHomeStars389.clear();
     this.hasCompactLightingHost389 = false;
     this.viscorbLocalPresentation.endImmediately();
@@ -6835,6 +6960,8 @@ class ThreeSystemSceneRuntime
     this.bodyLightBindings.clear();
     this.compactVisualBindings.clear();
     this.compactBlackHoleBillboards.length = 0;
+    this.isolatedBlackHoleLensesSTARVIS2R5m.length = 0;
+    this.backdropLensingSTARVIS2R5m?.update(this.camera, []);
     this.compactBlackHoleBodyOcclusion.length = 0;
     this.animatedOrbits.clear();
     this.orbitLocalSamplesAu.clear();
@@ -6959,60 +7086,44 @@ class ThreeSystemSceneRuntime
         0;
       this.planetLightTopFluxes[2] =
         0;
+      for(const color of this.planetLightTopColors) color.setRGB(1,1,1);
 
-      for (
-        const star
-        of snapshot.stars
-      ) {
-        const starObject =
-          this.animatedBodies.get(
-            star.id,
-          );
-
-        if (
-          starObject ===
-            undefined
-        ) {
-          continue;
+      // STARVIS.2R5l: the home star(s) enter the ranked lighting slots FIRST.
+      // A remote brighter companion can only contribute subtle secondary
+      // presentation light, never replace the local terminator. All physical
+      // irradiance, climate and stellar motions remain unchanged.
+      const homeIds = this.orbitalHomeStars389.get(body.id) ?? [];
+      let strongestHomeFlux = 0;
+      for (let lightPass = 0; lightPass < (homeIds.length > 0 ? 2 : 1); lightPass += 1) {
+        for (const star of snapshot.stars) {
+          const isHome = homeIds.includes(star.id);
+          if (homeIds.length > 0 && isHome !== (lightPass === 0)) continue;
+          const starObject = this.animatedBodies.get(star.id);
+          if (starObject === undefined) continue;
+          starObject.getWorldPosition(this.planetLightStarWorldPosition);
+          this.planetLightDirectionScratch.subVectors(
+            this.planetLightStarWorldPosition, this.planetLightPlanetWorldPosition);
+          const distanceSquared = Math.max(this.planetLightDirectionScratch.lengthSq(), 0.0025);
+          const physicalFlux = tripleFluxes === null
+            ? (star.compactHostKind === undefined
+                ? Math.max(star.sourceLuminositySolar ?? 0.01, 0.01)
+                : Math.max(star.sourceLuminositySolar ?? 0, 0)) / distanceSquared
+            : (tripleFluxes.find(source => source.starId === star.id)?.flux ?? 0);
+          const visualIlluminator = this.stellarIlluminators389.get(star.id);
+          const candidateFlux = orbitalHostDisplayFluxSTARVIS2R5l(
+            physicalFlux, visualIlluminator?.compactReference ?? 0, distanceSquared) *
+            (visualIlluminator?.scale ?? 1);
+          const rankedFlux = homeIds.length > 0 && !isHome
+            ? secondaryOrbitalLightFluxSTARVIS2R5l(candidateFlux, strongestHomeFlux)
+            : candidateFlux;
+          if (isHome) strongestHomeFlux = Math.max(strongestHomeFlux, rankedFlux);
+          if (rankedFlux <= 0) continue;
+          this.planetLightDirectionScratch.normalize();
+          insertTopPlanetLightContribution(
+            this.planetLightTopFluxes, this.planetLightTopDirections,
+            rankedFlux, this.planetLightDirectionScratch,
+            this.planetLightTopColors, visualIlluminator?.color);
         }
-
-        starObject.getWorldPosition(
-          this.planetLightStarWorldPosition,
-        );
-        this.planetLightDirectionScratch
-          .subVectors(
-            this.planetLightStarWorldPosition,
-            this.planetLightPlanetWorldPosition,
-          );
-
-        const distanceSquared =
-          Math.max(
-            this.planetLightDirectionScratch
-              .lengthSq(),
-            0.0025,
-          );
-
-        if (
-          distanceSquared <=
-            0
-        ) {
-          continue;
-        }
-
-        const flux = tripleFluxes === null
-          ? (star.compactHostKind === undefined
-              ? Math.max(star.sourceLuminositySolar ?? 0.01, 0.01)
-              : Math.max(star.compactHostPresentationFlux ?? 0, star.compactHostInspectionLightFlux ?? 0)) / distanceSquared
-          : (tripleFluxes.find(source => source.starId === star.id)?.flux ?? 0);
-
-        this.planetLightDirectionScratch
-          .normalize();
-        insertTopPlanetLightContribution(
-          this.planetLightTopFluxes,
-          this.planetLightTopDirections,
-          flux,
-          this.planetLightDirectionScratch,
-        );
       }
 
       const compressedWeightSum =
@@ -7022,6 +7133,11 @@ class ThreeSystemSceneRuntime
           this.planetLightTopDirections,
           this.camera.matrixWorldInverse,
         );
+      if(binding.lightColorsView) {
+        for(let index=0;index<3;index++) {
+          binding.lightColorsView[index].copy(this.planetLightTopColors[index]);
+        }
+      }
 
       if (body.kind === 'planet' && binding.orbitalHomeDirectionsView && binding.orbitalHomeFlagsView) {
         const homeIds = this.orbitalHomeStars389.get(body.id) ?? [];
@@ -7030,7 +7146,8 @@ class ThreeSystemSceneRuntime
         for (let hostIndex = 0; hostIndex < Math.min(2, homeIds.length); hostIndex += 1) {
           const homeId = homeIds[hostIndex]!;
           const homeStar = this.starsById389.get(homeId);
-          if (!homeStar || (homeStar.sourceLuminositySolar ?? 0) <= 0) continue;
+          if (!homeStar || ((homeStar.sourceLuminositySolar ?? 0) <= 0 &&
+              (this.stellarIlluminators389.get(homeId)?.compactReference ?? 0) <= 0)) continue;
           const homeObject = this.animatedBodies.get(homeId);
           if (!homeObject) continue;
           homeObject.getWorldPosition(this.planetLightStarWorldPosition);
@@ -8307,6 +8424,11 @@ class ThreeSystemSceneRuntime
     for (const blackHole of this.compactBlackHoleBillboards) {
       orientCompactBlackHoleToCamera(blackHole, this.camera);
     }
+    // La distorsión se calcula según la cámara ACTUAL y el origen orbital.
+    // Solo mueve estrellas de fondo que están detrás del horizonte aislado.
+    this.backdropLensingSTARVIS2R5m?.update(
+      this.camera, this.isolatedBlackHoleLensesSTARVIS2R5m,
+    );
     this.updateBodyLightDirections();
     // Surface shadow uses the same up-to-date stellar directions/weights.
     for (const shadow of this.orbitalSurfaceShadowBindingsVISCIV6n) {
@@ -8590,6 +8712,9 @@ export function createSystemScenePlanetAppearanceV1(
         ] as const,
       lightWeightsView:
         new THREE.Vector3(1, 0, 0),
+      lightColorsView: [
+        new THREE.Color(1,1,1),new THREE.Color(1,1,1),new THREE.Color(1,1,1),
+      ] as const,
       orbitalHomeDirectionsView: [
         new THREE.Vector3(1, 0, 0),
         new THREE.Vector3(1, 0, 0),
@@ -8788,7 +8913,10 @@ export function createSystemScenePlanetAppearanceV1(
           // Preserve a contrasting night side while making the planet visible.
           nightFloor01: 0.07 + 0.12 * compactFillStrength,
         }
-      : buildSystemSceneDayNightMaterialProfileV1(atmosphereOptics),
+      : {
+          ...buildSystemSceneDayNightMaterialProfileV1(atmosphereOptics),
+          stellarColorBlend01: stellarHostChromaMixSTARVIS2R4(planet.giantAtmosphere !== null),
+        },
     lightBinding,
     textureResource.nightLightsTexture,
   );
@@ -9380,9 +9508,10 @@ function cloudLayerMeshOrNull(
 
   installSystemSceneDayNightMaterialV1(
     material,
-    buildSystemSceneDayNightMaterialProfileV1(
-      atmosphereOptics,
-    ),
+    {
+      ...buildSystemSceneDayNightMaterialProfileV1(atmosphereOptics),
+      stellarColorBlend01: stellarHostChromaMixSTARVIS2R4(true),
+    },
     lightBinding,
   );
 
@@ -9487,6 +9616,8 @@ function insertTopPlanetLightContribution(
 
   direction:
     THREE.Vector3,
+  topColors?: readonly [THREE.Color,THREE.Color,THREE.Color],
+  color?: THREE.Color,
 ): void {
 
   if (
@@ -9524,6 +9655,7 @@ function insertTopPlanetLightContribution(
           shift - 1
         ],
       );
+      if (topColors) topColors[shift].copy(topColors[shift-1]);
     }
 
     topFluxes[index] =
@@ -9531,6 +9663,7 @@ function insertTopPlanetLightContribution(
     topDirections[index].copy(
       direction,
     );
+    if (topColors && color) topColors[index].copy(color);
     return;
   }
 }
@@ -9619,6 +9752,114 @@ function assignPlanetLightBindingView(
   );
 
   return compressedSum;
+}
+
+function stellarPhotosphereMaterial(
+  star:
+    SystemSceneBodySnapshot,
+  visualColorHex:string,
+): THREE.ShaderMaterial {
+
+  const rgb =
+    parseDisplayHexColor(
+      visualColorHex,
+    );
+
+  const baseColor =
+    new THREE.Color(
+      rgb.red / 255,
+      rgb.green / 255,
+      rgb.blue / 255,
+    );
+
+  const hotColor =
+    baseColor.clone().lerp(
+      new THREE.Color(1, 1, 1),
+      0.12,
+    );
+
+  const seed =
+    Array.from(
+      `${star.id}:${star.label}:${star.colorHex}`,
+    ).reduce(
+      (accumulator, character) =>
+        accumulator + character.charCodeAt(0),
+      0,
+    ) / 997;
+
+  const opticalRadiusScene =
+    star.opticalRadiusScene ??
+    star.radiusScene;
+
+  const surfaceEnergy =
+    clamp01(
+      (opticalRadiusScene - 0.12) / (0.96 - 0.12),
+    );
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uBaseColor: { value: baseColor },
+      uHotColor: { value: hotColor },
+      uSeed: { value: seed },
+      uSurfaceEnergy: { value: surfaceEnergy },
+    },
+    vertexShader: `
+      varying vec3 vWorldPosition;
+      varying vec3 vWorldNormal;
+      varying vec3 vObjectNormal;
+      void main() {
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPosition = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vObjectNormal = normalize(normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uBaseColor;
+      uniform vec3 uHotColor;
+      uniform float uSeed;
+      uniform float uSurfaceEnergy;
+      varying vec3 vWorldPosition;
+      varying vec3 vWorldNormal;
+      varying vec3 vObjectNormal;
+
+      // STARVIS.2R3: spatial, seam-free photospheric granulation. Using
+      // atan/asin introduced view-dependent meridian bands near the silhouette.
+      float waveField(vec3 p) {
+        float a=sin(dot(p,vec3(7.11,3.73,5.91))+uSeed*3.7);
+        float b=sin(dot(p,vec3(-4.83,9.07,2.29))+uSeed*5.1);
+        float c=sin(dot(p,vec3(11.13,-6.27,8.57))+uSeed*8.0);
+        return clamp(0.5+0.18*a+0.12*b+0.08*c,0.0,1.0);
+      }
+
+      void main() {
+        vec3 objectNormal = normalize(vObjectNormal);
+        vec3 viewDir = normalize(cameraPosition - vWorldPosition);
+        float mu = max(dot(normalize(vWorldNormal), viewDir), 0.0);
+        float limb = pow(1.0 - mu, 1.85);
+        float centerGlow = pow(mu, 0.62);
+        float pattern = clamp(waveField(objectNormal), 0.0, 1.0);
+        float cellular = 0.5 + 0.5 * sin(dot(objectNormal,vec3(14.73,-11.39,9.71)) + uSeed * 11.0);
+        float granulation = clamp(pattern * 0.78 + cellular * 0.22, 0.0, 1.0);
+        // STARVIS.2R4: stellar edge stays bright and in the host hue,
+        // never a grey/black limb from multiplying a dark base twice.
+        vec3 deep = uBaseColor * (0.92 + 0.05 * uSurfaceEnergy);
+        vec3 mid = mix(deep, uBaseColor, 0.60 + 0.18 * granulation);
+        vec3 bright = mix(uBaseColor, uHotColor, 0.35 + 0.22 * granulation + 0.10 * uSurfaceEnergy);
+        vec3 color = mix(mid, bright, centerGlow * (0.40 + 0.20 * uSurfaceEnergy) + granulation * 0.22);
+        color += uHotColor * limb * (0.10 + 0.12 * uSurfaceEnergy);
+        float intensity = 0.88 + centerGlow * (0.18 + 0.05 * uSurfaceEnergy) + granulation * 0.10;
+        // STARVIS.2R5k: one genuinely opaque stellar disk writes its own
+        // depth. Do not fade its alpha: the same-color limb gradient and the
+        // additive exterior corona/bloom provide the desired optical softness.
+        color = mix(uBaseColor * 1.04, color, smoothstep(0.0,0.32,mu));
+        gl_FragColor = vec4(color * intensity, 1.0);
+      }
+    `,
+    ...STELLAR_SOLID_PHOTOSPHERE_DEPTH_STARVIS2R5K,
+    toneMapped: false,
+  });
 }
 
 function stellarSpriteMaterial(
@@ -10480,7 +10721,7 @@ function createBackdropStarField(
 
   disposables:
     Array<{ dispose(): void }>,
-): void {
+): THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> {
 
   const positions =
     new Float32Array(
@@ -10595,6 +10836,7 @@ function createBackdropStarField(
     geometry,
     material,
   );
+  return points;
 }
 
 

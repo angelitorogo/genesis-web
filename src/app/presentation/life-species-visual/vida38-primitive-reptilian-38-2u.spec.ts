@@ -50,16 +50,18 @@ describe('38.2u — reptilianos PRIMITIVE, laboratorio y fichas',()=>{
       expect(model.subject.getObjectByName('VIDA38_U_CHEST_LEATHER_DIAGONAL')).toBeDefined();
     }finally{model.dispose();}
   },60_000);
-  it('los 24 ejemplares cumplen el contrato por vestimenta, incluso los taparrabos mínimos de 3 piezas',()=>{
-    for(const entry of entries){
+  // Un test por ejemplar evita un timeout agregado en una sola prueba de
+  // renderizado SDF. Se siguen validando los 24 casos, sin saltarse ninguno.
+  it.each(entries.map(entry=>({entry,caseName:`${entry.serial} / ${entry.plan.wear}`})))(
+    'ejemplar $caseName cumple el contrato de vestimenta PRIMITIVE',({entry})=>{
       const model=createVida38SpeciesPreviewModelV1(entry.contract,{humanoidQuality:'LOW'});
       try{
         const validation=validateVida38PrimitiveReptilianModel38U(model.subject,entry.plan.wear);
         expect(validation.problems, `Ejemplar ${entry.serial} / ${entry.plan.wear}`).toEqual([]);
         expect(validation.valid).toBe(true);
       }finally{model.dispose();}
-    }
-  },60_000);
+    },15_000,
+  );
   it('ocho familias producen construcciones visuales diferentes sin sustituir la malla corporal SDF',()=>{
     const families=new Map<string,Set<string>>();
     for(const e of entries){

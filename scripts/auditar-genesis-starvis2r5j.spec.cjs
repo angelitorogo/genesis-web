@@ -1,0 +1,31 @@
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const {join}=require('node:path');
+const root=process.cwd();
+function read(file){return fs.readFileSync(join(root,file),'utf8');}
+let checks=0;
+function test(message,condition){assert.ok(condition,message);checks++;}
+const reptile=read('src/app/presentation/life-species-visual/vida38-primitive-reptilian-38-2u.spec.ts');
+test('Reptilianos: 24 muestras conservadas',reptile.includes('buildVida38PrimitiveReptilianGallery38U(24)'));
+test('Reptilianos: test por espécimen',reptile.includes('it.each(entries.map(entry=>'));
+test('Reptilianos: mantiene validación completa',reptile.includes('validateVida38PrimitiveReptilianModel38U(model.subject,entry.plan.wear)'));
+test('Reptilianos: recursos liberados',reptile.includes('finally{model.dispose();}'));
+const multihost=read('src/app/presentation/system/system-multihost-stellar-card.spec.ts');
+test('Multihost: distingue habitabilidad desconocida',multihost.includes('source.circumbinary.habitability === null'));
+test('Multihost: no inventa validez radiativa',multihost.includes('expect(card.habitabilityFacts).toEqual([])'));
+test('Multihost: exige español al estar evaluado',multihost.includes("expect(radiativeValidity).not.toMatch(/^[A-Z_]+$/)"));
+const layout=read('src/app/presentation/genesis-archive/38-bis/genesis-universal-archive-list-layout-38-bis-b1.spec.ts');
+test('Archivo: subtipo compacto presente',layout.includes("'Estado evolutivo','Tipo compacto'"));
+const migration=read('src/app/presentation/genesis-archive/38-bis/genesis-universal-archive-starcat1.spec.ts');
+test('Migración: sección coherente vacía',migration.includes("galaxyIndex:'4',count:0"));
+const store=read('src/app/presentation/genesis-archive/38-bis/genesis-universal-archive-38-bis.store.ts');
+test('Publicación: no se debilita la consistencia',store.includes('if(rows.length!==section.count'));
+const labscale=read('src/app/presentation/laboratory/stellar-systems/stellar-system-laboratory-scale.spec.ts');
+test('Laboratorio: radios finitos positivos',labscale.includes('Number.isFinite(planet.radiusScene) && planet.radiusScene > 0'));
+test('Laboratorio: sigue validando despeje óptico',labscale.includes('stellarClearance.hostOpticalEnvelopeRadiusScene +'));
+const moonlab=read('src/app/presentation/laboratory/stellar-systems/stellar-system-laboratory.spec.ts');
+test('Laboratorio: multiplicador lunar finito',moonlab.includes('Number.isFinite(contribution.presentationTimeScale)'));
+test('Laboratorio: se preserva la paridad lunar MOONCAD.3',moonlab.includes('systemSceneMoonPresentationTimeScaleV3('));
+const prepass=read('src/app/presentation/system/system-scene-stellar-depth-occlusion-starvis2r5g.ts');
+test('Estrella: el prepaso no escribe color',prepass.includes('colorWrite: false'));
+console.log(`GENESIS STARVIS.2R5j — auditoría estática: ${checks}/${checks} verificaciones OK`);

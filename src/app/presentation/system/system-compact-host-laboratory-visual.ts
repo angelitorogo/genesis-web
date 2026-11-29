@@ -4,7 +4,8 @@ import { BlackHoleLaboratoryRender } from '../laboratory/galactic-objects/black-
 import { blackHoleLaboratoryModel } from '../laboratory/galactic-objects/black-hole-laboratory-render-model';
 import { NeutronStarLaboratoryRender } from '../laboratory/galactic-objects/neutron-star-laboratory-render';
 import { neutronStarLaboratoryModel } from '../laboratory/galactic-objects/neutron-star-laboratory-render-model';
-import { type LaboratoryCompactSceneGraph } from '../laboratory/galactic-objects/laboratory-compact-scene-graph';
+import {disposeLaboratoryCompactGraph, type LaboratoryCompactSceneGraph } from '../laboratory/galactic-objects/laboratory-compact-scene-graph';
+import {compactCoreEmissionScaleSTARVIS2R5} from './system-scene-starvis2r5-contract';
 
 /** 31.4d: the APPROVED active laboratory silhouette is the 3D depiction,
  * including sphere, main disk, upper lens and lateral bands. In the snapshot
@@ -15,19 +16,42 @@ export function createCompactHostLaboratoryVisual(
   proceduralIdentity: string,
   radiusScene: number,
   accretionLuminositySolar: number | null,
+  hasOrbitingPlanets: boolean = true,
 ): LaboratoryCompactSceneGraph {
   const sampleIndex = compactHostVisualSampleIndex(proceduralIdentity);
   let graph: LaboratoryCompactSceneGraph;
   let canonicalRadius: number;
   if (kind === ExtremeType.STELLAR_MASS_BLACK_HOLE) {
-    graph = BlackHoleLaboratoryRender.createSceneGraph(
-      blackHoleLaboratoryModel(kind, sampleIndex),
-      false, // Always the approved full laboratory geometry, not the alternate quiescent silhouette.
-    );
+    // R3: an isolated remnant is *dark*, not an orange accretion diagram.
+    // Keep the canonical laboratory renderer for the disk-bearing scenario.
+    graph = hasOrbitingPlanets
+      ? BlackHoleLaboratoryRender.createSceneGraph(blackHoleLaboratoryModel(kind, sampleIndex), false)
+      : isolatedBlackHoleLensSTARVIS2R3();
     canonicalRadius = 0.82;
   } else if (kind === ExtremeType.NEUTRON_STAR || kind === ExtremeType.PULSAR ||
     kind === ExtremeType.MILLISECOND_PULSAR || kind === ExtremeType.MAGNETAR) {
-    graph = NeutronStarLaboratoryRender.createSceneGraph(neutronStarLaboratoryModel(kind, sampleIndex));
+    const labModel = neutronStarLaboratoryModel(kind, sampleIndex);
+    graph = NeutronStarLaboratoryRender.createSceneGraph(labModel);
+    // Increase actual photospheric shader emission, NOT just surrounding
+    // sprites. Each graph owns its laboratory materials and is disposed on
+    // scene exit, so neither the laboratory nor another star is affected.
+    const coreScale = compactCoreEmissionScaleSTARVIS2R5(kind);
+    graph.root.traverse(child => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      for (const material of materials) {
+        if (material instanceof THREE.ShaderMaterial) {
+          const brightness = material.uniforms['uBrightness'];
+          if (brightness && typeof brightness.value === 'number') {
+            brightness.value *= coreScale;
+          }
+        } else if (material instanceof THREE.MeshPhysicalMaterial) {
+          material.emissiveIntensity *= coreScale;
+        }
+      }
+    });
+    graph.root.userData['genesisCompactCoreScaleSTARVIS2R5'] = coreScale;
+    graph.root.userData['genesisLaboratoryRotationSeconds'] = labModel.visualRotationSeconds;
     canonicalRadius = 0.78;
   } else {
     throw new RangeError(`31.4c unsupported compact host: ${kind}`);
@@ -35,6 +59,37 @@ export function createCompactHostLaboratoryVisual(
   graph.root.scale.setScalar(radiusScene / canonicalRadius);
   graph.root.name = `GENESIS/compact-host/${kind}/${sampleIndex}`;
   return graph;
+}
+
+/** Dark event horizon with a low-opacity lensing boundary. This is an
+ * illustrative silhouette, not a simulated background-image ray tracer. */
+function isolatedBlackHoleLensSTARVIS2R3(): LaboratoryCompactSceneGraph {
+  const root = new THREE.Group();
+  const horizon = new THREE.Mesh(new THREE.SphereGeometry(0.82, 64, 48),
+    new THREE.MeshBasicMaterial({color:0x010205, toneMapped:false}));
+  horizon.name='Horizonte oscuro sin disco de acreción';
+  const lensMaterial = new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,depthTest:true,toneMapped:false,
+    uniforms:{uLensingColor:{value:new THREE.Color('#6D8796')}},
+    vertexShader:`varying vec2 vLensUv;
+      void main(){vLensUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`uniform vec3 uLensingColor;varying vec2 vLensUv;
+      void main(){
+        vec2 q=(vLensUv-0.5)*3.6;
+        float r=length(q);
+        float arc=smoothstep(0.80,0.92,r)*(1.0-smoothstep(0.98,1.17,r));
+        float haze=smoothstep(0.79,0.86,r)*(1.0-smoothstep(1.25,1.65,r));
+        float alpha=0.19*arc+0.035*haze;
+        gl_FragColor=vec4(uLensingColor,alpha);
+      }`,
+  });
+  const lens=new THREE.Mesh(new THREE.PlaneGeometry(3.6,3.6),lensMaterial);
+  lens.name='Anillo tenue de lente gravitacional';
+  lens.position.z=-0.04;
+  lens.renderOrder=0;
+  horizon.renderOrder=1;
+  root.add(lens,horizon);
+  return {root,update:()=>{},dispose:()=>disposeLaboratoryCompactGraph(root)};
 }
 
 /** Deterministic presentation choice, independent of physics or PRNG streams. */

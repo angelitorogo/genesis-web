@@ -79,7 +79,11 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
     await this.open();
     const existing=await this.sections.toArray();
     const galaxySystems=existing.filter(section=>section.category==='systems');
-    const stars=new Set(existing.filter(section=>section.category==='stars')
+    // STARVIS.2R1: existing STARCAT.1 rows contain false WHITE_DWARF entries
+    // for compact-host addresses. Queue ONLY obsolete star fragments, not the
+    // remaining 15 categories; no discovery state is modified.
+    const stars=new Set(existing.filter(section=>section.category==='stars' &&
+      section.sourceRevision.includes('compact-identity-starvis2r1-v2'))
       .map(section=>section.scope+'|'+section.galaxyIndex));
     let added=0;
     await this.transaction('rw',this.dirtyJobs,async()=>{

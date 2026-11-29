@@ -1,10 +1,12 @@
 import {describe,expect,it} from 'vitest';
 import {SystemLocator} from '../../domain/generation/procedural-locator';
+import {ExtremeType} from '../../domain/galactic-object/extreme-object-type';
+import {stellarCatalogPublicCellLabel} from './stellar-catalog-public-labels';
 import type {StellarPhysicalProperties} from '../../domain/stellar/stellar-physical-properties';
 import type {StellarSpectralAppearance} from '../../domain/stellar/stellar-spectral-appearance';
 import type {StellarLifetimeProfile} from '../../domain/stellar/stellar-lifetime-profile';
 import {
-  starCatalogComponent,compareStarsCatalog,projectStarCatalogRowStarcat1,
+  starCatalogComponent,compactStarCatalogComponent,compareStarsCatalog,projectStarCatalogRowStarcat1,
 } from './galaxy-knowledge-stars-catalog.data-source';
 
 const locator=new SystemLocator(4n,12n,25n);
@@ -49,6 +51,26 @@ describe('STARCAT.1 — estrellas individuales confirmables y ordenables',()=>{
     expect(row.actions[0]?.route).toEqual(['/archive/system','4','12','25']);
     expect(row.actions[1]?.route).toEqual(['/system','4','12','25']);
     expect(row.sortNumbers?.['temperature']).toBe(3750);
+  });
+  it('STARVIS.2R1: magnetar y agujero negro nunca se registran como enana blanca',()=>{
+    const magnetar=compactStarCatalogComponent(locator,'Araleth',ExtremeType.MAGNETAR,1.47);
+    const blackHole=compactStarCatalogComponent(locator,'Araleth',ExtremeType.STELLAR_MASS_BLACK_HOLE,9.4);
+    const white=stellar('WHITE_DWARF',0.009,13000);
+    expect(magnetar.evolution).toBe('NEUTRON_STAR');
+    expect(magnetar.compactType).toBe(ExtremeType.MAGNETAR);
+    expect(blackHole.evolution).toBe('STELLAR_BLACK_HOLE');
+    expect(blackHole.compactType).toBe(ExtremeType.STELLAR_MASS_BLACK_HOLE);
+    expect(white.compactType).toBeUndefined();
+    expect([magnetar,blackHole].every(item=>item.evolution!=='WHITE_DWARF')).toBe(true);
+    const magnetarRow=projectStarCatalogRowStarcat1(magnetar);
+    expect(stellarCatalogPublicCellLabel('stars','compactType',magnetarRow.cells['compactType']))
+      .toBe('Magnetar');
+    expect(magnetarRow.cells['radius']).toBe('No determinado');
+    expect(magnetarRow.cells['temperature']).toBe('No determinado');
+    expect(magnetarRow.sortNumbers?.['mass']).toBe(1.47);
+    expect(magnetarRow.sortNumbers?.['radius']).toBeUndefined();
+    expect([magnetar,white].sort((a,b)=>compareStarsCatalog(a,b,'radius','asc'))[0])
+      .toBe(white);
   });
   it('los atributos científicos no dependen de la escala visual de STARVIS.1',()=>{
     const white=stellar('WHITE_DWARF',0.009,13500);

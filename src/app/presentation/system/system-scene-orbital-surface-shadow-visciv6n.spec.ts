@@ -86,6 +86,37 @@ describe('VISCIV.6n — sombras de los anillos artificiales sobre la superficie 
     expect(patched).toContain('outgoingLight *= (1.0 - 0.93 * occlusion)');
   });
 
+  it('STARVIS-R1: compone la sombra con el tinte cromático actual sin interrumpir fichas VERY_ADVANCED', () => {
+    const dayNight = mockDayNightShader();
+    const coloredAnchor = 'outgoingLight *= genesisNightVisibility * genesisNightTint * genesisStellarTint;';
+    expect(dayNight).toContain(coloredAnchor);
+    const patched = patchOrbitalSurfaceShadowShaderVISCIV6n(dayNight);
+    expect(patched).toContain(coloredAnchor);
+    expect(patched).toContain('vec3 genesisHostLightColor');
+    expect(patched).toContain('uniform float uGenesisHostColorBlend;');
+    expect(patched).toContain('genesisWeightedDay0');
+    expect(patched).toContain('outgoingLight *= (1.0 - 0.93 * occlusion)');
+    expect(patched.indexOf(coloredAnchor)).toBeLessThan(
+      patched.indexOf('outgoingLight *= (1.0 - 0.93 * occlusion)'),
+    );
+    expect(patched.indexOf('outgoingLight *= (1.0 - 0.93 * occlusion)')).toBeLessThan(
+      patched.indexOf('outgoingLight += genesisUrbanEmission'),
+    );
+    expect(patched.match(/outgoingLight \*= \(1\.0 - 0\.93 \* occlusion\)/g)).toHaveLength(1);
+  });
+
+  it('STARVIS-R1: conserva compatibilidad con fragmentos legados del shader día/noche', () => {
+    const coloredAnchor = 'outgoingLight *= genesisNightVisibility * genesisNightTint * genesisStellarTint;';
+    const originalAnchor = 'outgoingLight *= genesisNightVisibility * genesisNightTint;';
+    const previousShader = mockDayNightShader().replace(coloredAnchor, originalAnchor);
+    const patched = patchOrbitalSurfaceShadowShaderVISCIV6n(previousShader);
+    expect(patched).toContain(originalAnchor);
+    expect(patched).toContain('outgoingLight *= (1.0 - 0.93 * occlusion)');
+    expect(patched.indexOf('outgoingLight *= (1.0 - 0.93 * occlusion)')).toBeLessThan(
+      patched.indexOf('outgoingLight += genesisUrbanEmission'),
+    );
+  });
+
   it('combina la sombra con el shader de 25.6 antes de sumar la iluminación urbana', () => {
     const patched = patchOrbitalSurfaceShadowShaderVISCIV6n(mockDayNightShader());
     expect(patched).toContain('uGenesisRingShadowCountVISCIV6n');
@@ -149,7 +180,7 @@ describe('VISCIV.6n — sombras de los anillos artificiales sobre la superficie 
     expect(count.value).toBe(0);
     shaderBinding.update(camera, true);
     expect(count.value).toBe(3);
-    expect(material.customProgramCacheKey()).toContain('VISCIV-6n-RING-SHADOW');
+    expect(material.customProgramCacheKey()).toContain('VISCIV-6n-RING-SHADOW-STARVIS-R1');
     sphere.geometry.dispose();
     material.dispose();
   });

@@ -215,12 +215,18 @@ export class SystemSceneMultihostComposition {
       const scales = new Map<string, number>();
       const cometVisuals = new Map<string, V2CometVisualOrbit>();
       const ownStar = local.stars[0]!;
-      const localStarRadius = (base.generatorVersionCode === 2 || base.generatorVersionCode === 3)
-        ? Math.max(0.055, Math.min(0.19, ownStar.radiusScene * factor))
-        : Math.max(0.075, Math.min(0.24, ownStar.radiusScene * factor));
-      const localStarOpticalRadius = Math.max(localStarRadius,
-        Math.min((base.generatorVersionCode === 2 || base.generatorVersionCode === 3) ? 0.235 : 0.3,
-          (ownStar.opticalRadiusScene ?? ownStar.radiusScene) * factor));
+      // STARVIS.2R2: same solid radius as the actual mounted host.
+      // The previous comet-only legacy cap (0.19) disagreed with the
+      // enlarged RGB/AGB photosphere used by the scene renderer.
+      const isV2Host = base.generatorVersionCode === 2 || base.generatorVersionCode === 3;
+      const localStarRadius = ownStar.starvisFamily === undefined
+        ? isV2Host ? Math.max(0.055, Math.min(0.19, ownStar.radiusScene * factor))
+          : Math.max(0.075, Math.min(0.24, ownStar.radiusScene * factor))
+        : Math.max(0, ownStar.radiusScene * factor);
+      const localStarOpticalRadius = ownStar.starvisFamily === undefined
+        ? Math.max(localStarRadius, Math.min(isV2Host ? 0.235 : 0.3,
+            (ownStar.opticalRadiusScene ?? ownStar.radiusScene) * factor))
+        : Math.max(localStarRadius, (ownStar.opticalRadiusScene ?? ownStar.radiusScene) * factor);
       for (const motion of local.motions) {
         const guideForMotion = orbitByMotion.get(motion.id);
         const rawAxis = (guideForMotion?.semiMajorScene ??
@@ -231,6 +237,7 @@ export class SystemSceneMultihostComposition {
           physicalSemiMajorScene: rawAxis,
           physicalEccentricity: motion.eccentricity,
           starOpticalRadiusScene: localStarOpticalRadius,
+          starPhotosphereRadiusScene: localStarRadius,
           cometRadiusScene: local.minorBodies.find(body =>
             body.motionContributions.at(-1)?.motionId === motion.id)?.radiusScene ?? 0,
           maximumApoapsisScene: V2_COMET_MAX_LOCAL_APOAPSIS_SCENE,

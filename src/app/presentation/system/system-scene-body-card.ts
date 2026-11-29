@@ -1,6 +1,7 @@
 import {
   MinorBodyKind,
 } from '../../domain/planetary/minor-body-kind';
+import {compactHostTypeLabel} from '../genesis-archive/archive-compact-host-card';
 
 import {
   type SystemSceneBodySnapshot,
@@ -148,12 +149,11 @@ export function buildSystemSceneBodyCard(
     colorHex:
       body.colorHex,
     subtypeLabel:
-      body.kind ===
-        'minor-body'
-        ? minorBodyKindLabel(
-            body,
-          )
-        : null,
+      body.kind === 'star' && body.compactHostKind !== undefined
+        ? compactHostTypeLabel(body.compactHostKind)
+        : body.kind === 'minor-body'
+          ? minorBodyKindLabel(body)
+          : null,
     hostTitle,
     orbitLabel:
       orbit?.label ?? null,
