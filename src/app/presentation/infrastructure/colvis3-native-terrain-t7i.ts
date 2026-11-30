@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { colvis3ColonyTerrainAtlasT7k } from './colvis3-colony-terrain-atlas-t7k';
 import { colvis3TerrainDualBasisT7l } from './colvis3-colony-terrain-frame-t7l';
-import { attachColsurf3ColonyLandscape } from './colsurf3-colony-landscape';
+import { attachColsurf3ColonyLandscape,colsurf4r6NativeGroundY } from './colsurf3-colony-landscape';
 import { colsurf3LocalityProfile, type Colsurf3Environment } from './colsurf3-colonial-geology';
 import { colsurf4r6MineralAtlas } from './colsurf4r6-mineral-atlas';
 import { attachColsurf6LocalClouds } from './colsurf6-local-clouds';
@@ -15,6 +15,8 @@ import { attachColsurf6IColonyStability } from './colsurf6i-colony-stability';
 
 export interface Colvis3NativeTerrainT7i {
   setZoom(zoom:number):void;
+  /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
+  sampleGroundAt(x:number,z:number):number|null;
   updateFrame(camera:THREE.Camera):void;
   dispose():void;
 }
@@ -339,7 +341,37 @@ export function attachColvis3NativeTerrainT7i(
   const viewX=new THREE.Vector3(),viewZ=new THREE.Vector3();
   const siteUp=new THREE.Vector3(),siteQuat=new THREE.Quaternion();
   let disposed=false;
+  const groundRaycasterN2=new THREE.Raycaster();
   const context:Colvis3NativeTerrainT7i={
+    sampleGroundAt:(x:number,z:number):number|null=>{
+      if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
+      colonySite.updateWorldMatrix(true,false);
+      surface.updateWorldMatrix(true,false);
+      // La altura del parche es la del TRIÁNGULO renderizado, no el
+      // heightfield analítico: evita atravesar lomas y cortes del LOD.
+      const planetHeight=planetPatch?.sampleSurfaceAt(x,z)?.height??null;
+      let landscapeHeight:number|null=null;
+      if(landscape){
+        landscape.terrain.updateWorldMatrix(true,false);
+        const origin=colonySite.localToWorld(new THREE.Vector3(x,bodyRadiusScene*.4,z));
+        const down=new THREE.Vector3(0,-1,0).transformDirection(colonySite.matrixWorld);
+        groundRaycasterN2.set(origin,down);
+        groundRaycasterN2.near=0;
+        groundRaycasterN2.far=bodyRadiusScene*2;
+        const hit=groundRaycasterN2.intersectObject(landscape.terrain,false)[0];
+        if(hit){
+          const local=colonySite.worldToLocal(hit.point.clone()).y;
+          if(Number.isFinite(local))landscapeHeight=local;
+        }
+      }
+      // La superficie nativa puede aflorar ligeramente por encima de la
+      // malla local. La óptica se mantiene encima de AMBAS geometrías.
+      const nativeHeight=colsurf4r6NativeGroundY(
+        surface,colonySite,x,z,bodyRadiusScene,groundRaycasterN2);
+      const heights=[planetHeight,landscapeHeight,nativeHeight]
+        .filter((height):height is number=>height!==null&&Number.isFinite(height));
+      return heights.length?Math.max(...heights):null;
+    },
     setZoom:(zoom:number)=>{
       if(disposed)return;
       // Only the tonal amplitude changes subtly. One UV footprint remains

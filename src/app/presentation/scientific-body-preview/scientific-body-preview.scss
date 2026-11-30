@@ -246,3 +246,41 @@
   min-height: 32px;
   font-size: .62rem;
 }
+
+/* N2.P1: control temporal independiente, debajo de los botones de cámara. */
+.scientific-preview__colony-playback {
+  display: flex;
+  margin: 0 0 8px;
+}
+.scientific-preview__colony-playback .scientific-preview__action {
+  min-height: 32px;
+  font-size: .62rem;
+}
+
+/* COLSURF.N2-HF5: selector óptico de fuentes reales bajo los controles N2.P1. */
+.scientific-preview__colony-stars {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin:8px 0;
+}
+.scientific-preview__colony-stars .scientific-preview__action {
+  min-height:32px;
+  font-size:.65rem;
+}
+.scientific-preview__star-list {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(112px,1fr));
+  gap:6px;
+}
+.scientific-preview__star-status {
+  margin:3px 0;
+  font-size:.72rem;
+  line-height:1.45;
+  color:#b9dbe9;
+}
+.scientific-preview__colony-stars small {
+  color:#91afbf;
+  font-size:.64rem;
+  line-height:1.4;
+}

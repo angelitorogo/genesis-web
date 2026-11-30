@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=p=>fs.readFileSync(path.join(__dirname,'..','src/app/presentation',p),'utf8');
+const m=read('infrastructure/colsurf-n2-hf10-colony-lighting.ts');
+const p=read('scientific-body-preview/scientific-body-preview.ts');
+const n=read('infrastructure/colsurf-n1-local-night.ts');
+const t=read('infrastructure/colsurf-n2-hf10-colony-lighting.spec.ts');
+let count=0;
+function check(label,condition){assert.ok(condition,label);count++;}
+check('Solo arquitectura colonial real',m.includes("object.userData['colonialVisual386c']!==true"));
+check('Anclaje sobre geometría real',m.includes('roof.clone().applyMatrix4(transform)'));
+check('Transformación final de instancia',m.includes('object.getMatrixAt(i,instance)'));
+check('Sin luces para cimientos',m.includes("role==='FOUNDATION'"));
+check('Color funcional',m.includes('color:details.lampHex'));
+check('Presupuesto limitado',m.includes('Math.min(16,Math.max(4,details.lampBudget))'));
+check('Dos focos máximos',m.includes('slice(0,1)'));
+check('Alcance local',m.includes('footprint*.55'));
+check('Balance HF7',m.includes('colsurfN2HF7Exposure(up,sources)'));
+check('Integración después del terreno',p.indexOf('this.colonyLightingHF10=attachColsurfN2HF10Lighting')>p.indexOf('this.colonySurfaceContextT7e=attachColvis3NativeTerrainT7i'));
+check('Aplicación también lunar',p.includes('const site=this.colonyLightingHF10?.site??this.colonyNightSiteN1;'));
+check('Actualiza antes del render',p.includes('this.colonyLightingHF10?.update(this.previewStellarSources()??[]);\n        this.renderer'));
+check('Evita duplicar focos anteriores',n.includes('const beacons=hasLocalFixturesHF10?[]:'));
+check('Desmontaje',p.includes('this.colonyLightingHF10?.dispose();')&&m.includes('lamps.dispose();geometry.dispose();material.dispose();'));
+check('Matriz de familias',t.includes('for(const purpose of functions)for(const scale of bands)')&&t.includes('for(const lineage of lineages)for(const technology of technologies)for(const tier of tiers)for(const destination of destinations)'));
+console.log(`GENESIS COLSURF.N2-HF10: ${count}/${count} comprobaciones estáticas correctas.`);

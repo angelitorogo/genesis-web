@@ -1,0 +1,35 @@
+'use strict';
+/** GENESIS COLSURF.N2-HF3 — verificación estática de noche profunda. */
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=(file)=>fs.readFileSync(path.resolve(__dirname,'..',file),'utf8');
+const gate=read('src/app/presentation/infrastructure/colsurf-n2-stellar-horizon-occlusion.ts');
+const night=read('src/app/presentation/infrastructure/colsurf-n1-local-night.ts');
+const scene=read('src/app/presentation/scientific-body-preview/scientific-body-preview.ts');
+const tests=read('src/app/presentation/infrastructure/colsurf-n2-stellar-horizon-occlusion.spec.ts');
+let count=0;
+function check(ok,why){assert.ok(ok,why);count++;}
+check(gate.includes('COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX=0.0025'),'Ambiente nocturno muy tenue');
+check(gate.includes('colsurfN2TwilightDiffuseTransmission'),'Crepúsculo continuo');
+check(gate.includes('Math.max(highest,sine)'),'Máxima elevación en multiestrrella');
+check(gate.includes('if(highest===-Infinity)return 1;'),'Sin efemérides: preservar ambiente heredado');
+check(gate.includes('light instanceof THREE.HemisphereLight'),'Control del relleno hemisférico orbital');
+check(gate.includes('const originalAmbient=ambient.map(light=>light.intensity)'),'Intensidad orbital conservada');
+check(gate.includes('light.intensity=localUp===null?saved:'),'Restauración al cerrar');
+check(gate.includes('colsurfN2DirectStarTransmission(localUp,source):0'),'Oclusión directa HF2 preservada');
+check(gate.includes('sineAltitude<=0)return 0'),'Corte total bajo horizonte');
+check(night.includes('lamp.intensity=.0015*darkness'),'HemisphereLight N1 reducido');
+check(night.includes('colonyFill.intensity=0'),'Relleno direccional de noche desactivado');
+check(night.includes('for(const beacon of beacons)beacon.intensity=1.15*darkness'),'Luces propias de colonia conservadas');
+check(night.includes('colsurfN1EvaluateDaylight(normal,sources,cloudCover,pressure,previousElevation)'),'Física día/noche sin cambio');
+check(night.includes('sun.core.position.copy(cameraPosition)'),'Proyección solar intacta');
+check(night.includes('colsurfN1MoonAboveHorizon(normal,moon)'),'Lunas intactas');
+check(scene.includes('this.updateColonyNightSceneN1();'),'El reloj sigue actualizando el cielo');
+check(scene.includes('this.updateColonyStellarHorizonLightingN2();'),'El render actualiza horizonte y ambiente');
+check(scene.includes('this.colonyStellarHorizonGateN2?.update(null);'),'Restauración modo orbital');
+check(tests.includes('reduce el relleno hemisférico a noche profunda'),'Prueba de noche profunda');
+check(tests.includes('con varias estrellas la luz difusa solo se apaga'),'Prueba sistemas múltiples');
+check(tests.includes('crepúsculo es continuo'),'Prueba transición de atardecer');
+check(tests.includes('sin datos estelares, sin inventar focos directos'),'Prueba sin estrellas modeladas');
+console.log(`GENESIS COLSURF.N2-HF3: ${count}/${count} comprobaciones correctas.`);

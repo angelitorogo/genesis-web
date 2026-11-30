@@ -188,6 +188,13 @@ export interface ScientificPlanetStarLightSourceV1 {
   readonly weight01: number;
   /** VISCIV.6d: true only for the star(s) the inspected planet orbits. */
   readonly isOrbitalHost?: boolean;
+  /** N1R1: native stellar visual identity, never a new astronomical observation. */
+  readonly sourceStarId?: string;
+  readonly sourceStarColorHex?: string;
+  readonly sourceRadiusSolar?: number | null;
+  readonly sourceLuminositySolar?: number | null;
+  /** False only for the historical fixture without a luminous source. */
+  readonly physicallyResolved?: boolean;
 }
 
 export interface ScientificPlanetVegetationPreviewProfile {
@@ -1143,6 +1150,8 @@ export function buildPreviewStellarLightSourcesVISSURF6(
     readonly id: string;
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     readonly sourceLuminositySolar?: number | null;
+    readonly sourceRadiusSolar?: number | null;
+    readonly colorHex?: string;
   }[],
   planetPosition: { readonly x: number; readonly y: number; readonly z: number },
   orbitalHomeStarIds: ReadonlySet<string>,
@@ -1159,6 +1168,10 @@ export function buildPreviewStellarLightSourcesVISSURF6(
       return {
         x: dx / length, y: dy / length, z: dz / length,
         flux, isOrbitalHost: orbitalHomeStarIds.has(star.id),
+        sourceStarId:star.id,
+        sourceStarColorHex:star.colorHex,
+        sourceRadiusSolar:star.sourceRadiusSolar??null,
+        sourceLuminositySolar:star.sourceLuminositySolar??null,
       };
     })
     .sort((a, b) => b.flux - a.flux)
@@ -1168,12 +1181,18 @@ export function buildPreviewStellarLightSourcesVISSURF6(
   if (total <= 0) {
     return Object.freeze([Object.freeze({
       x: 0.53, y: 0.35, z: 0.77, weight01: 1, isOrbitalHost: true,
+      physicallyResolved:false,
     })]);
   }
   return Object.freeze(entries.map(entry => Object.freeze({
     x: entry.x, y: entry.y, z: entry.z,
     weight01: Math.sqrt(entry.flux) / total,
     isOrbitalHost: entry.isOrbitalHost,
+    physicallyResolved:true,
+    sourceStarId:entry.sourceStarId,
+    ...(entry.sourceStarColorHex ? {sourceStarColorHex:entry.sourceStarColorHex}:{}),
+    sourceRadiusSolar:entry.sourceRadiusSolar,
+    sourceLuminositySolar:entry.sourceLuminositySolar,
   })));
 }
 

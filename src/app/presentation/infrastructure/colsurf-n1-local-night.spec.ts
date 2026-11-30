@@ -1,0 +1,74 @@
+import {describe,it,expect} from 'vitest';
+import * as THREE from 'three';
+import {
+  attachColsurfN1LocalNight,colsurfN1EvaluateDaylight,colsurfN1MoonAboveHorizon,
+} from './colsurf-n1-local-night';
+import type {Colsurf3Environment} from './colsurf3-colonial-geology';
+
+const sunny=[{x:0,y:1,z:0,weight01:1}];
+const normal=new THREE.Vector3(0,1,0);
+const env:Colsurf3Environment={moon:false,surfaceStyle:'rocky',iceCoverage01:0,
+  baseColorHex:'#a47b5c',pressurePascal:101325,temperatureKelvin:280,
+  atmospherePresent:true,cloudCoverageFraction01:.2,function:'HABITATION'};
+
+describe('GENESIS COLSURF.N1 — noche local, visibilidad y cuerpos físicos',()=>{
+  it('distingue día, noche y crepúsculo mediante la orientación estelar',()=>{
+    const day=colsurfN1EvaluateDaylight(normal,sunny,0,101325);
+    expect(day.state).toBe('DAY');expect(day.night01).toBe(0);
+    expect(day.starVisibility01).toBe(0);
+    const night=colsurfN1EvaluateDaylight(normal,[{x:0,y:-1,z:0,weight01:1}],0,101325);
+    expect(night.state).toBe('NIGHT');expect(night.night01).toBe(1);
+    expect(night.starVisibility01).toBeGreaterThan(.1);
+    const dusk=colsurfN1EvaluateDaylight(normal,[{x:1,y:-.02,z:0,weight01:1}],0,101325);
+    expect(dusk.state).toBe('CIVIL_TWILIGHT');
+    expect(dusk.night01).toBeGreaterThan(0);expect(dusk.night01).toBeLessThan(1);
+  });
+  it('respeta nubes, presión y falta de direcciones estelares',()=>{
+    const star=[{x:0,y:-1,z:0,weight01:1}];
+    const clear=colsurfN1EvaluateDaylight(normal,star,0,101325);
+    const cloudy=colsurfN1EvaluateDaylight(normal,star,1,101325);
+    const thin=colsurfN1EvaluateDaylight(normal,star,0,20);
+    expect(clear.starVisibility01).toBeGreaterThan(cloudy.starVisibility01);
+    expect(thin.starVisibility01).toBeGreaterThan(clear.starVisibility01);
+    expect(colsurfN1EvaluateDaylight(normal,[],0,101325).starVisibility01).toBe(0);
+  });
+  it('no dibuja luna bajo horizonte ni con radio angular inválido',()=>{
+    const moon={id:'1',directionWorld:new THREE.Vector3(0,1,0),angularRadiusRadians:.02,colorHex:'#bfc5c8'};
+    expect(colsurfN1MoonAboveHorizon(normal,moon)).toBe(true);
+    expect(colsurfN1MoonAboveHorizon(normal,{...moon,directionWorld:new THREE.Vector3(0,-1,0)})).toBe(false);
+    expect(colsurfN1MoonAboveHorizon(normal,{...moon,angularRadiusRadians:0})).toBe(false);
+  });
+  it('actualiza cielo, estrellas, lunas y luces en el tiempo, restaurando recursos',()=>{
+    const scene=new THREE.Scene();
+    const original=new THREE.Color('#789abc');scene.background=original;
+    const fog=new THREE.Fog('#8b8176',.03,3);scene.fog=fog;
+    const originalFog=fog.color.clone();
+    const site=new THREE.Group();scene.add(site);
+    const context=attachColsurfN1LocalNight(scene,site,.01,123,env)!;
+    const camera=new THREE.PerspectiveCamera();
+    site.updateMatrixWorld(true);
+    context.update(camera,sunny,[]);
+    const dayColor=(scene.background as THREE.Color).clone();
+    const moon={id:'1',directionWorld:new THREE.Vector3(0,1,0),angularRadiusRadians:.025,colorHex:'#b6ada0'};
+    context.update(camera,[{x:0,y:-1,z:0,weight01:1}],[moon]);
+    expect((scene.background as THREE.Color).getHexString()).not.toBe(dayColor.getHexString());
+    const skyMoon=scene.children.find(o=>o.name==='COLSURF.N1 luna orbital 1') as THREE.Object3D;
+    expect(skyMoon).toBeInstanceOf(THREE.Object3D);
+    expect(skyMoon.visible).toBe(true);
+    const before=skyMoon.position.clone();
+    context.update(camera,[{x:0,y:-1,z:0,weight01:1}],[{...moon,directionWorld:new THREE.Vector3(.35,.9,0).normalize()}]);
+    expect(skyMoon.position.distanceTo(before)).toBeGreaterThan(0);
+    context.update(camera,[{x:0,y:-1,z:0,weight01:1}],[{...moon,directionWorld:new THREE.Vector3(0,-1,0)}]);
+    expect(skyMoon.visible).toBe(false);
+    context.dispose();
+    expect(scene.children.filter(o=>o.name.includes('COLSURF.N1'))).toHaveLength(0);
+    expect(site.children.filter(o=>o.name.includes('COLSURF.N1'))).toHaveLength(0);
+    // COLSURF.4 restituye fondo y niebla al cerrar la inspección.
+    scene.background=original;fog.color.copy(originalFog);
+  });
+  it('no crea el contexto nocturno para lunas (alcance planetario N1)',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group();
+    expect(attachColsurfN1LocalNight(scene,site,.01,1,{...env,moon:true})).toBeNull();
+    expect(scene.children).toHaveLength(0);
+  });
+});

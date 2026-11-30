@@ -1,0 +1,28 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const read=(rel)=>fs.readFileSync(path.join(root,rel),'utf8');
+const helper=read('src/app/presentation/infrastructure/colsurf-n2-stellar-horizon-occlusion.ts');
+const preview=read('src/app/presentation/scientific-body-preview/scientific-body-preview.ts');
+const night=read('src/app/presentation/infrastructure/colsurf-n1-local-night.ts');
+let assertions=0;
+function check(condition,label){assert.ok(condition,label);assertions++;}
+check(helper.includes('colsurfN2DirectStarTransmission'), 'horizonte físico declarado');
+check(helper.includes('sineAltitude<=0)return 0'), 'corte total bajo horizonte');
+check(helper.includes('original[index]'), 'intensidad original conservada');
+check(helper.includes('update(localUp:THREE.Vector3|null)'), 'restauración del visor orbital');
+check(helper.includes('source ? colsurfN2DirectStarTransmission'), 'luz individual por astro');
+check(preview.includes('colsurfN2CreateStellarHorizonGate'), 'integración del helper');
+check(preview.includes('this.colonyStellarHorizonGateN2=colsurfN2CreateStellarHorizonGate(\n        this.previewSceneLights,sources)'), 'fuentes físicas asociadas a sus luces');
+check(preview.includes('this.colonyStellarHorizonGateN2=colsurfN2CreateStellarHorizonGate(\n      this.previewSceneLights,[])'), 'fallback sin sol físico controlado');
+check(preview.includes('this.updateColonyStellarHorizonLightingN2();'), 'reconciliación en fotograma');
+check(preview.indexOf('this.updateColonyStellarHorizonLightingN2();')<preview.indexOf('this.renderer\n          .render('), 'aplicación antes del render');
+check(preview.includes('this.colonyStellarHorizonGateN2?.update(null);'), 'restauración en salida y rebuild');
+check(preview.includes('site.getWorldQuaternion(new THREE.Quaternion())'), 'normal procedente del suelo real');
+check(preview.includes('this.colonyInspectionIndexCOLVIS2()===null'), 'ficha orbital protegida');
+check(preview.includes('colsurfN2AdvanceVisibleSeconds('), 'reloj N2P1 intacto');
+check(preview.includes('this.updateColonyNightSceneN1();'), 'cielo nocturno intacto');
+check(night.includes('colsurfN1EvaluateDaylight'), 'motor celeste N1 intacto');
+console.log(`GENESIS COLSURF.N2-HF2: ${assertions}/${assertions} contratos estáticos correctos.`);

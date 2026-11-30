@@ -29,10 +29,18 @@ import { colvis3ColonyOrbitOffsetT7n } from '../infrastructure/colvis3-colony-or
 import { attachColvis3ColonyGroundContactT7o, type Colvis3ColonyGroundContactT7o } from '../infrastructure/colvis3-colony-ground-contact-t7o';
 import { COLVIS3_MAX_INSPECTION_ZOOM_T7E } from '../infrastructure/colvis3-colony-camera-t7e';
 import { colvis3ColonyOpticalFramingT7m } from '../infrastructure/colvis3-colony-optical-zoom-t7m';
+import { colsurfN2ClampPitch,colsurfN2WrapYaw,colsurfN2LocalForward,colsurfN2LookAngles,colsurfN2SafeEyeHeight } from '../infrastructure/colsurf-n2-free-camera';
+import { colsurfN2AdvanceVisibleSeconds } from '../infrastructure/colsurf-n2-animation-pause';
+import { colsurfN2HF5Targets,colsurfN2HF5AimForSource,colsurfN2HF5Approach, type ColsurfN2HF5StarTarget } from '../infrastructure/colsurf-n2-hf5-star-targets';
+import {colsurfN2HF8MoonAim, colsurfN2HF8MoonTargets, colsurfN2HF8MoonTransition, type ColsurfN2HF8MoonTarget} from '../infrastructure/colsurf-n2-hf8-moon-targets';
+import {attachColsurfN2HF10Lighting,type ColsurfN2HF10Binding} from '../infrastructure/colsurf-n2-hf10-colony-lighting';
+import {colsurfN2CreateStellarHorizonGate, type ColsurfN2StellarHorizonGate} from '../infrastructure/colsurf-n2-stellar-horizon-occlusion';
 import { attachColvis3NativeTerrainT7i, type Colvis3NativeTerrainT7i } from '../infrastructure/colvis3-native-terrain-t7i';
 import type { Colsurf3Environment } from '../infrastructure/colsurf3-colonial-geology';
 import { colsurf4AtmosphereTintFromModel, colsurf4SkyProfile } from '../infrastructure/colsurf4-colonial-atmosphere';
 import { colsurf6CloudCoverFromModel, colsurf6LocalCloudContextFromOverlays } from '../infrastructure/colsurf6-local-clouds';
+import {attachColsurfN1LocalNight,colsurfN1CalibrateStellarSources, type ColsurfN1NightBinding, type ColsurfN1Moon, type ColsurfN1Source} from '../infrastructure/colsurf-n1-local-night';
+import { colsurfN1R3CreateSkyCadence, colsurfN1R3SkySpinRadians, colsurfN1R3FallbackOrbitalRate, colsurfN1R5SimulationDayAtElapsed, type ColsurfN1R3SkyCadence } from '../infrastructure/colsurf-n1r3-sky-cadence';
 import { colsurf4LocalityContextFromSources } from '../infrastructure/colsurf4-colony-locality';
 import {colsurf6GeographyAtDirection,colsurf6ApplyGeography} from '../infrastructure/colsurf6-geography';
 import { colvis3IsColonyClickT7c, type Colvis3ColonyDetailsT7c } from '../infrastructure/colvis3-colony-visibility-t7c';
@@ -436,8 +444,50 @@ export class ScientificBodyPreview
   /** T7n: cámara orbital alrededor de la colonia, sin rotar el cuerpo ni sus luces. */
   private colonyOrbitAzimuthT7n=0;
   private colonyOrbitElevationT7n=Math.atan2(.68,.73);
+  /** N2: modo alternativo; ORBIT conserva 100% el encuadre T7n. */
+  readonly colonyCameraModeN2=signal<'ORBIT'|'FREE'>('ORBIT');
+  /** N2.P1: pausa únicamente el reloj astronómico, nunca el render ni la cámara. */
+  readonly colonyAnimationPausedN2=signal(false);
+  /** Enclavada en coordenadas del sitio: acompaña el spin sin inventar paralaje. */
+  private colonyFreeEyeLocalN2:THREE.Vector3|null=null;
+  private colonyFreeYawN2=0;
+  private colonyFreePitchN2=0;
+  private colonyFreeZoomN2=1;
+  /** HF5: selector de fuentes estelares reales y seguimiento cancelable. */
+  readonly colonyStarMenuOpenN2=signal(false);
+  readonly colonyStarTargetsN2=signal<readonly ColsurfN2HF5StarTarget[]>([]);
+  readonly colonyStarSelectedIndexN2=signal<number|null>(null);
+  readonly colonyStarFollowingN2=signal(false);
+  readonly colonyStarFeedbackN2=signal('');
+  private colonyStarAimIndexN2:number|null=null;
+  readonly colonyMoonMenuOpenN2=signal(false);
+  readonly colonyMoonTargetsN2=signal<readonly ColsurfN2HF8MoonTarget[]>([]);
+  readonly colonyMoonSelectedIdN2=signal<string|null>(null);
+  readonly colonyMoonFollowingN2=signal(false);
+  readonly colonyMoonFeedbackN2=signal('');
+  private colonyMoonAimIdN2:string|null=null;
+  private colonyMoonTransitionN2:{yaw:number;pitch:number;elapsed:number}|null=null;
+  private colonyProjectedMoonsN2:readonly ColsurfN1Moon[]=[];
+
   private colonySurfaceContextT7e:Colvis3NativeTerrainT7i|null=null;
   private colonyGroundContactT7o:Colvis3ColonyGroundContactT7o|null=null;
+  /** N1: solo contexto nocturno efímero. No modifica la cámara ni el terreno. */
+  private colonyLightingHF10:ColsurfN2HF10Binding|null=null;
+  private colonyNightN1:ColsurfN1NightBinding|null=null;
+  private colonyNightSiteN1:THREE.Object3D|null=null;
+  private colonyMoonOrbitsN1:readonly {moon:ScientificMoonPreviewVisual;motion:SystemOrbitalMotionDefinition}[]=[];
+  /** N1R1: mismas direcciones estelares que la iluminación del planeta. */
+  private colonyStellarSourcesN1:readonly ColsurfN1Source[]=[];
+  /** N1R3: reloj único de rotación y órbitas solo en inspección colonial. */
+  private colonySkyCadenceN1:ColsurfN1R3SkyCadence|null=null;
+  /** N1R5: tiempo real acumulado desde la entrada. No depende de autoRotate. */
+  private colonySkyElapsedRealSecondsN1=0;
+  /** Mantiene el instante orbital al entrar: evitar cambios de fase lunares. */
+  private colonyOrbitEpochSimulationDayN1=0;
+  /** Diagnóstico temporal limitado: una traza cada 5 s de inspección. */
+  private colonySkyLastDiagnosticBlockN1=-1;
+  /** Retiene la orientación visual al regresar de superficie a la ficha orbital. */
+  private colonySpinPresentationOffsetN1=0;
   private colonyFogPreviousCOLSURF3:THREE.Fog|THREE.FogExp2|null=null;
   private colonyFogAppliedCOLSURF3=false;
   private colonySkyPreviousCOLSURF4:THREE.Scene['background']=null;
@@ -515,6 +565,8 @@ export class ScientificBodyPreview
         this.colonySurfaceContextT7e=attachColvis3NativeTerrainT7i(
           entry.surfaceMesh,colony.site,seed,colony.details.destination==='MOON',
           colony.footprintScene,entry.radius,environment);
+        this.colonyLightingHF10=attachColsurfN2HF10Lighting(colony.site,colony.footprintScene,colony.details);
+        this.colonyLightingHF10?.update(this.previewStellarSources()??[]);
         // COLSURF.5P: durante la inspección superficial planetaria se ocultan
         // shells/overlays globales del planeta (atmósfera/capas altas) porque
         // desde nivel de suelo pueden cruzar el horizonte y dibujar bandas.
@@ -543,6 +595,25 @@ export class ScientificBodyPreview
               colony.footprintScene*atmosphere.hazeNearFootprints,
               colony.footprintScene*atmosphere.hazeFarFootprints)
             :null;
+          if(colony.details.destination==='PLANET'&&this.model.kind===ScientificBodyPreviewKind.PLANET){
+            this.colonyNightSiteN1=colony.site;
+            this.colonyStellarSourcesN1=colsurfN1CalibrateStellarSources(
+              this.previewStellarSources()??[],
+              this.model.primary.opticalReferenceInsolationEarth,
+            );
+            this.colonyStarTargetsN2.set(colsurfN2HF5Targets(this.colonyStellarSourcesN1));
+            this.colonyNightN1=attachColsurfN1LocalNight(
+              this.scene,colony.site,colony.footprintScene,seed,environment,this.colonyLightingHF10!==null);
+            // Aun sin activar «Mostrar lunas», sus órbitas existen y son fuente
+            // válida del cielo. No inventamos ni duplicamos cuerpos físicos.
+            this.colonyMoonOrbitsN1=this.model.moons
+              .filter(moon=>moon.orbit.orbitalPeriodDays>0 && moon.radiusEarth>0)
+              .sort((a,b)=>b.radiusEarth/b.orbit.semiMajorAxisPlanetRadii-
+                a.radiusEarth/a.orbit.semiMajorAxisPlanetRadii)
+              .slice(0,10).map(moon=>({moon,
+                motion:localScientificMoonMotion(moon,1),
+              }));
+          }
         }
         return;
       }
@@ -550,6 +621,19 @@ export class ScientificBodyPreview
   }
 
   private detachColonySurfaceContextT7e():void{
+    // La siguiente ficha orbital nunca hereda el apagado nocturno local.
+    this.colonyStellarHorizonGateN2?.update(null);
+    this.colonyLightingHF10?.dispose();
+    this.colonyLightingHF10=null;
+    this.colonyNightN1?.dispose();
+    this.colonyNightN1=null;
+    this.colonyNightSiteN1=null;
+    this.colonyMoonOrbitsN1=[];
+    this.colonyProjectedMoonsN2=[];
+    this.colonyMoonTargetsN2.set([]);
+    this.colonyStellarSourcesN1=[];
+    this.resetColonyStarFocusN2();
+    this.colonyStarTargetsN2.set([]);
     if(this.colonyFogAppliedCOLSURF3&&this.scene){
       this.scene.fog=this.colonyFogPreviousCOLSURF3;
     }
@@ -578,6 +662,10 @@ export class ScientificBodyPreview
 
   chooseColonyInspectionViewCOLSURF3(mode:'COLONY'|'PANORAMA'):void{
     if(this.colonyInspectionIndexCOLVIS2()===null)return;
+    this.resetColonyStarFocusN2();
+    // La selección explícita de un encuadre clásico sale de la mirada libre.
+    this.colonyCameraModeN2.set('ORBIT');
+    this.colonyFreeEyeLocalN2=null;
     this.colonyInspectionViewCOLSURF3.set(mode);
     this.colonyInspectionZoomCOLVIS2=mode==='COLONY'
       ?this.initialColonyInspectionZoomCOLSURF3(this.colonyInspectionIndexCOLVIS2()!)
@@ -585,15 +673,253 @@ export class ScientificBodyPreview
     this.updateColonyInspectionCameraCOLVIS2();
   }
 
+  /** N2: observador apoyado en el suelo local, orientación sin restricciones
+   * de azimut ni dependencia de la órbita de cámara aprobada. */
+  toggleColonyFreeCameraN2():void{
+    const index=this.colonyInspectionIndexCOLVIS2();
+    const camera=this.camera;
+    if(index===null||!camera)return;
+    this.colonyStarFollowingN2.set(false);
+    this.colonyStarAimIndexN2=null;
+    this.resetColonyMoonFocusN2();
+    if(this.colonyCameraModeN2()==='FREE'){
+      this.colonyCameraModeN2.set('ORBIT');
+      this.colonyFreeEyeLocalN2=null;
+      this.updateColonyInspectionCameraCOLVIS2();
+      return;
+    }
+    const colony=this.infrastructureVisuals.flatMap(item=>item.visual.colonialSitesCOLVIS2)[index];
+    if(!colony)return;
+    this.scene?.updateMatrixWorld(true);
+    camera.updateWorldMatrix(true,false);
+    colony.site.updateWorldMatrix(true,false);
+    const originalLocal=colony.site.worldToLocal(camera.position.clone());
+    // Si la cámara orbital está fuera del dominio muestreado, intentar una
+    // posición algo más cercana, pero NUNCA inventar una cota del suelo.
+    const candidates=[
+      {x:originalLocal.x,z:originalLocal.z},
+      {x:originalLocal.x*.5,z:originalLocal.z*.5},
+      {x:colony.footprintScene*12,z:colony.footprintScene*12},
+    ];
+    let eye:THREE.Vector3|null=null;
+    for(const point of candidates){
+      const ground=this.colonySurfaceContextT7e?.sampleGroundAt(point.x,point.z);
+      if(ground===undefined||ground===null)continue;
+      const height=colsurfN2SafeEyeHeight(ground,colony.footprintScene);
+      if(height===null)continue;
+      eye=new THREE.Vector3(point.x,height,point.z);
+      break;
+    }
+    if(!eye){
+      console.warn('[GENESIS COLSURF.N2] Mirada libre no disponible: falta apoyo geológico real.');
+      return;
+    }
+    const centreGround=this.colonySurfaceContextT7e?.sampleGroundAt(0,0)??0;
+    const centre=new THREE.Vector3(0,centreGround+colony.footprintScene*.9,0);
+    let look=centre.sub(eye);
+    if(look.lengthSq()<1e-12){
+      const inverse=colony.site.getWorldQuaternion(new THREE.Quaternion()).invert();
+      look=camera.getWorldDirection(new THREE.Vector3()).applyQuaternion(inverse);
+    }
+    const angles=colsurfN2LookAngles(look);
+    this.colonyFreeEyeLocalN2=eye;
+    this.colonyFreeYawN2=angles.yaw;
+    this.colonyFreePitchN2=angles.pitch;
+    this.colonyFreeZoomN2=1;
+    this.colonyCameraModeN2.set('FREE');
+    this.updateColonyInspectionCameraCOLVIS2();
+  }
+
+  /** HF5: restaurar estado de selección al cambiar de colonia o encuadre. */
+  private resetColonyStarFocusN2():void{
+    this.resetColonyMoonFocusN2();
+    this.colonyStarMenuOpenN2.set(false);
+    this.colonyStarSelectedIndexN2.set(null);
+    this.colonyStarFollowingN2.set(false);
+    this.colonyStarAimIndexN2=null;
+    this.colonyStarFeedbackN2.set('');
+  }
+
+  toggleColonyStarMenuN2():void{
+    if(this.colonyInspectionIndexCOLVIS2()===null)return;
+    this.colonyStarMenuOpenN2.update(open=>!open);
+  }
+
+  /** Seleccionar no altera la física ni fuerza mirar bajo el suelo. */
+  centreColonyStarN2(index:number):void{
+    if(this.colonyInspectionIndexCOLVIS2()===null ||
+       !this.colonyStarTargetsN2().some(star=>star.index===index))return;
+    if(this.colonyCameraModeN2()!=='FREE')this.toggleColonyFreeCameraN2();
+    if(this.colonyCameraModeN2()!=='FREE'){
+      this.colonyStarFeedbackN2.set('No es posible activar la mirada libre en este terreno.');
+      return;
+    }
+    this.resetColonyMoonFocusN2();
+    this.colonyStarMenuOpenN2.set(true);
+    this.colonyStarSelectedIndexN2.set(index);
+    this.colonyStarFollowingN2.set(false);
+    const site=this.colonyNightSiteN1;
+    const source=this.colonyStellarSourcesN1[index];
+    if(!site||!source)return;
+    site.updateWorldMatrix(true,false);
+    if(!colsurfN2HF5AimForSource(site.getWorldQuaternion(new THREE.Quaternion()),source)){
+      this.colonyStarAimIndexN2=null;
+      this.colonyStarFeedbackN2.set('Estrella bajo el horizonte; no se puede centrar hasta su salida.');
+      return;
+    }
+    this.colonyStarAimIndexN2=index;
+    this.colonyStarFeedbackN2.set('Centrando la cámara en la estrella seleccionada…');
+  }
+
+  toggleColonyStarFollowN2():void{
+    const selected=this.colonyStarSelectedIndexN2();
+    if(selected===null||this.colonyCameraModeN2()!=='FREE')return;
+    const following=!this.colonyStarFollowingN2();
+    if(following)this.resetColonyMoonFocusN2();
+    this.colonyStarFollowingN2.set(following);
+    this.colonyStarAimIndexN2=following?selected:null;
+    this.colonyStarFeedbackN2.set(following
+      ?'Seguimiento activado: la cámara acompaña la estrella cuando es visible.'
+      :'Seguimiento detenido. La mirada libre vuelve a ser manual.');
+  }
+
+  /** Se ejecuta incluso durante PAUSA, sin avanzar el reloj astronómico. */
+  private updateColonyStarTrackingN2(deltaSeconds:number):void{
+    if(this.colonyCameraModeN2()!=='FREE')return;
+    const index=this.colonyStarFollowingN2()
+      ?this.colonyStarSelectedIndexN2():this.colonyStarAimIndexN2;
+    if(index===null)return;
+    const source=this.colonyStellarSourcesN1[index];
+    const site=this.colonyNightSiteN1;
+    if(!source||!site)return;
+    site.updateWorldMatrix(true,false);
+    const aim=colsurfN2HF5AimForSource(site.getWorldQuaternion(new THREE.Quaternion()),source);
+    if(!aim){
+      this.colonyStarFeedbackN2.set('Estrella bajo el horizonte; seguimiento en espera de su salida.');
+      if(!this.colonyStarFollowingN2())this.colonyStarAimIndexN2=null;
+      return;
+    }
+    const next=colsurfN2HF5Approach(this.colonyFreeYawN2,this.colonyFreePitchN2,
+      aim.yaw,aim.pitch,deltaSeconds);
+    this.colonyFreeYawN2=next.yaw;
+    this.colonyFreePitchN2=next.pitch;
+    if(next.done){
+      this.colonyStarFeedbackN2.set(this.colonyStarFollowingN2()
+        ?'Siguiendo estrella · mirada libre disponible al detener seguimiento.'
+        :'Estrella centrada. Puedes activar el seguimiento automático.');
+      if(!this.colonyStarFollowingN2())this.colonyStarAimIndexN2=null;
+    }
+  }
+
+  private resetColonyMoonFocusN2():void{
+    this.colonyMoonMenuOpenN2.set(false);
+    this.colonyMoonSelectedIdN2.set(null);
+    this.colonyMoonFollowingN2.set(false);
+    this.colonyMoonAimIdN2=null;
+    this.colonyMoonTransitionN2=null;
+    this.colonyMoonFeedbackN2.set('');
+  }
+
+  private cancelColonyMoonTrackingN2():void{
+    if(this.colonyMoonFollowingN2()||this.colonyMoonAimIdN2!==null){
+      this.colonyMoonFollowingN2.set(false);
+      this.colonyMoonAimIdN2=null;
+      this.colonyMoonTransitionN2=null;
+      this.colonyMoonFeedbackN2.set('Seguimiento detenido por movimiento manual.');
+    }
+  }
+
+  toggleColonyMoonMenuN2():void{
+    if(this.colonyInspectionIndexCOLVIS2()===null||!this.colonyMoonTargetsN2().length)return;
+    this.colonyMoonMenuOpenN2.update(open=>!open);
+  }
+
+  centreColonyMoonN2(id:string):void{
+    if(this.colonyInspectionIndexCOLVIS2()===null||
+       !this.colonyMoonTargetsN2().some(moon=>moon.id===id))return;
+    if(this.colonyCameraModeN2()!=='FREE')this.toggleColonyFreeCameraN2();
+    this.colonyMoonMenuOpenN2.set(true);
+    if(this.colonyCameraModeN2()!=='FREE'){
+      this.colonyMoonFeedbackN2.set('No es posible activar la mirada libre en este terreno.');
+      return;
+    }
+    this.resetColonyStarFocusN2();
+    this.colonyMoonMenuOpenN2.set(true);
+    this.colonyMoonSelectedIdN2.set(id);
+    this.colonyMoonAimIdN2=id;
+    this.colonyMoonTransitionN2=null;
+    this.colonyMoonFeedbackN2.set('Centrando la cámara en la luna seleccionada…');
+  }
+
+  toggleColonyMoonFollowN2():void{
+    const id=this.colonyMoonSelectedIdN2();
+    if(id===null||this.colonyCameraModeN2()!=='FREE'||
+       !this.colonyMoonTargetsN2().some(moon=>moon.id===id))return;
+    const following=!this.colonyMoonFollowingN2();
+    this.colonyMoonFollowingN2.set(following);
+    this.colonyMoonAimIdN2=following?id:null;
+    this.colonyMoonTransitionN2=null;
+    this.colonyMoonFeedbackN2.set(following?'Seguimiento lunar activado.':'Seguimiento lunar detenido.');
+  }
+
+  /** Utiliza exactamente la proyección del frame que se dibujará, incluso en pausa. */
+  private updateColonyMoonTrackingN2(deltaSeconds:number):void{
+    const id=this.colonyMoonFollowingN2()?this.colonyMoonSelectedIdN2():this.colonyMoonAimIdN2;
+    const site=this.colonyNightSiteN1;
+    if(id===null||!site||this.colonyCameraModeN2()!=='FREE')return;
+    const moon=this.colonyProjectedMoonsN2.find(item=>item.id===id);
+    const aim=moon?colsurfN2HF8MoonAim(site.getWorldQuaternion(new THREE.Quaternion()),moon):null;
+    if(!aim){
+      this.colonyMoonFeedbackN2.set('Centro lunar bajo el horizonte o no disponible; no se orienta la cámara bajo el suelo.');
+      this.colonyMoonTransitionN2=null;
+      if(!this.colonyMoonFollowingN2())this.colonyMoonAimIdN2=null;
+      return;
+    }
+    const transition=this.colonyMoonTransitionN2??{yaw:this.colonyFreeYawN2,pitch:this.colonyFreePitchN2,elapsed:0};
+    transition.elapsed=Math.min(.65,transition.elapsed+Math.max(0,Math.min(.2,deltaSeconds)));
+    this.colonyMoonTransitionN2=transition;
+    const next=colsurfN2HF8MoonTransition(transition.yaw,transition.pitch,aim,transition.elapsed);
+    this.colonyFreeYawN2=next.yaw;
+    this.colonyFreePitchN2=next.pitch;
+    if(this.colonyMoonFollowingN2())this.colonyMoonFeedbackN2.set(next.done?'Siguiendo luna.':'Centrando la cámara en la luna seleccionada…');
+    else if(next.done){
+      this.colonyMoonFeedbackN2.set('Luna centrada. Puedes activar el seguimiento automático.');
+      this.colonyMoonAimIdN2=null;
+      this.colonyMoonTransitionN2=null;
+    }
+  }
+
+  /** La pausa conserva la fase exacta: el siguiente frame reanuda desde ella. */
+  toggleColonyAnimationPauseN2():void{
+    if(this.colonyInspectionIndexCOLVIS2()===null)return;
+    this.colonyAnimationPausedN2.update(paused=>!paused);
+  }
+
   inspectColonyCOLVIS2(index:number):void{
     const choices=this.colonyInspectionChoicesCOLVIS2();
     if(!Number.isInteger(index)||!choices.includes(index))return;
     this.detachColonySurfaceContextT7e();
+    // N1R3: conservar el ángulo planetario que ya está viendo el usuario.
+    // El reloj físico lento reemplaza sólo la cadencia de superficie colonial.
+    const primarySpin=this.model.kind===ScientificBodyPreviewKind.PLANET
+      ?this.localSpinBindings.find(binding=>binding.kind==='planet'):undefined;
+    this.colonySkyCadenceN1=primarySpin
+      ?colsurfN1R3CreateSkyCadence(primarySpin.spin,
+        this.localSpinSimulationDay,primarySpin.spinPivot.rotation.y)
+      :null;
+    this.colonySkyElapsedRealSecondsN1=0;
+    this.resetColonyStarFocusN2();
+    this.colonyAnimationPausedN2.set(false);
+    this.colonySkyLastDiagnosticBlockN1=-1;
+    this.colonyOrbitEpochSimulationDayN1=this.localSimulationDay;
     this.colonyInspectionIndexCOLVIS2.set(index);
     this.colonyInspectionViewCOLSURF3.set('COLONY');
     this.colonyInspectionZoomCOLVIS2=this.initialColonyInspectionZoomCOLSURF3(index);
     this.colonyOrbitAzimuthT7n=0;
     this.colonyOrbitElevationT7n=Math.atan2(.68,.73);
+    this.colonyCameraModeN2.set('ORBIT');
+    this.colonyFreeEyeLocalN2=null;
+    this.colonyFreeZoomN2=1;
     this.autoRotate.set(false);
     this.lockBackgroundScrollT7d();
     for(const {visual} of this.infrastructureVisuals){
@@ -621,8 +947,28 @@ export class ScientificBodyPreview
   }
 
   exitColonyInspectionCOLVIS2():void{
+    // Al volver a la ficha, su cadencia orbital se recupera sin provocar
+    // un salto de fase desde el último ángulo mostrado en la colonia.
+    const cadence=this.colonySkyCadenceN1;
+    const primarySpin=this.localSpinBindings.find(binding=>binding.kind==='planet');
+    if(cadence&&primarySpin&&this.model.kind===ScientificBodyPreviewKind.PLANET){
+      const lastSkyAngle=colsurfN1R3SkySpinRadians(cadence,this.localSpinSimulationDay);
+      const baseline=scientificBodyPreviewPlanetSpinRadians38bisT5(
+        primarySpin.spin,this.localSpinSimulationDay,{
+          epochSimulationDay:this.model.epochSimulationDay,
+          playbackDaysPerRealSecond:this.model.spinPlaybackDaysPerRealSecond,
+        });
+      this.colonySpinPresentationOffsetN1=lastSkyAngle-baseline;
+    }
     this.detachColonySurfaceContextT7e();
+    this.colonySkyCadenceN1=null;
+    this.colonySkyElapsedRealSecondsN1=0;
+    this.colonyAnimationPausedN2.set(false);
+    this.colonySkyLastDiagnosticBlockN1=-1;
     this.colonyInspectionIndexCOLVIS2.set(null);
+    this.colonyCameraModeN2.set('ORBIT');
+    this.colonyFreeEyeLocalN2=null;
+    this.colonyFreeZoomN2=1;
     this.colonyInspectionZoomCOLVIS2=1;
     this.unlockBackgroundScrollT7d();
     for(const {visual} of this.infrastructureVisuals)visual.setColonialInspectionActiveCOLVIS2(false);
@@ -657,6 +1003,29 @@ export class ScientificBodyPreview
     const entry=this.infrastructureVisuals.flatMap(item=>item.visual.colonialSitesCOLVIS2)[index];
     if(!entry){this.exitColonyInspectionCOLVIS2();return;}
     this.scene?.updateMatrixWorld(true);
+    if(this.colonyCameraModeN2()==='FREE' && this.colonyFreeEyeLocalN2){
+      // El ojo y la dirección están definidos en el sistema LOCAL de la
+      // colonia: acompañan exactamente la rotación del cuerpo, sin mover
+      // astros ni alterar el reloj de 30 segundos de N1R5.
+      entry.site.updateWorldMatrix(true,false);
+      const orientation=entry.site.getWorldQuaternion(new THREE.Quaternion());
+      const up=new THREE.Vector3(0,1,0).applyQuaternion(orientation).normalize();
+      const forward=colsurfN2LocalForward(
+        this.colonyFreeYawN2,this.colonyFreePitchN2).applyQuaternion(orientation);
+      camera.position.copy(entry.site.localToWorld(this.colonyFreeEyeLocalN2.clone()));
+      camera.up.copy(up);
+      camera.lookAt(camera.position.clone().add(forward));
+      const framing=colvis3ColonyOpticalFramingT7m(
+        entry.footprintScene,entry.bodyRadiusScene,this.colonyInspectionZoomCOLVIS2);
+      if(framing){
+        camera.zoom=this.colonyFreeZoomN2;
+        camera.near=framing.framing.nearScene;
+        camera.far=framing.framing.farScene;
+        camera.updateProjectionMatrix();
+      }
+      this.colonySurfaceContextT7e?.updateFrame(camera);
+      return;
+    }
     const position=entry.site.getWorldPosition(new THREE.Vector3());
     const bodyCentre=entry.site.parent?.parent?.getWorldPosition(new THREE.Vector3())??
       position.clone().add(new THREE.Vector3(0,-entry.bodyRadiusScene,0));
@@ -739,6 +1108,8 @@ export class ScientificBodyPreview
 
   /** Owned preview-only lighting; disposed/rebuilt when the inspected body changes. */
   private readonly previewSceneLights: THREE.Light[] = [];
+  /** N2-HF2: preserva la intensidad original de las estrellas de la ficha. */
+  private colonyStellarHorizonGateN2:ColsurfN2StellarHorizonGate|null=null;
 
   private orbitalSurfaceShadowVISCIV6n: OrbitalSurfaceShadowBindingVISCIV6n | null = null;
 
@@ -925,6 +1296,7 @@ export class ScientificBodyPreview
     ) {
       this.detachColonySurfaceContextT7e();
       this.colonyInspectionIndexCOLVIS2.set(null);
+      this.colonyAnimationPausedN2.set(false);
       this.unlockBackgroundScrollT7d();
       this.contextEnabled
         .set(false);
@@ -1077,6 +1449,7 @@ export class ScientificBodyPreview
       );
 
     this.colonyInspectionIndexCOLVIS2.set(null);
+    this.colonyAnimationPausedN2.set(false);
     this.rebuildScene();
   }
 
@@ -1094,8 +1467,12 @@ export class ScientificBodyPreview
     void {
 
     if(this.colonyInspectionIndexCOLVIS2()!==null){
+      this.resetColonyStarFocusN2();
       this.colonyOrbitAzimuthT7n=0;
       this.colonyOrbitElevationT7n=Math.atan2(.68,.73);
+      this.colonyCameraModeN2.set('ORBIT');
+      this.colonyFreeEyeLocalN2=null;
+      this.colonyFreeZoomN2=1;
       this.chooseColonyInspectionViewCOLSURF3('COLONY');
       return;
     }
@@ -1172,6 +1549,16 @@ export class ScientificBodyPreview
       event.clientY-this.pointerStartYT7c)>7)this.pointerDraggedT7c=true;
 
     if(this.colonyInspectionIndexCOLVIS2()!==null){
+      if(this.colonyCameraModeN2()==='FREE'){
+        this.cancelColonyMoonTrackingN2();
+        this.colonyStarFollowingN2.set(false);
+        this.colonyStarAimIndexN2=null;
+        this.colonyStarFeedbackN2.set('Seguimiento detenido por movimiento manual.');
+        this.colonyFreeYawN2=colsurfN2WrapYaw(this.colonyFreeYawN2+deltaX*.008);
+        this.colonyFreePitchN2=colsurfN2ClampPitch(this.colonyFreePitchN2-deltaY*.006);
+        this.updateColonyInspectionCameraCOLVIS2();
+        return;
+      }
       // Vista orbital: el terreno, la colonia y la iluminación permanecen inmóviles.
       this.colonyOrbitAzimuthT7n += deltaX*.008;
       this.colonyOrbitElevationT7n=clamp(
@@ -1267,6 +1654,11 @@ export class ScientificBodyPreview
 
     event.preventDefault();
     if(this.colonyInspectionIndexCOLVIS2()!==null){
+      if(this.colonyCameraModeN2()==='FREE'){
+        this.colonyFreeZoomN2=clamp(
+          this.colonyFreeZoomN2*(event.deltaY>0?.9:1.1),.6,5);
+        this.updateColonyInspectionCameraCOLVIS2();return;
+      }
       this.colonyInspectionZoomCOLVIS2=clamp(this.colonyInspectionZoomCOLVIS2*(event.deltaY>0?1.24:.81),.32,COLVIS3_MAX_INSPECTION_ZOOM_T7E);
       this.updateColonyInspectionCameraCOLVIS2();return;
     }
@@ -1306,6 +1698,18 @@ export class ScientificBodyPreview
 
     if(this.colonyInspectionIndexCOLVIS2()!==null &&
        ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){
+      if(this.colonyCameraModeN2()==='FREE'){
+        this.cancelColonyMoonTrackingN2();
+        this.colonyStarFollowingN2.set(false);
+        this.colonyStarAimIndexN2=null;
+        this.colonyStarFeedbackN2.set('Seguimiento detenido por movimiento manual.');
+        if(event.key==='ArrowLeft')this.colonyFreeYawN2=colsurfN2WrapYaw(this.colonyFreeYawN2-.10);
+        if(event.key==='ArrowRight')this.colonyFreeYawN2=colsurfN2WrapYaw(this.colonyFreeYawN2+.10);
+        if(event.key==='ArrowUp')this.colonyFreePitchN2=colsurfN2ClampPitch(this.colonyFreePitchN2+.08);
+        if(event.key==='ArrowDown')this.colonyFreePitchN2=colsurfN2ClampPitch(this.colonyFreePitchN2-.08);
+        this.updateColonyInspectionCameraCOLVIS2();
+        event.preventDefault();return;
+      }
       if(event.key==='ArrowLeft')this.colonyOrbitAzimuthT7n-=.10;
       if(event.key==='ArrowRight')this.colonyOrbitAzimuthT7n+=.10;
       if(event.key==='ArrowUp')this.colonyOrbitElevationT7n=clamp(this.colonyOrbitElevationT7n-.08,.20,1.48);
@@ -1349,6 +1753,10 @@ export class ScientificBodyPreview
 
       case '+':
       case '=':
+        if(this.colonyInspectionIndexCOLVIS2()!==null && this.colonyCameraModeN2()==='FREE'){
+          this.colonyFreeZoomN2=clamp(this.colonyFreeZoomN2*1.10,.6,5);
+          this.updateColonyInspectionCameraCOLVIS2();break;
+        }
         if(this.colonyInspectionIndexCOLVIS2()!==null){
           this.colonyInspectionZoomCOLVIS2=clamp(this.colonyInspectionZoomCOLVIS2*.81,.32,COLVIS3_MAX_INSPECTION_ZOOM_T7E);
           this.updateColonyInspectionCameraCOLVIS2();break;
@@ -1365,6 +1773,10 @@ export class ScientificBodyPreview
 
       case '-':
       case '_':
+        if(this.colonyInspectionIndexCOLVIS2()!==null && this.colonyCameraModeN2()==='FREE'){
+          this.colonyFreeZoomN2=clamp(this.colonyFreeZoomN2*.90,.6,5);
+          this.updateColonyInspectionCameraCOLVIS2();break;
+        }
         if(this.colonyInspectionIndexCOLVIS2()!==null){
           this.colonyInspectionZoomCOLVIS2=clamp(this.colonyInspectionZoomCOLVIS2*1.24,.32,COLVIS3_MAX_INSPECTION_ZOOM_T7E);
           this.updateColonyInspectionCameraCOLVIS2();break;
@@ -1414,6 +1826,8 @@ export class ScientificBodyPreview
     void {
 
     if (this.scene === null) return;
+    this.colonyStellarHorizonGateN2?.update(null);
+    this.colonyStellarHorizonGateN2=null;
     for (const light of this.previewSceneLights) this.scene.remove(light);
     this.previewSceneLights.length = 0;
 
@@ -1434,6 +1848,8 @@ export class ScientificBodyPreview
         this.scene.add(stellar);
         this.previewSceneLights.push(stellar);
       }
+      this.colonyStellarHorizonGateN2=colsurfN2CreateStellarHorizonGate(
+        this.previewSceneLights,sources);
       return;
     }
 
@@ -1443,6 +1859,8 @@ export class ScientificBodyPreview
     rim.position.set(-4.0, 1.0, -3.0);
     this.scene.add(key, rim);
     this.previewSceneLights.push(key, rim);
+    this.colonyStellarHorizonGateN2=colsurfN2CreateStellarHorizonGate(
+      this.previewSceneLights,[]);
   }
 
   private rebuildScene():
@@ -1459,6 +1877,7 @@ export class ScientificBodyPreview
     // Model/context switches must never inherit microscopic near/far planes.
     this.detachColonySurfaceContextT7e();
     this.colonyInspectionIndexCOLVIS2.set(null);
+    this.colonyAnimationPausedN2.set(false);
     this.unlockBackgroundScrollT7d();
     if(this.camera){this.camera.up.set(0,1,0);this.camera.zoom=1;this.camera.near=.01;this.camera.far=80;this.camera.updateProjectionMatrix();}
     this.disposeSceneResources();
@@ -2393,13 +2812,17 @@ export class ScientificBodyPreview
       const binding
       of this.localMoonBindings
     ) {
+      const physicalColonyTime=this.colonyInspectionIndexCOLVIS2()!==null&&
+        this.colonySkyCadenceN1!==null;
       const position =
         SystemOrbitalMotionEngine
           .positionAtSimulationDay(
             binding.motion,
-            this.localOrbitEpochSimulationDay +
-              (this.localSimulationDay - this.localOrbitEpochSimulationDay) *
-              binding.orbitalDaysPerRealSecond,
+            physicalColonyTime
+              ?this.localSimulationDay
+              :this.localOrbitEpochSimulationDay +
+                (this.localSimulationDay - this.localOrbitEpochSimulationDay) *
+                binding.orbitalDaysPerRealSecond,
           );
 
       binding.axialPivot.position
@@ -2451,18 +2874,18 @@ export class ScientificBodyPreview
           this.model.spinPlaybackDaysPerRealSecond,
       };
 
-    return kind ===
-        'moon'
-      ? systemSceneMoonDisplaySpinRadiansV2(
-          spin,
-          this.localSpinSimulationDay,
-          timing,
-        )
-      : scientificBodyPreviewPlanetSpinRadians38bisT5(
-          spin,
-          this.localSpinSimulationDay,
-          timing,
-        );
+    if(kind==='planet'&&this.colonyInspectionIndexCOLVIS2()!==null&&
+      this.colonySkyCadenceN1){
+      return colsurfN1R3SkySpinRadians(this.colonySkyCadenceN1,
+        this.localSpinSimulationDay);
+    }
+
+    const presentationAngle=kind==='moon'
+      ?systemSceneMoonDisplaySpinRadiansV2(spin,this.localSpinSimulationDay,timing)
+      :scientificBodyPreviewPlanetSpinRadians38bisT5(spin,this.localSpinSimulationDay,timing);
+    return kind==='planet'
+      ?((presentationAngle+this.colonySpinPresentationOffsetN1)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)
+      :presentationAngle;
   }
 
   private fitCurrentModelCamera():
@@ -2740,19 +3163,12 @@ export class ScientificBodyPreview
         this.lastAnimationTimestampMs =
           timestampMs;
 
-        const elapsedRealSeconds =
-          previousTimestampMs ===
-            null
-            ? 0
-            : clamp(
-                (
-                  timestampMs -
-                  previousTimestampMs
-                ) /
-                  1000,
-                0,
-                0.1,
-              );
+        // N1R5: el reloj colonial debe avanzar según tiempo REAL transcurrido.
+        // El clamp de 100 ms se mantiene para la ficha orbital estándar, pero
+        // no puede recortar el día a 30 s en escenas WebGL con pocos FPS.
+        const wallElapsedSeconds = previousTimestampMs === null
+          ? 0 : Math.max(0,(timestampMs-previousTimestampMs)/1000);
+        const elapsedRealSeconds = Math.min(wallElapsedSeconds,0.1);
 
         const isPlanetaryPreview =
           this.model.kind ===
@@ -2773,55 +3189,78 @@ export class ScientificBodyPreview
             this.model.spinPlaybackDaysPerRealSecond;
         }
 
-        const step =
-          scientificBodyPreviewAnimationStepV1({
-            autoAnimate:
-              this.autoRotate(),
-            pointerActive:
-              this.pointerId !==
-                null,
+        // N1R4: ritmo observable sin el bloqueo accidental de N1R3.
+        // La ficha orbital conserva su cadencia fuera de inspección.
+        // El auto-giro de cámara sigue desactivado, sin alterar T7n.
+        const colonyInspectionActiveN2=this.colonyInspectionIndexCOLVIS2()!==null;
+        const colonyPausedN2=colonyInspectionActiveN2 && this.colonyAnimationPausedN2();
+        const colonyTimeN1=colonyInspectionActiveN2 &&
+          this.model.kind===ScientificBodyPreviewKind.PLANET;
+        // N1R4: NO convertir un periodo desconocido en velocidad cero.
+        // N1R3 imponía ??0 y congelaba también las órbitas del visor.
+        // Con periodo físico válido, el reloj unificado gobierna giro y lunas.
+        // Si falta, conservamos la cadencia de presentación disponible,
+        // acotándola para no reintroducir las órbitas de un segundo de N1R2.
+        const colonySkyDaysPerRealSecond=colonyTimeN1 && this.colonySkyCadenceN1
+          ?this.colonySkyCadenceN1.daysPerRealSecond:null;
+        const legacyColonyOrbitalRate=colonyTimeN1 && colonySkyDaysPerRealSecond===null
+          ?colsurfN1R3FallbackOrbitalRate(this.localDaysPerRealSecond)
+          :this.localDaysPerRealSecond;
+        // N1R5: reloj propio y ABSOLUTO de superficie colonial. No depender
+        // del estado autoRotate, ni de hasBodySpin, ni de deltas limitados a
+        // 100 ms. Ese recorrido anterior podía parecer detenido durante minutos.
+        // El mismo incremento de días físicos gobierna rotación y órbitas.
+        const colonyCadenceN1=this.colonySkyCadenceN1;
+        if(colonyTimeN1 && colonyCadenceN1){
+          this.colonySkyElapsedRealSecondsN1=colsurfN2AdvanceVisibleSeconds(
+            this.colonySkyElapsedRealSecondsN1,wallElapsedSeconds,colonyPausedN2);
+          const skyDay=colsurfN1R5SimulationDayAtElapsed(
+            colonyCadenceN1,this.colonySkyElapsedRealSecondsN1);
+          const dayDelta=skyDay-colonyCadenceN1.epochSimulationDay;
+          this.localSpinSimulationDay=skyDay;
+          this.localSimulationDay=this.colonyOrbitEpochSimulationDayN1+dayDelta;
+          this.updateLocalOrbitalDynamics();
+          this.updateLocalSpinDynamics();
+          const diagnosticBlock=Math.floor(this.colonySkyElapsedRealSecondsN1/5);
+          if(diagnosticBlock>this.colonySkyLastDiagnosticBlockN1){
+            this.colonySkyLastDiagnosticBlockN1=diagnosticBlock;
+            console.debug('[GENESIS COLSURF.N1R5] Reloj colonial',{
+              elapsedSeconds:Number(this.colonySkyElapsedRealSecondsN1.toFixed(2)),
+              cycleSeconds:30,
+              skySpinRadians:Number(colsurfN1R3SkySpinRadians(
+                colonyCadenceN1,skyDay).toFixed(4)),
+              simulatedDaysAdvanced:Number(dayDelta.toFixed(6)),
+              nightBindingPresent:this.colonyNightN1!==null,
+              localSuns:this.colonyStellarSourcesN1.length,
+              modeledMoons:this.colonyMoonOrbitsN1.length,
+            });
+          }
+        }else{
+          // El visor no colonial conserva el contrato original. Si un planeta
+          // carece de período físico, se mantiene el fallback histórico: no
+          // inventar la duración de su día.
+          const step=scientificBodyPreviewAnimationStepV1({
+            autoAnimate:!colonyPausedN2 && (this.autoRotate() || colonyTimeN1),
+            pointerActive:this.pointerId!==null,
             elapsedRealSeconds,
             hasLocalOrbits:
-              this.localMoonBindings.length >
-                0 &&
-              this.localDaysPerRealSecond >
-                0,
-            hasBodySpin:
-              isPlanetaryPreview &&
-              this.localSpinBindings.length >
-                0,
-            orbitalDaysPerRealSecond:
-              this.localDaysPerRealSecond,
-            spinDaysPerRealSecond:
-              spinPlaybackDaysPerRealSecond,
+              (this.localMoonBindings.length>0 && this.localDaysPerRealSecond>0) ||
+              (colonyTimeN1 && this.colonyMoonOrbitsN1.length>0),
+            hasBodySpin:isPlanetaryPreview && this.localSpinBindings.length>0,
+            orbitalDaysPerRealSecond:colonySkyDaysPerRealSecond??legacyColonyOrbitalRate,
+            spinDaysPerRealSecond:colonySkyDaysPerRealSecond??spinPlaybackDaysPerRealSecond,
           });
-
-        if (
-          step.orbitalDayDelta >
-            0
-        ) {
-          this.localSimulationDay +=
-            step.orbitalDayDelta;
-          this.updateLocalOrbitalDynamics();
-        }
-
-        if (
-          step.spinDayDelta >
-            0
-        ) {
-          this.localSpinSimulationDay +=
-            step.spinDayDelta;
-          this.updateLocalSpinDynamics();
-        }
-
-        if (
-          this.root !==
-            null &&
-          step.rootYawDeltaRadians !==
-            0
-        ) {
-          this.root.rotation.y +=
-            step.rootYawDeltaRadians;
+          if(step.orbitalDayDelta>0){
+            this.localSimulationDay+=step.orbitalDayDelta;
+            this.updateLocalOrbitalDynamics();
+          }
+          if(step.spinDayDelta>0){
+            this.localSpinSimulationDay+=step.spinDayDelta;
+            this.updateLocalSpinDynamics();
+          }
+          if(this.root!==null&&step.rootYawDeltaRadians!==0){
+            this.root.rotation.y+=step.rootYawDeltaRadians;
+          }
         }
 
         this.updateStellarLightBinding();
@@ -2831,7 +3270,15 @@ export class ScientificBodyPreview
           this.camera, this.artificialSatellitesVisible(),
         );
         this.updateInfrastructureLod386();
+        this.updateColonyStarTrackingN2(wallElapsedSeconds);
+        this.updateColonyMoonProjectionN2();
+        this.updateColonyMoonTrackingN2(wallElapsedSeconds);
         this.updateColonyInspectionCameraCOLVIS2();
+        this.updateColonyNightSceneN1();
+        // N2-HF2: impedir que luces estelares globales atraviesen el planeta
+        // e iluminen desde abajo las normales de las rocas MeshStandardMaterial.
+        this.updateColonyStellarHorizonLightingN2();
+        this.colonyLightingHF10?.update(this.previewStellarSources()??[]);
         this.renderer
           .render(
             this.scene,
@@ -2854,6 +3301,78 @@ export class ScientificBodyPreview
    * Son puntos MeshBasicMaterial (sin focos planetarios ni iluminación inventada).
    * La función de encendido combina las contribuciones de las estrellas.
    */
+  /** N1: cielo e iluminación siguen el reloj orbital de la propia ficha. */
+  private updateColonyMoonProjectionN2():void{
+    const site=this.colonyNightSiteN1;
+    if(!this.colonyNightN1||!site||!this.camera||!this.root||
+      this.model.kind!==ScientificBodyPreviewKind.PLANET)return;
+    this.scene?.updateMatrixWorld(true);
+    this.root.updateWorldMatrix(true,false);
+    site.updateWorldMatrix(true,false);
+    const centre=this.root.getWorldPosition(new THREE.Vector3());
+    const siteWorld=site.getWorldPosition(new THREE.Vector3());
+    const rotation=this.root.getWorldQuaternion(new THREE.Quaternion());
+    const siteUnit=siteWorld.clone().sub(centre).applyQuaternion(rotation.clone().invert()).normalize();
+    const moons:ColsurfN1Moon[]=[];
+    for(const {moon,motion} of this.colonyMoonOrbitsN1){
+      // N1R2: mismo instante físico que determina la normal del suelo y el
+      // movimiento solar; NO aplicar una segunda aceleración exclusiva a cada
+      // luna (ese ritmo es sólo para el visor orbital independiente).
+      const pos=SystemOrbitalMotionEngine.positionAtSimulationDay(
+        motion,this.localSpinSimulationDay);
+      const relative=new THREE.Vector3(pos.xAu,pos.yAu,pos.zAu).sub(siteUnit);
+      const distancePlanetRadii=relative.length();
+      if(!Number.isFinite(distancePlanetRadii)||distancePlanetRadii<=1||
+         this.model.primary.radiusEarth<=0)continue;
+      const angularRadius=Math.asin(Math.min(.99,
+        moon.radiusEarth/this.model.primary.radiusEarth/distancePlanetRadii));
+      if(!Number.isFinite(angularRadius)||angularRadius<=0)continue;
+      moons.push({id:String(moon.moonOrdinal),
+        directionWorld:relative.applyQuaternion(rotation).normalize(),
+        angularRadiusRadians:angularRadius,
+        centrePlanetRadiiWorld:new THREE.Vector3(pos.xAu,pos.yAu,pos.zAu).applyQuaternion(rotation),
+        hostRadiusEarth:this.model.primary.radiusEarth,
+        colorHex:moon.presentationBaseColorHex,
+        presentation:moonPresentation(moon)});
+    }
+    this.colonyProjectedMoonsN2=moons;
+    const targets=colsurfN2HF8MoonTargets(moons,this.colonyMoonOrbitsN1.map(({moon})=>({id:String(moon.moonOrdinal),label:moon.title})));
+    const previous=this.colonyMoonTargetsN2();
+    if(targets.length!==previous.length||targets.some((target,i)=>target.id!==previous[i]?.id||target.label!==previous[i]?.label)){
+      this.colonyMoonTargetsN2.set(targets);
+      const selected=this.colonyMoonSelectedIdN2();
+      if(selected!==null&&!targets.some(target=>target.id===selected))this.resetColonyMoonFocusN2();
+    }
+  }
+
+  private updateColonyNightSceneN1():void{
+    const night=this.colonyNightN1;
+    const camera=this.camera;
+    if(!night||!camera)return;
+    const moons=this.colonyProjectedMoonsN2;
+    night.update(camera,this.colonyStellarSourcesN1,moons,
+      this.canvasRef.nativeElement.clientHeight);
+  }
+
+  /**
+   * Solo superficie colonial: el signo de la elevación solar lo determina el
+   * mismo vector up que N1. La orientación de cámara y el brillo de los
+   * materiales no influyen en la oclusión por el cuerpo anfitrión.
+   */
+  private updateColonyStellarHorizonLightingN2():void{
+    const gate=this.colonyStellarHorizonGateN2;
+    if(!gate)return;
+    const site=this.colonyLightingHF10?.site??this.colonyNightSiteN1;
+    if(this.colonyInspectionIndexCOLVIS2()===null||!site){
+      gate.update(null);
+      return;
+    }
+    site.updateWorldMatrix(true,false);
+    const localUp=new THREE.Vector3(0,1,0)
+      .applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    gate.update(localUp);
+  }
+
   private updateColonyNightLightsT7c():void{
     if(!this.camera||this.infrastructureVisuals.length===0)return;
     this.camera.updateMatrixWorld(true);
@@ -3029,6 +3548,10 @@ export class ScientificBodyPreview
       [];
     this.localDaysPerRealSecond =
       0;
+    this.colonySkyCadenceN1=null;
+    this.colonySkyElapsedRealSecondsN1=0;
+    this.colonyAnimationPausedN2.set(false);
+    this.colonySpinPresentationOffsetN1=0;
   }
 }
 

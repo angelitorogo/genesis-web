@@ -91,7 +91,9 @@
       tabindex="0"
       role="img"
       [attr.aria-label]="colonyInspectionIndexCOLVIS2() !== null
-        ? 'Inspección colonial: arrastra o usa las flechas para orbitar alrededor de la colonia; rueda o más y menos para ampliar; Esc para cerrar.'
+        ? (colonyCameraModeN2()==='FREE'
+          ? 'Mirada libre colonial: arrastra o usa las flechas para mirar alrededor, arriba y abajo; rueda o más y menos para zoom; Home para restablecer, Esc para cerrar.'
+          : 'Inspección colonial: arrastra o usa las flechas para orbitar alrededor de la colonia; rueda o más y menos para ampliar; Esc para cerrar.')
         : model.accessibleLabel + ' Arrastra para rotar; usa la rueda o las teclas más y menos para zoom; flechas para orientar y Home para restablecer.'"
       (pointerdown)="onPointerDown($event)"
       (pointermove)="onPointerMove($event)"
@@ -129,8 +131,81 @@
           <button type="button" class="scientific-preview__action"
             [attr.aria-pressed]="colonyInspectionViewCOLSURF3()==='PANORAMA'"
             (click)="chooseColonyInspectionViewCOLSURF3('PANORAMA')">VISTA PANORÁMICA</button>
+          <button type="button" class="scientific-preview__action"
+            data-testid="colsurf-n2-free-look-toggle"
+            [attr.aria-pressed]="colonyCameraModeN2()==='FREE'"
+            (click)="toggleColonyFreeCameraN2()">{{ colonyCameraModeN2()==='FREE' ? 'VOLVER A VISTA ORBITAL' : 'MIRADA LIBRE 360°' }}</button>
+          <button type="button" class="scientific-preview__action"
+            data-testid="colsurf-n2-reset-view"
+            (click)="resetView()">RESTABLECER VISTA</button>
         </div>
-        <p class="scientific-preview__colony-hint">Arrastra para orbitar alrededor de la colonia · rueda para acercar o alejar · Esc para cerrar</p>
+        <div class="scientific-preview__colony-playback" aria-label="Reloj de la colonia">
+          <button type="button" class="scientific-preview__action"
+            data-testid="colsurf-n2-animation-pause"
+            [attr.aria-pressed]="colonyAnimationPausedN2()"
+            (click)="toggleColonyAnimationPauseN2()">
+            {{ colonyAnimationPausedN2() ? 'REANUDAR ANIMACIÓN' : 'PAUSAR ANIMACIÓN' }}
+          </button>
+        </div>
+        @if (colonyStarTargetsN2().length > 0) {
+          <div class="scientific-preview__colony-stars" aria-label="Observación de estrellas locales">
+            <button type="button" class="scientific-preview__action"
+              data-testid="colsurf-n2-hf5-star-menu"
+              [attr.aria-expanded]="colonyStarMenuOpenN2()"
+              (click)="toggleColonyStarMenuN2()">CENTRAR EN ESTRELLA</button>
+            @if (colonyStarMenuOpenN2()) {
+              <div class="scientific-preview__star-list" aria-label="Soles reales del sistema">
+                @for (star of colonyStarTargetsN2(); track star.index) {
+                  <button type="button" class="scientific-preview__action"
+                    [attr.aria-pressed]="colonyStarSelectedIndexN2()===star.index"
+                    (click)="centreColonyStarN2(star.index)">
+                    {{ star.label }}
+                  </button>
+                }
+              </div>
+              @if (colonyStarSelectedIndexN2() !== null) {
+                <button type="button" class="scientific-preview__action"
+                  data-testid="colsurf-n2-hf5-star-follow"
+                  [attr.aria-pressed]="colonyStarFollowingN2()"
+                  (click)="toggleColonyStarFollowN2()">
+                  {{ colonyStarFollowingN2() ? 'DETENER SEGUIMIENTO' : 'SEGUIR ESTRELLA' }}
+                </button>
+              }
+              @if (colonyStarFeedbackN2()) {
+                <p class="scientific-preview__star-status" role="status">{{ colonyStarFeedbackN2() }}</p>
+              }
+              <small>Discos ampliados para inspección; los tamaños físicos y las posiciones no cambian.</small>
+            }
+          </div>
+        }
+        @if (colonyMoonTargetsN2().length > 0) {
+          <div class="scientific-preview__colony-stars" aria-label="Observación de lunas locales">
+            <button type="button" class="scientific-preview__action"
+              data-testid="colsurf-n2-hf8-moon-menu"
+              [attr.aria-expanded]="colonyMoonMenuOpenN2()"
+              (click)="toggleColonyMoonMenuN2()">CENTRAR EN LUNA</button>
+            @if (colonyMoonMenuOpenN2()) {
+              <div class="scientific-preview__star-list" aria-label="Lunas reales del cuerpo anfitrión">
+                @for (moon of colonyMoonTargetsN2(); track moon.id) {
+                  <button type="button" class="scientific-preview__action"
+                    [attr.aria-pressed]="colonyMoonSelectedIdN2()===moon.id"
+                    (click)="centreColonyMoonN2(moon.id)">{{ moon.label }}</button>
+                }
+              </div>
+              @if (colonyMoonSelectedIdN2() !== null) {
+                <button type="button" class="scientific-preview__action"
+                  data-testid="colsurf-n2-hf8-moon-follow"
+                  [attr.aria-pressed]="colonyMoonFollowingN2()"
+                  (click)="toggleColonyMoonFollowN2()">
+                  {{ colonyMoonFollowingN2() ? 'DETENER SEGUIMIENTO' : 'SEGUIR LUNA' }}
+                </button>
+              }
+              @if (colonyMoonFeedbackN2()) {
+                <p class="scientific-preview__star-status" role="status">{{ colonyMoonFeedbackN2() }}</p>
+              }
+            }
+          </div>
+        }
       </aside>
     }
 

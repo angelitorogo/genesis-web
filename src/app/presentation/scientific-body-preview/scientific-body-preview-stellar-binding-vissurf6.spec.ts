@@ -66,6 +66,19 @@ describe('VISSURF.6 · physical stellar light in scientific previews', () => {
     expect(lights.orbitalHomeFlagsView?.y).toBe(0);
   });
 
+  it('conserva identidad, color y radio físicos para el sol local N1R1', () => {
+    const sources=buildPreviewStellarLightSourcesVISSURF6([
+      {id:'sol-real',position:{x:1,y:0,z:0},sourceLuminositySolar:1,
+        sourceRadiusSolar:1,colorHex:'#FFE4AA'},
+    ],{x:0,y:0,z:0},new Set(['sol-real']));
+    expect(sources[0]).toMatchObject({
+      sourceStarId:'sol-real',sourceStarColorHex:'#FFE4AA',
+      sourceRadiusSolar:1,sourceLuminositySolar:1,physicallyResolved:true,
+    });
+    const fallback=buildPreviewStellarLightSourcesVISSURF6([],position,new Set());
+    expect(fallback[0]!.physicallyResolved).toBe(false);
+  });
+
   it('uses a consistent key-light fallback for older serialized previews', () => {
     const b = binding();
     updatePreviewStellarLightBindingVISSURF6(b,[],new THREE.Matrix4());
