@@ -1,0 +1,108 @@
+/** GENESIS COLSURF.6G — geografía colonial leída del atlas ORBITAL canónico.
+ * Solo visualización: no modifica ciencia, semilla, persistencia ni posiciones.
+ * El atlas de 25.3 ya distingue agua, hielo, tierra y desierto, además de nubes.
+ */
+import * as THREE from 'three';
+import type {Colsurf3Environment} from './colsurf3-colonial-geology';
+
+export interface Colsurf6Geography {
+  readonly source:'CANONICAL_SURFACE_ATLAS';
+  readonly surfaceClass:'LIQUID'|'ICE'|'LAND'|'DESERT';
+  readonly shoreProximity01:number;
+  readonly localCloudCoverageFraction01:number|null;
+  readonly mineralTintHex:string;
+  readonly latitudeRadians:number;
+  readonly longitudeRadians:number;
+}
+
+const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(b,v));
+interface SurfaceAtlas {readonly width:number;readonly height:number;
+  readonly surfaceClassMask:Uint8Array|null;readonly cloudRgba:Uint8Array|null;
+  readonly rgba:Uint8Array;}
+function atlasOf(map:THREE.Texture|null|undefined):SurfaceAtlas|null{
+  const raw=map?.userData?.['genesisSolidSurfaceSourceVISSURF1'];
+  if(!raw||typeof raw!=='object')return null;
+  const a=raw as Partial<SurfaceAtlas>;
+  if(!Number.isInteger(a.width)||!Number.isInteger(a.height)||!a.width||!a.height||
+     a.width<2||a.height<2||!(a.surfaceClassMask instanceof Uint8Array)||
+     !(a.rgba instanceof Uint8Array)||a.surfaceClassMask.length<(a.width-1)*a.height||
+     a.rgba.length<a.width*a.height*4)return null;
+  return a as SurfaceAtlas;
+}
+const toHex=(r:number,g:number,b:number)=>'#'+[r,g,b].map(n=>
+  Math.max(0,Math.min(255,n)).toString(16).padStart(2,'0')).join('');
+/** Los ejes UV son los mismos de SphereGeometry y del compositor 25.3:
+ * phi = atan2(z,-x); UV.v sur=0, norte=1.
+ */
+export function colsurf6GeographyAtDirection(
+ map:THREE.Texture|null|undefined,bodyLocalDirection:THREE.Vector3,
+):Colsurf6Geography|null{
+  const atlas=atlasOf(map);
+  if(!atlas||bodyLocalDirection.lengthSq()<1e-12)return null;
+  const dir=bodyLocalDirection.clone().normalize();
+  const latitude=Math.asin(clamp(dir.y,-1,1));
+  const longitude=Math.atan2(dir.z,-dir.x);
+  const u=((longitude/(2*Math.PI))%1+1)%1;
+  const v=clamp(.5+latitude/Math.PI,0,.999999);
+  const width=atlas.width-1,height=atlas.height;
+  const x=Math.min(width-1,Math.floor(u*width));
+  const y=Math.min(height-1,Math.floor(v*height));
+  const index=(row:number,col:number)=>row*width+((col%width)+width)%width;
+  const kind=atlas.surfaceClassMask![index(y,x)]!;
+  if(kind<1||kind>4)return null;
+  // Es un indicador de proximidad a la costa orbital, no una distancia física.
+  let opposite=0,total=0;
+  for(let dy=-4;dy<=4;dy+=2){
+    const yy=y+dy;if(yy<0||yy>=height)continue;
+    for(let dx=-4;dx<=4;dx+=2){
+      if(!dx&&!dy)continue;
+      const neighbor=atlas.surfaceClassMask![index(yy,x+dx)]!;
+      opposite+=Number((kind===1)!==(neighbor===1));total++;
+    }
+  }
+  const offset=(y*atlas.width+x)*4;
+  const cloud=atlas.cloudRgba;
+  // Muestreo espacial de la región colonial; un único texel puede caer entre
+  // dos nubes y declarar erróneamente un cielo despejado. No se inventa
+  // cobertura: todas las contribuciones proceden del atlas orbital real.
+  let cloudOpacity:number|null=null;
+  if(cloud&&cloud.length>=atlas.width*atlas.height*4){
+    let weighted=0,totalWeight=0;
+    for(let dy=-4;dy<=4;dy+=2){
+      const yy=Math.max(0,Math.min(height-1,y+dy));
+      for(let dx=-4;dx<=4;dx+=2){
+        const xx=((x+dx)%width+width)%width;
+        const dist=Math.hypot(dx,dy);
+        const weight=1/(1+dist*.28);
+        weighted+=cloud[(yy*atlas.width+xx)*4+3]!*weight;
+        totalWeight+=weight;
+      }
+    }
+    cloudOpacity=clamp((weighted/totalWeight)/222);
+  }
+  const surfaceClass=kind===1?'LIQUID':kind===2?'ICE':kind===4?'DESERT':'LAND';
+  return Object.freeze({
+    source:'CANONICAL_SURFACE_ATLAS',surfaceClass,
+    shoreProximity01:total>0?clamp(opposite/total):0,
+    localCloudCoverageFraction01:cloudOpacity,
+    mineralTintHex:toHex(atlas.rgba[offset]!,atlas.rgba[offset+1]!,atlas.rgba[offset+2]!),
+    latitudeRadians:latitude,longitudeRadians:longitude,
+  });
+}
+
+export function colsurf6ApplyGeography(
+ environment:Colsurf3Environment,geography:Colsurf6Geography|null,
+):Colsurf3Environment{
+  if(!geography)return environment;
+  const coast=geography.shoreProximity01;
+  const definedKind=environment.localityKind||environment.localityDescriptor;
+  return Object.freeze({...environment,
+    // Explicitly declared locality always wins over atlas-derived hints.
+    localityKind:definedKind?environment.localityKind:coast>.10?'COAST':environment.localityKind,
+    coastProximity01:environment.coastProximity01??coast,
+    waterPresence01:environment.waterPresence01??(geography.surfaceClass==='LIQUID'?1:coast),
+    cloudCoverageFraction01:geography.localCloudCoverageFraction01??environment.cloudCoverageFraction01,
+    localGeographyClassCOLSURF6:geography.surfaceClass,
+    localMineralTintHexCOLSURF6:geography.mineralTintHex,
+  });
+}

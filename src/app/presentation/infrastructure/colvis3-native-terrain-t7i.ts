@@ -6,6 +6,12 @@
 import * as THREE from 'three';
 import { colvis3ColonyTerrainAtlasT7k } from './colvis3-colony-terrain-atlas-t7k';
 import { colvis3TerrainDualBasisT7l } from './colvis3-colony-terrain-frame-t7l';
+import { attachColsurf3ColonyLandscape } from './colsurf3-colony-landscape';
+import { colsurf3LocalityProfile, type Colsurf3Environment } from './colsurf3-colonial-geology';
+import { colsurf4r6MineralAtlas } from './colsurf4r6-mineral-atlas';
+import { attachColsurf6LocalClouds } from './colsurf6-local-clouds';
+import { attachColsurf6NativePatch } from './colsurf6-native-patch';
+import { attachColsurf6IColonyStability } from './colsurf6i-colony-stability';
 
 export interface Colvis3NativeTerrainT7i {
   setZoom(zoom:number):void;
@@ -14,9 +20,10 @@ export interface Colvis3NativeTerrainT7i {
 }
 
 const TEXTURE_SIZE_T7L=512;
+const MINERAL_ATLAS_SIZE_R6=256;
 // At the approved maximum zoom the camera sees tens, not thousands, of
 // site footprints. This radius covers the complete local view with a fade.
-const VISIBLE_FOOTPRINT_RADIUS_T7L=120;
+const VISIBLE_FOOTPRINT_RADIUS_T7L=175;
 
 export function attachColvis3NativeTerrainT7i(
   surface:THREE.Mesh,
@@ -25,11 +32,31 @@ export function attachColvis3NativeTerrainT7i(
   moon:boolean,
   footprintScene:number,
   bodyRadiusScene:number,
+  geology?:Colsurf3Environment,
 ):Colvis3NativeTerrainT7i|null {
   const original=surface.material;
   if(Array.isArray(original)||!(original instanceof THREE.MeshStandardMaterial)||
      !Number.isFinite(seed)||!Number.isFinite(footprintScene)||footprintScene<=0||
      !Number.isFinite(bodyRadiusScene)||bodyRadiusScene<=0)return null;
+
+  // COLSURF.6G: en planetas, geometría local NATIVA con heightfield de
+  // varias escalas y categorías geográficas del mismo atlas orbital.
+  // Las lunas conservan el comportamiento ya aprobado, sin retrocesos.
+  const landscape=moon&&geology?attachColsurf3ColonyLandscape(
+    colonySite,footprintScene,bodyRadiusScene,seed,geology,surface):null;
+  const planetPatch=!moon&&geology?attachColsurf6NativePatch(
+    surface,colonySite,footprintScene,bodyRadiusScene,seed,geology):null;
+  const colonialStability=planetPatch&&geology
+    ?attachColsurf6IColonyStability(colonySite,planetPatch,footprintScene,
+      geology.localMineralTintHexCOLSURF6??geology.baseColorHex):null;
+  if(!moon&&geology&&!planetPatch){
+    // Sin placas de respaldo ni fallback silencioso que esconda la regresión.
+    console.warn('[GENESIS COLSURF.6G] Terrain not attached',
+      colonySite.userData['colsurf6TerrainDiagnostics']??'INVALID_NATIVE_CONTEXT');
+  }
+  if(landscape)for(const access of landscape.accessTracks)access.visible=false;
+  const localClouds=geology?attachColsurf6LocalClouds(colonySite,seed,footprintScene,geology):null;
+  const locality=colsurf3LocalityProfile(geology);
 
   const bytes=colvis3ColonyTerrainAtlasT7k(seed,moon,TEXTURE_SIZE_T7L);
   let brightness=0,samples=0;
@@ -47,6 +74,19 @@ export function attachColvis3NativeTerrainT7i(
   texture.generateMipmaps=true;
   texture.needsUpdate=true;
 
+  // Atlas nuevo: la textura anterior modulaba sobre todo el color; ésta aporta
+  // gránulos, grietas, sedimentos y relieve óptico con canales independientes.
+  const mineralBytes=colsurf4r6MineralAtlas(seed,moon,MINERAL_ATLAS_SIZE_R6);
+  const mineralTexture=new THREE.DataTexture(mineralBytes,MINERAL_ATLAS_SIZE_R6,MINERAL_ATLAS_SIZE_R6,THREE.RGBAFormat);
+  mineralTexture.colorSpace=THREE.NoColorSpace;
+  mineralTexture.wrapS=THREE.RepeatWrapping;
+  mineralTexture.wrapT=THREE.RepeatWrapping;
+  mineralTexture.minFilter=THREE.LinearMipmapLinearFilter;
+  mineralTexture.magFilter=THREE.LinearFilter;
+  mineralTexture.generateMipmaps=true;
+  mineralTexture.anisotropy=8;
+  mineralTexture.needsUpdate=true;
+
   const originView=new THREE.Vector3();
   const dualXView=new THREE.Vector3();
   const dualZView=new THREE.Vector3();
@@ -54,14 +94,19 @@ export function attachColvis3NativeTerrainT7i(
   const siteNormalView=new THREE.Vector3(0,1,0);
   const uniforms:{[key:string]:THREE.IUniform}={
     uColvisTerrainTextureT7l:{value:texture},
+    uColsurf4MineralTextureR6:{value:mineralTexture},
     uColvisTerrainOriginViewT7l:{value:originView},
     uColvisTerrainDualXViewT7l:{value:dualXView},
     uColvisTerrainDualZViewT7l:{value:dualZView},
     uColvisTerrainBodyCenterViewT7l:{value:bodyCentreView},
     uColvisTerrainNormalViewT7l:{value:siteNormalView},
     uColvisTerrainMeanT7l:{value:meanBrightness},
-    uColvisTerrainStrengthT7l:{value:.82},
+    uColvisTerrainStrengthT7l:{value:(moon ? .82 : 1.06)},
     uColvisTerrainExtentT7l:{value:VISIBLE_FOOTPRINT_RADIUS_T7L},
+    uColsurf4FootprintSceneT7l:{value:footprintScene},
+    uColsurf4ContextT7l:{value:new THREE.Vector4(locality.coast01,locality.crater01,locality.plain01,locality.water01)},
+    uColsurf4OrientationT7l:{value:((seed>>>0)%62831)/10000},
+    uColsurf4MoonT7l:{value:moon?1:0},
   };
 
   const decorated=original.clone();
@@ -82,6 +127,7 @@ export function attachColvis3NativeTerrainT7i(
       `#include <common>
        varying vec3 vColvisTerrainViewPositionT7l;
        uniform sampler2D uColvisTerrainTextureT7l;
+       uniform sampler2D uColsurf4MineralTextureR6;
        uniform vec3 uColvisTerrainOriginViewT7l;
        uniform vec3 uColvisTerrainDualXViewT7l;
        uniform vec3 uColvisTerrainDualZViewT7l;
@@ -89,7 +135,15 @@ export function attachColvis3NativeTerrainT7i(
        uniform vec3 uColvisTerrainNormalViewT7l;
        uniform float uColvisTerrainMeanT7l;
        uniform float uColvisTerrainStrengthT7l;
-       uniform float uColvisTerrainExtentT7l;`);
+       uniform float uColvisTerrainExtentT7l;
+       uniform float uColsurf4FootprintSceneT7l;
+       uniform vec4 uColsurf4ContextT7l;
+       uniform float uColsurf4OrientationT7l;
+       uniform float uColsurf4MoonT7l;
+       float colsurf4SurfaceDetailT7l=0.0;
+       float colsurf4MineralRoughnessR6=0.0;
+       float colsurf4HeightT7l=0.0;
+       float colsurf4WetnessT7l=0.0;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
       `#include <map_fragment>
        // The surface and buildings use exactly the same view-space frame.
@@ -101,35 +155,197 @@ export function attachColvis3NativeTerrainT7i(
        vec3 colvisBodyRayT7l=normalize(vColvisTerrainViewPositionT7l-uColvisTerrainBodyCenterViewT7l);
        if(colvisRadiusT7l<1.0 && dot(colvisBodyRayT7l,uColvisTerrainNormalViewT7l)>.15){
          vec2 colvisUvMacroT7l=colvisSiteT7l/12.0+vec2(.23,.31);
-         vec2 colvisUvFineT7l=mat2(.866,-.5,.5,.866)*colvisSiteT7l/2.25+vec2(.38,.19);
-         vec2 colvisUvGrainT7l=mat2(.766,.643,-.643,.766)*colvisSiteT7l/.42+vec2(.12,.71);
+         vec2 colvisUvFineT7l=mat2(.866,-.5,.5,.866)*colvisSiteT7l/1.86+vec2(.38,.19);
+         vec2 colvisUvGrainT7l=mat2(.766,.643,-.643,.766)*colvisSiteT7l/.30+vec2(.12,.71);
+         vec3 colvisUltraMacroT7l=texture2D(uColvisTerrainTextureT7l,colvisSiteT7l/38.0+vec2(.43,.17)).rgb;
          vec3 colvisMacroT7l=texture2D(uColvisTerrainTextureT7l,colvisUvMacroT7l).rgb;
          vec3 colvisFineT7l=texture2D(uColvisTerrainTextureT7l,colvisUvFineT7l).rgb;
          vec3 colvisGrainT7l=texture2D(uColvisTerrainTextureT7l,colvisUvGrainT7l).rgb;
          vec3 colvisLumaWeightsT7l=vec3(.2126,.7152,.0722);
-         float colvisVariationT7l=(dot(colvisMacroT7l,colvisLumaWeightsT7l)-uColvisTerrainMeanT7l)*2.1+
-           (dot(colvisFineT7l,colvisLumaWeightsT7l)-uColvisTerrainMeanT7l)*1.65+
-           (dot(colvisGrainT7l,colvisLumaWeightsT7l)-uColvisTerrainMeanT7l)*.68;
-         float colvisFadeT7l=1.0-smoothstep(.78,1.0,colvisRadiusT7l);
-         diffuseColor.rgb*=clamp(1.0+colvisVariationT7l*uColvisTerrainStrengthT7l*colvisFadeT7l,.56,1.48);
+         float colvisUltraVarT7l=dot(colvisUltraMacroT7l,colvisLumaWeightsT7l)-uColvisTerrainMeanT7l;
+         float colvisVariationT7l=colvisUltraVarT7l*1.30+
+           (dot(colvisMacroT7l,colvisLumaWeightsT7l)-uColvisTerrainMeanT7l)*2.18+
+           (dot(colvisFineT7l,colvisLumaWeightsT7l)-uColvisTerrainMeanT7l)*1.92+
+           (dot(colvisGrainT7l,colvisLumaWeightsT7l)-uColvisTerrainMeanT7l)*.94;
+         float colvisFadeT7l=1.0-smoothstep(.74,1.0,colvisRadiusT7l);
+         float colvisMicroT7l=dot(colvisGrainT7l,colvisLumaWeightsT7l)-uColvisTerrainMeanT7l;
+         // El material conserva la textura nativa y sólo añade variación
+         // mineral continua en múltiples frecuencias, sin polígonos superpuestos.
+         float colsurf4AlbedoScaleT7l=mix(.66,.44,uColsurf4MoonT7l);
+         float colsurf4DetailT7l=colvisVariationT7l*uColvisTerrainStrengthT7l*colvisFadeT7l*colsurf4AlbedoScaleT7l;
+         float colsurf4DepositT7l=dot(colvisFineT7l-colvisGrainT7l,colvisLumaWeightsT7l);
+         diffuseColor.rgb*=clamp(1.0+colsurf4DetailT7l,.72,1.30);
+         diffuseColor.rgb+=diffuseColor.rgb*(colvisMacroT7l-vec3(uColvisTerrainMeanT7l))*mix(.18,.11,uColsurf4MoonT7l)*colvisFadeT7l;
+         diffuseColor.rgb+=diffuseColor.rgb*(colvisFineT7l-vec3(uColvisTerrainMeanT7l))*mix(.082,.056,uColsurf4MoonT7l)*colvisFadeT7l;
+         diffuseColor.rgb+=diffuseColor.rgb*(colvisGrainT7l-vec3(uColvisTerrainMeanT7l))*mix(.038,.028,uColsurf4MoonT7l)*colvisFadeT7l;
+         colsurf4SurfaceDetailT7l=clamp(abs(colsurf4DepositT7l)*.74+abs(colsurf4DetailT7l)*.98+abs(colvisMicroT7l)*.28,0.0,1.0)*colvisFadeT7l;
+         // R6: microtextura nueva, REALMENTE distinta del atlas T7l original.
+         // Tres escalas rotadas con mipmaps: afloramientos, grava y regolito.
+         // El mismo punto conserva sus UV con cualquier ángulo de cámara.
+         vec4 mineralMacroR6=texture2D(uColsurf4MineralTextureR6,
+           mat2(.954,-.300,.300,.954)*colvisSiteT7l/11.4+vec2(.19,.43));
+         vec4 mineralPebbleR6=texture2D(uColsurf4MineralTextureR6,
+           mat2(.788,.616,-.616,.788)*colvisSiteT7l/2.55+vec2(.39,.17));
+         vec4 mineralGrainR6=texture2D(uColsurf4MineralTextureR6,
+           mat2(.651,-.759,.759,.651)*colvisSiteT7l/.68+vec2(.07,.66));
+         float mineralLumaR6=(mineralMacroR6.r-.5)*.55+
+           (mineralPebbleR6.r-.5)*.62+(mineralGrainR6.r-.5)*.47+
+           (mineralPebbleR6.b-.5)*.22;
+         // Se mantiene el albedo cromático del anfitrión, pero con contraste
+         // claro de rocas, poros y sedimentos hasta el plano medio.
+         float mineralStrengthR6=mix(1.00,.78,uColsurf4MoonT7l)*colvisFadeT7l;
+         diffuseColor.rgb*=clamp(1.0+mineralLumaR6*mineralStrengthR6,.62,1.43);
+         colsurf4SurfaceDetailT7l=clamp(colsurf4SurfaceDetailT7l+
+           abs(mineralGrainR6.r-.5)*.54*colvisFadeT7l,0.0,1.0);
+         colsurf4MineralRoughnessR6=((mineralPebbleR6.a*.55+mineralGrainR6.a*.45)-.5)*colvisFadeT7l;
+         // COLSURF.4R2: microrrelieve percibido mediante la normal del
+         // material nativo. La malla planetaria/lunar no se sustituye ni tapa.
+         float colsurf4PlainDampT7l=1.0-uColsurf4ContextT7l.z*.42;
+         // Altura óptica con microcomponente atenuada en lunas. La textura
+         // sigue siendo geográfica y no depende del ángulo de observación.
+         float colsurf4BumpStrengthT7l=mix(1.36,.58,uColsurf4MoonT7l);
+         colsurf4HeightT7l=(colvisUltraVarT7l*.38+colvisVariationT7l*.19+colvisMicroT7l*.04)*
+           uColsurf4FootprintSceneT7l*colvisFadeT7l*colsurf4PlainDampT7l*colsurf4BumpStrengthT7l;
+         // El nuevo atlas también aporta microaltura y no sólo brillo.
+         colsurf4HeightT7l+=((mineralMacroR6.g-.5)*.080+
+           (mineralPebbleR6.g-.5)*.048+(mineralGrainR6.g-.5)*.012)*
+           uColsurf4FootprintSceneT7l*colvisFadeT7l*mix(1.0,.55,uColsurf4MoonT7l);
+         // COLSURF.5P: superficie planetaria mucho más rica a varias escalas.
+         // No es un plano con estampado: aparecen lomas, dorsales, pedregales
+         // y trazas compactadas alrededor de la colonia, manteniendo la misma
+         // referencia espacial local y sin depender del ángulo de la cámara.
+         float colsurf5PlanetMaskT7l=1.0-uColsurf4MoonT7l;
+         vec4 colsurf5ReliefMacroT7l=texture2D(uColsurf4MineralTextureR6,
+           mat2(.936,-.352,.352,.936)*colvisSiteT7l/26.0+vec2(.17,.58));
+         vec4 colsurf5ReliefMidT7l=texture2D(uColsurf4MineralTextureR6,
+           mat2(.587,.809,-.809,.587)*colvisSiteT7l/7.4+vec2(.63,.21));
+         vec4 colsurf5ReliefFineT7l=texture2D(uColsurf4MineralTextureR6,
+           mat2(.972,.236,-.236,.972)*colvisSiteT7l/1.34+vec2(.44,.09));
+         float colsurf5RidgeNoiseT7l=(colsurf5ReliefMacroT7l.r-.5)*1.35+
+           (colsurf5ReliefMidT7l.g-.5)*.85;
+         float colsurf5MoundNoiseT7l=(colsurf5ReliefMacroT7l.b-.5)*.82+
+           (colsurf5ReliefFineT7l.r-.5)*.34;
+         float colsurf5BasinNoiseT7l=(colsurf5ReliefMidT7l.b-.5)*.94+
+           (colsurf5ReliefFineT7l.g-.5)*.26;
+         float colsurf5RidgeLineT7l=pow(1.0-abs(sin(colsurf5RidgeNoiseT7l*3.14159+colvisSiteT7l.x*.030-colvisSiteT7l.y*.019)),5.0);
+         float colsurf5RidgeMaskT7l=smoothstep(.62,.96,colsurf5RidgeLineT7l)*colsurf5PlanetMaskT7l;
+         float colsurf5MoundMaskT7l=smoothstep(.18,.76,colsurf5MoundNoiseT7l)*colsurf5PlanetMaskT7l*(1.0-uColsurf4ContextT7l.w*.45);
+         float colsurf5BasinMaskT7l=(1.0-smoothstep(.06,.58,colsurf5BasinNoiseT7l))*colsurf5PlanetMaskT7l;
+         float colsurf5TrackWarpT7l=(texture2D(uColsurf4MineralTextureR6,colvisSiteT7l/15.0+vec2(.14,.82)).a-.5)*3.6;
+         float colsurf5TrackCurveT7l=colvisSiteT7l.y*.20+sin(colvisSiteT7l.x*.055+uColsurf4OrientationT7l*2.1)*1.6+colsurf5TrackWarpT7l;
+         float colsurf5TrackMaskT7l=(1.0-smoothstep(.7,1.9,abs(colsurf5TrackCurveT7l)))*
+           smoothstep(2.5,13.0,colvisSiteT7l.x+12.0)*colsurf5PlanetMaskT7l;
+         float colsurf5RockFieldT7l=smoothstep(.56,.88,colsurf5ReliefMidT7l.a+.22*colsurf5ReliefFineT7l.b)*colsurf5PlanetMaskT7l;
+         diffuseColor.rgb*=clamp(1.0+
+           colsurf5RidgeMaskT7l*.14+
+           colsurf5MoundMaskT7l*.08-
+           colsurf5BasinMaskT7l*.06+
+           colsurf5RockFieldT7l*.05, .70, 1.42);
+         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.84,.80,.76),clamp(colsurf5TrackMaskT7l*.52,0.0,.52));
+         colsurf4SurfaceDetailT7l=clamp(colsurf4SurfaceDetailT7l+
+           colsurf5RidgeMaskT7l*.46+colsurf5RockFieldT7l*.24+colsurf5TrackMaskT7l*.18,0.0,1.0);
+         colsurf4HeightT7l+=uColsurf4FootprintSceneT7l*colvisFadeT7l*colsurf5PlanetMaskT7l*(
+           colsurf5RidgeMaskT7l*.22+
+           colsurf5MoundMaskT7l*.12-
+           colsurf5BasinMaskT7l*.09+
+           (colsurf5ReliefFineT7l.a-.5)*.018+
+           colsurf5TrackMaskT7l*.010);
+         // Ubicación geográfica explícita: costa y cráter solo si el modelo
+         // los documenta en la colonia (nunca se inventan desde el albedo).
+         vec2 colsurf4AxisT7l=vec2(cos(uColsurf4OrientationT7l),sin(uColsurf4OrientationT7l));
+         vec2 colsurf4RotT7l=vec2(dot(colvisSiteT7l,colsurf4AxisT7l),
+           dot(colvisSiteT7l,vec2(-colsurf4AxisT7l.y,colsurf4AxisT7l.x)));
+         float colsurf4CoastSignalT7l=max(uColsurf4ContextT7l.x,uColsurf4ContextT7l.w*.65);
+         float colsurf4LocWarpT7l=(texture2D(uColsurf4MineralTextureR6,colvisSiteT7l/18.0+vec2(.57,.22)).b-.5);
+         float colsurf4LocWarp2T7l=(texture2D(uColsurf4MineralTextureR6,mat2(.891,-.454,.454,.891)*colvisSiteT7l/7.8+vec2(.11,.63)).g-.5);
+         float colsurf4ShoreWarpT7l=2.6*sin(colsurf4RotT7l.y*.043+uColsurf4OrientationT7l)+
+           5.8*sin(colsurf4RotT7l.y*.014-uColsurf4OrientationT7l*1.7)+
+           colsurf4LocWarpT7l*7.2+colsurf4LocWarp2T7l*3.1;
+         float colsurf4ShoreT7l=colsurf4RotT7l.x-15.0-colsurf4ShoreWarpT7l;
+         float colsurf4WaterT7l=(1.0-smoothstep(-3.2,4.8,colsurf4ShoreT7l)) * colsurf4CoastSignalT7l * colvisFadeT7l;
+         colsurf4WetnessT7l=clamp(colsurf4WaterT7l,0.0,1.0);
+         colsurf4HeightT7l*=1.0-colsurf4WetnessT7l*.88;
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.16,.18),
+           clamp(colsurf4WaterT7l*.70,0.0,.70));
+         vec2 colsurf4CraterDeltaT7l=colsurf4RotT7l-vec2(34.0,8.0);
+         float colsurf4CraterAngleT7l=atan(colsurf4CraterDeltaT7l.y,colsurf4CraterDeltaT7l.x);
+         float colsurf4CraterWarpT7l=1.0+sin(colsurf4CraterAngleT7l*2.0+uColsurf4OrientationT7l*1.7)*.13+
+           colsurf4LocWarpT7l*.18+colsurf4LocWarp2T7l*.10;
+         float colsurf4CraterT7l=length(colsurf4CraterDeltaT7l)/max(14.0,28.0*colsurf4CraterWarpT7l);
+         float colsurf4RimT7l=exp(-pow((colsurf4CraterT7l-1.0)*5.4,2.0));
+         float colsurf4FloorT7l=1.0-smoothstep(.33,.92,colsurf4CraterT7l);
+         float colsurf4CraterStrengthT7l=uColsurf4ContextT7l.y*colvisFadeT7l;
+         diffuseColor.rgb*=1.0+colsurf4CraterStrengthT7l*(.085*colsurf4RimT7l-.040*colsurf4FloorT7l);
+         colsurf4HeightT7l+=colsurf4CraterStrengthT7l*(.05*colsurf4RimT7l-.016*colsurf4FloorT7l)*uColsurf4FootprintSceneT7l;
        }`);
+    if(shader.fragmentShader.includes('#include <normal_fragment_maps>')){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        // Derivadas en espacio de vista de una altura FIJA en coordenadas
+        // del cuerpo. Estabilidad angular y espacial sin malla translúcida.
+        vec3 colsurf4DpxT7l=dFdx(-vViewPosition);
+        vec3 colsurf4DpyT7l=dFdy(-vViewPosition);
+        vec3 colsurf4R1T7l=cross(colsurf4DpyT7l,normal);
+        vec3 colsurf4R2T7l=cross(normal,colsurf4DpxT7l);
+        float colsurf4DetT7l=dot(colsurf4DpxT7l,colsurf4R1T7l);
+        vec3 colsurf4GradientT7l=sign(colsurf4DetT7l)*(
+          dFdx(colsurf4HeightT7l)*colsurf4R1T7l+
+          dFdy(colsurf4HeightT7l)*colsurf4R2T7l);
+        // COLSURF.4R4: la micro-normal nunca debe amplificarse al mirar
+        // oblicuamente la luna. Límite de pendiente relativo al determinante,
+        // amortiguación a incidencia rasante y normalización segura.
+        float colsurf4AbsDetT7l=max(abs(colsurf4DetT7l),1e-8);
+        float colsurf4MaxSlopeT7l=mix(.24,.18,uColsurf4MoonT7l)*colsurf4AbsDetT7l;
+        float colsurf4GradientNormT7l=max(length(colsurf4GradientT7l),1e-8);
+        colsurf4GradientT7l*=min(1.0,colsurf4MaxSlopeT7l/colsurf4GradientNormT7l);
+        float colsurf4GrazingT7l=smoothstep(.13,.52,
+          abs(dot(normal,normalize(vViewPosition))));
+        normal=normalize(colsurf4AbsDetT7l*normal-
+          colsurf4GradientT7l*colsurf4GrazingT7l);`);
+    }
+    if(shader.fragmentShader.includes('#include <roughnessmap_fragment>')){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*(1.0+colsurf4SurfaceDetailT7l*.44)+colsurf4MineralRoughnessR6*.24,mix(.54,.84,uColsurf4MoonT7l),1.0),.18,colsurf4WetnessT7l);');
+    }
   };
-  decorated.customProgramCacheKey=()=>`${previousKey}|COLVIS-T7l-VIEW-FRAME-LOCKED-v1`;
+  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1`;
   surface.material=decorated;
   decorated.needsUpdate=true;
+  // Nunca volver a dibujar la malla beige de R6: usar exactamente el mismo
+  // material nativo del planeta, con sus mapas, shaders y uniformes locales.
+  // La copia mantiene compilación/caché independientes para poder desplazar
+  // el parche en Z sin modificar la superficie esférica subyacente.
+  let alignedMaterial:THREE.MeshStandardMaterial|null=null;
+  if(planetPatch){
+    alignedMaterial=decorated.clone();
+    alignedMaterial.vertexColors=true;
+    alignedMaterial.transparent=false;
+    alignedMaterial.opacity=1;
+    alignedMaterial.depthWrite=true;
+    alignedMaterial.depthTest=true;
+    alignedMaterial.polygonOffset=true;
+    alignedMaterial.polygonOffsetFactor=-1;
+    alignedMaterial.polygonOffsetUnits=-2;
+    alignedMaterial.side=THREE.DoubleSide;
+    alignedMaterial.onBeforeCompile=decorated.onBeforeCompile;
+    alignedMaterial.customProgramCacheKey=()=>`${decorated.customProgramCacheKey()}|COLSURF6R1-GROUND`;
+    const oldPatchMaterial=planetPatch.terrain.material;
+    planetPatch.terrain.material=alignedMaterial;
+    oldPatchMaterial.dispose();
+  }
+
 
   const worldOrigin=new THREE.Vector3(),worldX=new THREE.Vector3(),worldZ=new THREE.Vector3();
   const viewX=new THREE.Vector3(),viewZ=new THREE.Vector3();
   const siteUp=new THREE.Vector3(),siteQuat=new THREE.Quaternion();
-  let disposed=false,currentZoom=1;
+  let disposed=false;
   const context:Colvis3NativeTerrainT7i={
     setZoom:(zoom:number)=>{
       if(disposed)return;
       // Only the tonal amplitude changes subtly. One UV footprint remains
       // exactly one site footprint at every camera distance/angle.
       if(!Number.isFinite(zoom))return;
-      currentZoom=Math.max(.32,Math.min(8,zoom));
-      uniforms['uColvisTerrainStrengthT7l']!.value=.78+.04*(1-(currentZoom-.32)/7.68);
+      uniforms['uColvisTerrainStrengthT7l']!.value=(moon ? .82 : 1.06);
     },
     updateFrame:(camera:THREE.Camera)=>{
       if(disposed)return;
@@ -155,15 +371,21 @@ export function attachColvis3NativeTerrainT7i(
       dualZView.set(dual.z.x,dual.z.y,dual.z.z);
       surface.getWorldPosition(bodyCentreView).applyMatrix4(camera.matrixWorldInverse);
       siteUp.set(0,1,0).applyQuaternion(colonySite.getWorldQuaternion(siteQuat));
-      uniforms['uColvisTerrainStrengthT7l']!.value=.78+.04*(1-(currentZoom-.32)/7.68);
+      uniforms['uColvisTerrainStrengthT7l']!.value=(moon ? .82 : 1.06);
       siteNormalView.copy(siteUp).transformDirection(camera.matrixWorldInverse);
+      localClouds?.updateFrame(camera);
     },
     dispose:()=>{
       if(disposed)return;
       disposed=true;
+      localClouds?.dispose();
+      landscape?.dispose();
+      colonialStability?.dispose();
+      planetPatch?.dispose();
       surface.material=original;
       decorated.dispose();
       texture.dispose();
+      mineralTexture.dispose();
     },
   };
   return Object.freeze(context);

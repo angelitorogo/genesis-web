@@ -234,3 +234,15 @@
   .scientific-preview__viewport--colony-modal .scientific-preview__canvas {grid-column:1;grid-row:1;}
   .scientific-preview__colony-panel {grid-column:1;grid-row:2;border-left:0;border-top:1px solid rgba(125,211,240,.27);padding:12px;}
 }
+
+/* COLSURF.3: los dos encuadres reutilizan una sola escena y una sola malla. */
+.scientific-preview__colony-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+.scientific-preview__colony-views .scientific-preview__action {
+  min-height: 32px;
+  font-size: .62rem;
+}

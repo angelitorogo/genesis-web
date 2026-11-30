@@ -8516,6 +8516,9 @@ export interface SystemScenePlanetTextureDimensionsV1 {
 }
 
 export interface PlanetAppearance {
+  /** Optical presentation already used to render the orbital atmosphere.
+   * Exposed read-only so the colonial sky cannot silently fall back to blue. */
+  readonly presentationAtmosphereTintHex?: string|null;
   /** Read-only pointer to the *existing* canonical VISCIV.1c night atlas; 38.6a uses it
    * solely to align daytime structures. Never mutates or duplicates night lights. */
   readonly nightLightsTexture: THREE.DataTexture | null;
@@ -8978,6 +8981,8 @@ export function createSystemScenePlanetAppearanceV1(
 
   return Object.freeze({
     material,
+    presentationAtmosphereTintHex: atmosphereOptics.atmospherePresent
+      ? atmosphereOptics.presentationDayTintHex : null,
     nightLightsTexture: textureResource.nightLightsTexture,
     overlays:
       Object.freeze(overlays),

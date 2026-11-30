@@ -1,0 +1,18 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const root=process.cwd();
+const read=f=>fs.readFileSync(path.resolve(root,f),'utf8');
+const terrain=read('src/app/presentation/infrastructure/colvis3-native-terrain-t7i.ts');
+const sky=read('src/app/presentation/infrastructure/colsurf4-colonial-atmosphere.ts');
+let checks=0;const check=(c,m)=>{assert.ok(c,m);checks++;};
+check(terrain.includes('mix(.56,.34,uColsurf4MoonT7l)')||terrain.includes('mix(.66,.44,uColsurf4MoonT7l)'),'Definición de albedo del suelo');
+check(terrain.includes('mix(.16,.09,uColsurf4MoonT7l)')||terrain.includes('mix(.18,.11,uColsurf4MoonT7l)'),'Variación macro de la textura');
+check(terrain.includes('mix(.065,.038,uColsurf4MoonT7l)')||terrain.includes('mix(.082,.056,uColsurf4MoonT7l)'),'Detalle fino controlado');
+check(terrain.includes('smoothstep(.74,1.0,colvisRadiusT7l)'),'El detalle se extiende algo más sin placa');
+check(terrain.includes('mix(.24,.15,uColsurf4MoonT7l)*colsurf4AbsDetT7l')||terrain.includes('mix(.24,.18,uColsurf4MoonT7l)*colsurf4AbsDetT7l'),'Pendiente máxima separada planeta/luna');
+check(sky.includes('const horizonWarm=blend(color(baseSurface),[214,211,203],.34);'),'Horizonte brumoso separado del cielo');
+check(sky.includes('horizonHex:horizonMix'),'La franja de bruma ya no usa el mismo azul del cielo');
+check(sky.includes('baseSurface=colsurf4NormalizeAtmosphereTint(env.baseColorHex)'),'La bruma puede aproximarse al suelo sin teñir el cielo');
+console.log(`GENESIS COLSURF.4R5: ${checks}/${checks} comprobaciones aisladas correctas.`);
+console.log('Pendiente: ng test, build, arquitectura, worker, e2e y revisión visual real.');

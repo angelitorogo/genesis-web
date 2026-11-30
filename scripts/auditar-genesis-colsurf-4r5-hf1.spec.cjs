@@ -1,0 +1,18 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const root=process.cwd();
+const read=f=>fs.readFileSync(path.resolve(root,f),'utf8');
+const terrain=read('src/app/presentation/infrastructure/colvis3-native-terrain-t7i.ts');
+let checks=0; const check=(c,m)=>{assert.ok(c,m);checks++;};
+check(terrain.includes('colvisSiteT7l/1.86'),'Frecuencia fina recuperada');
+check(terrain.includes('colvisSiteT7l/.30'),'Granulometría más visible');
+check(terrain.includes('mix(.66,.44,uColsurf4MoonT7l)'),'Albedo planetario/lunar reforzado');
+check(terrain.includes('mix(.18,.11,uColsurf4MoonT7l)'),'Detalle macro reforzado');
+check(terrain.includes('mix(.082,.056,uColsurf4MoonT7l)'),'Detalle fino reforzado');
+check(terrain.includes('mix(.038,.028,uColsurf4MoonT7l)'),'Detalle de grano añadido');
+check(terrain.includes('mix(1.14,.58,uColsurf4MoonT7l)'),'Microrrelieve recuperado con control lunar');
+check(terrain.includes('mix(.58,.84,uColsurf4MoonT7l)'),'Rugosidad con mayor definición');
+check(terrain.includes('COLVIS-T7l-COLSURF4R5HF1-NATIVE-TEXTURE-RECOVERY-v1')||terrain.includes('COLSURF4R6-GRANULAR-MINERAL-ATLAS-v1'),'Clave de shader recompilada');
+console.log(`GENESIS COLSURF.4R5-HF1: ${checks}/${checks} comprobaciones aisladas correctas.`);
+console.log('Pendiente: ng test, build, arquitectura, worker, e2e y revisión visual real.');

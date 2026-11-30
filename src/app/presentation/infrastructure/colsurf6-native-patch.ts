@@ -1,0 +1,343 @@
+/** GENESIS COLSURF.6G — parche local físicamente apoyado en la MISMA superficie
+ * planetaria. Sin capas de horizonte, placas transparentes ni cintas flotantes.
+ * El material del parche se reconcilia posteriormente con el del globo.
+ */
+import * as THREE from 'three';
+import {colsurf6SampleTerrain,type Colsurf6TerrainFieldInput,type Colsurf6TerrainFieldSample} from './colsurf6-heightfield';
+import type {Colsurf3Environment} from './colsurf3-colonial-geology';
+import {colsurf3LocalityProfile} from './colsurf3-colonial-geology';
+import {colsurf6iOrganicRockGeometry,colsurf6iRockHash,colsurf6iContactOnTriangle,type Colsurf6IRenderedContact,type Colsurf6IRockFamily,type Colsurf6IRockLod} from './colsurf6i-organic-rocks';
+
+export interface Colsurf6NativePatch {
+ readonly terrain:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+ readonly rocks:readonly THREE.InstancedMesh[];
+ /** Posición y normal reales interpoladas de los triángulos renderizados. */
+ sampleSurfaceAt(x:number,z:number):Colsurf6IRenderedContact|null;
+ readonly radiusFootprints:number;
+ readonly triangles:number;
+ readonly diagnostics:Readonly<{status:'ACTIVE';maxReliefFootprints:number;rockCount:number;supportSamples:number;foundationLiftFootprints:number;rockFamilies:number}>;
+ dispose():void;
+}
+const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
+const UV=(v:THREE.Vector3):readonly [number,number]=>{
+ const len=Math.max(v.length(),1e-10);
+ return [((Math.atan2(v.z,-v.x)/(2*Math.PI))%1+1)%1,
+   .5+Math.asin(clamp(v.y/len,-1,1))/Math.PI];
+};
+/** Project in site space against the actual preview mesh, not an ideal sphere.
+ * A non-rendered DOUBLE-SIDED raycast proxy prevents backface misses when the
+ * colonial anchor lies just inside a low-poly preview sphere.
+ */
+export function attachColsurf6NativePatch(
+ surface:THREE.Mesh,site:THREE.Object3D,footprint:number,radius:number,seed:number,
+ environment:Colsurf3Environment,
+):Colsurf6NativePatch|null{
+ if(environment.moon||!(surface.geometry instanceof THREE.BufferGeometry)||
+    !Number.isFinite(radius)||radius<=0||!Number.isFinite(footprint)||footprint<=0||
+    footprint/radius>.025)return null;
+ site.updateWorldMatrix(true,false);surface.updateWorldMatrix(true,false);
+ const originalMaterial=surface.material;
+ if(Array.isArray(originalMaterial)||!(originalMaterial instanceof THREE.MeshStandardMaterial))return null;
+ const proxyMaterial=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+ const proxy=new THREE.Mesh(surface.geometry,proxyMaterial);
+ proxy.matrixAutoUpdate=false;proxy.matrix.copy(surface.matrixWorld);proxy.matrixWorld.copy(surface.matrixWorld);
+ const raycaster=new THREE.Raycaster();
+ const down=new THREE.Vector3(0,-1,0).transformDirection(site.matrixWorld);
+ const originY=radius*.45;
+ const worldOrigin=new THREE.Vector3();
+ const probeHeight=(x:number,z:number):number|null=>{
+   const epsilon=radius*.000003;
+   // En el polo exacto pueden coincidir vértices degenerados de SphereGeometry.
+   // Dos pruebas desplazadas de forma despreciable evitan falsos negativos.
+   for(const [ox,oz] of [[0,0],[epsilon,0],[0,epsilon]] as const){
+     worldOrigin.copy(site.localToWorld(new THREE.Vector3(x+ox,originY,z+oz)));
+     raycaster.set(worldOrigin,down);raycaster.near=0;raycaster.far=radius*2;
+     const hit=raycaster.intersectObject(proxy,false)[0];
+     if(!hit)continue;
+     const y=site.worldToLocal(hit.point.clone()).y;
+     if(Number.isFinite(y))return y;
+   }
+   return null;
+ };
+ // COLSURF.6H: cobertura continua hasta detrás del horizonte aparente.
+ // La distancia de horizonte es mucho mayor que las antiguas 165 huellas.
+ // Un SOLO dominio radial evita islotes o anillos geométricos independientes.
+ let outer=Math.min(850,radius*.32/footprint);
+ let valid=false;
+ for(let attempt=0;attempt<5;attempt++){
+   if(outer<8)break;
+   let hits=probeHeight(0,0)!==null?1:0;
+   for(let i=0;i<12;i++){
+     const a=i*Math.PI/6;
+     if(probeHeight(Math.cos(a)*outer*footprint,Math.sin(a)*outer*footprint)!==null)hits++;
+   }
+   if(hits>=12){valid=true;break;}
+   outer*=.70;
+ }
+ if(!valid){
+   proxyMaterial.dispose();
+   site.userData['colsurf6TerrainDiagnostics']=Object.freeze({
+     status:'SKIPPED' as const,reason:'NO_NATIVE_SURFACE_INTERSECTIONS',
+     requestedFootprints:outer,
+   });
+   return null;
+ }
+ const GRID=45;
+ const nativeGrid:(number|null)[][]=[];
+ let supportSamples=0;
+ for(let iz=0;iz<GRID;iz++){
+   const row:(number|null)[]=[];
+   for(let ix=0;ix<GRID;ix++){
+     const x=(-outer+2*outer*ix/(GRID-1))*footprint;
+     const z=(-outer+2*outer*iz/(GRID-1))*footprint;
+     const height=probeHeight(x,z);
+     row.push(height);if(height!==null)supportSamples++;
+   }
+   nativeGrid.push(row);
+ }
+ const baseAt=(x:number,z:number,exact=false):number=>{
+   if(exact){const direct=probeHeight(x*footprint,z*footprint);if(direct!==null)return direct;}
+   const gx=clamp((x/outer+1)*.5*(GRID-1),0,GRID-1);
+   const gz=clamp((z/outer+1)*.5*(GRID-1),0,GRID-1);
+   const a=Math.min(GRID-2,Math.floor(gx)),b=Math.min(GRID-2,Math.floor(gz));
+   const tx=gx-a,tz=gz-b;
+   const p=nativeGrid[b]![a]!,q=nativeGrid[b]![a+1]!,
+         r=nativeGrid[b+1]![a]!,s=nativeGrid[b+1]![a+1]!;
+   if(p!==null&&q!==null&&r!==null&&s!==null)
+     return ((p*(1-tx)+q*tx)*(1-tz)+(r*(1-tx)+s*tx)*tz);
+   return probeHeight(x*footprint,z*footprint)??nativeGrid[Math.floor(GRID/2)]![Math.floor(GRID/2)]??0;
+ };
+ const locality=colsurf3LocalityProfile(environment);
+ const landform=locality.kind;
+ const centreGround=baseAt(0,0,true);
+ // La ficha sitúa las edificaciones en la esfera analítica; la esfera GPU de
+ // 40x28 es facetada. Igualamos la cota del centro y degradamos la explanación
+ // sobre la topografía NATIVA, sin desplazar la cámara ni las edificaciones.
+ // Las bases existentes deben quedar por ENCIMA del terreno. La cota
+ // central se coloca 1.2% de huella por debajo de las instalaciones;
+ // la nivelación se disuelve antes de llegar a las lomas periféricas.
+ const foundationLift=-centreGround-footprint*.025;
+ const field:Colsurf6TerrainFieldInput={
+   seed,radius:outer,landform,
+   surfaceClass:environment.localGeographyClassCOLSURF6,
+   surfaceStyle:environment.surfaceStyle,iceFraction01:environment.iceCoverage01,
+ };
+ // The old planet mesh is intentionally never modified. This is a high-density
+ // native-conforming region whose displacement tapers continuously to zero.
+ // LOD RADIAL: 52 anillos cercanos y 74 de media/larga distancia.
+ // Mismas secciones y alturas en la frontera (sin T-junctions).
+ // 126 * 168 * 2 ~ 42k triángulos, creados una sola vez al inspeccionar.
+ const NEAR_RINGS=52,MIDDLE_RINGS=74,SECTORS=168;
+ const RINGS=NEAR_RINGS+MIDDLE_RINGS;
+ const nearLimit=Math.min(115,outer*.28);
+ const radialAt=(i:number):number=>i<NEAR_RINGS
+   ?nearLimit*Math.pow((i+1)/NEAR_RINGS,1.18)
+   :nearLimit+(outer-nearLimit)*Math.pow((i-NEAR_RINGS+1)/MIDDLE_RINGS,1.24);
+ const vertices:number[]=[];const uvs:number[]=[];const colors:number[]=[];
+ const indices:number[]=[];
+ const white=new THREE.Color('#ffffff');
+ const tint=new THREE.Color(environment.localMineralTintHexCOLSURF6??environment.baseColorHex);
+ const rockTint=new THREE.Color('#b1a89d');
+ const sedimentTint=new THREE.Color('#e4c5a0');
+ const ice=environment.localGeographyClassCOLSURF6==='ICE'||environment.iceCoverage01>.65;
+ const isDesert=environment.localGeographyClassCOLSURF6==='DESERT';
+ const local=new THREE.Vector3(),onBody=new THREE.Vector3();
+ const siteToSurface=new THREE.Matrix4().copy(surface.matrixWorld).invert().multiply(site.matrixWorld);
+ let maxRelief=0;
+ const heightAt=(x:number,z:number,edge=false,sample?:Colsurf6TerrainFieldSample):number=>{
+   const terrain=sample??colsurf6SampleTerrain(x,z,field);
+   // Always positive relative to the original mesh: no intersections that
+   // reveal the underlying globe as giant regular-colored polygons.
+   // En regiones bajas y perímetro usamos la intersección exacta contra el
+   // globo (sin errores de interpolación). En crestas se conserva la rejilla.
+   const r=Math.hypot(x,z);
+   // No lanzar miles de raycasts innecesarios en las zonas planas.
+   const exact=edge||r<10;
+   const fade=1-smooth(outer*.86,outer*.996,r);
+   const lift=footprint*(.006+.018*fade);
+   const foundationFade=1-smooth(13,52,r);
+   return baseAt(x,z,exact)+foundationLift*foundationFade+
+     footprint*terrain.height+lift;
+ };
+ const put=(x:number,z:number,edge=false):void=>{
+   const h=colsurf6SampleTerrain(x,z,field);
+   maxRelief=Math.max(maxRelief,h.height);
+   const y=heightAt(x,z,edge,h);
+   vertices.push(x*footprint,y,z*footprint);
+   local.set(x*footprint,y,z*footprint);
+   onBody.copy(local).applyMatrix4(siteToSurface);
+   const [u,v]=UV(onBody);uvs.push(u,v);
+   // Vertex color is a bounded *MULTIPLIER* on the real orbital map, not a
+   // brown replacement texture. Transition is mathematically white at rim.
+   const r=Math.hypot(x,z);
+   const influence=1-smooth(outer*.72,outer*.995,r);
+   const rock=.23+.31*h.rock;
+   const sediment=.12+.24*h.sediment;
+   const layer=white.clone().lerp(tint,.12+rock*.13)
+     .lerp(rockTint,rock*(ice?.12:.19))
+     .lerp(sedimentTint,sediment*(isDesert?.22:.10))
+     .multiplyScalar(clamp(1+(h.ridge-.3)*.11-h.road*.18,.87,1.12));
+   layer.lerp(white,1-influence);
+   colors.push(layer.r,layer.g,layer.b);
+ };
+ put(0,0,false);
+ for(let i=0;i<RINGS;i++){
+   const rr=radialAt(i);
+   for(let j=0;j<SECTORS;j++){
+     const theta=j/SECTORS*Math.PI*2;
+     put(rr*Math.cos(theta),rr*Math.sin(theta),i>=RINGS-2);
+   }
+ }
+ for(let j=0;j<SECTORS;j++)indices.push(0,1+(j+1)%SECTORS,1+j);
+ for(let i=0;i<RINGS-1;i++)for(let j=0;j<SECTORS;j++){
+   const a=1+i*SECTORS+j,b=1+i*SECTORS+(j+1)%SECTORS;
+   const c=a+SECTORS,d=b+SECTORS;
+   indices.push(a,b,c,b,d,c);
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setIndex(indices);
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+ geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ geometry.computeVertexNormals();
+ const material=new THREE.MeshStandardMaterial({map:originalMaterial.map,color:0xffffff,
+   roughness:.96,metalness:0,side:THREE.DoubleSide,vertexColors:true});
+ const terrain=new THREE.Mesh(geometry,material);
+ terrain.name='GENESIS COLSURF.6G suelo local 3D conforme al atlas orbital';
+ terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.castShadow=true;
+ site.add(terrain);
+
+ // COLSURF.6I: muestreo EXACTO del triángulo visible. No se extrapola otra
+ // esfera ni se supone que la altura continua sea igual a la malla LOD.
+ const heights=geometry.getAttribute('position') as THREE.BufferAttribute;
+ const renderedPoint=(index:number):THREE.Vector3=>new THREE.Vector3(
+   heights.getX(index),heights.getY(index),heights.getZ(index));
+ const sampleSurfaceAt=(x:number,z:number):Colsurf6IRenderedContact|null=>{
+   if(!Number.isFinite(x)||!Number.isFinite(z))return null;
+   const r=Math.hypot(x,z)/footprint;
+   if(r>=outer)return null;
+   const a=((Math.atan2(z,x)%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+   const j=Math.min(SECTORS-1,Math.floor(a/(2*Math.PI)*SECTORS));
+   const next=(j+1)%SECTORS;
+   let inner=-1;
+   for(let i=0;i<RINGS;i++){
+     if(radialAt(i)>r+1e-8)break;
+     inner=i;
+   }
+   if(inner<0){
+     return colsurf6iContactOnTriangle(renderedPoint(0),renderedPoint(1+next),
+       renderedPoint(1+j),x,z);
+   }
+   if(inner>=RINGS-1)return null;
+   const ia=1+inner*SECTORS+j,ib=1+inner*SECTORS+next;
+   const ic=ia+SECTORS,id=ib+SECTORS;
+   return colsurf6iContactOnTriangle(renderedPoint(ia),renderedPoint(ib),renderedPoint(ic),x,z)
+     ??colsurf6iContactOnTriangle(renderedPoint(ib),renderedPoint(id),renderedPoint(ic),x,z);
+ };
+ // Familias de grava/cantos/afloramientos: diversas siluetas SUAVES, LOD
+ // fijo por distancia (sin cambio de LOD mientras se orbita la cámara).
+ const batches:readonly Readonly<{family:Colsurf6IRockFamily;lod:Colsurf6IRockLod;count:number;min:number;max:number}>[]=[
+   {family:'GRAVEL',lod:'NEAR',count:190,min:.085,max:.34},
+   {family:'GRAVEL',lod:'FAR',count:330,min:.09,max:.48},
+   {family:'COBBLE',lod:'NEAR',count:115,min:.36,max:.98},
+   {family:'COBBLE',lod:'FAR',count:85,min:.46,max:1.24},
+   {family:'OUTCROP',lod:'NEAR',count:16,min:1.0,max:1.82},
+   {family:'OUTCROP',lod:'FAR',count:13,min:1.1,max:2.25},
+ ];
+ const rocks:THREE.InstancedMesh[]=[];
+ let totalRocks=0;
+ const up=new THREE.Vector3(0,1,0);
+ for(let group=0;group<batches.length;group++){
+   const batch=batches[group]!;
+   for(let variant=0;variant<2;variant++){
+     const g=colsurf6iOrganicRockGeometry(seed,batch.family,batch.lod,variant);
+     const mat=new THREE.MeshStandardMaterial({
+       color:tint.clone().lerp(rockTint,batch.family==='OUTCROP'?.60:.49),
+       vertexColors:true,roughness:.96,metalness:.015,side:THREE.FrontSide,
+     });
+     const limit=Math.ceil(batch.count/2);
+     const mesh=new THREE.InstancedMesh(g,mat,limit);
+     mesh.name=`COLSURF.6I ${batch.family} ${batch.lod} ${variant}`;
+     mesh.userData['colsurf6iRockField']=true;
+     const points=g.getAttribute('position');
+     const transform=new THREE.Matrix4(),quaternion=new THREE.Quaternion();
+     const slopeRotation=new THREE.Quaternion(),yawRotation=new THREE.Quaternion();
+     const scale=new THREE.Vector3(),position=new THREE.Vector3();
+     let placed=0;
+     for(let i=0;i<limit;i++){
+       const index=i*2+variant;
+       const salt=group*101+variant*31;
+       // El 70 % de las rocas pertenece a acumulaciones geológicas; el resto
+       // ocupa zonas abiertas. La semilla global modifica ambos patrones.
+       const cluster=colsurf6iRockHash(seed,index+salt,211)<.70;
+       const clusterIndex=Math.floor(colsurf6iRockHash(seed,index+salt,251)*13);
+       const ca=colsurf6iRockHash(seed,clusterIndex,271)*Math.PI*2;
+       const near=batch.lod==='NEAR';
+       const cr=near?10+Math.sqrt(colsurf6iRockHash(seed,clusterIndex,281))*29
+         :20+Math.sqrt(colsurf6iRockHash(seed,clusterIndex,281))*Math.min(145,outer*.52);
+       const maxDistance=Math.min(outer*.73,near?38:192);
+       const minDistance=batch.family==='GRAVEL'?3:batch.family==='COBBLE'?6:12;
+       const r=minDistance+Math.sqrt(colsurf6iRockHash(seed,index+salt,301))*(maxDistance-minDistance);
+       const angle=colsurf6iRockHash(seed,index+salt,331)*Math.PI*2;
+       const x=cluster?cr*Math.cos(ca)+(colsurf6iRockHash(seed,index+salt,341)-.5)*24:r*Math.cos(angle);
+       const z=cluster?cr*Math.sin(ca)+(colsurf6iRockHash(seed,index+salt,351)-.5)*24:r*Math.sin(angle);
+       const distance=Math.hypot(x,z);
+       if(distance>=outer*.72||distance<minDistance||
+           (near&&distance>45)||(!near&&distance<23))continue;
+       const f=colsurf6SampleTerrain(x,z,field);
+       const geologyChance=clamp(.34+f.rock*.56+f.slope*.16-f.sediment*.22,0,1);
+       if(f.road>.24||colsurf6iRockHash(seed,index+salt,361)>geologyChance)continue;
+       const contact=sampleSurfaceAt(x*footprint,z*footprint);
+       if(!contact)continue; // Jamás inventar una altura cuando falla el apoyo.
+       const sizeValue=batch.min+(batch.max-batch.min)*
+         Math.pow(colsurf6iRockHash(seed,index+salt,391),1.5);
+       scale.set(footprint*sizeValue*(.82+colsurf6iRockHash(seed,index+salt,401)*.32),
+         footprint*sizeValue*(.76+colsurf6iRockHash(seed,index+salt,411)*.26),
+         footprint*sizeValue*(.85+colsurf6iRockHash(seed,index+salt,421)*.32));
+       // Adaptación ligera a la pendiente: nunca poner piedras de canto.
+       const normal=contact.normal.clone().lerp(up,.35).normalize();
+       slopeRotation.setFromUnitVectors(up,normal);
+       yawRotation.setFromAxisAngle(up,colsurf6iRockHash(seed,index+salt,441)*Math.PI*2);
+       quaternion.copy(slopeRotation).multiply(yawRotation);
+       let minY=Infinity;
+       for(let v=0;v<points.count;v++){
+         const vertex=new THREE.Vector3(points.getX(v)*scale.x,points.getY(v)*scale.y,
+           points.getZ(v)*scale.z).applyQuaternion(quaternion);
+         minY=Math.min(minY,vertex.y);
+       }
+       // Muestreo exacto en LOD cercano; para LOD lejano, ligera profundidad
+       // adicional para que nunca se vea luz por debajo de la piedra.
+       position.set(x*footprint,contact.height-minY-scale.y*.09,z*footprint);
+       transform.compose(position,quaternion,scale);mesh.setMatrixAt(placed,transform);
+       const shade=.85+.27*colsurf6iRockHash(seed,index+salt,461);
+       mesh.setColorAt(placed,new THREE.Color(shade,shade*.99,shade*.97));
+       placed++;
+     }
+     if(placed===0){g.dispose();mat.dispose();continue;}
+     mesh.count=placed;
+     mesh.instanceMatrix.needsUpdate=true;
+     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+     mesh.computeBoundingSphere();
+     mesh.frustumCulled=false;
+     mesh.castShadow=true;mesh.receiveShadow=true;
+     site.add(mesh);rocks.push(mesh);totalRocks+=placed;
+   }
+ }
+ proxyMaterial.dispose();
+ let disposed=false;
+ const diagnostics=Object.freeze({status:'ACTIVE' as const,maxReliefFootprints:maxRelief,
+   rockCount:totalRocks,supportSamples,foundationLiftFootprints:foundationLift/footprint,rockFamilies:rocks.length});
+ site.userData['colsurf6TerrainDiagnostics']=diagnostics;
+ return Object.freeze({terrain,rocks:Object.freeze(rocks),sampleSurfaceAt,radiusFootprints:outer,
+   triangles:indices.length/3,diagnostics,
+   dispose:()=>{
+     if(disposed)return;disposed=true;
+     site.remove(terrain,...rocks);
+     if(site.userData['colsurf6TerrainDiagnostics']===diagnostics)
+       delete site.userData['colsurf6TerrainDiagnostics'];
+     geometry.dispose();material.dispose();
+     for(const rock of rocks){rock.geometry.dispose();(rock.material as THREE.Material).dispose();}
+   },
+ });
+}

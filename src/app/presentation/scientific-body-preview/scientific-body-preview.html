@@ -122,6 +122,14 @@
           <div><dt>Hábitat</dt><dd>{{colony.technologyLabel}}</dd></div>
           <div><dt>Población</dt><dd>{{colony.populationLabel}}</dd></div>
         </dl>
+        <div class="scientific-preview__colony-views" aria-label="Encuadre de colonia">
+          <button type="button" class="scientific-preview__action"
+            [attr.aria-pressed]="colonyInspectionViewCOLSURF3()==='COLONY'"
+            (click)="chooseColonyInspectionViewCOLSURF3('COLONY')">VISTA DE COLONIA</button>
+          <button type="button" class="scientific-preview__action"
+            [attr.aria-pressed]="colonyInspectionViewCOLSURF3()==='PANORAMA'"
+            (click)="chooseColonyInspectionViewCOLSURF3('PANORAMA')">VISTA PANORÁMICA</button>
+        </div>
         <p class="scientific-preview__colony-hint">Arrastra para orbitar alrededor de la colonia · rueda para acercar o alejar · Esc para cerrar</p>
       </aside>
     }
