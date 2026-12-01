@@ -20,7 +20,7 @@ check('Sin escribir profundidad',night.includes('depthWrite:false'));
 check('Tratamiento independiente en binarios',night.includes('solarDiscs=new Map'));
 check('Luz y sol comparten fuente',preview.includes('night.update(camera,this.colonyStellarSourcesN1,moons,'));
 check('Calibración física',night.includes('SOLAR_RADIUS_AU'));
-check('Irradiancia del planeta',preview.includes('this.model.primary.opticalReferenceInsolationEarth'));
+check('Irradiancia del planeta',preview.includes('(this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1())?.opticalReferenceInsolationEarth'));
 check('Radio solar real',scientific.includes('sourceRadiusSolar:star.sourceRadiusSolar??null'));
 check('Luminosidad real',scientific.includes('sourceLuminositySolar:star.sourceLuminositySolar??null'));
 check('Color estrella real',scientific.includes('sourceStarColorHex:star.colorHex'));

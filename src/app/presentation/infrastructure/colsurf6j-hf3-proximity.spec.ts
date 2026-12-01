@@ -81,9 +81,9 @@ describe('GENESIS COLSURF.6J-HF3 · nubes realmente próximas frente a nubes rem
       localCloudClassCOLSURF6JHF1:'CLEAR'})).toBeNull();
   });
 
-  it('conserva la exclusión de mundos sin atmósfera y lunas',()=>{
+  it('conserva la exclusión de mundos y lunas sin atmósfera',()=>{
     const near=profile(.295,.020);
     expect(colsurf6CloudPlanHF1({...environment,...near,atmospherePresent:false})).toBeNull();
-    expect(colsurf6CloudPlanHF1({...environment,...near,moon:true})).toBeNull();
+    expect(colsurf6CloudPlanHF1({...environment,...near,moon:true,atmospherePresent:false})).toBeNull();
   });
 });

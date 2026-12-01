@@ -77,7 +77,7 @@ const adjacent=api.colsurf6HorizonCloudLayoutHF2(19081,api.colsurf6CloudPlanHF1(
 check(adjacent.filter(c=>inSkyAtAzimuth(c,0)).length>0,'Nube próxima en horizonte desde la dirección correspondiente');
 check(api.colsurf6CloudPlanHF1({...env,localCloudClassCOLSURF6JHF1:'CLEAR'})===null,'Cielo limpio sin nubes locales');
 check(api.colsurf6CloudPlanHF1({...env,atmospherePresent:false,localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS'})===null,'No hay nube en planeta sin atmósfera');
-check(api.colsurf6CloudPlanHF1({...env,moon:true,localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS'})===null,'No afecta a lunas');
+check(api.colsurf6CloudPlanHF1({...env,moon:true,atmospherePresent:false,localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS'})===null,'No genera nubes sin atmósfera');
 check(api.colsurf6CloudPlanHF1({...env,pressurePascal:2400,atmospherePresent:undefined,
  localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS'})!==null,'Capa orbital de nubes observada no desaparece por presión de 2,4 kPa');
 console.log(`GENESIS COLSURF.6J-HF2: ${checks}/${checks} verificaciones estáticas y geométricas correctas.`);

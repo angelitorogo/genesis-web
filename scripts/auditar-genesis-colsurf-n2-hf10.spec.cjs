@@ -20,7 +20,7 @@ check('Alcance local',m.includes('footprint*.55'));
 check('Balance HF7',m.includes('colsurfN2HF7Exposure(up,sources)'));
 check('Integración después del terreno',p.indexOf('this.colonyLightingHF10=attachColsurfN2HF10Lighting')>p.indexOf('this.colonySurfaceContextT7e=attachColvis3NativeTerrainT7i'));
 check('Aplicación también lunar',p.includes('const site=this.colonyLightingHF10?.site??this.colonyNightSiteN1;'));
-check('Actualiza antes del render',p.includes('this.colonyLightingHF10?.update(this.previewStellarSources()??[]);\n        this.renderer'));
+check('Actualiza antes del render',p.includes('this.colonyLightingHF10?.update(this.colonyNightN1?.localSourcesHF11R4()??this.previewStellarSources()??[]);\n        if(this.colonyNightN1)this.colonyNightN1.renderHF11R4(this.renderer,this.camera)'));
 check('Evita duplicar focos anteriores',n.includes('const beacons=hasLocalFixturesHF10?[]:'));
 check('Desmontaje',p.includes('this.colonyLightingHF10?.dispose();')&&m.includes('lamps.dispose();geometry.dispose();material.dispose();'));
 check('Matriz de familias',t.includes('for(const purpose of functions)for(const scale of bands)')&&t.includes('for(const lineage of lineages)for(const technology of technologies)for(const tier of tiers)for(const destination of destinations)'));

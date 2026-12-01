@@ -12,13 +12,13 @@ function check(condition,label){assert.ok(condition,label);assertions++;}
 check(helper.includes('colsurfN2DirectStarTransmission'), 'horizonte físico declarado');
 check(helper.includes('sineAltitude<=0)return 0'), 'corte total bajo horizonte');
 check(helper.includes('original[index]'), 'intensidad original conservada');
-check(helper.includes('update(localUp:THREE.Vector3|null)'), 'restauración del visor orbital');
-check(helper.includes('source ? colsurfN2DirectStarTransmission'), 'luz individual por astro');
+check(helper.includes('update(localUp:THREE.Vector3|null,localSources?:readonly ColsurfN2IlluminatingSource[])')&&helper.includes('light.color.copy(originalColors[index]!)'), 'restauración del visor orbital');
+check(helper.includes('source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.transmission01??1)'), 'luz individual por astro');
 check(preview.includes('colsurfN2CreateStellarHorizonGate'), 'integración del helper');
 check(preview.includes('this.colonyStellarHorizonGateN2=colsurfN2CreateStellarHorizonGate(\n        this.previewSceneLights,sources)'), 'fuentes físicas asociadas a sus luces');
 check(preview.includes('this.colonyStellarHorizonGateN2=colsurfN2CreateStellarHorizonGate(\n      this.previewSceneLights,[])'), 'fallback sin sol físico controlado');
 check(preview.includes('this.updateColonyStellarHorizonLightingN2();'), 'reconciliación en fotograma');
-check(preview.indexOf('this.updateColonyStellarHorizonLightingN2();')<preview.indexOf('this.renderer\n          .render('), 'aplicación antes del render');
+check(preview.indexOf('this.updateColonyStellarHorizonLightingN2();')<preview.indexOf('this.colonyNightN1.renderHF11R4(this.renderer,this.camera)')&&preview.indexOf('this.updateColonyStellarHorizonLightingN2();')<preview.indexOf('else this.renderer.render(this.scene,this.camera)'), 'aplicación antes del render');
 check(preview.includes('this.colonyStellarHorizonGateN2?.update(null);'), 'restauración en salida y rebuild');
 check(preview.includes('site.getWorldQuaternion(new THREE.Quaternion())'), 'normal procedente del suelo real');
 check(preview.includes('this.colonyInspectionIndexCOLVIS2()===null'), 'ficha orbital protegida');

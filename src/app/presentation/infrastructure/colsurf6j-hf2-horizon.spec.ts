@@ -87,7 +87,7 @@ describe('GENESIS COLSURF.6J-HF2 · nubes de horizonte independientes del primer
     expect(attachColsurf6LocalClouds(site,12091,.002,far)).toBeNull();
     expect(attachColsurf6LocalClouds(site,12091,.002,{...env,atmospherePresent:false,
       localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS'})).toBeNull();
-    expect(attachColsurf6LocalClouds(site,12091,.002,{...env,moon:true,
+    expect(attachColsurf6LocalClouds(site,12091,.002,{...env,moon:true,atmospherePresent:false,
       localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS'})).toBeNull();
     expect(site.children.length).toBe(0);
   });

@@ -179,30 +179,58 @@
           </div>
         }
         @if (colonyMoonTargetsN2().length > 0) {
-          <div class="scientific-preview__colony-stars" aria-label="Observación de lunas locales">
+          <div class="scientific-preview__colony-stars" [attr.aria-label]="colonyHostModeHF11() ? 'Observación del planeta anfitrión' : 'Observación de lunas locales'">
+            @if (colonyHostModeHF11()) {
+              @for (host of colonyMoonTargetsN2(); track host.id) {
+                @if (host.id === 'host-planet') {
+                  <button type="button" class="scientific-preview__action" (click)="centreColonyMoonN2(host.id)">CENTRAR EN PLANETA ANFITRIÓN</button>
+                }
+              }
+            }
+            @if (!colonyHostModeHF11() || colonyHasSiblingTargetsHF11R2()) {
             <button type="button" class="scientific-preview__action"
               data-testid="colsurf-n2-hf8-moon-menu"
               [attr.aria-expanded]="colonyMoonMenuOpenN2()"
-              (click)="toggleColonyMoonMenuN2()">CENTRAR EN LUNA</button>
+              (click)="toggleColonyMoonMenuN2()">{{ colonyHostModeHF11() ? 'CENTRAR EN OTRAS LUNAS' : 'CENTRAR EN LUNA' }}</button>
+            }
             @if (colonyMoonMenuOpenN2()) {
+              @if (colonyHasSiblingTargetsHF11R2()) {
               <div class="scientific-preview__star-list" aria-label="Lunas reales del cuerpo anfitrión">
                 @for (moon of colonyMoonTargetsN2(); track moon.id) {
+                  @if (moon.id !== 'host-planet') {
                   <button type="button" class="scientific-preview__action"
                     [attr.aria-pressed]="colonyMoonSelectedIdN2()===moon.id"
                     (click)="centreColonyMoonN2(moon.id)">{{ moon.label }}</button>
+                  }
                 }
               </div>
+              }
               @if (colonyMoonSelectedIdN2() !== null) {
                 <button type="button" class="scientific-preview__action"
                   data-testid="colsurf-n2-hf8-moon-follow"
                   [attr.aria-pressed]="colonyMoonFollowingN2()"
                   (click)="toggleColonyMoonFollowN2()">
-                  {{ colonyMoonFollowingN2() ? 'DETENER SEGUIMIENTO' : 'SEGUIR LUNA' }}
+                  {{ colonyMoonFollowingN2() ? 'DETENER SEGUIMIENTO' : (colonyMoonSelectedIdN2() === 'host-planet' ? 'SEGUIR PLANETA' : 'SEGUIR LUNA') }}
                 </button>
               }
               @if (colonyMoonFeedbackN2()) {
                 <p class="scientific-preview__star-status" role="status">{{ colonyMoonFeedbackN2() }}</p>
               }
+            }
+          </div>
+        }
+        @if (colonyHostModeHF11()) {
+          <div class="scientific-preview__colony-stars" data-testid="colsurf-n2-hf11r3-diagnostic">
+            <button type="button" class="scientific-preview__action"
+              [attr.aria-expanded]="colonyHostDiagnosticOpenHF11R3()"
+              (click)="toggleColonyHostDiagnosticHF11R3()">DIAGNÓSTICO DEL PLANETA ANFITRIÓN</button>
+            @if (colonyHostDiagnosticOpenHF11R3()) {
+              <dl>
+                @for (row of colonyHostDiagnosticHF11R3(); track row.label) {
+                  <div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+                }
+              </dl>
+              <small>Geometría de reconstrucción; la visibilidad habilitada no certifica el dibujo de píxeles.</small>
             }
           </div>
         }

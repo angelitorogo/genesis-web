@@ -49,7 +49,7 @@ check('Sin overlays, no hay nubes locales',()=>assert.deepEqual(app.colsurf6Loca
 const env={moon:false,pressurePascal:95000,atmospherePresent:true,cloudCoverageFraction01:1};
 check('La cobertura global NO inventa nubes',()=>assert.equal(app.colsurf6CloudPlanHF1(env),null));
 check('CLEAR no crea bancos',()=>assert.equal(app.colsurf6CloudPlanHF1({...env,localCloudClassCOLSURF6JHF1:'CLEAR'}),null));
-check('Lunas excluidas',()=>assert.equal(app.colsurf6CloudPlanHF1({...env,moon:true,localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS',localCloudCoverageFraction01:1}),null));
+check('Lunas sin atmósfera excluidas',()=>assert.equal(app.colsurf6CloudPlanHF1({...env,moon:true,atmospherePresent:false,localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS',localCloudCoverageFraction01:1}),null));
 check('Sin atmósfera no crea bancos',()=>assert.equal(app.colsurf6CloudPlanHF1({...env,atmospherePresent:false,localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS',localCloudCoverageFraction01:1}),null));
 const adjacent={...env,localCloudClassCOLSURF6JHF1:'CLOUD_ADJACENT',
   localCloudCoverageFraction01:.75,nearbyCloudCoverageFraction01:.8,cloudBearingRadiansCOLSURF6JHF1:.4};

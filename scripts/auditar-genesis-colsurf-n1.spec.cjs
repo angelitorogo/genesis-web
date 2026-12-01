@@ -16,7 +16,7 @@ check('Se emplean fuentes estelares actuales',()=>
   scene.includes('this.previewStellarSources()??[]') &&
   scene.includes('this.colonyStellarSourcesN1=colsurfN1CalibrateStellarSources(') &&
   scene.includes('night.update(camera,this.colonyStellarSourcesN1,moons,'));
-check('Lunas del simulador',()=>scene.includes('SystemOrbitalMotionEngine.positionAtSimulationDay(')&&scene.includes('motion,this.localSpinSimulationDay'));
+check('Lunas del simulador',()=>scene.includes('SystemOrbitalMotionEngine.positionAtSimulationDay(')&&scene.includes('motion,this.lunarDayHF11R3(moon)'));
 check('No inventar lunas',()=>scene.includes('this.model.moons'));
 check('Iluminación noche modulada',()=>nightModule.includes('lamp.intensity=.0015*darkness') && nightModule.includes('colonyFill.intensity=0'));
 check('Estrellas ocultas de día',()=>nightModule.includes('starVisibility01:0'));

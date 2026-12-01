@@ -54,7 +54,7 @@ check(patch.includes('return null;')&&patch.includes('if(!valid)'),
 check(native.includes('attachColsurf6NativePatch('),'Malla planetaria nueva efectivamente conectada');
 check(native.includes('alignedMaterial.vertexColors=true;'),'Capas minerales geológicas sin sustituir atlas');
 check(native.includes('planetPatch?.dispose();'),'Liberación de recursos al cerrar');
-check(native.includes('const landscape=moon&&geology?'),'No altera el terreno lunar aprobado');
+check(native.includes('const planetPatch=geology?attachColsurf6NativePatch(')&&!patch.includes('if(environment.moon||'),'HF11R1: mismo terreno nativo en planetas y lunas');
 check(geo.includes("genesisSolidSurfaceSourceVISSURF1"),'Lee el atlas de superficie realmente usado en órbita');
 check(preview.includes('colsurf6GeographyAtDirection(canonicalMap,directionOnBody)'),
  'Localización real de colonia consultada en atlas orbital');

@@ -1,5 +1,5 @@
 /** GENESIS COLSURF.6G — parche local físicamente apoyado en la MISMA superficie
- * planetaria. Sin capas de horizonte, placas transparentes ni cintas flotantes.
+ * del planeta o de la luna. Sin capas de horizonte, placas transparentes ni cintas flotantes.
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
@@ -33,7 +33,7 @@ export function attachColsurf6NativePatch(
  surface:THREE.Mesh,site:THREE.Object3D,footprint:number,radius:number,seed:number,
  environment:Colsurf3Environment,
 ):Colsurf6NativePatch|null{
- if(environment.moon||!(surface.geometry instanceof THREE.BufferGeometry)||
+ if(!(surface.geometry instanceof THREE.BufferGeometry)||
     !Number.isFinite(radius)||radius<=0||!Number.isFinite(footprint)||footprint<=0||
     footprint/radius>.025)return null;
  site.updateWorldMatrix(true,false);surface.updateWorldMatrix(true,false);
@@ -67,12 +67,13 @@ export function attachColsurf6NativePatch(
  let valid=false;
  for(let attempt=0;attempt<5;attempt++){
    if(outer<8)break;
-   let hits=probeHeight(0,0)!==null?1:0;
+   const centreSupported=probeHeight(0,0)!==null;
+   let hits=centreSupported?1:0;
    for(let i=0;i<12;i++){
      const a=i*Math.PI/6;
      if(probeHeight(Math.cos(a)*outer*footprint,Math.sin(a)*outer*footprint)!==null)hits++;
    }
-   if(hits>=12){valid=true;break;}
+   if(hits>=12&&(!environment.moon||centreSupported)){valid=true;break;}
    outer*=.70;
  }
  if(!valid){
@@ -95,6 +96,16 @@ export function attachColsurf6NativePatch(
      row.push(height);if(height!==null)supportSamples++;
    }
    nativeGrid.push(row);
+ }
+ // An irregular moon may have no real surface in some directions. Refuse
+ // unsupported lunar triangles instead of filling those holes with a plane.
+ if(environment.moon&&nativeGrid.some((row,iz)=>row.some((height,ix)=>
+   height===null&&Math.hypot(-1+2*ix/(GRID-1),-1+2*iz/(GRID-1))<=1.08))){
+   proxyMaterial.dispose();
+   site.userData['colsurf6TerrainDiagnostics']=Object.freeze({
+     status:'SKIPPED' as const,reason:'INCOMPLETE_LUNAR_NATIVE_SUPPORT',requestedFootprints:outer,
+   });
+   return null;
  }
  const baseAt=(x:number,z:number,exact=false):number=>{
    if(exact){const direct=probeHeight(x*footprint,z*footprint);if(direct!==null)return direct;}
@@ -122,6 +133,7 @@ export function attachColsurf6NativePatch(
    seed,radius:outer,landform,
    surfaceClass:environment.localGeographyClassCOLSURF6,
    surfaceStyle:environment.surfaceStyle,iceFraction01:environment.iceCoverage01,
+   lunar:environment.moon,
  };
  // The old planet mesh is intentionally never modified. This is a high-density
  // native-conforming region whose displacement tapers continuously to zero.
@@ -245,6 +257,8 @@ export function attachColsurf6NativePatch(
    {family:'OUTCROP',lod:'NEAR',count:16,min:1.0,max:1.82},
    {family:'OUTCROP',lod:'FAR',count:13,min:1.1,max:2.25},
  ];
+ // Los cuerpos pequeños disponen de menos huellas hasta el horizonte.
+ const distributionScale=environment.moon?Math.min(1,outer/110):1;
  const rocks:THREE.InstancedMesh[]=[];
  let totalRocks=0;
  const up=new THREE.Vector3(0,1,0);
@@ -274,17 +288,18 @@ export function attachColsurf6NativePatch(
        const clusterIndex=Math.floor(colsurf6iRockHash(seed,index+salt,251)*13);
        const ca=colsurf6iRockHash(seed,clusterIndex,271)*Math.PI*2;
        const near=batch.lod==='NEAR';
-       const cr=near?10+Math.sqrt(colsurf6iRockHash(seed,clusterIndex,281))*29
-         :20+Math.sqrt(colsurf6iRockHash(seed,clusterIndex,281))*Math.min(145,outer*.52);
+       const cr=near?10+Math.sqrt(colsurf6iRockHash(seed,clusterIndex,281))*29*distributionScale
+         :20*distributionScale+Math.sqrt(colsurf6iRockHash(seed,clusterIndex,281))*Math.min(145,outer*.52);
        const maxDistance=Math.min(outer*.73,near?38:192);
        const minDistance=batch.family==='GRAVEL'?3:batch.family==='COBBLE'?6:12;
+       if(maxDistance<=minDistance)continue;
        const r=minDistance+Math.sqrt(colsurf6iRockHash(seed,index+salt,301))*(maxDistance-minDistance);
        const angle=colsurf6iRockHash(seed,index+salt,331)*Math.PI*2;
-       const x=cluster?cr*Math.cos(ca)+(colsurf6iRockHash(seed,index+salt,341)-.5)*24:r*Math.cos(angle);
-       const z=cluster?cr*Math.sin(ca)+(colsurf6iRockHash(seed,index+salt,351)-.5)*24:r*Math.sin(angle);
+       const x=cluster?cr*Math.cos(ca)+(colsurf6iRockHash(seed,index+salt,341)-.5)*24*distributionScale:r*Math.cos(angle);
+       const z=cluster?cr*Math.sin(ca)+(colsurf6iRockHash(seed,index+salt,351)-.5)*24*distributionScale:r*Math.sin(angle);
        const distance=Math.hypot(x,z);
        if(distance>=outer*.72||distance<minDistance||
-           (near&&distance>45)||(!near&&distance<23))continue;
+           (near&&distance>45)||(!near&&distance<23*distributionScale))continue;
        const f=colsurf6SampleTerrain(x,z,field);
        const geologyChance=clamp(.34+f.rock*.56+f.slope*.16-f.sediment*.22,0,1);
        if(f.road>.24||colsurf6iRockHash(seed,index+salt,361)>geologyChance)continue;
@@ -336,7 +351,7 @@ export function attachColsurf6NativePatch(
      site.remove(terrain,...rocks);
      if(site.userData['colsurf6TerrainDiagnostics']===diagnostics)
        delete site.userData['colsurf6TerrainDiagnostics'];
-     geometry.dispose();material.dispose();
+     geometry.dispose();terrain.material.dispose();
      for(const rock of rocks){rock.geometry.dispose();(rock.material as THREE.Material).dispose();}
    },
  });

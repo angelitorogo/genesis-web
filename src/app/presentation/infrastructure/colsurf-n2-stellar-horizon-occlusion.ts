@@ -12,14 +12,16 @@ export interface ColsurfN2IlluminatingSource {
   readonly z:number;
   readonly weight01?:number;
   readonly physicallyResolved?:boolean;
+  readonly sourceStarColorHex?:string;
+  readonly transmission01?:number;
 }
 
 export interface ColsurfN2StellarHorizonGate {
   /** Una normal nula restaura exactamente la iluminación orbital original. */
-  update(localUp:THREE.Vector3|null):void;
+  update(localUp:THREE.Vector3|null,localSources?:readonly ColsurfN2IlluminatingSource[]):void;
 }
 
-const clamp01=(value:number)=>Math.max(0,Math.min(1,value));
+const clamp01=(value:number)=>Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
 
 /**
  * N2-HF3: atenuación de la dispersión de cielo durante el crepúsculo.
@@ -84,7 +86,7 @@ export function colsurfN2HF7Exposure(localUp:THREE.Vector3,
     valid++;
     sum+=colsurfN2HF7SourceGain({weight01:weight,
       direct01:colsurfN2DirectStarTransmission(localUp,source),
-      diffuse01:colsurfN2TwilightDiffuseTransmission(localUp,[source])});
+      diffuse01:colsurfN2TwilightDiffuseTransmission(localUp,[source])})*clamp01(source.transmission01??1);
   }
   return valid?clamp01(sum):null;
 }
@@ -106,28 +108,48 @@ export function colsurfN2CreateStellarHorizonGate(
     (light):light is THREE.DirectionalLight=>light instanceof THREE.DirectionalLight,
   );
   const original=directions.map(light=>light.intensity);
+  const originalColors=directions.map(light=>light.color.clone());
+  const tint=new THREE.Color();
+  const mixture=new THREE.Color();
   const ambient=previewLights.filter(
     (light):light is THREE.HemisphereLight=>light instanceof THREE.HemisphereLight,
   );
   const originalAmbient=ambient.map(light=>light.intensity);
+  const originalSky=ambient.map(light=>light.color.clone());
+  const originalGround=ambient.map(light=>light.groundColor.clone());
   return {
-    update(localUp:THREE.Vector3|null):void{
+    update(localUp:THREE.Vector3|null,localSources?:readonly ColsurfN2IlluminatingSource[]):void{
+      const active=localSources??sources;
       directions.forEach((light,index)=>{
-        const source=sources[index];
+        const source=active[index];
         light.intensity=localUp===null?original[index]!:original[index]! *
-          (source ? colsurfN2DirectStarTransmission(localUp,source):0);
+          (source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.transmission01??1):0);
+        // Only the colony receives this correction; orbital shaders already
+        // apply their own stellar chroma. Restore their original white lights.
+        if(localUp!==null&&source&&/^#[0-9a-f]{6}$/i.test(source.sourceStarColorHex??''))light.color.set(source.sourceStarColorHex!);
+        else light.color.copy(originalColors[index]!);
       });
       // El hemisferio original ilumina mallas PBR desde todas las direcciones,
       // incluso bajo sus normales. HF2 anulaba soles ocultos, pero este relleno
       // seguía revelando las rocas. Conservar su intensidad sólo de día.
-      const twilight=localUp===null?1:(colsurfN2HF7Exposure(localUp,sources)??
-        colsurfN2TwilightDiffuseTransmission(localUp,sources));
+      const twilight=localUp===null?1:(colsurfN2HF7Exposure(localUp,active)??
+        colsurfN2TwilightDiffuseTransmission(localUp,active));
+      mixture.setRGB(0,0,0);let chromaWeight=0;
+      if(localUp!==null)for(const source of active){
+        if(source.physicallyResolved===false||!/^#[0-9a-f]{6}$/i.test(source.sourceStarColorHex??''))continue;
+        const weight=(source.weight01??1)*colsurfN2TwilightDiffuseTransmission(localUp,[source])*clamp01(source.transmission01??1);
+        if(!Number.isFinite(weight)||weight<=0)continue;
+        tint.set(source.sourceStarColorHex!).multiplyScalar(weight);mixture.add(tint);chromaWeight+=weight;
+      }
+      if(chromaWeight>0)mixture.multiplyScalar(1/chromaWeight);
       ambient.forEach((light,index)=>{
         const saved=originalAmbient[index]!;
         light.intensity=localUp===null?saved:
           COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX +
           Math.max(0,saved-COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX)*twilight;
-        // No alterar ni sky/groundColor ni la iluminación orbital persistida.
+        light.color.copy(originalSky[index]!);light.groundColor.copy(originalGround[index]!);
+        if(localUp!==null&&chromaWeight>0){light.color.multiply(mixture);light.groundColor.multiply(mixture);}
+        // No alterar la iluminación orbital persistida.
       });
     },
   };

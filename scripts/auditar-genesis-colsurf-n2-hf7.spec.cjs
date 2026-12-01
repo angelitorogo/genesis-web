@@ -9,7 +9,7 @@ const gate=read(base+'colsurf-n2-stellar-horizon-occlusion.ts');
 const cloud=read(base+'colsurf-n2-hf6-cloud-light.ts');
 const spec=read(base+'colsurf-n2-hf7-sky-light.spec.ts');
 const checks=[
- ['Exposición compartida',night.includes('colsurfN2HF7Exposure(normal,sources)')&&gate.includes('colsurfN2HF7Exposure(localUp,sources)')],
+ ['Exposición compartida',night.includes('colsurfN2HF7Exposure(normal,sources)')&&gate.includes('colsurfN2HF7Exposure(localUp,active)')&&gate.includes('const active=localSources??sources')],
  ['Ganancia común',cloud.includes('const gain=colsurfN2HF7SourceGain(source)')&&gate.includes('sum+=colsurfN2HF7SourceGain(')],
  ['Sin renormalizar',gate.includes('return valid?clamp01(sum):null')],
  ['Sin fuentes ficticias',gate.includes('source.physicallyResolved===false')],

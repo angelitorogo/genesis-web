@@ -15,7 +15,7 @@ check('Soles locales con profundidad de cielo',night.includes('sun.core.position
 check('Lunas con profundidad del mismo cielo',night.includes('moon.directionWorld.clone().normalize(),skyDistance'));
 check('No alterar cámara',!night.includes('camera.lookAt(')&&!night.includes('camera.position.set('));
 check('Sin luna inventada',scene.includes('this.model.moons'));
-check('Misma época física para luna y rotación',scene.includes('motion,this.localSpinSimulationDay'));
+check('Misma fase de entrada por luna y avance físico compartido HF11R3',scene.includes('motion,this.lunarDayHF11R3(moon)'));
 check('Ya no acelera cada luna del cielo con rate',!scene.includes('moon,motion,rate')&&!scene.includes('orbitalEpochSimulationDay)*rate'));
 check('Los soles locales dependen del campo físico',scene.includes('this.colonyStellarSourcesN1=colsurfN1CalibrateStellarSources('));
 check('No sol artificial si falta información',night.includes('source.physicallyResolved===false'));

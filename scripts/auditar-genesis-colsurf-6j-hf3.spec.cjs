@@ -67,7 +67,7 @@ check(api.colsurf6CloudPlanHF1({...climate,...near})?.count===8,'Mantiene nubes 
 check(api.colsurf6CloudPlanHF1({...climate,...far})===null,'Sin bancos si está lejos');
 check(api.colsurf6CloudPlanHF1({...climate,...otherSide})===null,'Sin bancos si está al otro lado');
 check(api.colsurf6CloudPlanHF1(climate)===null,'Cobertura global sin máscara NO produce nubes');
-check(api.colsurf6CloudPlanHF1({...climate,...near,moon:true})===null,'Lunas excluidas');
+check(api.colsurf6CloudPlanHF1({...climate,...near,moon:true,atmospherePresent:false})===null,'Lunas sin atmósfera excluidas');
 check(api.colsurf6CloudPlanHF1({...climate,...near,atmospherePresent:false})===null,'Sin atmósfera excluido');
 const plan=api.colsurf6CloudPlanHF1({...climate,...near});
 const a=api.colsurf6HorizonCloudLayoutHF2(11023,plan,near.cloudBearingRadiansCOLSURF6JHF1);

@@ -49,6 +49,6 @@ check(stability.includes('entry.replacement?.dispose();'),'Limpieza de materiale
 check(integration.includes('attachColsurf6IColonyStability('),'Integración efectiva después de generar parche');
 check(integration.indexOf('colonialStability?.dispose();')<integration.indexOf('planetPatch?.dispose();'),
  'Restauración colonial antes de liberar geometría del parche');
-check(integration.includes('const landscape=moon&&geology?'), 'Sin cambios en suelo de lunas');
+check(integration.includes('const planetPatch=geology?attachColsurf6NativePatch(')&&integration.includes('const landscape=moon&&geology&&!planetPatch?'), 'HF11R1: estabilidad COLSURF.6I compartida; legado lunar solo si falta apoyo');
 console.log(`GENESIS COLSURF.6I: ${checks}/${checks} auditorías de sintaxis, contratos y determinismo correctas.`);
 console.log('No equivale a Angular/Vitest ni validación visual WebGL.');

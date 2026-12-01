@@ -57,7 +57,7 @@ describe('GENESIS COLSURF.6J-HF4 · calidad de nubes sin regresión de proximida
     expect(colsurf6CloudPlanHF1({...atmosphere,localCloudClassCOLSURF6JHF1:'CLEAR'})).toBeNull();
     expect(colsurf6CloudPlanHF1(atmosphere)).toBeNull();
     const site=new THREE.Group();
-    expect(attachColsurf6LocalClouds(site,777,.001,{...adjacent,moon:true})).toBeNull();
+    expect(attachColsurf6LocalClouds(site,777,.001,{...adjacent,moon:true,atmospherePresent:false})).toBeNull();
     expect(attachColsurf6LocalClouds(site,777,.001,{...adjacent,atmospherePresent:false})).toBeNull();
     expect(site.children).toHaveLength(0);
   });

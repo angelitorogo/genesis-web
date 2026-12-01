@@ -77,6 +77,6 @@ check(lib.colsurf6CloudPlanHF1({...atmosphere,...regionalFar})===null,'Nube regi
 check(lib.colsurf6CloudPlanHF1(atmosphere)===null,'Sin máscara local la cobertura global no genera bancos falsos');
 check(lib.colsurf6CloudPlanHF1({...atmosphere,...above})?.count===16,'Nubes sobre la colonia activan banco denso');
 check(lib.colsurf6CloudPlanHF1({...atmosphere,...near,atmospherePresent:false})===null,'Sin atmósfera no hay nubes');
-check(lib.colsurf6CloudPlanHF1({...atmosphere,...near,moon:true})===null,'Lunas excluidas');
+check(lib.colsurf6CloudPlanHF1({...atmosphere,...near,moon:true,atmospherePresent:false})===null,'Lunas sin atmósfera excluidas');
 console.log(`GENESIS COLSURF.6J-HF1: ${checks}/${checks} auditorías y clasificaciones geográficas correctas.`);
 console.log('Pendientes: Vitest con Three.js, Angular, WebGL visual y E2E en el repositorio con node_modules.');

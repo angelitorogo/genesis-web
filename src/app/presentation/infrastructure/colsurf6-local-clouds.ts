@@ -286,7 +286,7 @@ interface CloudPlan {
 
 /** Pura y testeable: no inventar nubosidad si el atlas indica CLEAR. */
 export function colsurf6CloudPlanHF1(environment?:Colsurf3Environment):CloudPlan|null {
-  if(!environment||environment.moon)return null;
+  if(!environment)return null;
   if(environment.atmospherePresent===false)return null;
   const air=environment.pressurePascal??0;
   if(environment.pressurePascal!==null&&environment.pressurePascal!==undefined&&air<500)return null;
@@ -364,8 +364,7 @@ export function attachColsurf6LocalClouds(
   site:THREE.Object3D,seed:number,footprint:number,environment?:Colsurf3Environment,
 ):Colsurf6LocalClouds|null {
   const plan=colsurf6CloudPlanHF1(environment);
-  const reason=!environment?'NO_ENVIRONMENT':environment.moon?'MOON':
-    environment.atmospherePresent===false?'NO_ATMOSPHERE':
+  const reason=!environment?'NO_ENVIRONMENT':environment.atmospherePresent===false?'NO_ATMOSPHERE':
     environment.localCloudClassCOLSURF6JHF1==='CLEAR'?'CLOUDS_FAR_OR_CLEAR':
     !plan?'NO_VALID_LOCAL_CLOUD_PLAN':'VISIBLE_BANKS';
   const makeDiag=(r:string,n:number,visible:number):Colsurf6CloudDiagnosticHF2=>

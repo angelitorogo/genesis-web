@@ -66,9 +66,11 @@ describe('GENESIS COLSURF.N1 — noche local, visibilidad y cuerpos físicos',()
     // COLSURF.4 restituye fondo y niebla al cerrar la inspección.
     scene.background=original;fog.color.copy(originalFog);
   });
-  it('no crea el contexto nocturno para lunas (alcance planetario N1)',()=>{
+  it('crea y libera el contexto nocturno lunar',()=>{
     const scene=new THREE.Scene(),site=new THREE.Group();
-    expect(attachColsurfN1LocalNight(scene,site,.01,1,{...env,moon:true})).toBeNull();
+    const binding=attachColsurfN1LocalNight(scene,site,.01,1,{...env,moon:true});
+    expect(binding).not.toBeNull();
+    binding?.dispose();
     expect(scene.children).toHaveLength(0);
   });
 });

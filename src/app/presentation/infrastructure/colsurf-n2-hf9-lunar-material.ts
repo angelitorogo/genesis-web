@@ -32,6 +32,7 @@ vec3 hf9Contrast(vec3 value,vec3 illumination){
       if(material instanceof THREE.MeshStandardMaterial){
         material.fog=false;
         const previous=material.onBeforeCompile;
+        const previousKey=material.customProgramCacheKey();
         material.onBeforeCompile=function(shader,renderer){
           previous.call(this,shader,renderer);
           Object.assign(shader.uniforms,uniforms);
@@ -41,7 +42,7 @@ vec3 hf9Contrast(vec3 value,vec3 illumination){
             outgoingLight=hf9Contrast(diffuseColor.rgb*hf9Light+totalEmissiveRadiance,hf9Light);
             #include <opaque_fragment>`);
         };
-        material.customProgramCacheKey=()=> 'COLSURF.N2.HF9.localMoon.v1';
+        material.customProgramCacheKey=()=> `${previousKey}|COLSURF.N2.HF9.localMoon.v1`;
         material.needsUpdate=true;
       }else if(material instanceof THREE.ShaderMaterial&&material.name==='GENESIS moon atmosphere graded D3d'){
         Object.assign(material.uniforms,uniforms);

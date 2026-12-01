@@ -14,7 +14,7 @@ check('Botón condicional',html.includes('@if (colonyMoonTargetsN2().length > 0)
 check('Debajo de estrellas',html.indexOf('CENTRAR EN LUNA')>html.indexOf('CENTRAR EN ESTRELLA'));
 check('Identidad y nombres',html.includes('track moon.id')&&html.includes('{{ moon.label }}'));
 check('Seguimiento y parada',html.includes('SEGUIR LUNA')&&html.includes('toggleColonyMoonFollowN2()'));
-check('Proyección existente',component.includes('motion,this.localSpinSimulationDay')&&component.includes('this.colonyProjectedMoonsN2=moons;'));
+check('Proyección existente',component.includes('motion,this.lunarDayHF11R3(moon)')&&component.includes('this.colonyProjectedMoonsN2=moons;'));
 check('Misma lista para cámara y render',component.includes('this.colonyProjectedMoonsN2.find(')&&component.includes('const moons=this.colonyProjectedMoonsN2;'));
 check('Proyección antes de seguimiento y cámara',component.indexOf('this.updateColonyMoonProjectionN2();')<component.indexOf('this.updateColonyMoonTrackingN2(wallElapsedSeconds);')&&component.indexOf('this.updateColonyMoonTrackingN2(wallElapsedSeconds);')<component.indexOf('this.updateColonyInspectionCameraCOLVIS2();',component.indexOf('this.updateColonyMoonTrackingN2(wallElapsedSeconds);')));
 check('Sin objetivo ficticio',helper.includes('if(!name||!name.label.trim()||seen.has(moon.id)'));

@@ -10,6 +10,7 @@ export interface Colsurf6TerrainFieldInput {
   readonly surfaceClass?:'LIQUID'|'ICE'|'LAND'|'DESERT';
   readonly surfaceStyle?:string;
   readonly iceFraction01?:number;
+  readonly lunar?:boolean;
 }
 export interface Colsurf6TerrainFieldSample {
   readonly height:number;
@@ -64,7 +65,7 @@ export function colsurf6SampleTerrain(
   const ridges=smooth(.50,.80,longRidge)*(.45+.55*ridgeNoise);
   const plains=kind==='PLAIN';
   const coast=kind==='COAST';
-  const volcanic=config.surfaceStyle==='volcanic';
+  const volcanic=config.surfaceStyle?.toLowerCase()==='volcanic';
   const ice=(config.iceFraction01??0)>.60||config.surfaceClass==='ICE';
   const regional=plains?.48:coast?.62:kind==='HIGHLAND'?1.40:volcanic?1.26:1;
   const surfaceScale=config.surfaceClass==='LIQUID'?.38:
@@ -76,7 +77,9 @@ export function colsurf6SampleTerrain(
   // comienzan después de un amplio corredor de implantación (20..54 huellas).
   // El mismo campo continúa hasta la región lejana y sólo se atenúa
   // suavemente en el borde exterior, fuera de la zona de observación.
-  const entry=smooth(20,54,r);
+  const entry=config.lunar
+    ?smooth(Math.min(20,Math.max(3,radius*.25)),Math.min(54,Math.max(6,radius*.60)),r)
+    :smooth(20,54,r);
   const exit=1-smooth(radius*.86,radius*.995,r);
   const feature=entry*exit*geomScale;
   const roadAngle=(hash(71,13,seed)-.5)*2.2;
@@ -87,6 +90,16 @@ export function colsurf6SampleTerrain(
   const road=(1-smooth(.60,2.6,Math.abs(roadAxis)))*smooth(4,13,roadX)*
     (1-smooth(radius*.66,radius*.88,roadX));
   let height=Math.max(0,localShape-1.0)*feature;
+  // Un enclave con localidad de cráter conocida conserva un borde irregular
+  // y una región interior baja, sin excavar ni modificar la corteza original.
+  if(config.lunar&&(kind==='CRATER_RIM'||kind==='CRATER_INTERIOR')){
+    const craterRadius=Math.min(28,radius*.31);
+    const centreX=kind==='CRATER_INTERIOR'?0:Math.min(34,radius*.39);
+    const d=Math.hypot(u-centreX,v)/Math.max(1,craterRadius);
+    const rim=Math.exp(-Math.pow((d-1)*5.4,2));
+    const bowl=1-smooth(.36,.9,d);
+    height=Math.max(0,height*(1-.65*bowl)+rim*3.4*feature);
+  }
   // Roads are compacted into the same heightfield, never a floating ribbon.
   height=Math.max(0,height-road*.23*feature);
   const rock=clamp((middle-.28)*.94+ridges*.38+(fine-.5)*.19,0,1);

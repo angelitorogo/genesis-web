@@ -22,8 +22,8 @@ check('Cadencia colonial generada al abrir la inspección',scene.includes('colsu
 check('Reloj común orbital y rotacional N1R5',scene.includes('this.localSimulationDay=this.colonyOrbitEpochSimulationDayN1+dayDelta')&&scene.includes('this.localSpinSimulationDay=skyDay'));
 check('El bucle actualiza órbitas y giro en cada fotograma colonial',scene.includes('this.updateLocalOrbitalDynamics();')&&scene.includes('this.updateLocalSpinDynamics();'));
 check('Fase conservada durante la inspección',scene.includes('colsurfN1R3SkySpinRadians(this.colonySkyCadenceN1'));
-check('Lunas físicas usando mismo día de giro',scene.includes('motion,this.localSpinSimulationDay'));
-check('Fase conservada al salir',scene.includes('this.colonySpinPresentationOffsetN1=lastSkyAngle-baseline'));
+check('Lunas físicas con fase individual y avance compartido HF11R3',scene.includes('motion,this.lunarDayHF11R3(moon)'));
+check('Fase conservada al salir',scene.includes('this.colonyBodySpinOffsetsHF11R1.set(spin,lastSkyAngle-baseline)'));
 check('Cierre del reloj',scene.includes('this.colonySkyCadenceN1=null;'));
 check('No cambia la cámara',!domain.includes('camera.position')&&!domain.includes('camera.lookAt'));
 check('Pruebas de un solo paso o muchos fotogramas',tests.includes('produce el mismo resultado'));

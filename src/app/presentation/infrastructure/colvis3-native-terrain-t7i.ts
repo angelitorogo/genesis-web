@@ -41,17 +41,19 @@ export function attachColvis3NativeTerrainT7i(
      !Number.isFinite(seed)||!Number.isFinite(footprintScene)||footprintScene<=0||
      !Number.isFinite(bodyRadiusScene)||bodyRadiusScene<=0)return null;
 
-  // COLSURF.6G: en planetas, geometría local NATIVA con heightfield de
-  // varias escalas y categorías geográficas del mismo atlas orbital.
-  // Las lunas conservan el comportamiento ya aprobado, sin retrocesos.
-  const landscape=moon&&geology?attachColsurf3ColonyLandscape(
-    colonySite,footprintScene,bodyRadiusScene,seed,geology,surface):null;
-  const planetPatch=!moon&&geology?attachColsurf6NativePatch(
+  // HF11R1: mismo terreno nativo COLSURF.6G/6I para ambos destinos.
+  // Las lunas conservan su propio atlas y geometría (también irregular).
+  const planetPatch=geology?attachColsurf6NativePatch(
     surface,colonySite,footprintScene,bodyRadiusScene,seed,geology):null;
+  // Si la geometría no ofrece apoyo suficiente, conservar la presentación
+  // lunar histórica (su malla de terreno está desactivada), no inventar apoyo.
+  const landscape=moon&&geology&&!planetPatch?attachColsurf3ColonyLandscape(
+    colonySite,footprintScene,bodyRadiusScene,seed,geology,surface):null;
+  const legacyMoonDetail=moon&&!planetPatch;
   const colonialStability=planetPatch&&geology
     ?attachColsurf6IColonyStability(colonySite,planetPatch,footprintScene,
       geology.localMineralTintHexCOLSURF6??geology.baseColorHex):null;
-  if(!moon&&geology&&!planetPatch){
+  if(geology&&!planetPatch){
     // Sin placas de respaldo ni fallback silencioso que esconda la regresión.
     console.warn('[GENESIS COLSURF.6G] Terrain not attached',
       colonySite.userData['colsurf6TerrainDiagnostics']??'INVALID_NATIVE_CONTEXT');
@@ -103,12 +105,12 @@ export function attachColvis3NativeTerrainT7i(
     uColvisTerrainBodyCenterViewT7l:{value:bodyCentreView},
     uColvisTerrainNormalViewT7l:{value:siteNormalView},
     uColvisTerrainMeanT7l:{value:meanBrightness},
-    uColvisTerrainStrengthT7l:{value:(moon ? .82 : 1.06)},
+    uColvisTerrainStrengthT7l:{value:(legacyMoonDetail ? .82 : 1.06)},
     uColvisTerrainExtentT7l:{value:VISIBLE_FOOTPRINT_RADIUS_T7L},
     uColsurf4FootprintSceneT7l:{value:footprintScene},
     uColsurf4ContextT7l:{value:new THREE.Vector4(locality.coast01,locality.crater01,locality.plain01,locality.water01)},
     uColsurf4OrientationT7l:{value:((seed>>>0)%62831)/10000},
-    uColsurf4MoonT7l:{value:moon?1:0},
+    uColsurf4MoonT7l:{value:legacyMoonDetail?1:0},
   };
 
   const decorated=original.clone();
@@ -377,7 +379,7 @@ export function attachColvis3NativeTerrainT7i(
       // Only the tonal amplitude changes subtly. One UV footprint remains
       // exactly one site footprint at every camera distance/angle.
       if(!Number.isFinite(zoom))return;
-      uniforms['uColvisTerrainStrengthT7l']!.value=(moon ? .82 : 1.06);
+      uniforms['uColvisTerrainStrengthT7l']!.value=(legacyMoonDetail ? .82 : 1.06);
     },
     updateFrame:(camera:THREE.Camera)=>{
       if(disposed)return;
@@ -403,7 +405,7 @@ export function attachColvis3NativeTerrainT7i(
       dualZView.set(dual.z.x,dual.z.y,dual.z.z);
       surface.getWorldPosition(bodyCentreView).applyMatrix4(camera.matrixWorldInverse);
       siteUp.set(0,1,0).applyQuaternion(colonySite.getWorldQuaternion(siteQuat));
-      uniforms['uColvisTerrainStrengthT7l']!.value=(moon ? .82 : 1.06);
+      uniforms['uColvisTerrainStrengthT7l']!.value=(legacyMoonDetail ? .82 : 1.06);
       siteNormalView.copy(siteUp).transformDirection(camera.matrixWorldInverse);
       localClouds?.updateFrame(camera);
     },

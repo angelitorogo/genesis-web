@@ -75,11 +75,11 @@ describe('GENESIS COLSURF.6J-HF1 · detección regional y nubes dentro del encua
     expect(colsurf6CloudPlanHF1({...env,cloudCoverageFraction01:1})).toBeNull();
     expect(colsurf6CloudPlanHF1({...env,cloudCoverageFraction01:1,localCloudClassCOLSURF6JHF1:'CLEAR'})).toBeNull();
   });
-  it('sin atmósfera y en lunas se omite siempre la representación',()=>{
+  it('sin atmósfera se omite siempre la representación, también en lunas',()=>{
     expect(colsurf6CloudPlanHF1({...env,atmospherePresent:false})).toBeNull();
     expect(colsurf6CloudPlanHF1({...env,pressurePascal:0,atmospherePresent:undefined})).toBeNull();
     expect(colsurf6CloudPlanHF1({...env,pressurePascal:0,atmospherePresent:true})).toBeNull();
-    expect(colsurf6CloudPlanHF1({...env,moon:true})).toBeNull();
+    expect(colsurf6CloudPlanHF1({...env,moon:true,atmospherePresent:false})).toBeNull();
   });
   it('mantiene los bancos anclados al planeta al cambiar zoom y azimut',()=>{
     const site=new THREE.Group();
