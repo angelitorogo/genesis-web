@@ -22,7 +22,7 @@ check(preview.indexOf('this.updateColonyStellarHorizonLightingN2();')<preview.in
 check(preview.includes('this.colonyStellarHorizonGateN2?.update(null);'), 'restauración en salida y rebuild');
 check(preview.includes('site.getWorldQuaternion(new THREE.Quaternion())'), 'normal procedente del suelo real');
 check(preview.includes('this.colonyInspectionIndexCOLVIS2()===null'), 'ficha orbital protegida');
-check(preview.includes('colsurfN2AdvanceVisibleSeconds('), 'reloj N2P1 intacto');
+check(preview.includes('hf12AdvanceClock('), 'reloj N2P1 intacto');
 check(preview.includes('this.updateColonyNightSceneN1();'), 'cielo nocturno intacto');
 check(night.includes('colsurfN1EvaluateDaylight'), 'motor celeste N1 intacto');
 console.log(`GENESIS COLSURF.N2-HF2: ${assertions}/${assertions} contratos estáticos correctos.`);

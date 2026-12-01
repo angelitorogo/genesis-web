@@ -140,6 +140,20 @@
             (click)="resetView()">RESTABLECER VISTA</button>
         </div>
         <div class="scientific-preview__colony-playback" aria-label="Reloj de la colonia">
+          <span class="scientific-preview__clock-label">VELOCIDAD DEL RELOJ ASTRONÓMICO</span>
+          <div class="scientific-preview__clock-controls">
+            <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-slower"
+              aria-label="Disminuir velocidad astronómica" [disabled]="colonySpeedIndexHF12()===0"
+              (click)="changeColonySpeedHF12(-1)">−</button>
+            <div class="scientific-preview__clock-value" aria-live="polite" data-testid="colsurf-n2-hf12-speed">
+              <strong>×{{ colonySpeedHF12().factor }}</strong>
+              <span>{{ colonySpeedHF12().label }}</span>
+            </div>
+            <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-faster"
+              aria-label="Aumentar velocidad astronómica" [disabled]="colonySpeedIndexHF12()===colonyMaxSpeedIndexHF12"
+              (click)="changeColonySpeedHF12(1)">+</button>
+          </div>
+          <span class="scientific-preview__clock-cycle">Ciclo de referencia: {{ colonySpeedHF12().cycle }}</span>
           <button type="button" class="scientific-preview__action"
             data-testid="colsurf-n2-animation-pause"
             [attr.aria-pressed]="colonyAnimationPausedN2()"

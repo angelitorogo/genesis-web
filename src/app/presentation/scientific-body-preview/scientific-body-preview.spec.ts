@@ -493,3 +493,39 @@ function transNeptunianPreviewModel():
       },
   };
 }
+
+describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
+  it('los cinco niveles actúan sobre la inspección y no reanudan la pausa',async()=>{
+    const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+    try{
+      await TestBed.configureTestingModule({imports:[ScientificBodyPreview]}).compileComponents();
+      const fixture=TestBed.createComponent(ScientificBodyPreview);
+      fixture.componentRef.setInput('model',planetPreviewModel());
+      const component=fixture.componentInstance;
+      expect(component.colonySpeedHF12().factor).toBe(1);
+      component.changeColonySpeedHF12(1);
+      expect(component.colonySpeedHF12().factor).toBe(1);
+      // Synthetic confirmed-colony panel; no WebGL context is needed for UI.
+      vi.spyOn(component,'colonyInspectionDetailsT7c').mockReturnValue({tier:'ADVANCED',tierLabel:'Avanzada',
+        purpose:'RESEARCH',purposeLabel:'Investigación',destination:'PLANET',destinationLabel:'Planeta',
+        lineageLabel:'Humanoide',technologyLabel:'Hábitat superficial sellado',bandLabel:'Puesto avanzado',
+        populationLabel:'12–150 habitantes',originRegistered:true,markerHex:0xff9d00,lampHex:0xffe0b0,lampBudget:8});
+      component.colonyInspectionIndexCOLVIS2.set(0);
+      fixture.detectChanges();
+      const root=fixture.nativeElement as HTMLElement;
+      const slower=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf12-slower"]')!;
+      const faster=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf12-faster"]')!;
+      const speed=root.querySelector('[data-testid="colsurf-n2-hf12-speed"]')!;
+      expect(slower.disabled).toBe(true);expect(speed.textContent).toContain('×1');
+      root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-animation-pause"]')!.click();fixture.detectChanges();
+      expect(component.colonyAnimationPausedN2()).toBe(true);
+      for(const value of [12,60,240,2880]){faster.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);expect(component.colonyAnimationPausedN2()).toBe(true);}
+      expect(faster.disabled).toBe(true);expect(slower.disabled).toBe(false);expect(speed.textContent).toContain('×2880');
+      for(const value of [240,60,12,1]){slower.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);}
+      expect(slower.disabled).toBe(true);
+      root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-animation-pause"]')!.click();fixture.detectChanges();
+      expect(component.colonyAnimationPausedN2()).toBe(false);expect(component.colonySpeedHF12().factor).toBe(1);
+      fixture.destroy();
+    }finally{getContext.mockRestore();}
+  });
+});

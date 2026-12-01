@@ -46,6 +46,8 @@ export interface ColsurfN1Moon {
   readonly id:string;
   readonly label?:string;
   readonly directionWorld:THREE.Vector3;
+  /** HF12: orientation from the same orbital/spin sample as the observer. */
+  readonly orientationWorldHF12?:THREE.Quaternion;
   readonly angularRadiusRadians:number;
   readonly visualAngularRadiusRadians?:number;
   readonly horizonHF11R3?:Readonly<{elevation:number;azimuth:number|null;state:HF11R3Horizon}>;
@@ -652,6 +654,7 @@ export function attachColsurfN1LocalNight(
       let reason='Proyección activa';
       instance.lighting?.update(lunarLights,sky.hasAtmosphere?hf9AtmosphericVeil(1-darkness,pressure,altitude):0,
         scene.background instanceof THREE.Color?scene.background:nightSky);
+      if(moon.orientationWorldHF12)instance.object.quaternion.copy(moon.orientationWorldHF12);
       instance.updateOptics?.(lunarLights,camera);
       let extent=instance.coreExtentRadius??instance.nativeRadius;
       if(moon.createVisual||moon.visualAngularRadiusRadians!==undefined){

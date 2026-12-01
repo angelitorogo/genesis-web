@@ -1,0 +1,36 @@
+import {colsurfN2AdvanceVisibleSeconds} from './colsurf-n2-animation-pause';
+
+/** Seconds measured in the approved HF11R5 presentation cadence, not physical seconds. */
+export const HF12_SPEEDS = Object.freeze([
+  {factor:1,label:'Normal',cycle:'24 horas'},
+  {factor:12,label:'Lenta',cycle:'2 horas'},
+  {factor:60,label:'Moderada',cycle:'24 minutos'},
+  {factor:240,label:'Rápida',cycle:'6 minutos'},
+  {factor:2880,label:'Máxima',cycle:'30 segundos'},
+] as const);
+export const HF12_MAX_SPEED_INDEX=HF12_SPEEDS.length-1;
+export const HF12_MAX_FRAME_GAP_SECONDS=2;
+
+export function hf12SpeedIndex(index:number):number{
+  if(!Number.isFinite(index))return 0;
+  return Math.max(0,Math.min(HF12_MAX_SPEED_INDEX,Math.trunc(index)));
+}
+export function hf12RelativeSpeed(index:number):number{
+  return HF12_SPEEDS[hf12SpeedIndex(index)]!.factor/2880;
+}
+export interface HF12Frame {
+  readonly astronomicalSeconds:number;
+  readonly astronomicalDeltaSeconds:number;
+  readonly realDeltaSeconds:number;
+}
+/** Pure clock integration. Speed changes only affect the next increment.
+ * Long suspension gaps are discarded, not caught up. No camera state here. */
+export function hf12AdvanceClock(astronomicalSeconds:number,wallSeconds:number,index:number,paused:boolean):HF12Frame{
+  if(!Number.isFinite(wallSeconds)||wallSeconds<0)throw new RangeError('Delta temporal inválido.');
+  const delta=paused||wallSeconds>HF12_MAX_FRAME_GAP_SECONDS?0:wallSeconds*hf12RelativeSpeed(index);
+  return {
+    astronomicalSeconds:colsurfN2AdvanceVisibleSeconds(astronomicalSeconds,delta,paused),
+    astronomicalDeltaSeconds:delta,
+    realDeltaSeconds:wallSeconds,
+  };
+}

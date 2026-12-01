@@ -250,7 +250,45 @@
 /* N2.P1: control temporal independiente, debajo de los botones de cámara. */
 .scientific-preview__colony-playback {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   margin: 0 0 8px;
+}
+.scientific-preview__clock-label {
+  font-size: .62rem;
+  color: #a4d5e8;
+  font-weight: 600;
+}
+.scientific-preview__clock-controls {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  gap: 6px;
+  align-items: stretch;
+}
+.scientific-preview__clock-value {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid rgba(125,211,240,.27);
+  border-radius: 6px;
+  padding: 4px;
+  font-size: .68rem;
+  color: #b9dbe9;
+}
+.scientific-preview__clock-value strong {
+  color: #d7f3ff;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.scientific-preview__clock-controls .scientific-preview__action:disabled {
+  opacity: .4;
+  cursor: default;
+}
+.scientific-preview__clock-cycle {
+  font-size: .68rem;
+  color: #b9dbe9;
 }
 .scientific-preview__colony-playback .scientific-preview__action {
   min-height: 32px;
