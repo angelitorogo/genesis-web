@@ -17,12 +17,12 @@ check(gate.includes('if(highest===-Infinity)return 1;'),'Sin efemérides: preser
 check(gate.includes('light instanceof THREE.HemisphereLight'),'Control del relleno hemisférico orbital');
 check(gate.includes('const originalAmbient=ambient.map(light=>light.intensity)'),'Intensidad orbital conservada');
 check(gate.includes('light.intensity=localUp===null?saved:'),'Restauración al cerrar');
-check(gate.includes('colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.transmission01??1):0'),'Oclusión directa HF2 preservada');
+check(gate.includes('colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1):0'),'Oclusión directa HF2 preservada');
 check(gate.includes('sineAltitude<=0)return 0'),'Corte total bajo horizonte');
 check(night.includes('lamp.intensity=.0015*darkness'),'HemisphereLight N1 reducido');
 check(night.includes('colonyFill.intensity=0'),'Relleno direccional de noche desactivado');
 check(night.includes('for(const beacon of beacons)beacon.intensity=1.15*darkness'),'Luces propias de colonia conservadas');
-check(night.includes('colsurfN1EvaluateDaylight(normal,localSources,cloudCover,pressure,previousElevation)')&&night.includes('localSources=observer?sources.map'),'Física día/noche sin cambio');
+check(night.includes('colsurfN1EvaluateDaylight(normal,localSources,cloudCover,pressure,previousElevation)')&&night.includes('const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth)')&&night.includes('transmission01:eclipse.transmission,directTransmissionHF14:eclipse.directTransmission'),'Exposición día/noche compartida con transmisión óptica HF14 y geometría física separada');
 check(night.includes('sun.core.position.copy(cameraPosition)'),'Proyección solar intacta');
 check(night.includes('colsurfN1MoonAboveHorizon(normal,moon)'),'Lunas intactas');
 check(scene.includes('this.updateColonyNightSceneN1();'),'El reloj sigue actualizando el cielo');

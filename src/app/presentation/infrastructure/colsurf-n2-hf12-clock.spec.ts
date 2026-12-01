@@ -26,20 +26,20 @@ function equivalent(a:ReturnType<typeof astronomy>,b:ReturnType<typeof astronomy
   for(const key of ['x','y','z'] as const){expect(a.a[key]).toBeCloseTo(b.a[key],9);expect(a.b[key]).toBeCloseTo(b.b[key],9);}
 }
 describe('GENESIS COLSURF.N2-HF12 · reloj maestro',()=>{
-  it('define las cinco velocidades, sus límites y el ciclo de referencia',()=>{
-    expect(HF12_SPEEDS.map(s=>s.factor)).toEqual([1,12,60,240,2880]);
-    expect(HF12_MAX_SPEED_INDEX).toBe(4);
-    expect(hf12SpeedIndex(-5)).toBe(0);expect(hf12SpeedIndex(100)).toBe(4);
+  it('define las seis velocidades, sus límites y el ciclo de referencia',()=>{
+    expect(HF12_SPEEDS.map(s=>s.factor)).toEqual([1,12,60,240,720,2880]);
+    expect(HF12_MAX_SPEED_INDEX).toBe(5);
+    expect(hf12SpeedIndex(-5)).toBe(0);expect(hf12SpeedIndex(100)).toBe(5);
     expect(hf12SpeedIndex(Number.NaN)).toBe(0);
-    for(let i=0;i<5;i++)expect(hf12RelativeSpeed(i)).toBe(HF12_SPEEDS[i]!.factor/2880);
+    for(let i=0;i<6;i++)expect(hf12RelativeSpeed(i)).toBe(HF12_SPEEDS[i]!.factor/2880);
   });
   it('mantiene exactamente la velocidad máxima en fotogramas activos normales',()=>{
-    for(const delta of [0,.001,1/144,1/30,.1,.5,2])expect(advance(3,delta,4)).toBe(3+delta);
-    expect(run(30,60,4)).toBeCloseTo(30,10);
-    expect(astronomy(run(30,60,4)).spin).toBeCloseTo(astronomy(0).spin,9);
+    for(const delta of [0,.001,1/144,1/30,.1,.5,2])expect(advance(3,delta,5)).toBe(3+delta);
+    expect(run(30,60,5)).toBeCloseTo(30,10);
+    expect(astronomy(run(30,60,5)).spin).toBeCloseTo(astronomy(0).spin,9);
   });
   it('independencia de FPS, incluida precisión de ×1',()=>{
-    for(let i=0;i<5;i++)for(const fps of [30,60,120,144]){
+    for(let i=0;i<6;i++)for(const fps of [30,60,120,144]){
       const t=run(12,fps,i);
       expect(t).toBeCloseTo(12*hf12RelativeSpeed(i),10);
       expect(t).toBeGreaterThan(0);
@@ -48,18 +48,18 @@ describe('GENESIS COLSURF.N2-HF12 · reloj maestro',()=>{
   });
   it('equivalencia de estados orbitales reales tras diferentes velocidades',()=>{
     // Both paths accumulate exactly 2 HF11R5-equivalent seconds.
-    const slow=run(24,60,3),mixed=run(1,30,4,run(12,120,3));
+    const slow=run(24,60,3),mixed=run(1,30,5,run(12,120,3));
     expect(slow).toBeCloseTo(2,10);expect(mixed).toBeCloseTo(2,10);
     equivalent(astronomy(slow),astronomy(mixed));
   });
   it('cambiar de velocidad no cambia el instante; pausa, cambio en pausa y reanudación',()=>{
     let t=run(10,60,3);const before=astronomy(t);
-    for(const index of [0,1,4,2,3,0]){
+    for(const index of [0,1,5,4,2,3,0]){
       expect(advance(t,0,index)).toBe(t);
       for(let f=0;f<120;f++)t=advance(t,1/60,index,true);
       expect(astronomy(t)).toEqual(before);
     }
-    const frame=hf12AdvanceClock(t,.5,4,false);
+    const frame=hf12AdvanceClock(t,.5,5,false);
     expect(frame.astronomicalSeconds).toBe(t+.5);expect(frame.astronomicalDeltaSeconds).toBe(.5);
     expect(astronomy(frame.astronomicalSeconds).a).not.toEqual(before.a);
   });
@@ -73,12 +73,12 @@ describe('GENESIS COLSURF.N2-HF12 · reloj maestro',()=>{
     }
   });
   it('descarta suspensiones largas, no limita los fotogramas ordinarios y conserva tiempo real de interacción',()=>{
-    for(const index of [0,2,4]){
+    for(const index of [0,2,4,5]){
       expect(advance(3,300,index)).toBe(3);expect(advance(3,.5,index)).toBe(3+.5*hf12RelativeSpeed(index));
       const paused=hf12AdvanceClock(3,.05,index,true);
       expect(paused.astronomicalDeltaSeconds).toBe(0);expect(paused.realDeltaSeconds).toBe(.05);
     }
     expect(()=>advance(0,Number.NaN,0)).toThrow(RangeError);
-    expect(()=>advance(0,-1,4)).toThrow(RangeError);
+    expect(()=>advance(0,-1,5)).toThrow(RangeError);
   });
 });

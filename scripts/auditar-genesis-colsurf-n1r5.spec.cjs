@@ -26,7 +26,7 @@ for(const hours of [4,24,318.913,2400]){
 }
 check('Reloj colonial acumula tiempo escalado por HF12, sin clamp ordinario',
   preview.includes('hf12AdvanceClock(')&&
-  preview.includes('this.colonySkyElapsedRealSecondsN1,colonyWallSecondsHF12,this.colonySpeedIndexHF12(),colonyPausedN2)'));
+  preview.includes('this.colonySkyElapsedRealSecondsN1,colonyWallSecondsHF12,this.colonySpeedIndexHF12(),colonyPausedN2,this.colonyTimeDirectionHF15())'));
 check('Reloj colonial por tiempo absoluto',preview.includes('colsurfN1R5SimulationDayAtElapsed('));
 check('Luz y cielo se actualizan tras los avances',preview.indexOf('this.updateColonyNightSceneN1();')>preview.indexOf('this.updateLocalSpinDynamics();',preview.indexOf('if(colonyTimeN1 && this.colonySkyCadenceN1)')));
 check('Reloj separado de autoRotate',preview.includes('if(colonyTimeN1 && colonyCadenceN1)'));

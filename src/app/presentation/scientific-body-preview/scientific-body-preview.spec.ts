@@ -495,7 +495,7 @@ function transNeptunianPreviewModel():
 }
 
 describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
-  it('los cinco niveles actúan sobre la inspección y no reanudan la pausa',async()=>{
+  it('los seis niveles actúan sobre la inspección y no reanudan la pausa',async()=>{
     const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
     try{
       await TestBed.configureTestingModule({imports:[ScientificBodyPreview]}).compileComponents();
@@ -519,12 +519,20 @@ describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
       expect(slower.disabled).toBe(true);expect(speed.textContent).toContain('×1');
       root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-animation-pause"]')!.click();fixture.detectChanges();
       expect(component.colonyAnimationPausedN2()).toBe(true);
-      for(const value of [12,60,240,2880]){faster.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);expect(component.colonyAnimationPausedN2()).toBe(true);}
+      for(const value of [12,60,240,720,2880]){faster.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);expect(component.colonyAnimationPausedN2()).toBe(true);}
+      const reverse=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf15-reverse"]')!;
+      const forward=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf15-forward"]')!;
+      reverse.click();fixture.detectChanges();
+      expect(component.colonyTimeDirectionHF15()).toBe(-1);expect(reverse.getAttribute('aria-pressed')).toBe('true');
+      expect(speed.textContent).toContain('−×2880');expect(component.colonyAnimationPausedN2()).toBe(true);
       expect(faster.disabled).toBe(true);expect(slower.disabled).toBe(false);expect(speed.textContent).toContain('×2880');
-      for(const value of [240,60,12,1]){slower.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);}
+      for(const value of [720,240,60,12,1]){slower.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);}
       expect(slower.disabled).toBe(true);
       root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-animation-pause"]')!.click();fixture.detectChanges();
       expect(component.colonyAnimationPausedN2()).toBe(false);expect(component.colonySpeedHF12().factor).toBe(1);
+      expect(component.colonyTimeDirectionHF15()).toBe(-1);
+      forward.click();fixture.detectChanges();expect(component.colonyTimeDirectionHF15()).toBe(1);
+      expect(forward.getAttribute('aria-pressed')).toBe('true');
       fixture.destroy();
     }finally{getContext.mockRestore();}
   });

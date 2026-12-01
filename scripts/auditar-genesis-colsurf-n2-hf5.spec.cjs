@@ -18,7 +18,7 @@ check('Alto real del visor',night.includes('viewportHeightPx,\n        colsurfN2
 check('Disco físico sin tocar',night.includes('physicalPixels:physicalDiameter/worldPerPixel'));
 check('Contrato de HF4 sin cambios',night.includes('const renderedDiameter=Math.max(physicalDiameter,worldPerPixel*2.75)'));
 check('Movimiento de fuente en marco astronómico',night.includes('sun.core.position.copy(cameraPosition).addScaledVector(direction,skyDistance)'));
-check('Oclusión por horizonte intacta',night.includes('sun.core.visible=altitude>-radius'));
+check('HF15R1: disco óptico sometido al relieve real',night.includes('sun.core.visible=topographicOcclusionHF15R1||altitude>-radius')&&preview.includes('this.colonyLightingHF10!==null,entry.surfaceMesh'));
 check('Transformación mundo a cámara local',helper.includes('siteWorldQuaternion.clone().invert()'));
 check('No se mira bajo el horizonte',helper.includes('if(direction.y<=0)return null'));
 check('Arco corto angular sin 360 artificial',helper.includes('colsurfN2WrapYaw(targetYaw-yaw)'));

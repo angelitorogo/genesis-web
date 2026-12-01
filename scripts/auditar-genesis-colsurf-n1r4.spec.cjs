@@ -33,7 +33,7 @@ check('Cadencia orbital previa lenta mantenida',Math.abs(fallback(.01)-.01)<1e-1
 check('Colonia no depende del auto-giro de cámara',scene.includes('if(colonyTimeN1 && colonyCadenceN1)'));
 check('Paso astronómico derivado del tiempo real escalado, salvo pausa o interrupción',
   scene.includes('hf12AdvanceClock(')&&
-  scene.includes('this.colonySkyElapsedRealSecondsN1,colonyWallSecondsHF12,this.colonySpeedIndexHF12(),colonyPausedN2)'));
+  scene.includes('this.colonySkyElapsedRealSecondsN1,colonyWallSecondsHF12,this.colonySpeedIndexHF12(),colonyPausedN2,this.colonyTimeDirectionHF15())'));
 check('Sin cero por periodo ausente',!scene.includes('this.colonySkyCadenceN1?.daysPerRealSecond??0'));
 check('Fallback explícito cuando no hay período físico',scene.includes('colsurfN1R3FallbackOrbitalRate(this.localDaysPerRealSecond)'));
 check('Lunas y cuerpo actualizados en un mismo paso',scene.includes('this.localSpinSimulationDay=skyDay')&&scene.includes('this.localSimulationDay=this.colonyOrbitEpochSimulationDayN1+dayDelta'));

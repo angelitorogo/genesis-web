@@ -27,7 +27,7 @@ check(advance(0,.01,true)===0,'Puede pausar antes del primer avance');
 check(component.includes("readonly colonyAnimationPausedN2=signal(false)"),'Estado reactivo inicia activo');
 check(component.includes('toggleColonyAnimationPauseN2():void'),'Cambio de estado disponible');
 check(component.includes('this.colonyAnimationPausedN2.update(paused=>!paused)'),'Cambio reversible');
-check(component.includes('this.colonySkyElapsedRealSecondsN1,colonyWallSecondsHF12,this.colonySpeedIndexHF12(),colonyPausedN2)'),
+check(component.includes('this.colonySkyElapsedRealSecondsN1,colonyWallSecondsHF12,this.colonySpeedIndexHF12(),colonyPausedN2,this.colonyTimeDirectionHF15())'),
   'La pausa controla el reloj N1R5 que gobierna giro y lunas');
 check(component.includes('autoAnimate:!colonyPausedN2 && (this.autoRotate() || colonyTimeN1)'),
   'La pausa también congela cadencias sin spin físico definido');

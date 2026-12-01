@@ -14,6 +14,7 @@ export interface ColsurfN2IlluminatingSource {
   readonly physicallyResolved?:boolean;
   readonly sourceStarColorHex?:string;
   readonly transmission01?:number;
+  readonly directTransmissionHF14?:number;
 }
 
 export interface ColsurfN2StellarHorizonGate {
@@ -85,8 +86,8 @@ export function colsurfN2HF7Exposure(localUp:THREE.Vector3,
       source.x*source.x+source.y*source.y+source.z*source.z<=1e-12)continue;
     valid++;
     sum+=colsurfN2HF7SourceGain({weight01:weight,
-      direct01:colsurfN2DirectStarTransmission(localUp,source),
-      diffuse01:colsurfN2TwilightDiffuseTransmission(localUp,[source])})*clamp01(source.transmission01??1);
+      direct01:colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1),
+      diffuse01:colsurfN2TwilightDiffuseTransmission(localUp,[source])*clamp01(source.transmission01??1)});
   }
   return valid?clamp01(sum):null;
 }
@@ -123,7 +124,7 @@ export function colsurfN2CreateStellarHorizonGate(
       directions.forEach((light,index)=>{
         const source=active[index];
         light.intensity=localUp===null?original[index]!:original[index]! *
-          (source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.transmission01??1):0);
+          (source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1):0);
         // Only the colony receives this correction; orbital shaders already
         // apply their own stellar chroma. Restore their original white lights.
         if(localUp!==null&&source&&/^#[0-9a-f]{6}$/i.test(source.sourceStarColorHex??''))light.color.set(source.sourceStarColorHex!);

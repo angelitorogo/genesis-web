@@ -13,7 +13,7 @@ check(helper.includes('colsurfN2DirectStarTransmission'), 'horizonte físico dec
 check(helper.includes('sineAltitude<=0)return 0'), 'corte total bajo horizonte');
 check(helper.includes('original[index]'), 'intensidad original conservada');
 check(helper.includes('update(localUp:THREE.Vector3|null,localSources?:readonly ColsurfN2IlluminatingSource[])')&&helper.includes('light.color.copy(originalColors[index]!)'), 'restauración del visor orbital');
-check(helper.includes('source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.transmission01??1)'), 'luz individual por astro');
+check(helper.includes('source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1)'), 'luz individual por astro');
 check(preview.includes('colsurfN2CreateStellarHorizonGate'), 'integración del helper');
 check(preview.includes('this.colonyStellarHorizonGateN2=colsurfN2CreateStellarHorizonGate(\n        this.previewSceneLights,sources)'), 'fuentes físicas asociadas a sus luces');
 check(preview.includes('this.colonyStellarHorizonGateN2=colsurfN2CreateStellarHorizonGate(\n      this.previewSceneLights,[])'), 'fallback sin sol físico controlado');

@@ -1,3 +1,4 @@
+import { STARVIS_DIFFRACTION_BEAMS } from './system-scene-stellar-diffraction-profile';
 import { ViscorbSystemLocalPresentationV1, viscorbOrbitGeometryRadiiV1 } from './viscorb-system-local-presentation';
 import { viscorbStellarViewDirectionV1 } from './viscorb-stellar-frame';
 import { AtmosphereGas } from '../../domain/planetary/atmosphere-gas';
@@ -10456,89 +10457,9 @@ function createStellarGlareTexture():
     108,
   );
 
-  drawDiffractionBeam(
-    context,
-    center,
-    0,
-    158,
-    5.4,
-    0.20,
-    14,
-  );
-  drawDiffractionBeam(
-    context,
-    center,
-    Math.PI /
-      2,
-    226,
-    5.8,
-    0.22,
-    15,
-  );
-
-  drawDiffractionBeam(
-    context,
-    center,
-    0,
-    172,
-    1.15,
-    0.92,
-    4.5,
-  );
-  drawDiffractionBeam(
-    context,
-    center,
-    Math.PI /
-      2,
-    232,
-    1.15,
-    0.96,
-    4.5,
-  );
-
-  drawDiffractionBeam(
-    context,
-    center,
-    Math.PI /
-      4,
-    105,
-    0.95,
-    0.48,
-    3.2,
-  );
-  drawDiffractionBeam(
-    context,
-    center,
-    -Math.PI /
-      4,
-    105,
-    0.95,
-    0.48,
-    3.2,
-  );
-
-  drawDiffractionBeam(
-    context,
-    center,
-    Math.PI /
-      8,
-    72,
-    0.72,
-    0.28,
-    2.4,
-  );
-  drawDiffractionBeam(
-    context,
-    center,
-    Math.PI /
-      8 +
-      Math.PI /
-        2,
-    72,
-    0.72,
-    0.28,
-    2.4,
-  );
+  for (const [angle, length, width, opacity, blur] of STARVIS_DIFFRACTION_BEAMS) {
+    drawDiffractionBeam(context, center, angle, length, width, opacity, blur);
+  }
 
   const texture =
     new THREE.CanvasTexture(

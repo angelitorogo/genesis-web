@@ -16,7 +16,7 @@ check('Soles indexados por su identidad física',night.includes("const key=index
 check('Todos los soles se procesan, no solo el principal',night.includes('sources.forEach((source,index)=>{'));
 check('Su dirección física determina proyección',night.includes('sun.core.position.copy(cameraPosition).addScaledVector(direction,skyDistance)'));
 check('No se alteran los vectores orbitales',night.includes('new THREE.Vector3(source.x,source.y,source.z)'));
-check('No se altera el horizonte geométrico',night.includes('sun.core.visible=altitude>-radius'));
+check('HF15R1: horizonte geométrico para iluminación y fallback; relieve para disco',night.includes('sun.core.visible=topographicOcclusionHF15R1||altitude>-radius')&&night.includes('colsurfN2DirectStarTransmission(normal,source)'));
 check('Conserva las estrellas de fondo',night.includes('stars.position.copy(cameraPosition)'));
 check('Conserva el modelo de fases de luna',night.includes('colsurfN1MoonAboveHorizon(normal,moon)'));
 check('Conserva las balizas locales',night.includes('for(const beacon of beacons)beacon.intensity=1.15*darkness'));

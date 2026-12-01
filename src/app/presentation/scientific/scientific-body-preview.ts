@@ -193,6 +193,10 @@ export interface ScientificPlanetStarLightSourceV1 {
   readonly sourceStarColorHex?: string;
   readonly sourceRadiusSolar?: number | null;
   readonly sourceLuminositySolar?: number | null;
+  /** HF13: read-only optical identity from the scientific scene. */
+  readonly sourceStarvisFamily?: SystemSceneBodySnapshot['starvisFamily'];
+  readonly sourceStarvisGlareScale?: number;
+  readonly sourceCompactKind?: SystemSceneBodySnapshot['compactHostKind'];
   /** False only for the historical fixture without a luminous source. */
   readonly physicallyResolved?: boolean;
 }
@@ -1152,6 +1156,9 @@ export function buildPreviewStellarLightSourcesVISSURF6(
     readonly sourceLuminositySolar?: number | null;
     readonly sourceRadiusSolar?: number | null;
     readonly colorHex?: string;
+    readonly starvisFamily?: SystemSceneBodySnapshot['starvisFamily'];
+    readonly starvisGlareScale?: number;
+    readonly compactHostKind?: SystemSceneBodySnapshot['compactHostKind'];
   }[],
   planetPosition: { readonly x: number; readonly y: number; readonly z: number },
   orbitalHomeStarIds: ReadonlySet<string>,
@@ -1172,6 +1179,9 @@ export function buildPreviewStellarLightSourcesVISSURF6(
         sourceStarColorHex:star.colorHex,
         sourceRadiusSolar:star.sourceRadiusSolar??null,
         sourceLuminositySolar:star.sourceLuminositySolar??null,
+        sourceStarvisFamily:star.starvisFamily,
+        sourceStarvisGlareScale:star.starvisGlareScale,
+        sourceCompactKind:star.compactHostKind,
       };
     })
     .sort((a, b) => b.flux - a.flux)
@@ -1193,6 +1203,9 @@ export function buildPreviewStellarLightSourcesVISSURF6(
     ...(entry.sourceStarColorHex ? {sourceStarColorHex:entry.sourceStarColorHex}:{}),
     sourceRadiusSolar:entry.sourceRadiusSolar,
     sourceLuminositySolar:entry.sourceLuminositySolar,
+    ...(entry.sourceStarvisFamily ? {sourceStarvisFamily:entry.sourceStarvisFamily}:{}),
+    ...(entry.sourceStarvisGlareScale !== undefined ? {sourceStarvisGlareScale:entry.sourceStarvisGlareScale}:{}),
+    ...(entry.sourceCompactKind ? {sourceCompactKind:entry.sourceCompactKind}:{}),
   })));
 }
 

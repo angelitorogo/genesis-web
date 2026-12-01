@@ -16,7 +16,7 @@ describe('GENESIS COLSURF.N2-HF12 · integración CPU del cielo y planetshine',(
     const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
     scene.add(site);scene.background=new THREE.Color('#000000');
     const binding=attachColsurfN1LocalNight(scene,site,.01,123,env,true)!;
-    const cadence=colsurfN1R3CreateSkyCadence({rotationPeriodHours:24},100,0)!;
+    const cadence=colsurfN1R3CreateSkyCadence({rotationPeriodHours:24},100,.4)!;
     const direction=new THREE.Vector3(0,.35,-.94).normalize();
     const sources=[{x:-direction.x,y:-direction.y,z:-direction.z,weight01:1,sourceStarColorHex:'#ffffff'}];
     function update(time:number){
@@ -46,18 +46,22 @@ describe('GENESIS COLSURF.N2-HF12 · integración CPU del cielo y planetshine',(
     try{
       const start=update(0);
       let slow=0;for(let i=0;i<240;i++)slow=clock(slow,.1,3);
-      let fast=0;for(let i=0;i<120;i++)fast=clock(fast,1/60,4);
+      let fast=0;for(let i=0;i<120;i++)fast=clock(fast,1/60,5);
       const a=update(slow),b=update(fast);
       expect(slow).toBeCloseTo(fast,10);
       a.astronomy.forEach((v,i)=>expect(v).toBeCloseTo(b.astronomy[i]!,8));
       expect(a.apparentStar.distanceTo(b.apparentStar)).toBeLessThan(1e-8);
       expect(a.inertialStar.distanceTo(start.inertialStar)).toBe(0);
       expect(a.apparentStar.distanceTo(start.apparentStar)).toBeGreaterThan(.01);
-      for(let i=0;i<60;i++)fast=clock(fast,.2,i%5,true);
+      for(let i=0;i<60;i++)fast=clock(fast,.2,i%6,true);
       const frozen=update(fast);
       expect(frozen.astronomy).toEqual(b.astronomy);
       expect(frozen.apparentStar.distanceTo(b.apparentStar)).toBe(0);
       expect(frozen.astronomy.at(-1)).toBeGreaterThan(0);
+      for(let i=0;i<120;i++)fast=hf12AdvanceClock(fast,1/60,5,false,-1).astronomicalSeconds;
+      const restored=update(fast);
+      restored.astronomy.forEach((v,i)=>expect(v).toBeCloseTo(start.astronomy[i]!,8));
+      expect(restored.apparentStar.distanceTo(start.apparentStar)).toBeLessThan(1e-8);
     }finally{binding.dispose();}
   });
 });

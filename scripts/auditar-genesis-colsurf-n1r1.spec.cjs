@@ -13,7 +13,7 @@ const check=(name,condition)=>{assert.ok(condition,name);n++};
 check('Soles reales en el cielo',night.includes('COLSURF.N1R1 disco estelar'));
 check('Dirección compartida',night.includes('new THREE.Vector3(source.x,source.y,source.z)'));
 check('Altitud geométrica',night.includes('Math.asin(clamp(normal.dot(direction),-1,1))'));
-check('Culling real bajo horizonte',night.includes('altitude>-radius'));
+check('HF15R1: visibilidad por relieve con fallback geométrico sin superficie',night.includes('sun.core.visible=topographicOcclusionHF15R1||altitude>-radius')&&preview.includes('this.colonyLightingHF10!==null,entry.surfaceMesh'));
 check('Astro en frustum de cámara sin paralaje',night.includes('colsurfN1SkyDistance(camera)')&&night.includes('sun.core.position.copy(cameraPosition).addScaledVector(direction,skyDistance)'));
 check('Oclusión por depth buffer',night.includes('depthTest:true'));
 check('Sin escribir profundidad',night.includes('depthWrite:false'));

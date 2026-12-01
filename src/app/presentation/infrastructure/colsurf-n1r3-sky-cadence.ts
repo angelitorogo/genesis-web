@@ -48,6 +48,7 @@ export function colsurfN1R3CreateSkyCadence(
 }
 
 /**
+ * HF15: desplazamiento firmado respecto a la entrada (también antes de ella).
  * N1R5: proyección absoluta del tiempo de presentación. Evita integrar una tasa
  * por cada fotograma (y evita perder tiempo por el clamp de 100 ms del visor).
  * Es un reloj visual acelerado: el avance de DÍAS físicos se aplica idéntico a
@@ -57,8 +58,8 @@ export function colsurfN1R5SimulationDayAtElapsed(
   cadence:ColsurfN1R3SkyCadence,
   elapsedRealSeconds:number,
 ):number{
-  if(!Number.isFinite(elapsedRealSeconds)||elapsedRealSeconds<0){
-    throw new RangeError('Tiempo real colonial inválido.');
+  if(!Number.isFinite(elapsedRealSeconds)){
+    throw new RangeError('Desplazamiento temporal colonial inválido.');
   }
   return cadence.epochSimulationDay+
     elapsedRealSeconds*cadence.daysPerRealSecond;

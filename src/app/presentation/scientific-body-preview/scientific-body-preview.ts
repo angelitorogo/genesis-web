@@ -33,11 +33,11 @@ import { attachColvis3ColonyGroundContactT7o, type Colvis3ColonyGroundContactT7o
 import { COLVIS3_MAX_INSPECTION_ZOOM_T7E } from '../infrastructure/colvis3-colony-camera-t7e';
 import { colvis3ColonyOpticalFramingT7m } from '../infrastructure/colvis3-colony-optical-zoom-t7m';
 import { colsurfN2ClampPitch,colsurfN2WrapYaw,colsurfN2LocalForward,colsurfN2LookAngles,colsurfN2SafeEyeHeight } from '../infrastructure/colsurf-n2-free-camera';
-import {HF12_SPEEDS,HF12_MAX_SPEED_INDEX,hf12SpeedIndex,hf12RelativeSpeed,hf12AdvanceClock} from '../infrastructure/colsurf-n2-hf12-clock';
+import {HF12_SPEEDS,HF12_MAX_SPEED_INDEX,hf12SpeedIndex,hf12RelativeSpeed,hf12AdvanceClock,type HF15Direction} from '../infrastructure/colsurf-n2-hf12-clock';
 import { colsurfN2HF5Targets,colsurfN2HF5AimForSource,colsurfN2HF5Approach, type ColsurfN2HF5StarTarget } from '../infrastructure/colsurf-n2-hf5-star-targets';
 import {colsurfN2HF8MoonAim, colsurfN2HF8MoonTargets, colsurfN2HF8MoonTransition, type ColsurfN2HF8MoonTarget} from '../infrastructure/colsurf-n2-hf8-moon-targets';
-import {attachColsurfN2HF10Lighting,type ColsurfN2HF10Binding} from '../infrastructure/colsurf-n2-hf10-colony-lighting';
-import {colsurfN2CreateStellarHorizonGate, type ColsurfN2StellarHorizonGate} from '../infrastructure/colsurf-n2-stellar-horizon-occlusion';
+import {attachColsurfN2HF10Lighting,colsurfN2HF10Activity,type ColsurfN2HF10Binding} from '../infrastructure/colsurf-n2-hf10-colony-lighting';
+import {colsurfN2CreateStellarHorizonGate,colsurfN2HF7Exposure, type ColsurfN2StellarHorizonGate} from '../infrastructure/colsurf-n2-stellar-horizon-occlusion';
 import { attachColvis3NativeTerrainT7i, type Colvis3NativeTerrainT7i } from '../infrastructure/colvis3-native-terrain-t7i';
 import type { Colsurf3Environment } from '../infrastructure/colsurf3-colonial-geology';
 import { colsurf4AtmosphereTintFromModel, colsurf4SkyProfile } from '../infrastructure/colsurf4-colonial-atmosphere';
@@ -458,6 +458,11 @@ export class ScientificBodyPreview
   /** N2.P1: pausa únicamente el reloj astronómico, nunca el render ni la cámara. */
   readonly colonyAnimationPausedN2=signal(false);
   readonly colonySpeedIndexHF12=signal(0);
+  readonly colonyTimeDirectionHF15=signal<HF15Direction>(1);
+  setColonyTimeDirectionHF15(direction:HF15Direction):void{
+    if(this.colonyInspectionIndexCOLVIS2()===null|| (direction!==1&&direction!==-1))return;
+    this.colonyTimeDirectionHF15.set(direction);
+  }
   readonly colonyMaxSpeedIndexHF12=HF12_MAX_SPEED_INDEX;
   colonySpeedHF12(){return HF12_SPEEDS[this.colonySpeedIndexHF12()]!;}
   changeColonySpeedHF12(direction:number):void{
@@ -504,6 +509,9 @@ export class ScientificBodyPreview
   private colonyOrbitEpochSimulationDayN1=0;
   private readonly lunarPhaseOffsetsHF11R3=new Map<number,number>();
   private readonly lunarEntryPhasesHF11R3=new Map<number,{clock:number;day:number}>();
+  readonly colonyEclipseDiagnosticOpenHF14=signal(false);
+  readonly colonyEclipseDiagnosticHF14=signal<readonly {label:string;value:string}[]>([]);
+  private colonyEclipseDiagnosticTickHF14=-Infinity;
   readonly colonyHostDiagnosticOpenHF11R3=signal(false);
   readonly colonyHostDiagnosticHF11R3=signal<readonly {label:string;value:string}[]>([]);
   private colonyHostGeometryHF11R3:{distance:number;rank:number;planetRadiusEarth:number}|null=null;
@@ -628,14 +636,16 @@ export class ScientificBodyPreview
             );
             this.colonyStarTargetsN2.set(colsurfN2HF5Targets(this.colonyStellarSourcesN1));
             this.colonyNightN1=attachColsurfN1LocalNight(
-              this.scene,colony.site,colony.footprintScene,seed,environment,this.colonyLightingHF10!==null);
+              this.scene,colony.site,colony.footprintScene,seed,environment,this.colonyLightingHF10!==null,entry.surfaceMesh);
             // Aun sin activar «Mostrar lunas», sus órbitas existen y son fuente
             // válida del cielo. No inventamos ni duplicamos cuerpos físicos.
             this.colonyMoonOrbitsN1=this.lunarModelsHF11R3()
               .filter(moon=>moon.orbit.orbitalPeriodDays>0 && moon.radiusEarth>0 && moon.moonOrdinal!==this.colonyInspectedMoonHF11R1?.moonOrdinal)
               .sort((a,b)=>b.radiusEarth/b.orbit.semiMajorAxisPlanetRadii-
                 a.radiusEarth/a.orbit.semiMajorAxisPlanetRadii)
-              .slice(0,this.colonyInspectedMoonHF11R1?undefined:10).map(moon=>({moon,
+              // HF14: all known lunar discs may eclipse a local star, even
+              // beyond the previous ten-body planetary sky limit.
+              .map(moon=>({moon,
                 motion:localScientificMoonMotion(moon,1),
               }));
           }
@@ -654,6 +664,9 @@ export class ScientificBodyPreview
     this.colonyNightN1=null;
     this.colonyNightSiteN1=null;
     this.colonyHostGeometryHF11R3=null;
+    this.colonyEclipseDiagnosticOpenHF14.set(false);
+    this.colonyEclipseDiagnosticHF14.set([]);
+    this.colonyEclipseDiagnosticTickHF14=-Infinity;
     this.colonyHostDiagnosticHF11R3.set([]);
     this.colonyHostDiagnosticOpenHF11R3.set(false);
     this.colonyInspectedMoonHF11R1=null;
@@ -997,6 +1010,7 @@ export class ScientificBodyPreview
       :null;
     this.colonySkyElapsedRealSecondsN1=0;
     this.colonySpeedIndexHF12.set(0);
+    this.colonyTimeDirectionHF15.set(1);
     this.colonyClockBoundaryHF12=true;
     this.resetColonyStarFocusN2();
     this.colonyAnimationPausedN2.set(false);
@@ -1057,6 +1071,7 @@ export class ScientificBodyPreview
     this.colonySkyCadenceN1=null;
     this.colonySkyElapsedRealSecondsN1=0;
     this.colonySpeedIndexHF12.set(0);
+    this.colonyTimeDirectionHF15.set(1);
     this.colonyClockBoundaryHF12=false;
     this.colonyAnimationPausedN2.set(false);
     this.colonyInspectionIndexCOLVIS2.set(null);
@@ -3316,7 +3331,7 @@ export class ScientificBodyPreview
         const colonyWallSecondsHF12=this.colonyClockBoundaryHF12?0:wallElapsedSeconds;
         this.colonyClockBoundaryHF12=false;
         const colonyClockHF12=colonyTimeN1?hf12AdvanceClock(
-          this.colonySkyElapsedRealSecondsN1,colonyWallSecondsHF12,this.colonySpeedIndexHF12(),colonyPausedN2):null;
+          this.colonySkyElapsedRealSecondsN1,colonyWallSecondsHF12,this.colonySpeedIndexHF12(),colonyPausedN2,this.colonyTimeDirectionHF15()):null;
         if(colonyClockHF12)this.colonySkyElapsedRealSecondsN1=colonyClockHF12.astronomicalSeconds;
         if(colonyTimeN1 && colonyCadenceN1){
           const skyDay=colsurfN1R5SimulationDayAtElapsed(
@@ -3333,7 +3348,7 @@ export class ScientificBodyPreview
           const step=scientificBodyPreviewAnimationStepV1({
             autoAnimate:!colonyPausedN2 && (this.autoRotate() || colonyTimeN1),
             pointerActive:this.pointerId!==null,
-            elapsedRealSeconds:colonyClockHF12?.astronomicalDeltaSeconds??elapsedRealSeconds,
+            elapsedRealSeconds:colonyClockHF12?Math.abs(colonyClockHF12.astronomicalDeltaSeconds):elapsedRealSeconds,
             hasLocalOrbits:
               ((this.localMoonBindings.length>0 || this.model.kind===ScientificBodyPreviewKind.MOON) && this.localDaysPerRealSecond>0) ||
               (colonyTimeN1 && this.colonyMoonOrbitsN1.length>0),
@@ -3341,17 +3356,19 @@ export class ScientificBodyPreview
             orbitalDaysPerRealSecond:colonySkyDaysPerRealSecond??legacyColonyOrbitalRate,
             spinDaysPerRealSecond:colonySkyDaysPerRealSecond??spinPlaybackDaysPerRealSecond,
           });
-          if(step.orbitalDayDelta>0){
-            this.localSimulationDay+=step.orbitalDayDelta;
+          // HF15: the legacy step accepts only positive durations; apply the sign once.
+          const directionHF15=colonyClockHF12?this.colonyTimeDirectionHF15():1;
+          if(step.orbitalDayDelta!==0){
+            this.localSimulationDay+=step.orbitalDayDelta*directionHF15;
             this.updateLocalOrbitalDynamics();
             if(step.spinDayDelta===0)this.updateLocalSpinDynamics();
           }
-          if(step.spinDayDelta>0){
-            this.localSpinSimulationDay+=step.spinDayDelta;
+          if(step.spinDayDelta!==0){
+            this.localSpinSimulationDay+=step.spinDayDelta*directionHF15;
             this.updateLocalSpinDynamics();
           }
           if(this.root!==null&&step.rootYawDeltaRadians!==0){
-            this.root.rotation.y+=step.rootYawDeltaRadians;
+            this.root.rotation.y+=step.rootYawDeltaRadians*directionHF15;
           }
         }
 
@@ -3543,8 +3560,8 @@ export class ScientificBodyPreview
         motion,this.lunarDayHF11R3(moon));
       const relative=new THREE.Vector3(pos.xAu,pos.yAu,pos.zAu).sub(siteUnit);
       const distancePlanetRadii=relative.length();
-      if(!Number.isFinite(distancePlanetRadii)||distancePlanetRadii<=1||
-         activePlanet.radiusEarth<=0)continue;
+      if(!Number.isFinite(distancePlanetRadii)||activePlanet.radiusEarth<=0||
+         distancePlanetRadii<=moon.radiusEarth/activePlanet.radiusEarth)continue;
       const angularRadius=Math.asin(Math.min(.99,
         moon.radiusEarth/activePlanet.radiusEarth/distancePlanetRadii));
       if(!Number.isFinite(angularRadius)||angularRadius<=0)continue;
@@ -3629,9 +3646,9 @@ export class ScientificBodyPreview
     const degrees=(rad:number)=>`${(rad*180/Math.PI).toFixed(2)}°`;
     const labels={ABOVE:'Disco sobre el horizonte',PARTIAL:'Disco parcialmente visible',TANGENT:'Tangente al horizonte',BELOW:'Bajo el horizonte'};
     const rows=[
-      {label:'Reloj astronómico',value:`×${this.colonySpeedHF12().factor} · ${this.colonyAnimationPausedN2()?'En pausa':'Activo'}`},
+      {label:'Reloj astronómico',value:`${this.colonyTimeDirectionHF15()===-1?'−':'+'}×${this.colonySpeedHF12().factor} · ${this.colonyAnimationPausedN2()?'En pausa':'Activo'}`},
       {label:'Tiempo de presentación acumulado',value:`${this.colonySkyElapsedRealSecondsN1.toFixed(5)} s equivalentes a la cadencia máxima`},
-      {label:'Factor respecto a máxima',value:String(hf12RelativeSpeed(this.colonySpeedIndexHF12()))},
+      {label:'Factor respecto a máxima',value:String(hf12RelativeSpeed(this.colonySpeedIndexHF12())*this.colonyTimeDirectionHF15())},
       {label:'Planeta anfitrión',value:planet?.title??'No disponible'},
       {label:'Luna colonizada',value:moon.title},
       {label:'Orden orbital',value:geom?String(geom.rank):'No disponible'},
@@ -3658,6 +3675,26 @@ export class ScientificBodyPreview
     ];
     this.colonyHostDiagnosticHF11R3.set(rows);
   }
+  toggleColonyEclipseDiagnosticHF14():void{
+    this.colonyEclipseDiagnosticOpenHF14.update(open=>!open);
+    this.colonyEclipseDiagnosticTickHF14=-Infinity;
+    if(this.colonyEclipseDiagnosticOpenHF14())this.updateColonyEclipseDiagnosticHF14();
+  }
+  private updateColonyEclipseDiagnosticHF14():void{
+    if(!this.colonyEclipseDiagnosticOpenHF14())return;
+    const now=performance.now();
+    if(now-this.colonyEclipseDiagnosticTickHF14<250)return;
+    this.colonyEclipseDiagnosticTickHF14=now;
+    const rows=this.colonyNightN1?.eclipseDiagnosticHF14?.()??[];
+    const sources=this.colonyNightN1?.localSourcesHF11R4()??[];
+    const site=this.colonyNightSiteN1;
+    const exposure=site?colsurfN2HF7Exposure(new THREE.Vector3(0,1,0).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion())),sources):null;
+    const activity=colsurfN2HF10Activity(exposure);
+    this.colonyEclipseDiagnosticHF14.set([...rows,
+      {label:'Luces coloniales HF10 (intensidad relativa)',value:this.colonyLightingHF10?`${(100*(activity-.08)/.92).toFixed(2)} %`:'No disponible (balizas de respaldo)'},
+      {label:'Control de luces',value:exposure===null?'Fuentes sin resolver; señalización mínima':'Exposición directa y difusa restante; independiente de planetshine'},
+      {label:'Reloj astronómico',value:`${this.colonyTimeDirectionHF15()===-1?'−':'+'}×${this.colonySpeedHF12().factor} · ${this.colonyAnimationPausedN2()?'En pausa':'Activo'}`}]);
+  }
   private updateColonyNightSceneN1():void{
     const night=this.colonyNightN1;
     const camera=this.camera;
@@ -3666,6 +3703,7 @@ export class ScientificBodyPreview
     night.update(camera,this.colonyStellarSourcesN1,moons,
       this.canvasRef.nativeElement.clientHeight);
     this.updateColonyHostDiagnosticHF11R3();
+    this.updateColonyEclipseDiagnosticHF14();
   }
 
   /**
@@ -3865,6 +3903,7 @@ export class ScientificBodyPreview
     this.colonySkyCadenceN1=null;
     this.colonySkyElapsedRealSecondsN1=0;
     this.colonySpeedIndexHF12.set(0);
+    this.colonyTimeDirectionHF15.set(1);
     this.colonyClockBoundaryHF12=false;
     this.colonyAnimationPausedN2.set(false);
     this.colonyBodySpinOffsetsHF11R1.clear();

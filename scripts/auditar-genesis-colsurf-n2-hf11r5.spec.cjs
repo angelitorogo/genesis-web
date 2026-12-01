@@ -52,7 +52,7 @@ for(const d of [1.01,1.2,2,10,100])for(let i=0;i<=100;i++){
  check(D>0&&t>0,'Intersección frontal');close(Math.hypot(ray.x*t,d+ray.z*t),1,'Normal analítica en la esfera',1e-8);
 }
 const sky=read(dir+'colsurf-n2-hf11r5-sky.ts'),night=read(dir+'colsurf-n1-local-night.ts'),compositor=read(dir+'colsurf-n2-hf11r4-sky-compositor.ts'),preview=read('src/app/presentation/scientific-body-preview/scientific-body-preview.ts');
-check(sky.includes('return hf11r4BindHorizon(root)')&&sky.includes('plane.normal.copy(up).normalize()')&&night.includes('hf11r5UpdateHorizon(instance.horizon,cameraPosition,normal)')&&!night.includes('instance.layerHorizons='),'Plano común fijo conectado a la escena');
+check(sky.includes('return hf11r4BindHorizon(root)')&&sky.includes('plane.normal.copy(up).normalize()')&&night.includes('if(!topographicOcclusionHF15R1)instance.horizon=hf11r5BindHorizon(instance.object)')&&night.includes('hf11r5UpdateHorizon(instance.horizon,cameraPosition,normal)')&&!night.includes('instance.layerHorizons='),'Plano común fijo para llamadas sin relieve nativo');
 check(sky.includes('hf11r5B*hf11r5B-hf11r5C')&&sky.includes('normalToView.getNormalMatrix(modelView)')&&preview.includes('hf11r5StabilizeAtmosphere(overlay,material,radius)'),'Normal analítica de atmósfera conectada');
 check(sky.includes('material.depthWrite=false')&&sky.includes('material.polygonOffset=true')&&preview.includes('radius*(analytic?1.001:1)'),'Proxy conservador y profundidad de capa');
 check(compositor.includes('renderer.render(sky,skyDepthCamera(camera,batch))')&&compositor.includes('renderer.render(scene,camera)')&&compositor.includes('hf11r4SkyBatches(bodies.filter'),'Profundidad astronómica acotada, orden físico y cámara de suelo intactos');

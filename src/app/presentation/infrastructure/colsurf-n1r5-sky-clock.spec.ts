@@ -54,7 +54,7 @@ describe('GENESIS COLSURF.N1R5 · reloj colonial de 30 segundos',()=>{
   it('rechaza tiempos imposibles y no inventa giro sin período disponible',()=>{
     const c=make(24);
     expect(()=>colsurfN1R5SimulationDayAtElapsed(c,Number.NaN)).toThrow(RangeError);
-    expect(()=>colsurfN1R5SimulationDayAtElapsed(c,-1)).toThrow(RangeError);
+    expect(colsurfN1R5SimulationDayAtElapsed(c,-1)).toBeCloseTo(c.epochSimulationDay-c.daysPerRealSecond,12);
     expect(colsurfN1R3CreateSkyCadence({rotationPeriodHours:null},10,0)).toBeNull();
   });
 });

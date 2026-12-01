@@ -21,6 +21,6 @@ check('Atmósfera lunar',mat.includes('hf9Incident(genesisNormal)'));
 check('Contraste local',night.includes('hf9AtmosphericVeil(1-darkness,pressure,altitude)'));
 check('Material local',night.includes('instance.lighting=hf9BindLunarMaterial(instance.object)'));
 check('Actualización por luna',night.includes('hf9LunarLights(sources,moon.centrePlanetRadiiWorld,moon.hostRadiusEarth)'));
-check('Horizonte físico conservado y recorte óptico separado',night.includes('const physicalVisible=colsurfN1MoonAboveHorizon(normal,moon)')&&night.includes('if(!hf11r5OpticalHorizon(altitude,visualExtent))'));
+check('Horizonte físico conservado y recorte óptico separado',night.includes('const physicalVisible=colsurfN1MoonAboveHorizon(normal,moon)')&&night.includes('if(!topographicOcclusionHF15R1&&!hf11r5OpticalHorizon(altitude,visualExtent))'));
 check('Recursos liberados',night.includes('for(const resource of moon.resources)resource.dispose()'));
 console.log(`GENESIS COLSURF.N2-HF9: ${n}/${n} comprobaciones estáticas correctas.`);

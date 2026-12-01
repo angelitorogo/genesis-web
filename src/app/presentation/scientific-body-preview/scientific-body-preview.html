@@ -146,7 +146,7 @@
               aria-label="Disminuir velocidad astronómica" [disabled]="colonySpeedIndexHF12()===0"
               (click)="changeColonySpeedHF12(-1)">−</button>
             <div class="scientific-preview__clock-value" aria-live="polite" data-testid="colsurf-n2-hf12-speed">
-              <strong>×{{ colonySpeedHF12().factor }}</strong>
+              <strong>{{ colonyTimeDirectionHF15()===-1 ? '−' : '+' }}×{{ colonySpeedHF12().factor }}</strong>
               <span>{{ colonySpeedHF12().label }}</span>
             </div>
             <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-faster"
@@ -154,6 +154,13 @@
               (click)="changeColonySpeedHF12(1)">+</button>
           </div>
           <span class="scientific-preview__clock-cycle">Ciclo de referencia: {{ colonySpeedHF12().cycle }}</span>
+          <span class="scientific-preview__clock-label">SENTIDO DEL TIEMPO</span>
+          <div class="scientific-preview__clock-direction" role="group" aria-label="Sentido del tiempo">
+            <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf15-reverse"
+              [attr.aria-pressed]="colonyTimeDirectionHF15()===-1" (click)="setColonyTimeDirectionHF15(-1)">« RETROCEDER</button>
+            <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf15-forward"
+              [attr.aria-pressed]="colonyTimeDirectionHF15()===1" (click)="setColonyTimeDirectionHF15(1)">AVANZAR »</button>
+          </div>
           <button type="button" class="scientific-preview__action"
             data-testid="colsurf-n2-animation-pause"
             [attr.aria-pressed]="colonyAnimationPausedN2()"
@@ -233,6 +240,19 @@
             }
           </div>
         }
+        <div class="scientific-preview__colony-stars" data-testid="colsurf-n2-hf14-diagnostic">
+          <button type="button" class="scientific-preview__action"
+            [attr.aria-expanded]="colonyEclipseDiagnosticOpenHF14()"
+            (click)="toggleColonyEclipseDiagnosticHF14()">DIAGNÓSTICO DE ECLIPSES E ILUMINACIÓN</button>
+          @if (colonyEclipseDiagnosticOpenHF14()) {
+            <dl>
+              @for (row of colonyEclipseDiagnosticHF14(); track row.label) {
+                <div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+              }
+            </dl>
+            <small>La reconstrucción óptica usa discos magnificados; no modifica la irradiancia científica.</small>
+          }
+        </div>
         @if (colonyHostModeHF11()) {
           <div class="scientific-preview__colony-stars" data-testid="colsurf-n2-hf11r3-diagnostic">
             <button type="button" class="scientific-preview__action"

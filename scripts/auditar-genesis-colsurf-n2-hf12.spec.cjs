@@ -4,21 +4,20 @@ const root=path.resolve(__dirname,'..'),dir='src/app/presentation/infrastructure
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const transpile=source=>{const out=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});assert.equal(out.diagnostics?.length??0,0);return out.outputText;};
 function load(p,requireFn){const exports={};vm.runInNewContext(transpile(read(p)),{exports,require:requireFn});return exports;}
-const pause=load(dir+'colsurf-n2-animation-pause.ts');
-const clock=load(dir+'colsurf-n2-hf12-clock.ts',name=>{assert.equal(name,'./colsurf-n2-animation-pause');return pause;});
+const clock=load(dir+'colsurf-n2-hf12-clock.ts');
 const cadence=load(dir+'colsurf-n1r3-sky-cadence.ts'),astro=load(dir+'colsurf-n2-hf11r3-astronomy.ts'),orbit=load('src/app/simulation/orbital/system-orbital-motion-engine.ts');
 const {HF12_SPEEDS,hf12AdvanceClock:advance,hf12RelativeSpeed:rate,hf12SpeedIndex:index}=clock;
 let n=0;const check=(condition,label)=>{assert.ok(condition,label);n++;};const close=(a,b,label,epsilon=1e-9)=>check(Math.abs(a-b)<=epsilon,`${label}: ${a} vs ${b}`);
-check(HF12_SPEEDS.map(s=>s.factor).join(',')==='1,12,60,240,2880','Cinco niveles');
-check(index(-1)===0&&index(9)===4&&index(NaN)===0,'Límites de selección');
-for(let i=0;i<5;i++){
+check(HF12_SPEEDS.map(s=>s.factor).join(',')==='1,12,60,240,720,2880','Seis niveles');
+check(index(-1)===0&&index(9)===5&&index(NaN)===0,'Límites de selección');
+for(let i=0;i<6;i++){
  close(rate(i),HF12_SPEEDS[i].factor/2880,'Factor exacto',0);
  for(const fps of [30,60,120,144]){
   let t=0;for(let frame=0;frame<30*fps;frame++)t=advance(t,1/fps,i,false).astronomicalSeconds;
   close(t,30*rate(i),'Independencia FPS',1e-10);
  }
 }
-for(const delta of [0,.001,1/144,1/60,1/30,.1,.5,2])close(advance(3,delta,4,false).astronomicalSeconds,3+delta,'Máxima equivale a HF11R5',0);
+for(const delta of [0,.001,1/144,1/60,1/30,.1,.5,2])close(advance(3,delta,5,false).astronomicalSeconds,3+delta,'Máxima equivale a HF11R5',0);
 const motion={id:'HF12 prueba',semiMajorAxisAu:8,eccentricity:.12,periodDays:4,rotationDegrees:32,inclinationDegrees:17,epochMeanAnomalyDegrees:73};
 const sibling={...motion,id:'hermana',semiMajorAxisAu:19,periodDays:15};
 const pos=(m,d)=>{const p=orbit.SystemOrbitalMotionEngine.positionAtSimulationDay(m,d);return {x:p.xAu,y:p.yAu,z:p.zAu};};
@@ -33,21 +32,21 @@ for(const period of [4,24,318.913,2400]){
  for(let k=0;k<100;k++){
   let elapsed=0,expected=0;
   for(let j=0;j<20;j++){
-   const i=(k+j*3)%5,dt=(1+(k+j)%10)/30,paused=(k+j)%7===0;
+   const i=(k+j*3)%6,dt=(1+(k+j)%10)/30,paused=(k+j)%7===0;
    const before=elapsed;
    elapsed=advance(elapsed,dt,i,paused).astronomicalSeconds;
    if(!paused)expected+=dt*rate(i);
    else close(elapsed,before,'Pausa exacta',0);
    close(elapsed,expected,'Acumulación por tramos',1e-12);
-   close(advance(elapsed,0,(i+1)%5,false).astronomicalSeconds,elapsed,'Cambio sin salto',0);
+   close(advance(elapsed,0,(i+1)%6,false).astronomicalSeconds,elapsed,'Cambio sin salto',0);
   }
   const a=snapshot(elapsed,c),b=snapshot(expected,c);
   a.forEach((v,j)=>close(v,b[j],'Equivalencia orbital y rotación con motor real'));
-  for(let i=0;i<5;i++){
+  for(let i=0;i<6;i++){
    const frame=advance(elapsed,.5,i,true);close(frame.astronomicalSeconds,elapsed,'Pausa conserva estado',0);
    close(frame.realDeltaSeconds,.5,'Tiempo de interacción independiente',0);
   }
-  close(advance(elapsed,60,4,false).astronomicalSeconds,elapsed,'Suspensión sin salto',0);
+  close(advance(elapsed,60,5,false).astronomicalSeconds,elapsed,'Suspensión sin salto',0);
   for(const [initial,velocity] of [[11,.3],[28,1.3],[47,.06]]){
    const day=a[0],phase=astro.hf11r3OrbitalDay(90,day,velocity,0,{clock:100,day:initial});
    const offset=astro.hf11r3ResumeOffset(90,day,velocity,phase);
@@ -63,7 +62,7 @@ const preview=read(previewPath),sf=ts.createSourceFile(previewPath,preview,ts.Sc
 const cls=sf.statements.find(s=>ts.isClassDeclaration(s)&&s.name?.text==='ScientificBodyPreview');
 const method=name=>{const m=cls.members.find(m=>ts.isMethodDeclaration(m)&&m.name.getText(sf)===name);assert.ok(m,name);return m.getText(sf);};
 const step=sf.statements.find(s=>ts.isFunctionDeclaration(s)&&s.name?.text==='scientificBodyPreviewAnimationStepV1');assert.ok(step);
-const harnessSource=step.getText(sf)+'\nexport class Harness {\n'+['startAnimation','toggleColonyAnimationPauseN2','changeColonySpeedHF12'].map(method).join('\n')+'\n}';
+const harnessSource=step.getText(sf)+'\nexport class Harness {\n'+['startAnimation','toggleColonyAnimationPauseN2','changeColonySpeedHF12','setColonyTimeDirectionHF15'].map(method).join('\n')+'\n}';
 let next=null;
 const sandbox={exports:{},window:{requestAnimationFrame:cb=>{next=cb;return 1;}},document:{visibilityState:'visible'},ScientificBodyPreviewKind:{PLANET:'PLANET',MOON:'MOON'},
  hf12AdvanceClock:advance,hf12SpeedIndex:index,colsurfN1R3FallbackOrbitalRate:cadence.colsurfN1R3FallbackOrbitalRate,colsurfN1R5SimulationDayAtElapsed:cadence.colsurfN1R5SimulationDayAtElapsed};
@@ -73,7 +72,7 @@ function makeHarness(kind,withCadence=true,active=true){
  const h=new sandbox.exports.Harness(),log=[];
  Object.assign(h,{animationFrameId:null,renderer:{render:()=>log.push('render')},scene:{},camera:{},model:{kind,spinPlaybackDaysPerRealSecond:.5},
   localSimulationDay:100,localSpinSimulationDay:100,localDaysPerRealSecond:1,localMoonBindings:[{}],localSpinBindings:[{}],colonyMoonOrbitsN1:[{}],
-  colonyInspectionIndexCOLVIS2:signal(active?0:null),colonyAnimationPausedN2:signal(false),colonySpeedIndexHF12:signal(0),colonyClockBoundaryHF12:active,
+  colonyInspectionIndexCOLVIS2:signal(active?0:null),colonyAnimationPausedN2:signal(false),colonySpeedIndexHF12:signal(0),colonyTimeDirectionHF15:signal(1),colonyClockBoundaryHF12:active,
   colonySkyCadenceN1:withCadence?cadence.colsurfN1R3CreateSkyCadence({rotationPeriodHours:24},100,.6):null,colonySkyElapsedRealSecondsN1:0,
   colonyOrbitEpochSimulationDayN1:100,autoRotate:signal(!active),pointerId:null,root:{rotation:{y:0}},artificialSatellitesVisible:signal(false),
   colonyNightN1:{renderHF11R4:()=>log.push('render'),localSourcesHF11R4:()=>[]},colonyLightingHF10:{update:()=>log.push('fixtures')}});
@@ -86,8 +85,8 @@ for(const kind of ['PLANET','MOON'])for(const withCadence of [true,false]){
  const {h,log,frame}=makeHarness(kind,withCadence);
  frame(0);frame(1000/60);close(h.colonySkyElapsedRealSecondsN1,1/60/2880,'Bucle real inicia ×1',1e-12);
  const before=h.localSimulationDay;
- for(let i=0;i<4;i++)h.changeColonySpeedHF12(1);
- check(h.colonySpeedIndexHF12()===4&&h.localSimulationDay===before,'Controles no saltan fase');
+ for(let i=0;i<5;i++)h.changeColonySpeedHF12(1);
+ check(h.colonySpeedIndexHF12()===5&&h.localSimulationDay===before,'Controles no saltan fase');
  frame(2000/60);close(h.colonySkyElapsedRealSecondsN1,(1+1/2880)/60,'Bucle usa ×2880 sin doble factor',1e-12);
  check(log.find(a=>a[0]==='updateColonyStarTrackingN2')[1]===log.find(a=>a[0]==='updateColonyMoonTrackingN2')[1],'Cámara y seguimientos mismo delta real');
  close(log.find(a=>a[0]==='updateColonyStarTrackingN2')[1],1/60,'Seguimiento no escalado',1e-12);
@@ -99,8 +98,26 @@ for(const kind of ['PLANET','MOON'])for(const withCadence of [true,false]){
  check(frozen.every((v,i)=>v===[h.localSimulationDay,h.localSpinSimulationDay,h.colonySkyElapsedRealSecondsN1][i]),'Pausa integral en el bucle y cambio de velocidad');
  check(log.includes('render')&&log.some(a=>a[0]==='updateColonyInspectionCameraCOLVIS2'),'Render y cámara activos en pausa');
  h.toggleColonyAnimationPauseN2();frame(1210);close(h.colonySkyElapsedRealSecondsN1,frozen[2],'Reanudación no incluye intervalo pausado',0);
- frame(1310);close(h.colonySkyElapsedRealSecondsN1,frozen[2]+.1/12,'Reanudación a ×240',1e-12);
+ frame(1310);close(h.colonySkyElapsedRealSecondsN1,frozen[2]+.1/4,'Reanudación a ×720',1e-12);
  const t=h.colonySkyElapsedRealSecondsN1;frame(50000);close(h.colonySkyElapsedRealSecondsN1,t,'Bucle descarta interrupción larga',0);
+}
+for(const kind of ['PLANET','MOON'])for(const withCadence of [true,false]){
+ const {h,log,frame}=makeHarness(kind,withCadence);
+ frame(0);const initial=[h.localSimulationDay,h.localSpinSimulationDay,h.colonySkyElapsedRealSecondsN1];
+ h.colonySpeedIndexHF12.set(5);h.setColonyTimeDirectionHF15(-1);
+ frame(500);close(h.colonySkyElapsedRealSecondsN1,-.5,'Retroceso desde entrada');
+ check(h.localSimulationDay<initial[0]&&h.localSpinSimulationDay<initial[1],'Retroceso de órbita y giro incluso sin cadencia');
+ close(log.find(a=>a[0]==='updateColonyStarTrackingN2')[1],.5,'Cámara usa tiempo positivo');
+ const past=[h.localSimulationDay,h.localSpinSimulationDay,h.colonySkyElapsedRealSecondsN1];
+ h.toggleColonyAnimationPauseN2();h.setColonyTimeDirectionHF15(1);h.changeColonySpeedHF12(-1);frame(700);
+ check(past.every((v,i)=>v===[h.localSimulationDay,h.localSpinSimulationDay,h.colonySkyElapsedRealSecondsN1][i]),'Sentido y velocidad cambian en pausa sin salto');
+ h.toggleColonyAnimationPauseN2();frame(800);frame(1800);frame(2800);
+ initial.forEach((v,i)=>close([h.localSimulationDay,h.localSpinSimulationDay,h.colonySkyElapsedRealSecondsN1][i],v,'Ida y vuelta con ×2880/×720',1e-10));
+ h.setColonyTimeDirectionHF15(-1);frame(3800);
+ for(const name of ['updateColonyMoonProjectionN2','updateColonyNightSceneN1','updateColonyStellarHorizonLightingN2','updateArtificialSatelliteBinding']){
+  const a=log.find(a=>a[0]===name);check(a[1]===h.localSimulationDay&&a[2]===h.localSpinSimulationDay,`Retroceso sincronizado: ${name}`);
+ }
+ const t=h.colonySkyElapsedRealSecondsN1;frame(50000);close(h.colonySkyElapsedRealSecondsN1,t,'Sin salto negativo tras suspensión',0);
 }
 const orbital=makeHarness('PLANET',false,false);orbital.h.colonySpeedIndexHF12.set(0);orbital.frame(0);orbital.frame(100);
 close(orbital.h.localSimulationDay,100.1,'Ficha orbital mantiene reloj original');close(orbital.h.localSpinSimulationDay,100.05,'Giro orbital original');close(orbital.h.colonySkyElapsedRealSecondsN1,0,'Reloj colonial no avanza fuera');
