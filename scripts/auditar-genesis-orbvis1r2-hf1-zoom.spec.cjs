@@ -39,10 +39,29 @@ for(const distance of [10,100,1000,10000]){
  }
  ok(Math.abs(distance+z-.316)<1e-8,'same final collision clearance');
 }
+// HF4: actual free-wheel sensitivity halves unclamped travel, including empty space.
+for(const distance of [1,10,100,1000,10000])for(const wheelPixels of [-240,-100,-16,16,100,240]){
+ for(const a of [null,anchor({x:0,y:0,z:0},{x:0,y:0,z:-1},{x:0,y:0,z:-distance},.05,.01)]){
+  const input={...base,wheelPixels,anchor:a,navigationDepth:distance};
+  const full=step(input),half=step({...input,travelScale:.5});
+  ok(Math.abs(half.travel-full.travel*.5)<1e-10,'half travel');
+ }
+}
+for(const extent of [50,500,5000,10000]){
+ let position=0,pivot=.08;
+ for(let ticks=0;ticks<1000&&position<extent;ticks++){
+  const navigationDepth=depth(pivot,extent,.08,null,Math.min(position+.1,Math.hypot(extent-position,extent*.05)));
+  const half=step({...base,pivotDistance:pivot,navigationDepth,travelScale:.5});
+  ok(half.travel>0,'half speed remains free at pivot floor');
+  position+=half.travel;pivot=half.targetDistance;
+ }
+ ok(position>=extent,'half speed crosses full extent');
+ ok(pivot===.08,'unchanged pivot floor');
+}
 const controller=fs.readFileSync(path.join(dir,'system-scene-camera-controller.ts'),'utf8');
 const scene=fs.readFileSync(path.join(dir,'system-scene.ts'),'utf8');
 ok(controller.includes('context?.regionDepth ?? null, context?.nearestDistance ?? Infinity'),'live context wired');
-ok(controller.includes('navigationDepth,\n      minimumPivot'),'live step wired');
+ok(controller.includes('navigationDepth,\n      travelScale: FREE_WHEEL_TRAVEL_SCALE,\n      minimumPivot'),'live step wired');
 ok(scene.includes('radius, tolerance * 6'),'broad cone supplied');
 ok(scene.includes('candidate.intersects || candidate.angularError <= tolerance'),'narrow collision/assist remains independent');
 ok(scene.includes('return {anchor: best, regionDepth: region?.distance ?? null, nearestDistance};'),'complete navigation context');

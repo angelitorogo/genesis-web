@@ -13,6 +13,7 @@ import { StellarSystemMultiplicitySelector } from '../../simulation/stellar/stel
 import { ArchiveDiscoveryLocatorKind, type ArchiveDiscoveryDetailModel } from '../genesis-archive/archive-discovery-detail.facade';
 import { ArchiveV2StellarSystemCardAssembler } from '../genesis-archive/archive-v2-stellar-system-card';
 import { systemSceneGameplayHostLayout, systemSceneHabitableZoneHostLabel } from './system-scene-gameplay-hosts';
+import { systemScenePlanetNavigationGroupsORBVIS1R6 } from './system-scene-planet-navigator-orbvis1r6';
 import { laboratoryStarDistances, productionStarFocusRadius } from './system-scene-laboratory-controls';
 import { SYSTEM_SCENE_RUNTIME_FACTORY, SystemScene, type SystemSceneRuntime } from './system-scene';
 import { SystemMultihostGameCutover } from './system-multihost-game-cutover';
@@ -65,6 +66,16 @@ describe('13.3: production V2 renderer and controls share the scientific source'
         expect(host.planetCount).toBe(formation.publicPlanets.filter(entry => entry.host === host.label).length);
       }
       expect(snapshot.planets.length).toBe(formation.publicPlanets.length);
+      const destinations = systemScenePlanetNavigationGroupsORBVIS1R6(snapshot);
+      expect(destinations.flatMap(group => group.planets.map(planet => planet.id)).sort())
+        .toEqual([...snapshot.planets, ...(snapshot.pulsarPlanetVisuals ?? [])].map(planet => planet.id).sort());
+      expect(destinations.some(group => group.id === 'unresolved')).toBe(false);
+      for (const host of hosts.filter(host => host.topology === 'S')) {
+        const star = snapshot.stars.find(body => body.label === host.label)!;
+        expect(destinations.find(group => group.id === `star:${star.id}`)?.planets.length ?? 0).toBe(host.planetCount);
+      }
+      expect(destinations.filter(group => group.id.startsWith('pair:')).reduce((n, group) => n + group.planets.length, 0))
+        .toBe(hosts.find(host => host.topology === 'P')?.planetCount ?? 0);
       expect(snapshot.scientificPlanetBindings?.length).toBe(snapshot.planets.length);
       expect(snapshot.scientificMoonBindings?.length).toBe(snapshot.moons.length);
       const distances = laboratoryStarDistances(snapshot, 300 * snapshot.simulation.playbackDaysPerRealSecond);
@@ -115,7 +126,7 @@ describe('13.3: production V2 renderer and controls share the scientific source'
     fixture.componentRef.setInput('laboratoryCloseZoom', true);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(render).toHaveBeenCalledWith(snapshot, true, true);
+    expect(render).toHaveBeenCalledWith(snapshot, true, true, true);
     expect(root.querySelectorAll('[data-testid="system-scene-v2-host"]')).toHaveLength(3);
     expect(root.querySelector('[data-testid="system-scene-v2-host-layout"]')?.textContent).toContain('V2');
     expect(root.querySelector('[data-testid="system-scene-v2-host"][data-topology="P"]')?.textContent)

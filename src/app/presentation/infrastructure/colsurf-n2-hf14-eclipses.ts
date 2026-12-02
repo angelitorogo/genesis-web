@@ -124,11 +124,14 @@ export interface HF14SourceState {
   readonly index:number;readonly id:string;readonly physical:HF14Eclipse;readonly optical:HF14Eclipse;
   readonly physicalCalibrated:boolean;readonly physicalRadius:number;readonly visualRadius:number;
   readonly transmission:number;readonly directTransmission:number;readonly distance:number;
+  readonly horizonTransmissionHF16?:number;
 }
 /** Compute both geometries once per frame. External transmission is a legacy
  * upper bound, not an additional multiplier for the same occultation. */
 export function hf14Snapshot(sources:readonly HF14SourceGeometry[],bodies:readonly HF14BodyGeometry[],up:HF14Vector,
-  visualRadii:readonly number[],observerEarthRadii?:HF14Vector):readonly (HF14SourceState|null)[]{
+  visualRadii:readonly number[],observerEarthRadii?:HF14Vector,
+  topographicHorizonHF16?:(star:HF14Disc,occluders:readonly HF14Disc[],opticalTransmission:number)=>{available:number;conditional:number},
+):readonly (HF14SourceState|null)[]{
   const physicalStars=sources.map((source,i)=>({id:`star:${i}`,...hf14PhysicalStar(source,source.angularRadiusRadians,source.distanceAuHF14,observerEarthRadii)}));
   const visualStars=sources.map((source,i):HF14Disc=>({id:`star:${i}`,direction:source,angularRadius:visualRadii[i]??.0004,distance:physicalStars[i]!.distance}));
   const valid=(source:HF14SourceGeometry)=>source.physicallyResolved!==false&&Number.isFinite(source.weight01)&&source.weight01>0&&unit(source)!==null;
@@ -138,10 +141,17 @@ export function hf14Snapshot(sources:readonly HF14SourceGeometry[],bodies:readon
     if(!valid(source))return null;
     const p=physicalStars[index]!,v=visualStars[index]!;
     const physical=hf14Eclipse(p,[...physicalBodies,...physicalStars.filter((s,i)=>p.calibrated&&s.calibrated&&valid(sources[i]!))],up);
-    const optical=hf14Eclipse(v,[...visualBodies,...visualStars.filter((s,i)=>p.calibrated&&physicalStars[i]!.calibrated&&valid(sources[i]!))],up);
+    const visualOccluders=[...visualBodies,...visualStars.filter((s,i)=>p.calibrated&&physicalStars[i]!.calibrated&&valid(sources[i]!))];
+    const optical=hf14Eclipse(v,visualOccluders,up);
+    // HF16 integrates the union of terrain and occultor coverage, then
+    // conditions the eclipse on the still-visible photosphere. Never count
+    // an already terrain-blocked patch of the stellar disc twice.
+    const horizon=topographicHorizonHF16?.(v,visualOccluders,optical.transmission);
     const external=Number.isFinite(source.transmission01)?clamp(source.transmission01!):1;
     return {index,id:source.sourceStarId??String(index+1),physical,optical,physicalCalibrated:p.calibrated,
       physicalRadius:p.angularRadius,visualRadius:v.angularRadius,distance:p.distance,
-      transmission:Math.min(external,optical.transmission),directTransmission:Math.min(external,optical.directTransmission)};
+      transmission:Math.min(external,optical.transmission),
+      directTransmission:Math.min(external,horizon?.conditional??optical.directTransmission),
+      ...(horizon?{horizonTransmissionHF16:clamp(horizon.available)}:{})};
   });
 }

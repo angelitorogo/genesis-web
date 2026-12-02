@@ -96,7 +96,7 @@ try{
  const triple=snapshot([{...a,weight01:.6},{...b,weight01:.3},c],[host(.24)],up,radii.concat(.004));
  close(triple[0].transmission,1,'Triple A independiente');close(triple[1].transmission,0,'Triple B eclipsada');close(triple[2].transmission,1,'Triple C independiente');
  const preview=read('src/app/presentation/scientific-body-preview/scientific-body-preview.ts'),night=read(dir+'colsurf-n1-local-night.ts'),html=read('src/app/presentation/scientific-body-preview/scientific-body-preview.html');
- check(night.includes('const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth)')&&night.includes('transmission01:eclipse.transmission,directTransmissionHF14:eclipse.directTransmission'),'Conexión de la instantánea a fuentes locales');
+ check(night.includes('const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth,')&&night.includes('transmission01:eclipse.transmission,directTransmissionHF14:eclipse.directTransmission'),'Conexión de la instantánea a fuentes locales');
  check(night.includes('const reflectedLights=host?hostLights(host,sources):[]')&&night.includes('hf9LunarLights(sources,moon.centrePlanetRadiiWorld'),'Planetshine y otros cuerpos conservan iluminación propia');
  check(night.includes('colsurfN1EvaluateDaylight(normal,localSources')&&night.includes('colsurfN2HF6CloudLightRGB(localSources')&&night.includes('const eclipse=localSources[index]?.transmission01??1'),'Cielo, nube y óptica comparten instantánea');
  check(preview.includes('gate.update(localUp,this.colonyNightN1?.localSourcesHF11R4())')&&preview.includes('this.colonyLightingHF10?.update(this.colonyNightN1?.localSourcesHF11R4()'),'Consumidores del fotograma real');

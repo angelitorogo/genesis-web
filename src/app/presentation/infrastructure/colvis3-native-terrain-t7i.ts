@@ -12,11 +12,15 @@ import { colsurf4r6MineralAtlas } from './colsurf4r6-mineral-atlas';
 import { attachColsurf6LocalClouds } from './colsurf6-local-clouds';
 import { attachColsurf6NativePatch } from './colsurf6-native-patch';
 import { attachColsurf6IColonyStability } from './colsurf6i-colony-stability';
+import {hf16CreateHorizonBuilder,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
+import {colsurfN2SafeEyeHeight} from './colsurf-n2-free-camera';
 
 export interface Colvis3NativeTerrainT7i {
   setZoom(zoom:number):void;
   /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
   sampleGroundAt(x:number,z:number):number|null;
+  /** Perfil fijo del enclave, calculado una sola vez sobre las mallas reales. */
+  horizonHF16():HF16HorizonProfile|null;
   updateFrame(camera:THREE.Camera):void;
   dispose():void;
 }
@@ -344,6 +348,7 @@ export function attachColvis3NativeTerrainT7i(
   const siteUp=new THREE.Vector3(),siteQuat=new THREE.Quaternion();
   let disposed=false;
   const groundRaycasterN2=new THREE.Raycaster();
+  let horizonHF16:HF16HorizonProfile|null|undefined;
   const context:Colvis3NativeTerrainT7i={
     sampleGroundAt:(x:number,z:number):number|null=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
@@ -373,6 +378,38 @@ export function attachColvis3NativeTerrainT7i(
       const heights=[planetHeight,landscapeHeight,nativeHeight]
         .filter((height):height is number=>height!==null&&Number.isFinite(height));
       return heights.length?Math.max(...heights):null;
+    },
+    horizonHF16:()=>{
+      if(disposed)return null;
+      if(horizonHF16!==undefined)return horizonHF16;
+      horizonHF16=null;
+      const ground=context.sampleGroundAt(0,0);
+      if(ground===null)return null;
+      const eyeY=colsurfN2SafeEyeHeight(ground,footprintScene);
+      if(eyeY===null)return null;
+      const builder=hf16CreateHorizonBuilder({x:0,y:eyeY,z:0});
+      colonySite.updateWorldMatrix(true,false);
+      const inverse=colonySite.matrixWorld.clone().invert();
+      // Only natural terrain, not buildings, translucent shells or helpers.
+      // Local rocks receive light but do not switch off the entire enclave.
+      const meshes=[surface,planetPatch?.terrain,landscape?.terrain];
+      const matrix=new THREE.Matrix4();
+      for(const mesh of meshes){
+        if(!mesh||!mesh.visible)continue;
+        mesh.updateWorldMatrix(true,false);
+        matrix.multiplyMatrices(inverse,mesh.matrixWorld);
+        const positions=mesh.geometry.getAttribute('position'),index=mesh.geometry.getIndex();
+        if(!positions)continue;
+        const vertices=Array.from({length:positions.count},(_,i)=>new THREE.Vector3(
+          positions.getX(i),positions.getY(i),positions.getZ(i)).applyMatrix4(matrix));
+        const size=index?.count??positions.count;
+        for(let i=0;i+2<size;i+=3){
+          const a=vertices[index?.getX(i)??i]!,b=vertices[index?.getX(i+1)??i+1]!,c=vertices[index?.getX(i+2)??i+2]!;
+          builder.edge(a,b);builder.edge(b,c);builder.edge(c,a);
+        }
+      }
+      horizonHF16=builder.finish();
+      return horizonHF16;
     },
     setZoom:(zoom:number)=>{
       if(disposed)return;
@@ -412,6 +449,7 @@ export function attachColvis3NativeTerrainT7i(
     dispose:()=>{
       if(disposed)return;
       disposed=true;
+      horizonHF16=null;
       localClouds?.dispose();
       landscape?.dispose();
       colonialStability?.dispose();

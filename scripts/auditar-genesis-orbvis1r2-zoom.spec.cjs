@@ -42,7 +42,7 @@ const controller=fs.readFileSync(path.join(dir,'system-scene-camera-controller.t
 const scene=fs.readFileSync(path.join(dir,'system-scene.ts'),'utf8');
 ok(controller.includes("addEventListener('wheel', this.onFreeWheel, { capture: true, passive: false })"),'wheel capture');
 ok(controller.includes("removeEventListener('wheel', this.onFreeWheel, true)"),'cleanup');
-ok(controller.includes('this.bodyTrackingActive || this.laboratoryCloseZoom'),'native tracking and laboratory');
+ok(controller.includes('this.freeNavigationEnabled &&') && controller.includes('!this.bodyTrackingActive || (this.subsystemFreeWheel && this.bodyTrackingTransitionComplete)'),'explicit navigation eligibility; individual tracking remains native');
 ok(controller.includes('this.camera.position.copy(this.freeDollyNextPosition)'),'camera moved');
 ok(controller.includes('this.controls.target.copy(this.freeDollyNextTarget)'),'pivot moved');
 ok(scene.includes('this.resolveFreeDollyAnchor(origin, ray, tolerance)'),'production callback');

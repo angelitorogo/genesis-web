@@ -23,6 +23,10 @@ function loadPureModule(relativePath) {
   const mod = { exports: {} };
   const mockRequire = name => {
     if (name === 'three') return {};
+    // R8 adds a pure shader helper dependency; exercise its real source.
+    if (name === './system-scene-eclipse-binding-orbvis1r8' || name === './system-scene-eclipses-orbvis1r8') {
+      return loadPureModule(path.join(path.dirname(relativePath), name + '.ts'));
+    }
     throw new Error(`Dependencia inesperada en auditoría GLSL: ${name}`);
   };
   Function('module', 'exports', 'require', output.outputText)(mod, mod.exports, mockRequire);

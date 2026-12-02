@@ -72,6 +72,8 @@ export function freeDollyStep(input:{
   wheelPixels:number; pivotDistance:number; forwardCosine:number;
   minimumPivot:number; maximumPivot:number; near:number; anchor:FreeDollyAnchor|null;
   navigationDepth?:number;
+  /** Optional presentation-only sensitivity, applied before travel limits. */
+  travelScale?:number;
 }):FreeDollyStep {
   const {anchor}=input;
   const min=input.minimumPivot,max=input.maximumPivot;
@@ -84,7 +86,9 @@ export function freeDollyStep(input:{
   const depth=anchor?anchor.distance:Math.max(min,
     navigationDepth !== undefined && Number.isFinite(navigationDepth) && navigationDepth > 0
       ? navigationDepth : pivot/cosine);
-  let travel=depth*(1-factor);
+  const travelScale = input.travelScale !== undefined && Number.isFinite(input.travelScale)
+    ? Math.max(0, Math.min(1, input.travelScale)) : 1;
+  let travel=depth*(1-factor)*travelScale;
   if(travel>0 && anchor) {
     const clearance=anchor.radius+Math.max(input.near*1.6,anchor.radius*0.035);
     travel=Math.min(travel,Math.max(0,depth-clearance));

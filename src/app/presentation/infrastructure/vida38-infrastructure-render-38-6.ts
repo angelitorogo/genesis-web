@@ -63,6 +63,7 @@ export interface Vida38InfrastructureVisual386 {
     directionsView: readonly THREE.Vector3[], weights: THREE.Vector3,
     cameraMatrixWorldInverse: THREE.Matrix4,
     camera?:THREE.PerspectiveCamera,viewportHeightPixels?:number,
+    localWeightsAtViewPoint?:(point:THREE.Vector3)=>THREE.Vector3,
   ): void;
 }
 
@@ -164,6 +165,7 @@ export function createVida38InfrastructureSurfaceVisual386(
   const colonialBodyCenterWorld386c4 = new THREE.Vector3();
   const lampWorldQuaternion = new THREE.Quaternion();
   const lampNormalView = new THREE.Vector3();
+  const lampViewPositionR8 = new THREE.Vector3();
   const beaconViewPositionT7r=new THREE.Vector3();
   const beaconNormalViewT7r=new THREE.Vector3();
   const beaconToCameraT7r=new THREE.Vector3();
@@ -172,6 +174,7 @@ export function createVida38InfrastructureSurfaceVisual386(
     directionsView: readonly THREE.Vector3[], weights: THREE.Vector3,
     cameraMatrixWorldInverse: THREE.Matrix4,
     camera?:THREE.PerspectiveCamera,viewportHeightPixels?:number,
+    localWeightsAtViewPoint?:(point:THREE.Vector3)=>THREE.Vector3,
   ):void => {
     // Site geometry is instanced inside a rotated, moving body. Its own mesh
     // origin is the settlement, NOT the lunar centre; use the parent group.
@@ -181,8 +184,10 @@ export function createVida38InfrastructureSurfaceVisual386(
       site.getWorldQuaternion(lampWorldQuaternion);
       lampNormalView.copy(UP).applyQuaternion(lampWorldQuaternion)
         .transformDirection(cameraMatrixWorldInverse);
+      const localWeights=localWeightsAtViewPoint?localWeightsAtViewPoint(site.getWorldPosition(lampViewPositionR8).applyMatrix4(cameraMatrixWorldInverse)):weights;
+      const availability=localWeightsAtViewPoint?Math.min(1,(localWeights.x+localWeights.y+localWeights.z)/Math.max(1e-12,weights.x+weights.y+weights.z)):1;
       material.opacity = vida38ColonialLampOpacity386c3(
-        vida38ColonialDirectStellarExposure386c3(lampNormalView,directionsView,weights));
+        vida38ColonialDirectStellarExposure386c3(lampNormalView,directionsView,localWeights)*availability);
     }
     // T7r: el volumen físico de una luz colonial puede proyectar < 1 píxel.
     // Solo SystemScene aporta cámara para esta ayuda óptica, siempre por detrás
@@ -196,8 +201,10 @@ export function createVida38InfrastructureSurfaceVisual386(
       const distance=beaconViewPositionT7r.length();
       beaconToCameraT7r.copy(beaconViewPositionT7r).negate().normalize();
       const facing=beaconNormalViewT7r.dot(beaconToCameraT7r);
+      const beaconWeights=localWeightsAtViewPoint?localWeightsAtViewPoint(beaconViewPositionT7r):weights;
+      const availability=localWeightsAtViewPoint?Math.min(1,(beaconWeights.x+beaconWeights.y+beaconWeights.z)/Math.max(1e-12,weights.x+weights.y+weights.z)):1;
       const exposure=vida38ColonialDirectStellarExposure386c3(
-        beaconNormalViewT7r,directionsView,weights);
+        beaconNormalViewT7r,directionsView,beaconWeights)*availability;
       const heightPixelsT7r=viewportHeightPixels??0;
       if(!camera||heightPixelsT7r<=0){
         material.opacity=0;sprite.visible=false;continue;

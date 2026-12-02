@@ -13,7 +13,7 @@ function check(ok,why){assert.ok(ok,why);count++;}
 check(gate.includes('COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX=0.0025'),'Ambiente nocturno muy tenue');
 check(gate.includes('colsurfN2TwilightDiffuseTransmission'),'Crepúsculo continuo');
 check(gate.includes('Math.max(highest,sine)'),'Máxima elevación en multiestrrella');
-check(gate.includes('if(highest===-Infinity)return 1;'),'Sin efemérides: preservar ambiente heredado');
+check(gate.includes('if(highest===-Infinity)return topographicDiffuse<0?1:topographicDiffuse;'),'Sin efemérides: preservar ambiente heredado');
 check(gate.includes('light instanceof THREE.HemisphereLight'),'Control del relleno hemisférico orbital');
 check(gate.includes('const originalAmbient=ambient.map(light=>light.intensity)'),'Intensidad orbital conservada');
 check(gate.includes('light.intensity=localUp===null?saved:'),'Restauración al cerrar');
@@ -22,7 +22,7 @@ check(gate.includes('sineAltitude<=0)return 0'),'Corte total bajo horizonte');
 check(night.includes('lamp.intensity=.0015*darkness'),'HemisphereLight N1 reducido');
 check(night.includes('colonyFill.intensity=0'),'Relleno direccional de noche desactivado');
 check(night.includes('for(const beacon of beacons)beacon.intensity=1.15*darkness'),'Luces propias de colonia conservadas');
-check(night.includes('colsurfN1EvaluateDaylight(normal,localSources,cloudCover,pressure,previousElevation)')&&night.includes('const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth)')&&night.includes('transmission01:eclipse.transmission,directTransmissionHF14:eclipse.directTransmission'),'Exposición día/noche compartida con transmisión óptica HF14 y geometría física separada');
+check(night.includes('colsurfN1EvaluateDaylight(normal,localSources,cloudCover,pressure,previousElevation)')&&night.includes('const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth,')&&night.includes('transmission01:eclipse.transmission,directTransmissionHF14:eclipse.directTransmission'),'Exposición día/noche compartida con transmisión óptica HF14 y geometría física separada');
 check(night.includes('sun.core.position.copy(cameraPosition)'),'Proyección solar intacta');
 check(night.includes('colsurfN1MoonAboveHorizon(normal,moon)'),'Lunas intactas');
 check(scene.includes('this.updateColonyNightSceneN1();'),'El reloj sigue actualizando el cielo');

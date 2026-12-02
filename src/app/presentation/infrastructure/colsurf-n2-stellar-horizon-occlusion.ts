@@ -15,6 +15,11 @@ export interface ColsurfN2IlluminatingSource {
   readonly sourceStarColorHex?:string;
   readonly transmission01?:number;
   readonly directTransmissionHF14?:number;
+  /** HF16: fracción óptica del disco disponible sobre el relieve del enclave. */
+  readonly horizonTransmissionHF16?:number;
+  /** Sin atmósfera, el relleno visual no puede anticipar la salida del disco. */
+  readonly horizonDiffuseHF16?:number;
+  readonly diffuseTransmissionHF16?:number;
 }
 
 export interface ColsurfN2StellarHorizonGate {
@@ -37,27 +42,31 @@ export function colsurfN2TwilightDiffuseTransmission(
   const normalSq=localUp.lengthSq();
   if(!Number.isFinite(normalSq)||normalSq<=1e-12)return 0;
   let highest=-Infinity;
+  let topographicDiffuse=-1;
   for(const source of sources){
     const sourceSq=source.x*source.x+source.y*source.y+source.z*source.z;
     if(!Number.isFinite(sourceSq)||sourceSq<=1e-12)continue;
+    if(source.horizonDiffuseHF16!==undefined){
+      topographicDiffuse=Math.max(topographicDiffuse,clamp01(source.horizonDiffuseHF16));continue;
+    }
     const sine=(localUp.x*source.x+localUp.y*source.y+localUp.z*source.z)/
       Math.sqrt(normalSq*sourceSq);
     if(Number.isFinite(sine))highest=Math.max(highest,sine);
   }
   // Sin astro resuelto, N1 no clasifica una noche: conservar la luz
   // orbital ambiental heredada para no oscurecer vistas antiguas.
-  if(highest===-Infinity)return 1;
+  if(highest===-Infinity)return topographicDiffuse<0?1:topographicDiffuse;
   // Entre unos 5.7 grados bajo horizonte y 6.9 grados por encima:
   // no cortar bruscamente el crepúsculo, pero sí apagar el relleno en noche.
   const t=clamp01((highest+.10)/.22);
-  return t*t*(3-2*t);
+  return Math.max(topographicDiffuse,t*t*(3-2*t));
 }
 
 /**
- * Altura del centro del astro sobre el plano tangente de la colonia.
- * Bajo el horizonte (dot<=0) => NO entra iluminación estelar directa,
- * independientemente de las normales de las rocas o del ángulo de cámara.
- * Una transición de 3º por encima del horizonte evita popping al amanecer.
+ * HF16: fracción del disco sobre el relieve medida en el enclave. El BRDF
+ * conserva su propia incidencia direccional; no se añade otro factor angular.
+ * La antigua transición del centro sobre el plano tangente (3º) solo se
+ * conserva para consumidores legados que no disponen de perfil geométrico.
  */
 export function colsurfN2DirectStarTransmission(
   localUp:THREE.Vector3,source:ColsurfN2IlluminatingSource,
@@ -68,6 +77,9 @@ export function colsurfN2DirectStarTransmission(
      !Number.isFinite(starLengthSq)||starLengthSq<=1e-12)return 0;
   const sineAltitude=(localUp.x*source.x+localUp.y*source.y+localUp.z*source.z)/
     Math.sqrt(normalLengthSq*starLengthSq);
+  if(source.horizonTransmissionHF16!==undefined)return clamp01(source.horizonTransmissionHF16);
+  // Legacy only when there is no measurable terrain profile. Preserve its
+  // historical contract; real colonial light uses finite-disc visibility.
   if(!Number.isFinite(sineAltitude)||sineAltitude<=0)return 0;
   const threshold=Math.sin(THREE.MathUtils.degToRad(3));
   const t=clamp01(sineAltitude/threshold);
@@ -87,7 +99,7 @@ export function colsurfN2HF7Exposure(localUp:THREE.Vector3,
     valid++;
     sum+=colsurfN2HF7SourceGain({weight01:weight,
       direct01:colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1),
-      diffuse01:colsurfN2TwilightDiffuseTransmission(localUp,[source])*clamp01(source.transmission01??1)});
+      diffuse01:colsurfN2TwilightDiffuseTransmission(localUp,[source])*clamp01(source.diffuseTransmissionHF16??source.transmission01??1)});
   }
   return valid?clamp01(sum):null;
 }
@@ -138,7 +150,7 @@ export function colsurfN2CreateStellarHorizonGate(
       mixture.setRGB(0,0,0);let chromaWeight=0;
       if(localUp!==null)for(const source of active){
         if(source.physicallyResolved===false||!/^#[0-9a-f]{6}$/i.test(source.sourceStarColorHex??''))continue;
-        const weight=(source.weight01??1)*colsurfN2TwilightDiffuseTransmission(localUp,[source])*clamp01(source.transmission01??1);
+        const weight=(source.weight01??1)*colsurfN2TwilightDiffuseTransmission(localUp,[source])*clamp01(source.diffuseTransmissionHF16??source.transmission01??1);
         if(!Number.isFinite(weight)||weight<=0)continue;
         tint.set(source.sourceStarColorHex!).multiplyScalar(weight);mixture.add(tint);chromaWeight+=weight;
       }

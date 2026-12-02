@@ -12,6 +12,9 @@ const MAX_POLAR_ANGLE =
   Math.PI -
   MIN_POLAR_ANGLE;
 
+// ORBVIS.1R4-HF4: finer free-wheel navigation, without changing its reach.
+const FREE_WHEEL_TRAVEL_SCALE = 0.5;
+
 const CLICK_SELECTION_THRESHOLD_PIXELS =
   7;
 
@@ -68,6 +71,22 @@ export class SystemSceneCameraController {
 
   private laboratoryCloseZoom =
     false;
+
+  private freeNavigationEnabled = true;
+  // null retains the existing behaviour for non-gameplay clients/laboratory.
+  private manualFreeWheelORBVIS1R6: boolean | null = null;
+  private trackedNativeMinDistanceORBVIS1R6 = 0.08;
+
+  setManualFreeWheelORBVIS1R6(enabled: boolean | null): void {
+    this.manualFreeWheelORBVIS1R6 = enabled;
+    if (!this.bodyTrackingActive) return;
+    const nativeFloor = this.subsystemFreeWheel ? this.systemMinDistance : this.trackedNativeMinDistanceORBVIS1R6;
+    // Do not move the camera merely because the user changes wheel mode.
+    this.controls.minDistance = enabled === true ? this.systemMinDistance :
+      Math.min(nativeFloor, Math.max(this.systemMinDistance, this.camera.position.distanceTo(this.controls.target)));
+  }
+
+  private subsystemFreeWheel = false;
 
   private bodyTrackingActive =
     false;
@@ -246,11 +265,16 @@ export class SystemSceneCameraController {
   private readonly freeDollyNextPosition = new THREE.Vector3();
   private readonly freeDollyNextTarget = new THREE.Vector3();
 
+  private canUseFreeWheel(): boolean {
+    return this.freeNavigationEnabled &&
+      (this.manualFreeWheelORBVIS1R6 ?? (!this.bodyTrackingActive || (this.subsystemFreeWheel && this.bodyTrackingTransitionComplete))) &&
+      this.controls.enabled && this.controls.enableZoom && !!this.resolveDollyAnchor;
+  }
+
   /** Capture the wheel before OrbitControls clamps it to the old orbit pivot.
-   * Body tracking and the laboratory retain their existing wheel behavior. */
+   * Manual scientific mode is independent of selection; legacy clients retain native tracking zoom. */
   private readonly onFreeWheel = (event: WheelEvent): void => {
-    if (this.bodyTrackingActive || this.laboratoryCloseZoom ||
-        !this.controls.enabled || !this.controls.enableZoom || event.deltaY === 0 || !this.resolveDollyAnchor) return;
+    if (!this.canUseFreeWheel() || event.deltaY === 0 || !this.resolveDollyAnchor) return;
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     event.preventDefault();
@@ -279,6 +303,7 @@ export class SystemSceneCameraController {
       pivotDistance,
       forwardCosine,
       navigationDepth,
+      travelScale: FREE_WHEEL_TRAVEL_SCALE,
       minimumPivot: this.systemMinDistance,
       maximumPivot: this.controls.maxDistance,
       near: this.camera.near,
@@ -296,11 +321,35 @@ export class SystemSceneCameraController {
         this.freeDollyNextPosition.length() > this.camera.position.length()) return;
     this.camera.position.copy(this.freeDollyNextPosition);
     this.controls.target.copy(this.freeDollyNextTarget);
-    this.controls.cursor.set(0, 0, 0);
-    this.controls.maxTargetRadius = Math.max(this.systemMaxTargetRadius,
-      this.freeDollyNextTarget.length() * (1 + 1e-10));
+    if (this.bodyTrackingActive && this.manualFreeWheelORBVIS1R6 === true) {
+      // A manual wheel gesture takes over the in-progress auto approach, but
+      // subsequent frames still follow the moving body without snapping back.
+      this.bodyTrackingTransitionComplete = true;
+    }
+    if (this.subsystemFreeWheel || (this.bodyTrackingActive && this.manualFreeWheelORBVIS1R6 === true)) {
+      // Remain in the moving host frame without constraining travel to its orbit extent.
+      this.controls.cursor.copy(this.controls.target);
+      this.controls.maxTargetRadius = Number.POSITIVE_INFINITY;
+    } else {
+      this.controls.cursor.set(0, 0, 0);
+      this.controls.maxTargetRadius = Math.max(this.systemMaxTargetRadius,
+        this.freeDollyNextTarget.length() * (1 + 1e-10));
+    }
     if (!this.controls.update()) this.onChange();
   };
+
+  /** Telemetry only; mirrors the existing wheel eligibility guard. */
+  readDistanceDiagnosticsORBVIS1R4(): {
+    readonly pivotDistanceScene: number;
+    readonly minimumPivotDistanceScene: number;
+    readonly freeWheelAvailable: boolean;
+  } {
+    return {
+      pivotDistanceScene: this.camera.position.distanceTo(this.controls.target),
+      minimumPivotDistanceScene: this.controls.minDistance,
+      freeWheelAvailable: this.canUseFreeWheel(),
+    };
+  }
 
   private readonly onContextMenu =
     (
@@ -399,11 +448,14 @@ export class SystemSceneCameraController {
       number,
     laboratoryCloseZoom = false,
     navigationOuterRadiusScene = outerRadiusScene,
+    freeNavigationEnabled = !laboratoryCloseZoom,
   ): void {
 
+    this.manualFreeWheelORBVIS1R6 = null;
     this.stopBodyTracking();
 
     this.laboratoryCloseZoom = laboratoryCloseZoom;
+    this.freeNavigationEnabled = freeNavigationEnabled;
     this.freeDollyOverviewRadius = outerRadiusScene;
 
     const limits =
@@ -465,6 +517,7 @@ export class SystemSceneCameraController {
     preferredViewDirection: THREE.Vector3 | null = null,
   ): void {
 
+    this.subsystemFreeWheel = false;
     this.bodyTrackingActive =
       true;
     this.bodyTrackingTransitionComplete =
@@ -517,6 +570,7 @@ export class SystemSceneCameraController {
         this.laboratoryCloseZoom,
       );
 
+    this.trackedNativeMinDistanceORBVIS1R6 = this.controls.minDistance;
     this.trackingDesiredDistance =
       systemSceneBodyFocusDistance(
         Math.max(bodyRadiusScene, framingRadiusScene),
@@ -532,7 +586,22 @@ export class SystemSceneCameraController {
     this.controls.cursor.copy(
       worldPosition,
     );
+    if (this.manualFreeWheelORBVIS1R6 === true) this.controls.minDistance = this.systemMinDistance;
 
+    this.onChange();
+  }
+
+  /** A host overview is a framing extent, not the solid radius of a body. */
+  beginSubsystemTracking(worldPosition: THREE.Vector3, solidRadiusScene: number,
+    framingRadiusScene: number): void {
+    if (!this.freeNavigationEnabled) {
+      this.beginBodyTracking(worldPosition, framingRadiusScene);
+      return;
+    }
+    this.beginBodyTracking(worldPosition, solidRadiusScene, framingRadiusScene);
+    this.subsystemFreeWheel = true;
+    // Free dolly protects the actual target surface; the pivot floor is only numerical.
+    this.controls.minDistance = this.systemMinDistance;
     this.onChange();
   }
 
@@ -582,10 +651,7 @@ export class SystemSceneCameraController {
         ),
       );
 
-    if (
-      transitionFraction <
-        1
-    ) {
+    if (!this.bodyTrackingTransitionComplete && transitionFraction < 1) {
       const eased =
         smoothStep01(
           transitionFraction,
@@ -706,6 +772,7 @@ export class SystemSceneCameraController {
   stopBodyTracking():
     void {
 
+    this.subsystemFreeWheel = false;
     this.bodyTrackingActive =
       false;
     this.bodyTrackingTransitionComplete =

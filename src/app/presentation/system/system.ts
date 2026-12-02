@@ -44,6 +44,7 @@ import {
 } from './system-scene-snapshot';
 import { SystemMultihostGameCutover } from './system-multihost-game-cutover';
 import { expandSystemSceneOrbitalSpacingORBVIS1 } from './system-scene-orbital-spacing-orbvis1';
+import { slowScientificStellarCadenceORBVIS1R5 } from './system-scene-stellar-cadence-orbvis1r5';
 import { SystemTechnosignatureAlert37a } from './system-technosignature-alert-37a';
 import { SystemV2SingleScientificSession } from './system-v2-single-scientific-session';
 import { SystemCompactHostScientificSession } from './system-compact-host-scientific-session';
@@ -176,7 +177,7 @@ export class SystemPage
         const disclosed = authorized
           ? decorateSystemSceneSnapshotWithCivilizationTiers(snapshot, this.sceneCivilizationTiers())
           : stripSystemSceneBiologyVisuals387(snapshot);
-        return expandSystemSceneOrbitalSpacingORBVIS1(disclosed);
+        return slowScientificStellarCadenceORBVIS1R5(expandSystemSceneOrbitalSpacingORBVIS1(disclosed));
       },
     );
 

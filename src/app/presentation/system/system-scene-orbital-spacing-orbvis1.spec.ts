@@ -62,6 +62,7 @@ function resolve(kind: Kind, state: DiscoveryStateValue = DiscoveryState.CONFIRM
 
 import { expandSystemSceneOrbitalSpacingORBVIS1, orbvis1AxisAnchors, orbvis1RadiusAtAu } from './system-scene-orbital-spacing-orbvis1';
 import { projectSystemSceneMotionContributions } from './system-scene-motion-projection';
+import { slowScientificStellarCadenceORBVIS1R5 } from './system-scene-stellar-cadence-orbvis1r5';
 
 describe('ORBVIS.1 — expansión de la escena científica sin mutación física', () => {
   it('mantiene una referencia AU creciente y conserva los cruces físicos', () => {
@@ -123,5 +124,38 @@ describe('ORBVIS.1 — expansión de la escena científica sin mutación física
     if (kind !== 'SINGLE') for (const star of scene.stars) expect(productionStarFocusRadius(scene,star.id)).toBeGreaterThan(star.radiusScene);
     expect(scene.orbitalLayoutORBVIS1!.navigationRadiusScene).toBeGreaterThanOrEqual(scene.orbitalLayoutORBVIS1!.overviewRadiusScene);
     expect(expandSystemSceneOrbitalSpacingORBVIS1(scene)).toBe(scene);
+    const slower = slowScientificStellarCadenceORBVIS1R5(scene);
+    if (kind === 'SINGLE') {
+      expect(slower).toBe(scene);
+    } else {
+      expect(() => assertSystemSceneProjectionSnapshot(slower)).not.toThrow();
+      expect(slower.motions).toBe(scene.motions);
+      expect(slower.simulation).toBe(scene.simulation);
+      expect(slower.orbitalLayoutORBVIS1).toBe(scene.orbitalLayoutORBVIS1);
+      const stellarIds = new Set(scene.stars.flatMap(star => star.motionContributions.map(part => part.motionId)));
+      for (const day of [0, 7, 42, 127]) {
+        expect(laboratoryStarDistances(slower, day)).toEqual(laboratoryStarDistances(scene, day * 0.5));
+        const pos = (parts: typeof scene.stars[number]['motionContributions']) => projectSystemSceneMotionContributions(parts, resolveMotion, day, scene.scale);
+        for (const key of ['stars', 'planets', 'moons', 'minorBodies'] as const) {
+          for (let i = 0; i < scene[key].length; i++) {
+            const oldBody = scene[key][i]!;
+            const newBody = slower[key][i]!;
+            expect(newBody.position).toBe(oldBody.position);
+            expect(newBody.radiusScene).toBe(oldBody.radiusScene);
+            expect(newBody.motionContributions.filter(p => !stellarIds.has(p.motionId))).toEqual(oldBody.motionContributions.filter(p => !stellarIds.has(p.motionId)));
+          }
+        }
+        for (const moon of slower.moons) {
+          const parent = slower.planets.find(p => p.id === moon.hostPlanetId)!;
+          const oldMoon = scene.moons.find(m => m.id === moon.id)!;
+          const oldParent = scene.planets.find(p => p.id === parent.id)!;
+          const m = pos(moon.motionContributions), p = pos(parent.motionContributions);
+          const om = pos(oldMoon.motionContributions), op = pos(oldParent.motionContributions);
+          expect(m.x-p.x).toBeCloseTo(om.x-op.x, 8);
+          expect(m.y-p.y).toBeCloseTo(om.y-op.y, 8);
+          expect(m.z-p.z).toBeCloseTo(om.z-op.z, 8);
+        }
+      }
+    }
   }, 120_000);
 });

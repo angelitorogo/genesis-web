@@ -636,7 +636,8 @@ export class ScientificBodyPreview
             );
             this.colonyStarTargetsN2.set(colsurfN2HF5Targets(this.colonyStellarSourcesN1));
             this.colonyNightN1=attachColsurfN1LocalNight(
-              this.scene,colony.site,colony.footprintScene,seed,environment,this.colonyLightingHF10!==null,entry.surfaceMesh);
+              this.scene,colony.site,colony.footprintScene,seed,environment,this.colonyLightingHF10!==null,entry.surfaceMesh,
+              this.colonySurfaceContextT7e?.horizonHF16());
             // Aun sin activar «Mostrar lunas», sus órbitas existen y son fuente
             // válida del cielo. No inventamos ni duplicamos cuerpos físicos.
             this.colonyMoonOrbitsN1=this.lunarModelsHF11R3()
@@ -3707,9 +3708,9 @@ export class ScientificBodyPreview
   }
 
   /**
-   * Solo superficie colonial: el signo de la elevación solar lo determina el
-   * mismo vector up que N1. La orientación de cámara y el brillo de los
-   * materiales no influyen en la oclusión por el cuerpo anfitrión.
+   * Solo superficie colonial: N1 publica las transmisiones HF16 medidas
+   * desde el enclave y combinadas con HF14. La cámara no interviene en la
+   * exposición; la normal local conserva el contrato legado sin perfil.
    */
   private updateColonyStellarHorizonLightingN2():void{
     const gate=this.colonyStellarHorizonGateN2;

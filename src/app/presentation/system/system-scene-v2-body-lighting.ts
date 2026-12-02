@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createEclipseBindingR8, installEclipseAtmosphereR8 } from './system-scene-eclipse-binding-orbvis1r8';
 import {
   v2PhysicalPositionAu,
   v2PhysicalStellarLuminosity,
@@ -16,8 +17,10 @@ import {
 /** Each V2 body needs its OWN three directional uniforms: a single InstancedMesh
  * material cannot represent distinct terminators on widely separated objects.
  * Planet, moon and minor-body uniforms are updated by the same renderer pass. */
-export function createV2BodyLightBinding(): SystemScenePlanetLightBindingV1 {
+export function createV2BodyLightBinding(physicalDirectORBVIS1R7 = false, eclipsesORBVIS1R8 = false): SystemScenePlanetLightBindingV1 {
   return {
+    physicalDirectORBVIS1R7,
+    eclipseORBVIS1R8: eclipsesORBVIS1R8 ? createEclipseBindingR8() : undefined,
     lightDirectionsView: [
       new THREE.Vector3(1, 0, 0),
       new THREE.Vector3(1, 0, 0),
@@ -115,6 +118,22 @@ ${marker}`)
     0.0, 1.0);
   genesisAlpha *= mix(0.08, 1.0, genesisMoonDay);
   ${alphaMarker}`);
+    if (binding.physicalDirectORBVIS1R7 && binding.lightColorsView) {
+      material.uniforms['uGenesisLightColors'] = {value: binding.lightColorsView};
+      material.fragmentShader = material.fragmentShader.replace(marker,
+        `uniform vec3 uGenesisLightColors[3];\n${marker}`)
+        .replace(alphaMarker, `vec3 genesisMoonTint = vec3(0.0);
+  float genesisMoonTintWeight = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float w = uGenesisLightWeights[i] * smoothstep(-0.09, 0.09,
+      dot(genesisNormal, normalize(uGenesisLightDirectionsView[i])));
+    genesisMoonTint += w * uGenesisLightColors[i];
+    genesisMoonTintWeight += w;
+  }
+  vec3 genesisMoonColor = mix(vec3(1.0), genesisMoonTint / max(0.0001, genesisMoonTintWeight), 0.45 * smoothstep(0.0, 0.02, genesisMoonTintWeight));
+  gl_FragColor = vec4(uGenesisMoonAtmosphereColor * genesisMoonColor, genesisAlpha);`);
+    }
+    if (binding.eclipseORBVIS1R8) installEclipseAtmosphereR8(material,binding.eclipseORBVIS1R8);
     material.userData['genesisV2MultistellarMoonAtmosphere'] = true;
     material.needsUpdate = true;
     installed += 1;

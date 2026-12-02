@@ -31,6 +31,7 @@
   <div
     class="system-scene__controls"
     data-testid="system-scene-controls"
+    [class.system-scene__controls--navigator-open]="gameplaySceneControls && planetNavigatorOpenORBVIS1R6()"
   >
     <span>
       IZQ: ORBITAR
@@ -191,9 +192,53 @@
     >
       {{ trackingSelection() || focusedLaboratoryStar() ? 'VOLVER AL SISTEMA' : 'RECENTRAR' }}
     </button>
+    @if (gameplaySceneControls) {
+      <button type="button" data-testid="system-scene-free-wheel-toggle"
+        [attr.aria-pressed]="manualFreeWheelORBVIS1R6()"
+        [class.system-scene__layer-button--active]="manualFreeWheelORBVIS1R6()"
+        (click)="toggleManualFreeWheelORBVIS1R6()">
+        ZOOM LIBRE · {{ manualFreeWheelORBVIS1R6() ? 'ON' : 'OFF' }}
+      </button>
+      @if (stellarDistanceControlsAvailable()) {
+        <button type="button" data-testid="system-scene-stellar-distances-toggle"
+          [attr.aria-pressed]="stellarDistancesVisibleORBVIS1R6()"
+          [class.system-scene__layer-button--active]="stellarDistancesVisibleORBVIS1R6()"
+          (click)="toggleStellarDistancesORBVIS1R6()">
+          DISTANCIAS ESTELARES · {{ stellarDistancesVisibleORBVIS1R6() ? 'ON' : 'OFF' }}
+        </button>
+      }
+      <button type="button" data-testid="system-scene-planet-navigator-toggle"
+        [disabled]="planetCount() === 0"
+        [attr.aria-expanded]="planetNavigatorOpenORBVIS1R6()"
+        [class.system-scene__layer-button--active]="planetNavigatorOpenORBVIS1R6()"
+        (click)="togglePlanetNavigatorORBVIS1R6()">
+        IR A PLANETA ▾
+      </button>
+      @if (planetNavigatorOpenORBVIS1R6()) {
+        <section class="system-scene__planet-navigator" data-testid="system-scene-planet-navigator" aria-label="Navegación por planetas">
+          <header>
+            <div><strong>DESTINO PLANETARIO</strong><small>Selecciona un planeta para acercarte y seguirlo.</small></div>
+            <button type="button" aria-label="Cerrar lista de planetas" (click)="togglePlanetNavigatorORBVIS1R6()">✕</button>
+          </header>
+          @for (group of planetNavigationGroupsORBVIS1R6(); track group.id) {
+            <section class="system-scene__planet-navigator-group" [attr.data-host]="group.id">
+              <div><strong>{{ group.title }}</strong><small>{{ group.planets.length }} planetas</small></div>
+              <div class="system-scene__planet-navigator-items">
+                @for (planet of group.planets; track planet.id) {
+                  <button type="button" data-testid="system-scene-planet-destination" [attr.data-body-id]="planet.id"
+                    [attr.aria-label]="'Acercarse a ' + planet.title" (click)="navigateToPlanetORBVIS1R6(planet.id)">
+                    <i aria-hidden="true" [style.background-color]="planet.colorHex"></i>{{ planet.title }} <b aria-hidden="true">›</b>
+                  </button>
+                }
+              </div>
+            </section>
+          }
+        </section>
+      }
+    }
   </div>
 
-  @if (stellarDistanceControlsAvailable()) {
+  @if (stellarDistanceControlsAvailable() && (!gameplaySceneControls || stellarDistancesVisibleORBVIS1R6())) {
     <aside
       class="system-scene__stellar-distances"
       data-testid="system-scene-lab-stellar-distances"

@@ -3,7 +3,8 @@
  * puntos de contexto procedurales, NO observaciones astrométricas catalogadas.
  */
 import * as THREE from 'three';
-import {hf14Snapshot,hf14VisualStarRadius,type HF14SourceState} from './colsurf-n2-hf14-eclipses';
+import {hf14Snapshot,hf14VisualStarRadius,type HF14SourceState,type HF14Disc} from './colsurf-n2-hf14-eclipses';
+import {hf16DiscVisibility,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
 import {hf13StellarOptics,hf13DiffractionRGBA,type HF13OpticalIdentity} from './colsurf-n2-hf13-stellar-optics';
 import {hf9LunarLights,hf9AtmosphericVeil,hf9PhaseFraction,type HF9Light} from './colsurf-n2-hf9-lunar-light';
 import {hf11r3CanRender,type HF11R3Horizon} from './colsurf-n2-hf11r3-astronomy';
@@ -33,6 +34,9 @@ export interface ColsurfN1Source extends HF13OpticalIdentity {
   readonly physicallyResolved?:boolean;
   readonly transmission01?:number;
   readonly directTransmissionHF14?:number;
+  readonly horizonTransmissionHF16?:number;
+  readonly horizonDiffuseHF16?:number;
+  readonly diffuseTransmissionHF16?:number;
   readonly distanceAuHF14?:number;
   /** Radio angular inferido con irradiancia física cuando esos datos existen. */
   readonly angularRadiusRadians?:number;
@@ -274,6 +278,7 @@ export function attachColsurfN1LocalNight(
   scene:THREE.Scene,site:THREE.Object3D,footprint:number,
   seed:number,environment:Colsurf3Environment,hasLocalFixturesHF10=false,
   nativeSurfaceHF15R1?:THREE.Mesh,
+  horizonHF16?:HF16HorizonProfile|null,
 ):ColsurfN1NightBinding|null {
   if(!Number.isFinite(footprint)||footprint<=0)return null;
   // HF15R1: the actual opaque surface and local relief are drawn AFTER the sky.
@@ -335,8 +340,14 @@ export function attachColsurfN1LocalNight(
   const solarDiscs=new Map<string,SunDisplay>();
   const makeSolarDisc=(key:string,colorHex:string):SunDisplay=>{
     const intrinsicColor=new THREE.Color(/^#[0-9a-f]{6}$/i.test(colorHex)?colorHex:'#fff3df');
+    // HF16R2: the photosphere is emissive, just like its optical fringe.
+    // Normal alpha blending here overwrote the already accumulated additive
+    // halos with the intrinsic stellar RGB (a dark centre on bright skies).
+    // Additive blending preserves accumulated radiance and adds the core;
+    // the later globe/terrain passes still own opaque geometric occlusion.
     const coreMaterial=new THREE.SpriteMaterial({map:sunCoreTexture,color:intrinsicColor.clone(),
-      transparent:true,opacity:0,depthWrite:false,depthTest:true,fog:false,toneMapped:false});
+      transparent:true,opacity:0,depthWrite:false,depthTest:true,fog:false,toneMapped:false,
+      blending:THREE.AdditiveBlending});
     const opticalMaterial=(map:THREE.Texture)=>new THREE.SpriteMaterial({map,color:intrinsicColor.clone(),
       transparent:true,opacity:0,depthWrite:false,depthTest:true,fog:false,toneMapped:false,blending:THREE.AdditiveBlending});
     const core=new THREE.Sprite(coreMaterial),halo=new THREE.Sprite(opticalMaterial(sunHaloTexture));
@@ -442,9 +453,21 @@ export function attachColsurfN1LocalNight(
       distance:(m.distancePlanetRadii??NaN)*(m.hostRadiusEarth??parentRadius??NaN)}));
     const opticalRadii=sources.map(source=>hf14VisualStarRadius(source.angularRadiusRadians??SOLAR_RADIUS_AU,
       colsurfN2HF5OpticalFloorPixels(source.weight01),referenceFovHF14!,referenceViewportHF14!));
-    const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth);
+    // Site-space silhouette is invariant under body spin and camera motion.
+    // HF14 retains its independent physical and full-disc optical results.
+    const inverseSiteHF16=_rotation.clone().invert();
+    const localDiscHF16=(disc:HF14Disc):HF14Disc=>({...disc,
+      direction:new THREE.Vector3(disc.direction.x,disc.direction.y,disc.direction.z).applyQuaternion(inverseSiteHF16)});
+    const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth,
+      horizonHF16?(star,occluders,transmission)=>hf16DiscVisibility(localDiscHF16(star),
+        occluders.map(localDiscHF16),horizonHF16,transmission):undefined);
     localSources=sources.map((source,index)=>{const eclipse=eclipses[index];return eclipse?{...source,
-      transmission01:eclipse.transmission,directTransmissionHF14:eclipse.directTransmission}:source;});
+      transmission01:eclipse.transmission,directTransmissionHF14:eclipse.directTransmission,
+      horizonTransmissionHF16:eclipse.horizonTransmissionHF16,
+      // Vacuum: no astronomical twilight or independent diffuse eclipse
+      // mask; use the same visible part of the disc as the direct channel.
+      ...(!sky.hasAtmosphere&&eclipse.horizonTransmissionHF16!==undefined?{
+        horizonDiffuseHF16:eclipse.horizonTransmissionHF16,diffuseTransmissionHF16:eclipse.directTransmission}:{})}:source;});
     const directGain=(source:ColsurfN1Source)=>source.physicallyResolved===false?0:source.weight01*colsurfN2DirectStarTransmission(normal,source);
     directDiagnostic=localSources.filter(source=>source.physicallyResolved!==false&&source.weight01>0).map((source,i)=>
       `${source.sourceStarId??i+1}: ${source.sourceStarColorHex??'#ffffff'} · ${(100*directGain(source)*(source.directTransmissionHF14??source.transmission01??1)).toFixed(2)} %`).join(' · ')||'Sin fuentes resueltas';
@@ -485,7 +508,7 @@ export function attachColsurfN1LocalNight(
     }
     eclipseRows=()=>{
       const pct=(v:number)=>`${(100*v).toFixed(2)} %`;
-      const baseline=sources.reduce((sum,source)=>sum+directGain(source),0);
+      const baseline=localSources.reduce((sum,source)=>sum+directGain(source),0);
       const remaining=localSources.reduce((sum,source)=>sum+directGain(source)*(source.directTransmissionHF14??source.transmission01??1),0);
       const chroma=new THREE.Color(0,0,0);
       for(const source of localSources){const gain=directGain(source)*(source.directTransmissionHF14??source.transmission01??1);
@@ -503,8 +526,9 @@ export function attachColsurfN1LocalNight(
           {label:`${e.id} · eclipse visual`,value:pct(1-e.optical.transmission)},
           {label:`${e.id} · estado`,value:({NONE:'Sin eclipse',CONTACT:'Contacto',PARTIAL:'Parcial',ANNULAR:'Anular',TOTAL:'Total'} as const)[e.optical.kind]},
           {label:`${e.id} · transmisión directa`,value:pct(e.directTransmission)},
-          {label:`${e.id} · luz original`,value:pct(directGain(sources[i]!))},
-          {label:`${e.id} · luz restante`,value:pct(directGain(sources[i]!)*e.directTransmission)},
+          {label:`${e.id} · disco sobre relieve HF16`,value:e.horizonTransmissionHF16===undefined?'Horizonte anterior':pct(e.horizonTransmissionHF16)},
+          {label:`${e.id} · luz original`,value:pct(directGain(localSources[i]!))},
+          {label:`${e.id} · luz restante`,value:pct(directGain(localSources[i]!)*e.directTransmission)},
           {label:`${e.id} · elevación / color`,value:`${((colsurfN1StellarAltitude(normal,sources[i]!)??0)*180/Math.PI).toFixed(2)}° · ${sources[i]!.sourceStarColorHex??'No disponible'}`},
           {label:`${e.id} · ocultadores`,value:e.optical.occultors.map(id=>id.startsWith('star:')?(sources[Number(id.slice(5))]?.sourceStarId??id):moonList.find(m=>m.id===id)?.label??id).join(', ')||'Ninguno'},
           {label:`${e.id} · radios físico / óptico`,value:`${(e.physicalRadius*180/Math.PI).toFixed(5)}° / ${(e.visualRadius*180/Math.PI).toFixed(5)}°`}]:[])];
@@ -644,7 +668,7 @@ export function attachColsurfN1LocalNight(
             ?source.sourceStarColorHex!:'#ffffff');
           return {weight01:source.weight01,
             direct01:colsurfN2DirectStarTransmission(normal,source)*(source.directTransmissionHF14??source.transmission01??1),
-            diffuse01:colsurfN2TwilightDiffuseTransmission(normal,[source])*(source.transmission01??1),
+            diffuse01:colsurfN2TwilightDiffuseTransmission(normal,[source])*(source.diffuseTransmissionHF16??source.transmission01??1),
             r:tint.r,g:tint.g,b:tint.b};
         }));
       if(sky.hasAtmosphere){

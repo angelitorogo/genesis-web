@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { installEclipseStandardR8, installEclipseAtmosphereR8, type EclipseBindingR8 } from './system-scene-eclipse-binding-orbvis1r8';
 
 import {
   type SystemSceneAtmosphereOpticsV1,
@@ -17,6 +18,10 @@ export interface SystemSceneDayNightMaterialProfileV1 {
 }
 
 export interface SystemScenePlanetLightBindingV1 {
+  /** Opt-in only for scientific ORBVIS multiple systems, never COLSURF. */
+  readonly physicalDirectORBVIS1R7?: boolean;
+  readonly eclipseORBVIS1R8?: EclipseBindingR8;
+  readonly reflectiveRingEmissionR8?: boolean;
   readonly lightDirectionsView: readonly [
     THREE.Vector3,
     THREE.Vector3,
@@ -151,11 +156,17 @@ export function installSystemSceneDayNightMaterialV1(
           shader.fragmentShader,
           nightLightsTexture !== null,
         );
+      if (binding.physicalDirectORBVIS1R7) {
+        shader.fragmentShader = patchOrbvis1r7DirectLighting(shader.fragmentShader,
+          THREE.ShaderChunk.lights_fragment_begin);
+      }
     };
 
   material.customProgramCacheKey =
     () =>
-      `${upstreamProgramKey}|GENESIS-25.6-DAY-NIGHT-V1-${profile.atmospherePresent ? 'ATM' : 'VAC'}-${nightLightsTexture === null ? 'NO-CIV' : 'CIV-LIGHTS-V1'}|GEOM-NORMAL-VISSURF6`;
+      `${upstreamProgramKey}|GENESIS-25.6-DAY-NIGHT-V1-${profile.atmospherePresent ? 'ATM' : 'VAC'}-${nightLightsTexture === null ? 'NO-CIV' : 'CIV-LIGHTS-V1'}|GEOM-NORMAL-VISSURF6${binding.physicalDirectORBVIS1R7 ? "|ORBVIS1R7-PBR" : ""}`;
+
+  if (binding.eclipseORBVIS1R8) installEclipseStandardR8(material,binding.eclipseORBVIS1R8,!!binding.physicalDirectORBVIS1R7,!!binding.reflectiveRingEmissionR8);
 
   material.userData['genesisDayNightPipeline'] =
     Object.freeze({
@@ -307,6 +318,7 @@ export function createSystemSceneAtmosphereShellMaterialV1(
       toneMapped: false,
     });
 
+  if (binding.eclipseORBVIS1R8) installEclipseAtmosphereR8(material,binding.eclipseORBVIS1R8);
   material.name =
     'GENESIS atmosphere limb 25.6';
   material.userData['genesisAtmospherePipeline'] =
@@ -437,4 +449,60 @@ function validateProfile(
       throw new RangeError(`${label} must be finite in [0, 1].`);
     }
   }
+}
+
+/** Absolute PBR inspection reference (not a physical W/m² value). */
+export const ORBVIS1R7_DIRECT_IRRADIANCE = 3.2;
+
+/** Three.js r185 standard/physical BRDF integration. Disable ONLY the stock
+ * point-source loop in this material, leaving maps, PBR response, other light
+ * types, ambient, roughness, normal maps, clearcoat and emission intact.
+ * No scene-space attenuation is applied to our per-body directional sources. */
+export function patchOrbvis1r7DirectLighting(fragment: string, lightChunk: string): string {
+  const begin = '#include <lights_fragment_begin>';
+  const end = '#include <lights_fragment_end>';
+  const pointCondition = /#if\s*\(\s*NUM_POINT_LIGHTS\s*>\s*0\s*\)\s*&&\s*defined\(\s*RE_Direct\s*\)/;
+  const legacyMask = 'outgoingLight *= genesisNightVisibility * genesisNightTint * genesisStellarTint;';
+  if (!fragment.includes(begin) || !fragment.includes(end) || !fragment.includes(legacyMask) || !pointCondition.test(lightChunk)) {
+    throw new Error('ORBVIS.1R7 requires the Three.js r185 PBR lighting and GENESIS day/night markers.');
+  }
+  // The actual r185 chunk comes from the installed engine; no frozen copy.
+  const nativeWithoutPoints = lightChunk.replace(pointCondition, '#if 0 // ORBVIS.1R7 per-body stellar illumination');
+  return fragment.replace(begin, `${nativeWithoutPoints}
+    vec3 genesisR7Normal = normalize(vGenesisGeometricNormalView);
+    #ifdef DOUBLE_SIDED
+      genesisR7Normal *= gl_FrontFacing ? 1.0 : -1.0;
+    #endif
+    float genesisR7Day = 0.0;
+    for (int genesisR7Index = 0; genesisR7Index < 3; genesisR7Index++) {
+      float weight = max(0.0, uGenesisLightWeights[genesisR7Index]);
+      if (weight <= 0.0) continue;
+      vec3 direction = normalize(uGenesisLightDirectionsView[genesisR7Index]);
+      float incidence = dot(genesisR7Normal, direction);
+      float horizon = smoothstep(-max(0.008, uGenesisTerminatorSoftness), max(0.008, uGenesisTerminatorSoftness), incidence);
+      genesisR7Day += weight * horizon;
+      IncidentLight genesisR7Light;
+      genesisR7Light.direction = direction;
+      genesisR7Light.color = uGenesisLightColors[genesisR7Index] * (weight * ${ORBVIS1R7_DIRECT_IRRADIANCE.toFixed(2)} * horizon);
+      genesisR7Light.visible = true;
+      RE_Direct(genesisR7Light, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    }
+  `).replace(end, `${end}
+    // Only the existing indirect inspection fill receives the old night mask.
+    // Direct PBR flux already has a directional incidence and is NOT dimmed twice.
+    float genesisR7Indirect = mix(uGenesisNightFloor, 1.0, clamp(genesisR7Day, 0.0, 1.0));
+    reflectedLight.indirectDiffuse *= genesisR7Indirect;
+    reflectedLight.indirectSpecular *= genesisR7Indirect;
+    #ifdef USE_CLEARCOAT
+      clearcoatSpecularIndirect *= genesisR7Indirect;
+    #endif
+    #ifdef USE_SHEEN
+      sheenSpecularIndirect *= genesisR7Indirect;
+    #endif
+  `).replace(legacyMask, `// Preserve the downstream orbital-ring shadow insertion anchor.
+    // Chroma and direct energy already entered the physical BRDF above.
+    genesisNightVisibility = 1.0;
+    genesisNightTint = vec3(1.0);
+    genesisStellarTint = vec3(1.0);
+    ${legacyMask}`);
 }

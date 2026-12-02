@@ -67,7 +67,12 @@ describe('GENESIS COLSURF.N2-HF13 · óptica estelar localizada',()=>{
           const key=`${i}:${s.sourceStarId}`,core=t.core(key),layers=[t.inner(key),t.outer(key),t.glare(key)];
           expect(core.scale.x).toBeCloseTo(colsurfN1StellarDiscPresentation(t.camera,colsurfN1SkyDistance(t.camera),.005,840,colsurfN2HF5OpticalFloorPixels(s.weight01)).renderedDiameter,12);
           for(const layer of layers){expect(layer.position.equals(core.position)).toBe(true);expect(layer.visible).toBe(true);expect(layer.material.depthWrite).toBe(false);expect(layer.material.depthTest).toBe(true);expect(layer.material.blending).toBe(THREE.AdditiveBlending);}
-          for(const layer of [core,...layers])expect(layer.material.clippingPlanes??[]).toHaveLength(0);
+          for(const layer of [core,...layers]){
+            expect(layer.material.clippingPlanes??[]).toHaveLength(0);
+            expect(layer.material.blending).toBe(THREE.AdditiveBlending);
+            expect(layer.material.depthWrite).toBe(false);
+            expect(layer.material.depthTest).toBe(true);
+          }
         }
         expect(t.glare().material.color.getHexString()).not.toBe(t.glare('1:B').material.color.getHexString());
         expect(t.glare().material.opacity).toBeGreaterThan(t.glare('1:B').material.opacity);

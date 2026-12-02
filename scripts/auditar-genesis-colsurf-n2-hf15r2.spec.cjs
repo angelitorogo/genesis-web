@@ -20,7 +20,7 @@ for(const topographicOcclusionHF15R1 of [false,true])for(const visualExtent of [
 check(night.includes('if(!topographicOcclusionHF15R1)instance.horizon=hf11r5BindHorizon(instance.object)'),'Plano de todas las capas exclusivamente en fallback');
 check(night.includes('if(instance.horizon)hf11r5UpdateHorizon(instance.horizon,cameraPosition,normal)'),'Actualización exclusiva del plano existente');
 check(night.includes('Oclusión por relieve · cobertura no medida'),'Diagnóstico no atribuye cobertura topográfica no medida');
-check(night.includes('hf11r5Reflection(host.angularRadiusRadians,hostElevation')&&night.includes('const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth)'),'Física, eclipses y reflexión independientes');
+check(night.includes('hf11r5Reflection(host.angularRadiusRadians,hostElevation')&&night.includes('const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth,'),'Física, eclipses y reflexión independientes');
 check(night.includes('const inFrame=frustum.intersectsSphere(sphere)')&&night.includes('compositor.render(renderer,scene,camera,background,skyDraws)'),'Frustum y composición existentes');
 for(const f of [dir+'colsurf-n1-local-night.ts',dir+'colsurf-n2-hf15r1-topographic-horizon.spec.ts'])check(ts.createSourceFile(f,read(f),ts.ScriptTarget.ES2022,true,ts.ScriptKind.TS).parseDiagnostics.length===0,'Sintaxis '+f);
 console.log(`GENESIS HF15R2: ${count} comprobaciones de condiciones de producción e integración estática correctas. Pendiente WebGL y Vitest.`);

@@ -234,6 +234,18 @@ if (uGenesisRingShadowCountVISCIV6n > 0.5) {
   outgoingLight *= (1.0 - 0.93 * occlusion);
 }
 `;
+  if(fragment.includes('vec3 genesisR8T = genesisR8Transmissions(geometryPosition);')) {
+    // Compose with the new independent stellar transmission, never with the
+    // sum of reflected light, so an unoccluded companion remains unchanged.
+    return fragment.replace('#include <common>', `#include <common>\n${uniforms}`)
+      .replace('vec3 genesisR8T = genesisR8Transmissions(geometryPosition);', `vec3 genesisR8T = genesisR8Transmissions(geometryPosition);
+      if(uGenesisRingShadowCountVISCIV6n > 0.5) {
+        vec3 pRingR8 = geometryPosition - uGenesisRingPlanetCenterViewVISCIV6n;
+        for(int iRingR8=0;iRingR8<3;iRingR8++) {
+          genesisR8T[iRingR8] *= 1.0 - 0.93 * genesisRingShadowForStarVISCIV6n(pRingR8,uGenesisLightDirectionsView[iRingR8]);
+        }
+      }`);
+  }
   return fragment
     .replace('#include <common>', `#include <common>\n${uniforms}`)
     .replace(insertionMarker, `${insertionMarker}${shadow}`);
