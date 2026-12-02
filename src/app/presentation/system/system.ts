@@ -43,6 +43,7 @@ import {
   SystemSceneSnapshotBuilder,
 } from './system-scene-snapshot';
 import { SystemMultihostGameCutover } from './system-multihost-game-cutover';
+import { expandSystemSceneOrbitalSpacingORBVIS1 } from './system-scene-orbital-spacing-orbvis1';
 import { SystemTechnosignatureAlert37a } from './system-technosignature-alert-37a';
 import { SystemV2SingleScientificSession } from './system-v2-single-scientific-session';
 import { SystemCompactHostScientificSession } from './system-compact-host-scientific-session';
@@ -172,9 +173,10 @@ export class SystemPage
           model.discoveryState.code >= 5 &&
           sceneIdentity !== null &&
           sceneIdentity === this.sceneCivilizationIdentity();
-        return authorized
+        const disclosed = authorized
           ? decorateSystemSceneSnapshotWithCivilizationTiers(snapshot, this.sceneCivilizationTiers())
           : stripSystemSceneBiologyVisuals387(snapshot);
+        return expandSystemSceneOrbitalSpacingORBVIS1(disclosed);
       },
     );
 

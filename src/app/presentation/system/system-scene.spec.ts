@@ -350,6 +350,19 @@ describe(
       expect(render).toHaveBeenCalledWith(snapshot, true);
     });
 
+    it('keeps laboratory optics unchanged even when close zoom is enabled', () => {
+      const fixture = TestBed.createComponent(SystemScene);
+      const snapshot = sceneSnapshot();
+      fixture.componentRef.setInput('snapshot', snapshot);
+      fixture.componentRef.setInput('laboratoryCloseZoom', true);
+      fixture.componentRef.setInput('laboratoryOrbitControls', true);
+      fixture.detectChanges();
+      expect(render).toHaveBeenCalledWith(snapshot, true, false);
+      fixture.componentRef.setInput('gameplaySceneControls', true);
+      fixture.detectChanges();
+      expect(render).toHaveBeenLastCalledWith(snapshot, true, true);
+    });
+
     it('enables production orbit visibility, real AU telemetry and star-only camera tracking without lab IDs', () => {
       const fixture = TestBed.createComponent(SystemScene);
       const snapshot = sceneSnapshot();
@@ -358,7 +371,7 @@ describe(
       fixture.componentRef.setInput('laboratoryCloseZoom', true);
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;
-      expect(render).toHaveBeenCalledWith(snapshot, true);
+      expect(render).toHaveBeenCalledWith(snapshot, true, true);
       const orbits = element.querySelector<HTMLButtonElement>(
         '[data-testid="system-scene-lab-orbit-lines"]',
       )!;

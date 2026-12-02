@@ -16,6 +16,8 @@ import {
   systemSceneProjectedRadiusAu,
   systemSceneProjectedRadiusAuInSpace,
 } from './system-scene-scale-projection';
+import { buildSystemSceneFirstOrbitAnchorV53 } from './system-scene-first-orbit-anchor';
+import { orbvis1AxisAnchors } from './system-scene-orbital-spacing-orbvis1';
 
 describe(
   'SystemSceneScaleProjection points 24.5 + 24.7',
@@ -528,6 +530,58 @@ describe(
         ).toBe(true);
       },
     );
+
+
+    it(
+      'should project the wide SINGLE reference ladder through the base scale, first orbit anchor and ORBVIS expansion',
+      () => {
+        // Circular synthetic fixture using the supplied semimajor axes; not
+        // a reconstruction of Aaekara's unknown eccentricities or HZ.
+        const radii = [0.03911, 0.25204, 0.61502, 2.71749, 12.81305, 18.3543, 35.86343, 62.15053];
+        const starRadiusScene = 0.22;
+        const planetRadiusScene = 0.07;
+        const scale = buildSingleAdaptiveSystemScaleV3({
+          outerRadiusAu: radii[7]!,
+          targetOuterRadiusScene: 4.8,
+          innerPeriapsisAu: radii[0]!,
+          planetaryDistributionReferenceAu: radii[2]!,
+          starRadiusScene,
+          maxPlanetRadiusScene: planetRadiusScene,
+          habitableZoneInnerAu: 0.15,
+          habitableZoneOuterAu: 0.24,
+        });
+        expect(scale.projectionMode).toBe(SystemSceneScaleProjectionMode.SINGLE_PRESENTATION_V3);
+        expect(scale.innerReferenceAu).toBe(radii[2]!);
+        expect(scale.logarithmicStrength).toBe(2.35);
+        const firstOrbitAnchor = buildSystemSceneFirstOrbitAnchorV53({
+          architecture: 'SINGLE',
+          projectionSpace: SystemSceneProjectionSpace.GLOBAL,
+          nearestPeriapsisAu: radii[0]!,
+          originalPeriapsisScene: systemSceneProjectedRadiusAu(radii[0]!, scale),
+          localOuterRadiusScene: scale.targetOuterRadiusScene,
+          basePrimaryRadiusScene: starRadiusScene,
+          baseSecondaryRadiusScene: 0,
+          firstPlanetRadiusScene: planetRadiusScene,
+        });
+        const projected = radii.map(au => systemSceneProjectedRadiusAu(au, { ...scale, firstOrbitAnchor }));
+        expect(projected[0]!).toBeGreaterThan(starRadiusScene + planetRadiusScene + 0.14);
+        expect(projected[7]!).toBeCloseTo(4.8, 12);
+        expect(projected.every((r, i) => i === 0 || r > projected[i - 1]!)).toBe(true);
+        const axes = orbvis1AxisAnchors(radii.map((au, i) => ({
+          au, previousScene: projected[i]!, minimumScene: projected[i]! * 1.25,
+          eccentricity: 0, bodyRadiusScene: planetRadiusScene,
+        })));
+        expect(axes.length).toBe(radii.length);
+        expect(axes.every((axis, i) => axis.au === radii[i])).toBe(true);
+        expect(axes.every((axis, i) => axis.scene >= projected[i]! * 1.25 - 1e-10)).toBe(true);
+        expect(axes[0]!.scene).toBeCloseTo(projected[0]! * 1.8, 12);
+        expect(axes[7]!.scene).toBeGreaterThan(projected[7]!);
+        // Actual rendered circular bands, not the unanchored projection.
+        expect(axes.every((axis, i) => i === 0 ||
+          axis.scene - axes[i - 1]!.scene >= 2 * planetRadiusScene + 0.10 - 1e-10)).toBe(true);
+      },
+    );
+
 
 
   },

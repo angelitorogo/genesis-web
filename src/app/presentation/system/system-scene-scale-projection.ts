@@ -178,7 +178,10 @@ export interface SystemScenePresentationV3HabitableFocusInput {
 
 export interface SingleAdaptiveSystemScaleV3Input
   extends SingleAdaptiveSystemScaleInput,
-    SystemScenePresentationV3HabitableFocusInput {}
+    SystemScenePresentationV3HabitableFocusInput {
+  readonly planetaryDistributionReferenceAu?:
+    number | null;
+}
 
 export interface MultipleAdaptiveSystemScaleV3Input
   extends MultipleAdaptiveSystemScaleInput,
@@ -265,6 +268,9 @@ const TRIPLE_HIERARCHICAL_OUTER_CLEARANCE_SCENE =
 const PRESENTATION_V3_INNER_LOGARITHMIC_STRENGTH =
   3.2;
 
+const SINGLE_PRESENTATION_V3_OUTER_LOGARITHMIC_STRENGTH =
+  2.35;
+
 const PRESENTATION_V3_OUTER_LOGARITHMIC_STRENGTH =
   6;
 
@@ -304,7 +310,8 @@ export function buildSingleAdaptiveSystemScaleV3(
     );
 
   const focusAu =
-    presentationV3FocusAu(
+    presentationV3SingleFocusAu(
+      input.planetaryDistributionReferenceAu ?? null,
       input.habitableZoneOuterAu,
       input.innerPeriapsisAu,
       outerRadiusAu,
@@ -344,7 +351,7 @@ export function buildSingleAdaptiveSystemScaleV3(
     innerReferenceScene:
       focusScene,
     logarithmicStrength:
-      PRESENTATION_V3_OUTER_LOGARITHMIC_STRENGTH,
+      SINGLE_PRESENTATION_V3_OUTER_LOGARITHMIC_STRENGTH,
     innerLogarithmicStrength:
       PRESENTATION_V3_INNER_LOGARITHMIC_STRENGTH,
   });
@@ -1675,6 +1682,84 @@ function presentationV3OuterRadiusAu(
     baseOuter,
     habitableZoneOuterAu *
       PRESENTATION_V3_HZ_OUTER_MARGIN_FACTOR,
+  );
+}
+
+function presentationV3SingleFocusAu(
+  planetaryDistributionReferenceAu:
+    number | null,
+
+  habitableZoneOuterAu:
+    number | null,
+
+  fallbackInnerAu:
+    number | null,
+
+  outerRadiusAu:
+    number,
+): number | null {
+
+  const validDistributionReferenceAu =
+    planetaryDistributionReferenceAu !==
+      null &&
+    Number.isFinite(
+      planetaryDistributionReferenceAu,
+    ) &&
+    planetaryDistributionReferenceAu >
+      0 &&
+    planetaryDistributionReferenceAu <
+      outerRadiusAu
+      ? planetaryDistributionReferenceAu
+      : null;
+
+  const validHabitableZoneOuterAu =
+    habitableZoneOuterAu !==
+      null &&
+    Number.isFinite(
+      habitableZoneOuterAu,
+    ) &&
+    habitableZoneOuterAu >
+      0 &&
+    habitableZoneOuterAu <
+      outerRadiusAu
+      ? habitableZoneOuterAu
+      : null;
+
+  const validInnerPeriapsisAu =
+    fallbackInnerAu !==
+      null &&
+    Number.isFinite(
+      fallbackInnerAu,
+    ) &&
+    fallbackInnerAu >
+      0 &&
+    fallbackInnerAu <
+      outerRadiusAu
+      ? fallbackInnerAu
+      : null;
+
+  if (
+    validHabitableZoneOuterAu !==
+      null &&
+    validInnerPeriapsisAu !==
+      null &&
+    validHabitableZoneOuterAu <
+      validInnerPeriapsisAu * 0.75
+  ) {
+    return validHabitableZoneOuterAu;
+  }
+
+  if (
+    validDistributionReferenceAu !==
+      null
+  ) {
+    return validDistributionReferenceAu;
+  }
+
+  return presentationV3FocusAu(
+    validHabitableZoneOuterAu,
+    validInnerPeriapsisAu,
+    outerRadiusAu,
   );
 }
 

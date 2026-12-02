@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freeDollyNavigationDepth, freeDollyStep, type FreeDollyAnchor, type FreeDollyResolution } from './system-scene-free-dolly-orbvis1';
 
 import {
   OrbitControls,
@@ -58,6 +59,8 @@ export class SystemSceneCameraController {
 
   private systemMaxTargetRadius =
     2;
+
+  private freeDollyOverviewRadius = 4.8;
 
   /** Camera distance floor for free navigation, restored after following a body. */
   private systemMinDistance =
@@ -237,6 +240,68 @@ export class SystemSceneCameraController {
         null;
     };
 
+  private readonly freeDollyRay = new THREE.Vector3();
+  private readonly freeDollyForward = new THREE.Vector3();
+  private readonly freeDollyDirection = new THREE.Vector3();
+  private readonly freeDollyNextPosition = new THREE.Vector3();
+  private readonly freeDollyNextTarget = new THREE.Vector3();
+
+  /** Capture the wheel before OrbitControls clamps it to the old orbit pivot.
+   * Body tracking and the laboratory retain their existing wheel behavior. */
+  private readonly onFreeWheel = (event: WheelEvent): void => {
+    if (this.bodyTrackingActive || this.laboratoryCloseZoom ||
+        !this.controls.enabled || !this.controls.enableZoom || event.deltaY === 0 || !this.resolveDollyAnchor) return;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    this.camera.updateMatrixWorld(true);
+    this.camera.getWorldDirection(this.freeDollyForward);
+    this.freeDollyRay.set(
+      (event.clientX - rect.left) / rect.width * 2 - 1,
+      1 - (event.clientY - rect.top) / rect.height * 2,
+      0.5,
+    ).unproject(this.camera).sub(this.camera.position).normalize();
+    const tolerance = 9 * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.getEffectiveFOV()) / 2) / rect.height;
+    const resolution = this.resolveDollyAnchor(this.camera.position, this.freeDollyRay, tolerance);
+    const context = resolution && 'anchor' in resolution ? resolution : null;
+    const anchor = resolution && 'anchor' in resolution ? resolution.anchor : resolution;
+    const pivotDistance = this.camera.position.distanceTo(this.controls.target);
+    const direction = anchor?.direction ?? this.freeDollyRay;
+    this.freeDollyDirection.set(direction.x, direction.y, direction.z);
+    const forwardCosine = this.freeDollyDirection.dot(this.freeDollyForward);
+    const navigationDepth = freeDollyNavigationDepth(
+      pivotDistance / Math.max(0.05, forwardCosine), this.freeDollyOverviewRadius,
+      this.systemMinDistance, context?.regionDepth ?? null, context?.nearestDistance ?? Infinity,
+    );
+    const step = freeDollyStep({
+      wheelPixels: event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1),
+      pivotDistance,
+      forwardCosine,
+      navigationDepth,
+      minimumPivot: this.systemMinDistance,
+      maximumPivot: this.controls.maxDistance,
+      near: this.camera.near,
+      anchor,
+    });
+    if (step.travel === 0) return;
+    this.freeDollyNextPosition.copy(this.camera.position).addScaledVector(this.freeDollyDirection, step.travel);
+    this.freeDollyNextTarget.copy(this.freeDollyNextPosition).addScaledVector(this.freeDollyForward, step.targetDistance);
+    // The target is a point in the current view plane, not necessarily a body.
+    // At an oblique angle its radius may exceed the old pan envelope even
+    // while the camera is approaching a valid body. Keep that pivot instead
+    // of rejecting the wheel; bound the actual flight to the navigation volume.
+    const flightLimit = this.systemMaxTargetRadius + this.controls.maxDistance;
+    if (this.freeDollyNextPosition.length() > flightLimit &&
+        this.freeDollyNextPosition.length() > this.camera.position.length()) return;
+    this.camera.position.copy(this.freeDollyNextPosition);
+    this.controls.target.copy(this.freeDollyNextTarget);
+    this.controls.cursor.set(0, 0, 0);
+    this.controls.maxTargetRadius = Math.max(this.systemMaxTargetRadius,
+      this.freeDollyNextTarget.length() * (1 + 1e-10));
+    if (!this.controls.update()) this.onChange();
+  };
+
   private readonly onContextMenu =
     (
       event:
@@ -257,6 +322,7 @@ export class SystemSceneCameraController {
 
     private readonly onPick:
       SystemScenePickHandler,
+    private readonly resolveDollyAnchor?: (origin: THREE.Vector3, ray: THREE.Vector3, tolerance: number) => FreeDollyAnchor | FreeDollyResolution | null,
   ) {
 
     this.controls =
@@ -305,6 +371,7 @@ export class SystemSceneCameraController {
       this.onControlsChange,
     );
 
+    this.canvas.addEventListener('wheel', this.onFreeWheel, { capture: true, passive: false });
     this.canvas.addEventListener(
       'pointerdown',
       this.onPointerDown,
@@ -331,11 +398,13 @@ export class SystemSceneCameraController {
     outerRadiusScene:
       number,
     laboratoryCloseZoom = false,
+    navigationOuterRadiusScene = outerRadiusScene,
   ): void {
 
     this.stopBodyTracking();
 
     this.laboratoryCloseZoom = laboratoryCloseZoom;
+    this.freeDollyOverviewRadius = outerRadiusScene;
 
     const limits =
       systemSceneCameraLimits(
@@ -347,14 +416,15 @@ export class SystemSceneCameraController {
       limits.minDistance;
     this.controls.minDistance =
       limits.minDistance;
+    const navigationLimits = systemSceneCameraLimits(Math.max(outerRadiusScene,navigationOuterRadiusScene),laboratoryCloseZoom);
     this.controls.maxDistance =
-      limits.maxDistance;
+      navigationLimits.maxDistance;
     this.controls.minTargetRadius =
       0;
     this.systemMaxTargetRadius =
-      limits.maxTargetRadius;
+      navigationLimits.maxTargetRadius;
     this.controls.maxTargetRadius =
-      limits.maxTargetRadius;
+      navigationLimits.maxTargetRadius;
 
     this.controls.target.set(
       0,
@@ -655,6 +725,8 @@ export class SystemSceneCameraController {
     void {
 
     this.stopBodyTracking();
+    // Reset the bound center before OrbitControls restores the saved camera.
+    this.controls.cursor.set(0, 0, 0);
     this.controls.reset();
     this.controls.cursor.set(
       0,
@@ -673,6 +745,7 @@ export class SystemSceneCameraController {
       this.onControlsChange,
     );
 
+    this.canvas.removeEventListener('wheel', this.onFreeWheel, true);
     this.canvas.removeEventListener(
       'pointerdown',
       this.onPointerDown,

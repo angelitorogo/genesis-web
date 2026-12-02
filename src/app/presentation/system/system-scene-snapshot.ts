@@ -825,6 +825,8 @@ export interface SystemSceneSimulationSnapshot {
  * projection.
  */
 export interface SystemSceneSnapshot {
+  /** ORBVIS.1: optional game-page-only visual orbital framing; not a scientific scale. */
+  readonly orbitalLayoutORBVIS1?: Readonly<{overviewRadiusScene:number; navigationRadiusScene:number}>;
   readonly universeSeed:
     string;
 
@@ -2618,6 +2620,37 @@ function projectSceneGeometry(
         null,
       );
 
+  const sortedPlanetPeriapsidesAu =
+    world.planets
+      .map(
+        planet =>
+          planet.orbit.periastronAu,
+      )
+      .filter(
+        value =>
+          Number.isFinite(
+            value,
+          ) &&
+          value >
+            0,
+      )
+      .sort(
+        (a, b) =>
+          a - b,
+      );
+
+  const singlePlanetaryDistributionReferenceAu =
+    sortedPlanetPeriapsidesAu.length === 0
+      ? null
+      : sortedPlanetPeriapsidesAu[
+          Math.min(
+            2,
+            sortedPlanetPeriapsidesAu.length - 1,
+          )
+        ] ??
+        sortedPlanetPeriapsidesAu[sortedPlanetPeriapsidesAu.length - 1] ??
+        null;
+
   const primaryStarRadiusScene =
     starRadiusSceneById.get(
       primary.id,
@@ -2657,6 +2690,8 @@ function projectSceneGeometry(
             TARGET_OUTER_RADIUS_SCENE,
           innerPeriapsisAu:
             innerPlanetPeriapsisAu,
+          planetaryDistributionReferenceAu:
+            singlePlanetaryDistributionReferenceAu,
           starRadiusScene:
             primaryStarRadiusScene,
           maxPlanetRadiusScene,

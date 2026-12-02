@@ -115,7 +115,7 @@ describe('13.3: production V2 renderer and controls share the scientific source'
     fixture.componentRef.setInput('laboratoryCloseZoom', true);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(render).toHaveBeenCalledWith(snapshot, true);
+    expect(render).toHaveBeenCalledWith(snapshot, true, true);
     expect(root.querySelectorAll('[data-testid="system-scene-v2-host"]')).toHaveLength(3);
     expect(root.querySelector('[data-testid="system-scene-v2-host-layout"]')?.textContent).toContain('V2');
     expect(root.querySelector('[data-testid="system-scene-v2-host"][data-topology="P"]')?.textContent)

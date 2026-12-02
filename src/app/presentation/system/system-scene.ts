@@ -1,3 +1,5 @@
+import { applyStellarOpticalLayerORBVIS1R3, bindStellarOpticalLayerORBVIS1R3, stellarPointEnergyORBVIS1R3, stellarPointWeightORBVIS1R3, stellarSceneUnitsPerPixelORBVIS1R3, stellarSphereTransmissionORBVIS1R3, type StellarOpticalLayerORBVIS1R3 } from './system-scene-stellar-optics-orbvis1r3';
+import { freeDollyAnchor, preferFreeDollyAnchor, type FreeDollyAnchor, type FreeDollyResolution } from './system-scene-free-dolly-orbvis1';
 import { STARVIS_DIFFRACTION_BEAMS } from './system-scene-stellar-diffraction-profile';
 import { ViscorbSystemLocalPresentationV1, viscorbOrbitGeometryRadiiV1 } from './viscorb-system-local-presentation';
 import { viscorbStellarViewDirectionV1 } from './viscorb-stellar-frame';
@@ -411,6 +413,7 @@ export interface SystemSceneRuntime {
     snapshot:
       SystemSceneSnapshot,
     laboratoryCloseZoom?: boolean,
+    stellarOpticsEnabled?: boolean,
   ): SystemSceneRenderInfo;
 
   resetView?():
@@ -528,7 +531,7 @@ export class SystemScene
   snapshot!:
     SystemSceneSnapshot;
 
-  /** Opt-in camera-only close-up, enabled exclusively by the laboratory. */
+  /** Camera-only close-up, shared by the laboratory and the scientific system page. */
   @Input()
   laboratoryCloseZoom = false;
 
@@ -1408,7 +1411,10 @@ export class SystemScene
     }
     if (
       (changes['snapshot'] !== undefined ||
-        changes['laboratoryCloseZoom'] !== undefined) &&
+        changes['laboratoryCloseZoom'] !== undefined ||
+        changes['gameplaySceneControls'] !== undefined ||
+        changes['laboratoryMultipleControls'] !== undefined ||
+        changes['laboratoryOrbitControls'] !== undefined) &&
       this.runtime !==
         null
     ) {
@@ -1873,11 +1879,16 @@ export class SystemScene
         );
       }
 
-      // Keep the production runtime call's original one-argument contract.
-      // Only the laboratory explicitly opts into the extra camera setting.
-      const info = this.laboratoryCloseZoom
-        ? this.runtime.render(this.snapshot, true)
-        : this.runtime.render(this.snapshot);
+      // ORBVIS.1R3-HF1: close zoom is a CAMERA option, not a laboratory flag.
+      // SystemPage uses both close zoom and gameplay controls. Explicitly
+      // enable the optical floor there; only actual laboratory controls opt out.
+      const info = this.gameplaySceneControls
+        ? this.runtime.render(this.snapshot, this.laboratoryCloseZoom, true)
+        : this.laboratoryOrbitControls || this.laboratoryMultipleControls
+          ? this.runtime.render(this.snapshot, this.laboratoryCloseZoom, false)
+          : this.laboratoryCloseZoom
+            ? this.runtime.render(this.snapshot, true)
+            : this.runtime.render(this.snapshot);
 
       this.updateLaboratoryDistances(this.snapshot.simulation.epochSimulationDay);
 
@@ -2134,6 +2145,20 @@ class ThreeSystemSceneRuntime
   /** 31.4i.1: planets, moons and minor bodies share BH foreground/background ordering. */
   private readonly compactBlackHoleBodyOcclusion: CompactBlackHoleBodyOcclusionBinding[] = [];
 
+  // ORBVIS.1R3: only the existing optical sprites, never solid or light bindings.
+  private stellarOpticsEnabledORBVIS1R3 = true;
+  private readonly stellarOpticsORBVIS1R3: Array<{
+    readonly star: SystemSceneBodySnapshot;
+    readonly group: THREE.Group;
+    readonly layers: readonly StellarOpticalLayerORBVIS1R3[];
+    readonly tier: number;
+  }> = [];
+  private readonly stellarOpticsCameraORBVIS1R3 = new THREE.Vector3();
+  private readonly stellarOpticsDirectionORBVIS1R3 = new THREE.Vector3();
+  private readonly stellarOpticsViewORBVIS1R3 = new THREE.Vector3();
+  private readonly stellarOpticsOccultorORBVIS1R3 = new THREE.Vector3();
+  private readonly stellarOpticsScaleORBVIS1R3 = new THREE.Vector3();
+
   private readonly bodyLodBindings =
     new Map<string, SystemSceneBodyLodBindingV1>();
 
@@ -2277,6 +2302,8 @@ class ThreeSystemSceneRuntime
 
   private readonly selectionProxyScale =
     new THREE.Vector3();
+
+  private readonly freeDollyBodyPosition = new THREE.Vector3();
 
   private readonly selectionProxyPosition =
     new THREE.Vector3();
@@ -2755,6 +2782,7 @@ class ThreeSystemSceneRuntime
             clientY,
           );
         },
+        (origin, ray, tolerance) => this.resolveFreeDollyAnchor(origin, ray, tolerance),
       );
 
     this.cameraController.frameSystem(
@@ -2830,6 +2858,7 @@ class ThreeSystemSceneRuntime
     snapshot:
       SystemSceneSnapshot,
     laboratoryCloseZoom = false,
+    stellarOpticsEnabled = true,
   ): SystemSceneRenderInfo {
 
     this.assertAlive();
@@ -2837,6 +2866,7 @@ class ThreeSystemSceneRuntime
       snapshot,
     );
 
+    this.stellarOpticsEnabledORBVIS1R3 = stellarOpticsEnabled;
     this.camera.near = laboratoryCloseZoom ? 0.003 : 0.01;
     this.camera.updateProjectionMatrix();
 
@@ -2919,9 +2949,23 @@ class ThreeSystemSceneRuntime
     const presentationOuterScene = Math.max(snapshot.scale.targetOuterRadiusScene,
       ...snapshot.orbits.filter(orbit => orbit.kind === 'planetary')
         .map(orbit => orbit.semiMajorScene+orbit.focusOffsetScene));
+    const layout = snapshot.orbitalLayoutORBVIS1;
+    const navigationRadius = layout?.navigationRadiusScene ?? presentationOuterScene;
+    // Keep the planetary overview readable; remote minor bodies stay reachable.
+    // The background is decorative and must remain outside the navigable volume.
+    const backdropScale = layout ? Math.max(1,navigationRadius*15/78) : 1;
+    this.backdropRoot.scale.setScalar(backdropScale);
+    this.backdropRoot.traverse(object => {
+      if (object instanceof THREE.Points && object.material instanceof THREE.PointsMaterial) {
+        object.material.size = 0.55*backdropScale;
+      }
+    });
+    this.camera.far = Math.max(1000,layout ? navigationRadius*50+200 : 1000);
+    this.camera.updateProjectionMatrix();
     this.cameraController.frameSystem(
-      presentationOuterScene,
+      layout?.overviewRadiusScene ?? presentationOuterScene,
       laboratoryCloseZoom,
+      navigationRadius,
     );
 
     this.initializeSelectionProxyBatch(
@@ -4744,6 +4788,10 @@ class ThreeSystemSceneRuntime
         bloom.scale.set(bloomDiameter,bloomDiameter,1);
         bloom.name = `${star.label} compact bloom`;
         group.add(corona, glare, bloom);
+        this.stellarOpticsORBVIS1R3.push({star, group, tier:compactTier.glareOpacity,
+          layers:[bindStellarOpticalLayerORBVIS1R3(bloom,'core'),
+            bindStellarOpticalLayerORBVIS1R3(corona,'outer'),
+            bindStellarOpticalLayerORBVIS1R3(glare,'glare')]});
         this.frameDisposables.push(coronaMaterial, glareMaterial, bloomMaterial);
       }
       this.compactVisualBindings.set(star.id, graph);
@@ -4981,6 +5029,12 @@ class ThreeSystemSceneRuntime
       photosphere,
       light,
     );
+
+    this.stellarOpticsORBVIS1R3.push({star, group, tier:1,
+      layers:[bindStellarOpticalLayerORBVIS1R3(bloom,'core'),
+        bindStellarOpticalLayerORBVIS1R3(aureole,'inner'),
+        bindStellarOpticalLayerORBVIS1R3(corona,'outer'),
+        bindStellarOpticalLayerORBVIS1R3(glare,'glare')]});
 
     this.frameDisposables.push(
       sphereMaterial,
@@ -6199,6 +6253,34 @@ class ThreeSystemSceneRuntime
       true;
   }
 
+  /** Resolve zoom depth without selecting a body, changing LOD or following it.
+   * The same registered bodies are used for clicks, but the radius here is the
+   * solid visible body, not the enlarged invisible picking proxy. */
+  private resolveFreeDollyAnchor(origin: THREE.Vector3, ray: THREE.Vector3, tolerance: number): FreeDollyResolution {
+    let best: FreeDollyAnchor | null = null;
+    let region: FreeDollyAnchor | null = null;
+    let nearestDistance = Infinity;
+    for (let i = 0; i < this.selectionProxyGroups.length; i++) {
+      const group = this.selectionProxyGroups[i]!;
+      if (!objectHierarchyVisible(group)) continue;
+      const body = this.bodySnapshotById.get(this.selectionProxyBodyIds[i]!);
+      if (!body || !this.isBodySnapshotVisible(body)) continue;
+      group.getWorldPosition(this.freeDollyBodyPosition);
+      nearestDistance = Math.min(nearestDistance, origin.distanceTo(this.freeDollyBodyPosition));
+      const radius = body.radiusScene * Math.abs(group.scale.x);
+      // A wide cone supplies depth only. It never selects a body or redirects
+      // the camera away from the cursor. Exact hits retain collision protection.
+      const candidate = freeDollyAnchor(origin, ray, this.freeDollyBodyPosition,
+        radius, tolerance * 6);
+      if (!candidate) continue;
+      if (candidate.intersects || candidate.angularError <= tolerance) {
+        best = preferFreeDollyAnchor(best, candidate);
+      }
+      region = preferFreeDollyAnchor(region, candidate);
+    }
+    return {anchor: best, regionDepth: region?.distance ?? null, nearestDistance};
+  }
+
   private selectAtClientPoint(
     clientX:
       number,
@@ -6952,6 +7034,7 @@ class ThreeSystemSceneRuntime
     this.releaseFocusedLunarSurfaceLUNSURF1();
     this.lunarSurfaceFocusSourcesLUNSURF1.clear();
     this.bodyLodBindings.clear();
+    this.stellarOpticsORBVIS1R3.length = 0;
     this.infrastructureVisualBindings386.length = 0;
     this.colonyBodyMarkerBindingsT7n.length=0;
     this.colonySiteMarkerBindingsT7t.length=0;
@@ -8388,6 +8471,62 @@ class ThreeSystemSceneRuntime
     scale: SystemSceneScaleSnapshot,
   ): THREE.Vector3 => this.positionFromContributions(contributions, day, scale);
 
+  /** Camera-dependent presentation of existing STARVIS sprites. Does not
+   * inspect orbit visibility, alter the camera, or write body/light state. */
+  private updateStellarOpticsORBVIS1R3(): void {
+    if (!this.stellarOpticsEnabledORBVIS1R3 || this.stellarOpticsORBVIS1R3.length === 0) return;
+    this.camera.updateMatrixWorld(true);
+    this.camera.getWorldPosition(this.stellarOpticsCameraORBVIS1R3);
+    for (const binding of this.stellarOpticsORBVIS1R3) {
+      binding.group.getWorldPosition(this.stellarOpticsDirectionORBVIS1R3);
+      this.stellarOpticsViewORBVIS1R3.copy(this.stellarOpticsDirectionORBVIS1R3)
+        .applyMatrix4(this.camera.matrixWorldInverse);
+      this.stellarOpticsDirectionORBVIS1R3.sub(this.stellarOpticsCameraORBVIS1R3);
+      const distance = this.stellarOpticsDirectionORBVIS1R3.length();
+      const depth = -this.stellarOpticsViewORBVIS1R3.z;
+      const radius = binding.star.radiusScene;
+      const units = depth > this.camera.near && depth < this.camera.far
+        ? stellarSceneUnitsPerPixelORBVIS1R3(depth,this.camera.projectionMatrix.elements[5]!,this.viewportHeightPixels)
+        : 0;
+      const weight = units > 0 ? stellarPointWeightORBVIS1R3(2*radius/units) : 0;
+      const energy = stellarPointEnergyORBVIS1R3(binding.star.sourceLuminositySolar,
+        distance,binding.star.starvisFamily,binding.tier);
+      let transmission = 1;
+      // A conservative screen bound includes all four texture extents (40px
+      // maximum point-mode floor). Offscreen stars do not need a body scan.
+      let opticalDiameter = 40*units;
+      for (const layer of binding.layers) opticalDiameter = Math.max(opticalDiameter,layer.baseDiameter);
+      const halfExtent = opticalDiameter*.5;
+      const mayReachViewport = units > 0 &&
+        Math.abs(this.stellarOpticsViewORBVIS1R3.x) <= depth/this.camera.projectionMatrix.elements[0]!+halfExtent &&
+        Math.abs(this.stellarOpticsViewORBVIS1R3.y) <= depth/this.camera.projectionMatrix.elements[5]!+halfExtent;
+      // Only actual resident sphere meshes, not invisible picking proxies or
+      // orbital guides. Irregular objects and rings retain native GPU depth.
+      if (mayReachViewport && distance > radius) {
+        for (const [id,body] of this.bodyLodBindings) {
+          if (id === binding.star.id || !objectHierarchyVisible(body.mesh)) continue;
+          const snapshot = this.bodySnapshotById.get(id);
+          if (!snapshot || !this.isBodySnapshotVisible(snapshot)) continue;
+          const group = this.animatedBodies.get(id);
+          if (!group) continue;
+          body.mesh.getWorldPosition(this.stellarOpticsOccultorORBVIS1R3);
+          this.stellarOpticsOccultorORBVIS1R3.sub(this.stellarOpticsCameraORBVIS1R3);
+          // VISCORB can scale a moon's entire group; use the actual solid
+          // radius, not the enlarged optical or selection envelope.
+          group.getWorldScale(this.stellarOpticsScaleORBVIS1R3);
+          const bodyRadius = body.radiusScene*Math.abs(this.stellarOpticsScaleORBVIS1R3.x);
+          transmission = Math.min(transmission,stellarSphereTransmissionORBVIS1R3(
+            this.stellarOpticsDirectionORBVIS1R3,distance,radius,
+            this.stellarOpticsOccultorORBVIS1R3,bodyRadius));
+          if (transmission === 0) break;
+        }
+      }
+      for (const layer of binding.layers) {
+        applyStellarOpticalLayerORBVIS1R3(layer,units,weight,energy,transmission);
+      }
+    }
+  }
+
   private renderFrame():
     void {
 
@@ -8413,6 +8552,7 @@ class ThreeSystemSceneRuntime
       this.projectLocalMotion389,
     );
     this.updateBodyLod();
+    this.updateStellarOpticsORBVIS1R3();
     this.updateInfrastructureLod386();
     this.updateMinorBodyInstanceBatches();
     this.updateSelectionProxyBatch();
