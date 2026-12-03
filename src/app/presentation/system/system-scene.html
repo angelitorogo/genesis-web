@@ -207,32 +207,58 @@
           DISTANCIAS ESTELARES · {{ stellarDistancesVisibleORBVIS1R6() ? 'ON' : 'OFF' }}
         </button>
       }
+      <button type="button" data-testid="system-scene-clock-toggle"
+        [attr.aria-expanded]="clockPanelORBVIS2()" [class.system-scene__layer-button--active]="clockPanelORBVIS2()"
+        (click)="toggleClockPanelORBVIS2()">RELOJ ASTRONÓMICO · {{clockPanelORBVIS2()?'ON':'OFF'}}</button>
+      <button type="button" data-testid="system-scene-labels-toggle"
+        [attr.aria-pressed]="labelsORBVIS2()" [class.system-scene__layer-button--active]="labelsORBVIS2()"
+        (click)="toggleLabelsORBVIS2()">ETIQUETAS · {{labelsORBVIS2()?'ON':'OFF'}}</button>
       <button type="button" data-testid="system-scene-planet-navigator-toggle"
-        [disabled]="planetCount() === 0"
+        [disabled]="navigatorEntriesORBVIS2().length === 0"
         [attr.aria-expanded]="planetNavigatorOpenORBVIS1R6()"
         [class.system-scene__layer-button--active]="planetNavigatorOpenORBVIS1R6()"
-        (click)="togglePlanetNavigatorORBVIS1R6()">
-        IR A PLANETA ▾
-      </button>
+        (click)="togglePlanetNavigatorORBVIS1R6()">IR A OBJETO ▾</button>
+      @if (clockPanelORBVIS2()) {
+        <section class="system-scene__clock-orbvis2" aria-label="Reloj astronómico" data-testid="system-scene-clock-panel">
+          <strong>CONTROL TEMPORAL ASTRONÓMICO</strong>
+          <div class="system-scene__clock-rate-orbvis2">
+            <button type="button" aria-label="Reducir velocidad" [disabled]="clockSpeedIndexORBVIS2()===0" (click)="changeClockSpeedORBVIS2(-1)">−</button>
+            <output>{{clockDirectionORBVIS2()===1?'+':'−'}}×{{clockSpeedORBVIS2().toLocaleString('es-ES')}} <small>{{clockPausedORBVIS2()?'Pausado':clockSpeedORBVIS2()===1?'Normal':clockSpeedORBVIS2()<1?'Lenta':'Acelerada'}}</small></output>
+            <button type="button" aria-label="Aumentar velocidad" [disabled]="clockSpeedIndexORBVIS2()===clockSpeedsORBVIS2.length-1" (click)="changeClockSpeedORBVIS2(1)">+</button>
+          </div>
+          <div class="system-scene__clock-actions-orbvis2">
+            <button type="button" [attr.aria-pressed]="clockDirectionORBVIS2()===-1" [class.system-scene__layer-button--active]="clockDirectionORBVIS2()===-1" (click)="changeClockDirectionORBVIS2(-1)">« RETROCEDER</button>
+            <button type="button" [attr.aria-pressed]="clockDirectionORBVIS2()===1" [class.system-scene__layer-button--active]="clockDirectionORBVIS2()===1" (click)="changeClockDirectionORBVIS2(1)">AVANZAR »</button>
+            <button type="button" [attr.aria-pressed]="clockPausedORBVIS2()" (click)="toggleClockPauseORBVIS2()">{{clockPausedORBVIS2()?'REANUDAR':'PAUSAR'}}</button>
+            <button type="button" (click)="resetClockRateORBVIS2()">NORMAL ×1</button>
+          </div>
+        </section>
+      }
       @if (planetNavigatorOpenORBVIS1R6()) {
-        <section class="system-scene__planet-navigator" data-testid="system-scene-planet-navigator" aria-label="Navegación por planetas">
+        <section class="system-scene__planet-navigator" data-testid="system-scene-planet-navigator" aria-label="Navegación por objetos">
           <header>
-            <div><strong>DESTINO PLANETARIO</strong><small>Selecciona un planeta para acercarte y seguirlo.</small></div>
-            <button type="button" aria-label="Cerrar lista de planetas" (click)="togglePlanetNavigatorORBVIS1R6()">✕</button>
+            <div><strong>DESTINO ASTRONÓMICO</strong><small>Selecciona un objeto para acercarte y seguirlo.</small></div>
+            <button type="button" aria-label="Cerrar lista de objetos" (click)="togglePlanetNavigatorORBVIS1R6()">✕</button>
           </header>
-          @for (group of planetNavigationGroupsORBVIS1R6(); track group.id) {
-            <section class="system-scene__planet-navigator-group" [attr.data-host]="group.id">
-              <div><strong>{{ group.title }}</strong><small>{{ group.planets.length }} planetas</small></div>
-              <div class="system-scene__planet-navigator-items">
-                @for (planet of group.planets; track planet.id) {
-                  <button type="button" data-testid="system-scene-planet-destination" [attr.data-body-id]="planet.id"
-                    [attr.aria-label]="'Acercarse a ' + planet.title" (click)="navigateToPlanetORBVIS1R6(planet.id)">
-                    <i aria-hidden="true" [style.background-color]="planet.colorHex"></i>{{ planet.title }} <b aria-hidden="true">›</b>
-                  </button>
-                }
-              </div>
-            </section>
-          }
+          <input class="system-scene__navigator-search-orbvis2" #orbvis2Search type="search" placeholder="Buscar nombre o identificador…" aria-label="Buscar objeto" [value]="navigatorSearchORBVIS2()" (input)="navigatorSearchORBVIS2.set(orbvis2Search.value)">
+          @for (category of navigatorGroupsORBVIS2(); track category.title) {
+            <button class="system-scene__navigator-category-orbvis2" type="button" [attr.aria-expanded]="navigatorCategoryORBVIS2()===category.title || !!navigatorSearchORBVIS2()" (click)="navigatorCategoryORBVIS2.set(navigatorCategoryORBVIS2()===category.title?'':category.title)">{{category.title}} · {{category.count}} <b>{{navigatorCategoryORBVIS2()===category.title?'▴':'▾'}}</b></button>
+            @if (navigatorCategoryORBVIS2()===category.title || navigatorSearchORBVIS2()) {
+              @for (group of category.groups; track group.id) {
+                <section class="system-scene__planet-navigator-group" [attr.data-host]="group.id">
+                  <div><strong>{{group.title}}</strong><small>{{group.items.length}} objetos</small></div>
+                  <div class="system-scene__planet-navigator-items">
+                    @for (entry of group.items; track entry.id) {
+                      <button type="button" [attr.data-testid]="entry.kind==='planet'?'system-scene-planet-destination':'system-scene-object-destination'" [attr.data-body-id]="entry.id"
+                        [attr.aria-label]="'Acercarse a '+entry.title" (click)="navigateToObjectORBVIS2(entry.id)">
+                        <i aria-hidden="true" [style.background-color]="entry.colorHex"></i>{{entry.title}} <b aria-hidden="true">›</b>
+                      </button>
+                    }
+                  </div>
+                </section>
+              }
+            }
+          } @empty { <small>No hay objetos conocidos que coincidan.</small> }
         </section>
       }
     }

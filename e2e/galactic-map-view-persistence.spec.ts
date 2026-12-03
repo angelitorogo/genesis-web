@@ -10,7 +10,7 @@ async function mapReady(page: Page) {
   const mapError = page.getByTestId('galaxy-map-error');
   const mapEmpty = page.getByTestId('galaxy-map-empty');
   await expect(
-    page.getByTestId('galactic-map-context').or(mapError).or(mapEmpty),
+    page.getByTestId('galactic-map-active-galaxy').or(mapError).or(mapEmpty),
   ).toBeVisible({ timeout: 15_000 });
   if (await mapError.isVisible()) {
     throw new Error(`No se pudo abrir el mapa V3: ${await mapError.innerText()}`);

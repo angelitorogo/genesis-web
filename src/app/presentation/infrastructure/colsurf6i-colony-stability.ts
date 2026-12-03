@@ -16,6 +16,7 @@ const scratch=new THREE.Matrix4();
 export function attachColsurf6IColonyStability(
  colony:THREE.Object3D,patch:Colsurf6NativePatch,footprint:number,
  mineralHex:string,
+ shoreAt?:(x:number,z:number)=>number,
 ):Colsurf6IColonyStability {
  if(!Number.isFinite(footprint)||footprint<=0)
    return Object.freeze({checked:0,lifted:0,integratedFoundations:0,dispose:()=>{}});
@@ -42,12 +43,13 @@ export function attachColsurf6IColonyStability(
    for(let i=0;i<object.count;i++){
      object.getMatrixAt(i,scratch);originals.push(scratch.clone());
      const toSite=new THREE.Matrix4().multiplyMatrices(modelToSite,scratch);
-     let maxLift=0,hasGround=false;
+     let maxLift=0,hasGround=false,wet=false;
      // Centro y esquinas reales de la envolvente de la pieza en su plano de
      // apoyo. No usamos solo el centro, que enterraba paredes en una pendiente.
      for(const x of [bounds.min.x,(bounds.min.x+bounds.max.x)*.5,bounds.max.x]){
        for(const z of [bounds.min.z,(bounds.min.z+bounds.max.z)*.5,bounds.max.z]){
          v.set(x,bounds.min.y,z).applyMatrix4(toSite);
+         if(shoreAt&&shoreAt(v.x,v.z)>0)wet=true;
          const support=patch.sampleSurfaceAt(v.x,v.z);
          if(!support)continue;
          hasGround=true;
@@ -56,7 +58,7 @@ export function attachColsurf6IColonyStability(
        }
      }
      checked++;
-     if(!hasGround||maxLift<=footprint*1e-5)continue;
+     if(wet||!hasGround||maxLift<=footprint*1e-5)continue;
      // Terreno generado y edificios quedan dentro de la misma huella de
      // colonia: correcciones mayores suelen indicar un transform inválido.
      if(maxLift>footprint*.65)continue;

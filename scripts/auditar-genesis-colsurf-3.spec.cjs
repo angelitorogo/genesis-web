@@ -73,7 +73,7 @@ check(preview.includes('colonyInspectionViewCOLSURF3'),'Control de cámara');
 check(preview.includes('colonyFogPreviousCOLSURF3'),'Restauración de bruma');
 check(preview.includes('colsurf4SkyProfile'),'Atmósfera colonial mediante perfil óptico');
 check(preview.includes('colony.details.purpose'),'Función colonial real');
-check(html.includes('VISTA DE COLONIA')&&html.includes('VISTA PANORÁMICA'),'Dos encuadres');
+check(html.includes('VISTA DE COLONIA')&&html.includes('MIRADA LIBRE 360°')&&!html.includes('VISTA PANORÁMICA'),'Dos modos coloniales vigentes');
 check(html.includes('Reconstrucción arquitectónica procedural'),'Etiqueta no observada');
 console.log(`COLSURF.3: ${checks}/${checks} verificaciones estructurales y deterministas correctas.`);
 console.log('Angular/Vitest/WebGL2 y FPS reales: pendientes de ejecutar en el repositorio completo.');

@@ -1,3 +1,4 @@
+import { compactPreviewStellarSourcesORBVIS3 } from '../scientific-body-preview/compact-preview-stellar-light-orbvis3';
 import type { Vida9BiologyRecord } from '../../domain/life/vida9-biology-exploration';
 import { vida38InfrastructurePlansFromConfirmed386, type Vida38InfrastructurePlan386 } from '../infrastructure/vida38-infrastructure-plan-38-6';
 import { resolveOrbitalHomeStarIdsVISCIV6d } from '../system/system-scene-civilization-host-light-visciv6d';
@@ -197,6 +198,12 @@ export interface ScientificPlanetStarLightSourceV1 {
   readonly sourceStarvisFamily?: SystemSceneBodySnapshot['starvisFamily'];
   readonly sourceStarvisGlareScale?: number;
   readonly sourceCompactKind?: SystemSceneBodySnapshot['compactHostKind'];
+  /** ORBVIS.3: real source identity with inspection-only energy, not measured luminosity. */
+  readonly presentationOnlyORBVIS3?: boolean;
+  /** Mark the compact preview field even when all weights are zero. */
+  readonly compactFieldORBVIS3?: boolean;
+  readonly distanceAuHF14?: number;
+  readonly angularRadiusRadians?: number;
   /** False only for the historical fixture without a luminous source. */
   readonly physicallyResolved?: boolean;
 }
@@ -537,6 +544,7 @@ export type ScientificBodyPreviewModel =
         string;
       title:
         string;
+      readonly stellarLightSourcesORBVIS3?: readonly ScientificPlanetStarLightSourceV1[];
       primary:
         ScientificAsteroidPreviewVisual;
     }>
@@ -547,6 +555,7 @@ export type ScientificBodyPreviewModel =
         string;
       title:
         string;
+      readonly stellarLightSourcesORBVIS3?: readonly ScientificPlanetStarLightSourceV1[];
       primary:
         ScientificCometPreviewVisual;
       activity:
@@ -560,6 +569,7 @@ export type ScientificBodyPreviewModel =
         string;
       title:
         string;
+      readonly stellarLightSourcesORBVIS3?: readonly ScientificPlanetStarLightSourceV1[];
       primary:
         ScientificTransNeptunianPreviewVisual;
     }>;
@@ -714,9 +724,9 @@ export class ScientificBodyPreviewAssembler {
     const moonInfrastructure = vida38InfrastructurePlansFromConfirmed386(confirmedBiology);
     const primary = Object.freeze({
       ...moonVisual(scene,sourceMoon,target.detail.orbit.semiMajorAxisPlanetRadii),
-      stellarLightSources: buildPreviewStellarLightSourcesVISSURF6(
-        scene.stars, sourceMoon.position, new Set<string>(),
-      ),
+      stellarLightSources: compactPreviewStellarSourcesORBVIS3(scene, sourceMoon,
+        new Set(scene.planets.find(planet => planet.id === hostPlanetId)?.orbitalHomeStarIds ?? [])) ??
+        buildPreviewStellarLightSourcesVISSURF6(scene.stars, sourceMoon.position, new Set<string>()),
       ...(moonInfrastructure.length ? {infrastructurePlans:moonInfrastructure} : {}),
     });
 
@@ -817,6 +827,8 @@ export class ScientificBodyPreviewAssembler {
         proceduralId,
       );
 
+    const compactSources = compactPreviewStellarSourcesORBVIS3(scene, source);
+    const compactField = compactSources === undefined ? {} : {stellarLightSourcesORBVIS3: compactSources};
     if (
       target.detail.kind ===
         MinorBodyScientificTargetKind.ASTEROID
@@ -831,6 +843,7 @@ export class ScientificBodyPreviewAssembler {
       }
 
       return Object.freeze({
+        ...compactField,
         kind:
           ScientificBodyPreviewKind.ASTEROID,
         accessibleLabel:
@@ -858,6 +871,7 @@ export class ScientificBodyPreviewAssembler {
       }
 
       return Object.freeze({
+        ...compactField,
         kind:
           ScientificBodyPreviewKind.TRANS_NEPTUNIAN_OBJECT,
         accessibleLabel:
@@ -897,6 +911,7 @@ export class ScientificBodyPreviewAssembler {
     );
 
     return Object.freeze({
+      ...compactField,
       kind:
         ScientificBodyPreviewKind.COMET,
       accessibleLabel:
@@ -1138,11 +1153,8 @@ function resolvePreviewStellarLightSourcesVISSURF6(
   const orbitalHomeStarIds = new Set(
     resolveOrbitalHomeStarIdsVISCIV6d(planet, scene.stars),
   );
-  return buildPreviewStellarLightSourcesVISSURF6(
-    scene.stars,
-    planet.position,
-    orbitalHomeStarIds,
-  );
+  return compactPreviewStellarSourcesORBVIS3(scene, planet, orbitalHomeStarIds) ??
+    buildPreviewStellarLightSourcesVISSURF6(scene.stars, planet.position, orbitalHomeStarIds);
 }
 
 /**

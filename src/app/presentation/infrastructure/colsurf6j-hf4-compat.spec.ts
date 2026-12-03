@@ -38,17 +38,26 @@ describe('GENESIS COLSURF.6J-HF4 · calidad de nubes sin regresión de proximida
     expect(textures).toHaveLength(3);
     for(const texture of textures){
       const t=texture as THREE.DataTexture;
-      expect(t.image.width).toBe(192);
-      expect(t.image.height).toBe(192);
-      expect(t.image.data?.length).toBe(192*192*4);
+      expect(t.image.width).toBe(256);
+      expect(t.image.height).toBe(256);
+      expect(t.image.data?.length).toBe(256*256*4);
       expect(t.minFilter).toBe(THREE.LinearMipmapLinearFilter);
     }
     // El atlas debe ser orgánico, con variación interna y bordes transparentes.
     const raster=(textures[0] as THREE.DataTexture).image.data as Uint8Array;
-    const alpha=(x:number,y:number)=>raster[(y*192+x)*4+3]!;
+    const alpha=(x:number,y:number)=>raster[(y*256+x)*4+3]!;
+    for(const texture of textures){
+      const data=(texture as THREE.DataTexture).image.data as Uint8Array;
+      for(let i=0;i<256;i++){
+        expect(data[i*4+3]).toBe(0);
+        expect(data[(255*256+i)*4+3]).toBe(0);
+        expect(data[i*256*4+3]).toBe(0);
+        expect(data[(i*256+255)*4+3]).toBe(0);
+      }
+    }
     expect(alpha(0,0)).toBe(0);
-    expect(alpha(191,191)).toBe(0);
-    expect(alpha(96,96)).toBeGreaterThan(0);
+    expect(alpha(255,255)).toBe(0);
+    expect(alpha(128,128)).toBeGreaterThan(0);
     handler?.dispose();
     expect(site.children).toHaveLength(0);
   });
@@ -56,6 +65,7 @@ describe('GENESIS COLSURF.6J-HF4 · calidad de nubes sin regresión de proximida
   it('no altera la exclusión de cielo despejado o mundo sin atmósfera',()=>{
     expect(colsurf6CloudPlanHF1({...atmosphere,localCloudClassCOLSURF6JHF1:'CLEAR'})).toBeNull();
     expect(colsurf6CloudPlanHF1(atmosphere)).toBeNull();
+    expect(colsurf6CloudPlanHF1({...adjacent,moon:true})?.count).toBe(12);
     const site=new THREE.Group();
     expect(attachColsurf6LocalClouds(site,777,.001,{...adjacent,moon:true,atmospherePresent:false})).toBeNull();
     expect(attachColsurf6LocalClouds(site,777,.001,{...adjacent,atmospherePresent:false})).toBeNull();

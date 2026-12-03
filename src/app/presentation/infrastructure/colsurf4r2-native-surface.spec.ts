@@ -22,17 +22,18 @@ const build=(env:Colsurf3Environment)=>{
 
 describe('GENESIS COLSURF.4R2 · superficie nativa sin placas ni saltos',()=>{
  it.each([{label:'luna',env:lunar},{label:'planeta',env:desert}])(
-  '$label: sin placas antiguas, luna estable y planeta con geometría conforme',({env})=>{
+  '$label: sin placas antiguas y con terreno nativo conforme',({env})=>{
    const {site,surface,context,original}=build(env);
    const oldTerrain=site.children.find(o=>o.name.includes('COLSURF.6 terreno local'));
    expect(oldTerrain?.visible??false).toBe(false);
-   const nativeTerrain=site.children.find(o=>o.name.includes('COLSURF.6G suelo local'));
-   if(env.moon)expect(nativeTerrain).toBeUndefined();
-   else{
-     expect(nativeTerrain).toBeDefined();
-     expect(nativeTerrain!.visible).toBe(true);
-     expect((nativeTerrain as THREE.Mesh).geometry.getAttribute('normal')).toBeDefined();
-   }
+   // HF11R1: native geological terrain is shared by planets and moons.
+   const nativeTerrains=site.children.filter(o=>o.name.includes('COLSURF.6G suelo local'));
+   expect(nativeTerrains).toHaveLength(1);
+   const nativeTerrain=nativeTerrains[0] as THREE.Mesh;
+   expect(nativeTerrain).toBeInstanceOf(THREE.Mesh);
+   expect(nativeTerrain.visible).toBe(true);
+   expect(nativeTerrain.geometry.getAttribute('normal')).toBeDefined();
+   expect(context.sampleGroundAt(0,0)).not.toBeNull();
    expect(site.children.some(o=>o instanceof THREE.InstancedMesh)).toBe(true);
    const camera=new THREE.PerspectiveCamera(60,1,0.001,100);
    camera.position.set(0.1,1.1,2);camera.lookAt(site.position);

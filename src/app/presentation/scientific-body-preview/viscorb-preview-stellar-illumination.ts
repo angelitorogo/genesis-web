@@ -14,5 +14,5 @@ export function viscorbPreviewStellarSourcesV1(
       model.hostPlanet?.civilizationStarSources ??
       model.primary.stellarLightSources;
   }
-  return undefined;
+  return model.stellarLightSourcesORBVIS3;
 }

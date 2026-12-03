@@ -1,6 +1,7 @@
 import { resolveV2MinorBodySource, type V2MinorBodySource } from './minor-body-v2-source';
 import { buildSystemSceneCapturedPresentationV1 } from '../system/system-scene-captured-presentation';
 import { ScientificBodyPreviewKind } from '../scientific/scientific-body-preview';
+import { compactPreviewStellarSourcesORBVIS3 } from '../scientific-body-preview/compact-preview-stellar-light-orbvis3';
 import { type RelevantCapturedExtrasolarObject } from '../../domain/planetary/relevant-captured-extrasolar-object';
 import {
   DiscoveryState,
@@ -350,6 +351,7 @@ function capturedCard(
     candidate.minorBodyKind.name === 'CAPTURED_EXTRASOLAR_OBJECT' &&
     candidate.id.endsWith(id));
   if (body === undefined) throw new Error('Captured scientific card lacks its real scene body.');
+  const compactSources = compactPreviewStellarSourcesORBVIS3(source.scene, body);
   const p = object.properties;
   const orbit = object.orbit;
   const format = (value: number) => new Intl.NumberFormat('es-ES',
@@ -400,6 +402,7 @@ function capturedCard(
       }),
       preview: Object.freeze({
         kind: ScientificBodyPreviewKind.CAPTURED_EXTRASOLAR_OBJECT,
+        ...(compactSources === undefined ? {} : {stellarLightSourcesORBVIS3: compactSources}),
         accessibleLabel: `${designation}. Representación tridimensional del cuerpo capturado presente en SystemScene.`,
         title: designation,
         primary: Object.freeze({

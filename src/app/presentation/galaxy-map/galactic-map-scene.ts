@@ -525,6 +525,12 @@ export class GalacticMapScene
 
   @Input() blockSize = 1;
 
+  // Presentation only; unlocks and authoritative selection remain in the page.
+  @Input() showGalaxyName = false;
+  @Input() blockSizes: readonly number[] = [];
+  @Input() blockSelectionDisabled = false;
+  @Output() readonly blockSizeChange = new EventEmitter<number>();
+
   @Output()
   readonly regionalSignalScan = new EventEmitter<GalacticMapSectorSelection>();
 

@@ -6,6 +6,8 @@ export interface HF16HorizonProfile {
   readonly minimum:number;
   readonly maximum:number;
   elevationAt(azimuth:number):number;
+  /** Optional lazy sector bounds; dense HF16 profiles keep their original path. */
+  sectorBounds?(azimuth:number,span:number):{minimum:number;maximum:number};
 }
 const TAU=2*Math.PI, HALF_PI=Math.PI/2;
 const clamp=(v:number,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
@@ -100,11 +102,16 @@ export function hf16DiscVisibility(star:HF16AngularDisc,occluders:readonly HF16A
   const span=polar?Math.PI:Math.asin(clamp(Math.sin(r)/horizontal));
   // Avoid integrating discs far from the local silhouette, even if a high
   // mountain somewhere else forced the global fast path to be inconclusive.
-  const count=profile.elevations.length,step=TAU/count;
-  let min=Math.min(profile.elevationAt(azimuth-span),profile.elevationAt(azimuth+span));
-  let max=Math.max(profile.elevationAt(azimuth-span),profile.elevationAt(azimuth+span));
-  for(let k=Math.ceil((azimuth-span)/step);k<=Math.floor((azimuth+span)/step);k++){
-    const h=profile.elevations[((k%count)+count)%count]!;min=Math.min(min,h);max=Math.max(max,h);
+  let min:number,max:number;
+  if(profile.sectorBounds){
+    const bounds=profile.sectorBounds(azimuth,span);min=bounds.minimum;max=bounds.maximum;
+  }else{
+    const count=profile.elevations.length,step=TAU/count;
+    min=Math.min(profile.elevationAt(azimuth-span),profile.elevationAt(azimuth+span));
+    max=Math.max(profile.elevationAt(azimuth-span),profile.elevationAt(azimuth+span));
+    for(let k=Math.ceil((azimuth-span)/step);k<=Math.floor((azimuth+span)/step);k++){
+      const h=profile.elevations[((k%count)+count)%count]!;min=Math.min(min,h);max=Math.max(max,h);
+    }
   }
   if(elevation-r>=max)return {available:1,conditional:clamp(opticalTransmission)};
   if(elevation+r<=min)return {available:0,conditional:0};

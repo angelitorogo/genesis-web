@@ -235,16 +235,20 @@
   .scientific-preview__colony-panel {grid-column:1;grid-row:2;border-left:0;border-top:1px solid rgba(125,211,240,.27);padding:12px;}
 }
 
-/* COLSURF.3: los dos encuadres reutilizan una sola escena y una sola malla. */
+/* AQUA.1-HF1R5: dos modos exclusivos, en una sola fila. */
 .scientific-preview__colony-views {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin: 12px 0 8px;
 }
 .scientific-preview__colony-views .scientific-preview__action {
+  min-width: 0;
   min-height: 32px;
-  font-size: .62rem;
+  padding: 6px 4px;
+  font-size: .60rem;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 /* N2.P1: control temporal independiente, debajo de los botones de cámara. */
@@ -326,4 +330,18 @@
   color:#91afbf;
   font-size:.64rem;
   line-height:1.4;
+}
+
+/* ORBVIS.2-HF9: explicit viewport width prevents the aspect-ratio/max-height
+ * constraint from narrowing the normal preview. Preserve the colonial grid. */
+.scientific-preview__viewport:not(.scientific-preview__viewport--colony-modal) {
+  width: 100%;
+  box-sizing: border-box;
+}
+.scientific-preview__viewport:not(.scientific-preview__viewport--colony-modal) > .scientific-preview__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }

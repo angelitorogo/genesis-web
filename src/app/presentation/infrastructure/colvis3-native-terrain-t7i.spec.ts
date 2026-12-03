@@ -48,7 +48,9 @@ describe('GENESIS 38.bis-T7l · frame local colonia/superficie bloqueado al zoom
     expect(shader.vertexShader).toContain('modelViewMatrix*vec4(transformed,1.0)');
     expect(shader.fragmentShader).toContain('dot(colvisDeltaT7l,uColvisTerrainDualXViewT7l)');
     expect(shader.fragmentShader).not.toContain('uColvisTerrainFootprintT7k');
-    expect((surface.material as THREE.MeshStandardMaterial).customProgramCacheKey()).toContain('T7l-VIEW-FRAME-LOCKED');
+    const programKey=(surface.material as THREE.MeshStandardMaterial).customProgramCacheKey();
+    expect(programKey).toBe(`${original.customProgramCacheKey()}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1`);
+    expect(shader.uniforms['uColvisTerrainExtentT7l']!.value).toBe(175);
     const camera=new THREE.PerspectiveCamera(55,1.6,.000001,50);
     for(const zoom of [.32,1,2,4,8]){
       camera.position.set(scale*.02*zoom,scale*(1+.02*zoom),scale*.04*zoom);
@@ -57,6 +59,8 @@ describe('GENESIS 38.bis-T7l · frame local colonia/superficie bloqueado al zoom
       ctx.setZoom(zoom);
       ctx.updateFrame(camera);
       const uniforms=shader.uniforms;
+      expect(uniforms['uColvisTerrainExtentT7l']!.value).toBe(175);
+      expect((surface.material as THREE.MeshStandardMaterial).customProgramCacheKey()).toBe(programKey);
       const o=uniforms['uColvisTerrainOriginViewT7l']!.value as THREE.Vector3;
       const ex=uniforms['uColvisTerrainDualXViewT7l']!.value as THREE.Vector3;
       const ez=uniforms['uColvisTerrainDualZViewT7l']!.value as THREE.Vector3;
@@ -76,7 +80,7 @@ describe('GENESIS 38.bis-T7l · frame local colonia/superficie bloqueado al zoom
       .toBeCloseTo(.8,6);
     expect(after.dot(shader.uniforms['uColvisTerrainDualZViewT7l']!.value as THREE.Vector3))
       .toBeCloseTo(-.45,6);
-    expect(shader.uniforms['uColvisTerrainExtentT7l']!.value).toBe(120);
+    expect(shader.uniforms['uColvisTerrainExtentT7l']!.value).toBe(175);
     ctx.dispose();surface.geometry.dispose();original.dispose();
   });
   it('rechaza contratos y materiales inválidos sin tocar la superficie',()=>{

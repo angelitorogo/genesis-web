@@ -147,6 +147,16 @@ export class SystemPage
     this.multihostSession()?.stellarSystemCard ?? this.facade.model()?.stellarSystemCard ?? null,
   );
 
+
+  readonly headerSummary = computed(() => {
+    const summary = this.stellarCard()?.summary?.trim() ?? null;
+    if (summary === null || summary.length === 0) {
+      return null;
+    }
+    const firstSentence = summary.match(/^.*?[.!?](?:\s|$)/)?.[0]?.trim() ?? summary;
+    return firstSentence;
+  });
+
   readonly sceneSnapshot =
     computed(
       () => {

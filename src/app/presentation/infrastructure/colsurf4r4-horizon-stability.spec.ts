@@ -23,11 +23,18 @@ describe('GENESIS COLSURF.4R4 · horizonte estable sin doble corteza',()=>{
       expect(site.children).toHaveLength(0);
     });
 
-  it('la proyección conserva los contratos T7l, con micro-normal acotada',()=>{
+  it.each([true,false])('la proyección conserva los contratos T7l, con micro-normal acotada (terreno nativo: %s)',native=>{
     const surface=new THREE.Mesh(new THREE.SphereGeometry(1,32,16),new THREE.MeshStandardMaterial());
     const site=new THREE.Group();site.position.set(0,1,0);
     const root=new THREE.Group();root.add(surface,site);root.updateMatrixWorld(true);
-    const context=attachColvis3NativeTerrainT7i(surface,site,11234,true,.0002,1,lunar)!;
+    const context=attachColvis3NativeTerrainT7i(surface,site,11234,true,.0002,1,native?lunar:undefined)!;
+    expect(context).not.toBeNull();
+    if(native){
+      expect(site.userData['colsurf6TerrainDiagnostics']?.status).toBe('ACTIVE');
+      expect(site.children.filter(obj=>obj.name==='GENESIS COLSURF.6G suelo local 3D conforme al atlas orbital'&&obj.visible)).toHaveLength(1);
+    }else{
+      expect(site.children).toHaveLength(0);
+    }
     const shader={vertexShader:'#include <common>\n#include <begin_vertex>',
       fragmentShader:'#include <common>\n#include <map_fragment>\n#include <normal_fragment_maps>\n#include <roughnessmap_fragment>',
       uniforms:{} as Record<string,THREE.IUniform>};
@@ -37,7 +44,9 @@ describe('GENESIS COLSURF.4R4 · horizonte estable sin doble corteza',()=>{
     expect(shader.fragmentShader).toContain('colsurf4MaxSlopeT7l');
     expect(shader.fragmentShader).toContain('colsurf4GrazingT7l');
     expect(shader.fragmentShader).toContain('normal=normalize(colsurf4AbsDetT7l');
-    expect((shader.uniforms['uColsurf4MoonT7l']!.value as number)).toBe(1);
+    // HF11R1: con terreno nativo no duplicar el microrrelieve lunar histórico.
+    expect((shader.uniforms['uColsurf4MoonT7l']!.value as number)).toBe(native?0:1);
+    expect(shader.uniforms['uColvisTerrainStrengthT7l']!.value).toBe(native?1.06:.82);
     const cam=new THREE.PerspectiveCamera(60,1,.001,100);
     cam.position.set(1,2,3);cam.lookAt(0,0,0);
     context.updateFrame(cam);
@@ -48,5 +57,7 @@ describe('GENESIS COLSURF.4R4 · horizonte estable sin doble corteza',()=>{
     expect(origin.clone().applyMatrix4(cam.matrixWorld).distanceTo(first)).toBeLessThan(1e-5);
     context.dispose();
     expect(site.children).toHaveLength(0);
+    surface.geometry.dispose();
+    surface.material.dispose();
   });
 });

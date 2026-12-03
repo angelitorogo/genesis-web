@@ -15,7 +15,7 @@
           ESTRELLA · SISTEMA
         </p>
 
-        <h1 id="system-page-title">
+        <h1 id="system-page-title" data-testid="system-page-system-title">
           @if (stellarCard(); as systemCard) {
             {{ systemCard.title }}
           } @else {
@@ -23,11 +23,30 @@
           }
         </h1>
 
-        <p class="system-page__subtitle">
-          Identidad, arquitectura y componentes estelares del sistema conocido.
-          La profundidad de la ficha depende exclusivamente del conocimiento
-          científico registrado y de las evidencias obtenidas.
+        <p class="system-page__subtitle" data-testid="system-page-header-summary">
+          @if (headerSummary(); as summary) {
+            {{ summary }}
+          } @else {
+            Identidad, arquitectura y componentes estelares del sistema conocido.
+          }
         </p>
+
+        @if (facade.state().kind === 'content') {
+          @if (facade.model(); as model) {
+            @if (stellarCard(); as systemCard) {
+              <dl class="system-page__header-facts" data-testid="system-page-header-facts">
+                <div>
+                  <dt>SECTOR</dt>
+                  <dd>{{ model.sectorX }}, {{ model.sectorY }}</dd>
+                </div>
+                <div>
+                  <dt>TIPO DE SISTEMA</dt>
+                  <dd>{{ systemCard.multiplicityLabel ?? 'No resuelta' }}</dd>
+                </div>
+              </dl>
+            }
+          }
+        }
       </div>
 
       <a
@@ -91,61 +110,6 @@
         @if (facade.model(); as model) {
           @if (stellarCard(); as systemCard) {
             @if (sceneSnapshot(); as snapshot) {
-              <section
-                class="system-page__hero"
-                data-testid="system-page-context"
-              >
-                <div class="system-page__identity">
-                  <div class="system-page__knowledge-line">
-                    <span>FICHA CIENTÍFICA · SISTEMA</span>
-                    <span
-                      class="system-page__state-badge"
-                      data-testid="system-page-discovery-state"
-                    >
-                      {{ model.discoveryStateLabel }}
-                    </span>
-                  </div>
-
-                  <strong data-testid="system-page-system-title">
-                    {{ systemCard.title }}
-                  </strong>
-
-                  <p data-testid="system-page-summary">
-                    {{ systemCard.summary }}
-                  </p>
-
-                  <code data-testid="system-page-procedural-identity">
-                    {{ model.proceduralIdentity }}
-                  </code>
-                </div>
-
-                <dl class="system-page__facts system-page__facts--hero">
-                  <div>
-                    <dt>NIVEL CIENTÍFICO</dt>
-                    <dd>{{ systemCard.knowledgeLevelLabel }}</dd>
-                  </div>
-
-                  <div>
-                    <dt>MULTIPLICIDAD</dt>
-                    <dd data-testid="system-page-multiplicity">
-                      {{ systemCard.multiplicityLabel ?? 'No resuelta' }}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt>COMPONENTES</dt>
-                    <dd data-testid="system-page-component-count">
-                      {{ systemCard.componentCount ?? '—' }}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt>SECTOR</dt>
-                    <dd>{{ model.sectorX }}, {{ model.sectorY }}</dd>
-                  </div>
-                </dl>
-              </section>
-
               <section
                 class="system-page__viewport"
                 data-testid="system-page-viewport"

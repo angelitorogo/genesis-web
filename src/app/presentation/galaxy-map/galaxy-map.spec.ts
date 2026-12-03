@@ -550,41 +550,13 @@ describe(
     );
 
     it(
-      'should expose the exact galactic type once the active galaxy is discovered',
+      'should show the known galaxy name inside the scene and remove the external context card',
       async () => {
-        const element =
-          await renderedPage();
-
-        expect(
-          element.querySelector(
-            '[data-testid="galactic-map-knowledge-state"]',
-          )?.textContent,
-        ).toContain(
-          'Descubierta',
-        );
-
-        expect(
-          element.querySelector(
-            '[data-testid="galactic-map-galaxy-type"]',
-          )?.textContent,
-        ).toContain(
-          'Espiral barrada',
-        );
-
-        expect(
-          element.querySelector(
-            '[data-testid="galactic-map-context"]',
-          )?.textContent,
-        ).toContain(
-          'TIPO GALÁCTICO',
-        );
-
-        expect(
-          element.querySelector(
-            '[data-testid="galactic-map-morphology-hint"]',
-          ),
-        ).toBeNull();
-
+        const element = await renderedPage();
+        const scene = element.querySelector('[data-testid="galactic-map-scene"]');
+        expect(scene?.querySelector('[data-testid="galactic-map-active-galaxy"]')?.textContent).toContain('Elixisis');
+        expect(scene?.textContent).not.toContain('THREE.JS / WEBGL2 / INTERACTIVO');
+        expect(element.querySelector('[data-testid="galactic-map-context"]')).toBeNull();
         expect(element.querySelector('[data-testid="galactic-map-designation"]')).toBeNull();
       },
     );
@@ -642,6 +614,8 @@ describe(
         ).toBe(
           '/galaxies/7',
         );
+        expect(element.querySelector('[data-testid="galaxy-map-open-fiche-link"]')?.getAttribute('href'))
+          .toBe('/galaxies/7');
       },
     );
 
@@ -700,6 +674,10 @@ describe(
         );
 
         // Un mapa catalogado permite inspección, no exploración por bloques.
+        expect(element.querySelector('[data-testid="galaxy-map-open-fiche-link"]')?.getAttribute('href'))
+          .toBe('/galaxies/7');
+
+        expect(element.querySelector('[data-testid="galactic-map-block-toggle"]')).toBeNull();
         expect(
           element.querySelector(
             '[data-testid="galactic-map-block-controls"]',
@@ -787,6 +765,8 @@ describe(
           element.querySelector(
             '[data-testid="galaxy-map-home-link"]',
           );
+
+        expect(element.querySelector('[data-testid="galaxy-map-open-fiche-link"]')).toBeNull();
 
         const emptyState =
           element.querySelector(
@@ -920,6 +900,11 @@ describe(
         ).toBe(
           '/',
         );
+
+        const ficheLink = element.querySelector<HTMLAnchorElement>('[data-testid="galaxy-map-open-fiche-link"]');
+        expect(ficheLink?.getAttribute('href')).toBe('/galaxies/0');
+        expect(ficheLink?.parentElement).toBe(link?.parentElement);
+        expect(ficheLink?.textContent?.trim()).toBe('Abrir ficha');
       },
     );
   },

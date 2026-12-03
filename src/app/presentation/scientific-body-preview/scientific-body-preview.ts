@@ -1,3 +1,4 @@
+import { orbvis2MoonScale } from '../system/system-scene-moon-scale-orbvis2';
 import {hf11r5StabilizeAtmosphere} from '../infrastructure/colsurf-n2-hf11r5-sky';
 import {hf11r4LinearHex} from '../infrastructure/colsurf-n2-hf11r4-optics';
 import {hf11r5ReflectionLights} from '../infrastructure/colsurf-n2-hf11r5-optics';
@@ -353,6 +354,7 @@ interface LocalScientificMoonBinding {
     ScientificMoonPreviewVisual;
 
   readonly orbitalDaysPerRealSecond: number;
+  readonly visualScaleORBVIS2?: number;
 
   readonly motion:
     SystemOrbitalMotionDefinition;
@@ -594,7 +596,7 @@ export class ScientificBodyPreview
             function:colony.details.purpose},orbitalGeography):undefined;
         this.colonySurfaceContextT7e=attachColvis3NativeTerrainT7i(
           entry.surfaceMesh,colony.site,seed,colony.details.destination==='MOON',
-          colony.footprintScene,entry.radius,environment);
+          colony.footprintScene,entry.radius,environment,colony.details);
         this.colonyLightingHF10=attachColsurfN2HF10Lighting(colony.site,colony.footprintScene,colony.details);
         this.colonyLightingHF10?.update(this.previewStellarSources()??[]);
         // COLSURF.5P: durante la inspección superficial planetaria se ocultan
@@ -993,6 +995,7 @@ export class ScientificBodyPreview
     if(this.colonyInspectionIndexCOLVIS2()!==null)this.exitColonyInspectionCOLVIS2();
     this.detachColonySurfaceContextT7e();
     this.captureLunarPhasesHF11R3();
+    this.applyPreviewMoonScaleORBVIS2(true);
     this.colonyPreviousAutoRotateHF11R3=this.autoRotate();
     // N1R3: conservar el ángulo planetario que ya está viendo el usuario.
     // El reloj físico lento reemplaza sólo la cadencia de superficie colonial.
@@ -1076,6 +1079,7 @@ export class ScientificBodyPreview
     this.colonyClockBoundaryHF12=false;
     this.colonyAnimationPausedN2.set(false);
     this.colonyInspectionIndexCOLVIS2.set(null);
+    this.applyPreviewMoonScaleORBVIS2(false);
     if(this.colonyPreviousAutoRotateHF11R3!==null)this.autoRotate.set(this.colonyPreviousAutoRotateHF11R3);
     this.colonyPreviousAutoRotateHF11R3=null;
     this.colonyCameraModeN2.set('ORBIT');
@@ -1150,7 +1154,7 @@ export class ScientificBodyPreview
       entry.footprintScene,entry.bodyRadiusScene,this.colonyInspectionZoomCOLVIS2);
     if(!optical)return;
     const framing=optical.framing;
-    const groundTarget=position.clone().addScaledVector(normal,entry.footprintScene*.12);
+    const groundTarget=position.clone().addScaledVector(normal,entry.footprintScene*.12+(this.colonySurfaceContextT7e?.aquaTargetOffset??0));
     const target=groundTarget.lerp(bodyCentre,framing.bodyCentreBlend);
     // T7f keeps the inspection local: terrain detail covers the visible field
     // instead of transitioning to a more distant whole-globe presentation.
@@ -1944,18 +1948,21 @@ export class ScientificBodyPreview
     this.previewSceneLights.length = 0;
 
     const sources = this.previewStellarSources();
+    const compactField = sources?.some(source => source.compactFieldORBVIS3) ?? false;
 
     const ambient = new THREE.HemisphereLight(
       0xbcd9f3,
       0x111318,
-      sources?.length ? 0.28 : 1.10,
+      compactField ? 0.18 : sources?.length ? 0.28 : 1.10,
     );
     this.scene.add(ambient);
     this.previewSceneLights.push(ambient);
 
     if (sources && sources.length > 0) {
       for (const source of sources) {
-        const stellar = new THREE.DirectionalLight(0xffffff, 2.35 * source.weight01);
+        const stellar = new THREE.DirectionalLight(
+          compactField ? (source.sourceStarColorHex ?? '#ffffff') : 0xffffff,
+          (compactField ? 3.2 : 2.35) * source.weight01);
         stellar.position.set(source.x * 5, source.y * 5, source.z * 5);
         this.scene.add(stellar);
         this.previewSceneLights.push(stellar);
@@ -2207,6 +2214,8 @@ export class ScientificBodyPreview
           .push({
             moon,
             motion,
+            // HF3: both fiche types share this orbital context and the same host scale.
+            visualScaleORBVIS2:orbvis2MoonScale(planet.giantAtmosphere?.regime),
             orbitalDaysPerRealSecond: scientificMoonDaysPerRealSecondV3(
               moon.orbit.orbitalPeriodDays,
               moon.orbit.semiMajorAxisPlanetRadii,
@@ -2220,6 +2229,19 @@ export class ScientificBodyPreview
           });
       }
     }
+    this.applyPreviewMoonScaleORBVIS2(false);
+  }
+
+  /** A fiche-only visual transform. The full original moon graph is restored
+   * before colony ground contact, terrain generation or camera calculations. */
+  private applyPreviewMoonScaleORBVIS2(colony:boolean):void{
+    let changed=false;
+    for(const binding of this.localMoonBindings){
+      const factor=binding.visualScaleORBVIS2;
+      if(factor===undefined||factor===1)continue;
+      binding.axialPivot.scale.setScalar(colony?1:factor);changed=true;
+    }
+    if(changed)this.root?.updateMatrixWorld(true);
   }
 
   private addPlanet(
@@ -2277,6 +2299,7 @@ export class ScientificBodyPreview
         false,
         planet.opticalPhotosphereTemperatureKelvin ?? null,
         SCIENTIFIC_PREVIEW_PLANET_TEXTURE_BALANCED,
+        false, false, true, // AQUA.1 retains only this fiche's exact HD class atlas.
       );
 
     // Stellar day/night is physical; do not gate it on native civilization.
@@ -2907,6 +2930,7 @@ export class ScientificBodyPreview
       return;
     }
 
+    if (this.previewStellarSources()?.some(source => source.compactFieldORBVIS3)) return;
     const fill =
       new THREE.AmbientLight(
         0xffffff,
@@ -3388,6 +3412,9 @@ export class ScientificBodyPreview
         // N2-HF2: impedir que luces estelares globales atraviesen el planeta
         // e iluminen desde abajo las normales de las rocas MeshStandardMaterial.
         this.updateColonyStellarHorizonLightingN2();
+        this.colonySurfaceContextT7e?.updateAqua(this.colonySkyElapsedRealSecondsN1,
+          this.scene.background instanceof THREE.Color?this.scene.background:null,
+          this.colonyNightN1?.localSourcesHF11R4()??[]);
         this.colonyLightingHF10?.update(this.colonyNightN1?.localSourcesHF11R4()??this.previewStellarSources()??[]);
         if(this.colonyNightN1)this.colonyNightN1.renderHF11R4(this.renderer,this.camera);
         else this.renderer.render(this.scene,this.camera);
@@ -3770,12 +3797,14 @@ export class ScientificBodyPreview
   private updateStellarLightBinding(): void {
     const binding = this.stellarLightBinding;
     const camera = this.camera;
-    if (binding === null || camera === null ||
-        this.model.kind !== ScientificBodyPreviewKind.PLANET) return;
+    if (binding === null || camera === null) return;
+    const sources = this.previewStellarSources() ?? [];
+    if (this.model.kind !== ScientificBodyPreviewKind.PLANET &&
+        !sources.some(source => source.compactFieldORBVIS3)) return;
     camera.updateMatrixWorld();
     updatePreviewStellarLightBindingVISSURF6(
       binding,
-      this.previewStellarSources() ?? [],
+      sources,
       camera.matrixWorldInverse,
     );
   }
@@ -3811,7 +3840,7 @@ export class ScientificBodyPreview
       this.artificialSatelliteLightDirection.set(source.x, source.y, source.z).normalize();
       const viewDot = this.artificialSatelliteCameraDirection.dot(this.artificialSatelliteLightDirection);
       const nightFactor = THREE.MathUtils.clamp((-viewDot + 0.15) / 1.15, 0, 1);
-      const weight = Math.max(source.weight01, 0.001);
+      const weight = source.compactFieldORBVIS3 ? Math.max(0, source.weight01) : Math.max(source.weight01, 0.001);
       weightedNight += nightFactor * weight;
       totalWeight += weight;
     }

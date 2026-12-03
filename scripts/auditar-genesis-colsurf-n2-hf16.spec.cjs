@@ -88,7 +88,9 @@ for(let count=1;count<=3;count++){
 }
 binding.update(null);close(lights[0].intensity,.7,'Restauración orbital');close(ambient.intensity,.28,'Restauración relleno');
 const night=read(dir+'colsurf-n1-local-night.ts'),terrain=read(dir+'colvis3-native-terrain-t7i.ts'),preview=read('src/app/presentation/scientific-body-preview/scientific-body-preview.ts');
-check(terrain.includes('const meshes=[surface,planetPatch?.terrain,landscape?.terrain]')&&terrain.includes('builder.edge(a,b);builder.edge(b,c);builder.edge(c,a)'),'Mallas reales de producción');
+// AQUA.1 replaces the original globe with the actual water mesh when present.
+check(terrain.includes('const meshes:(THREE.Mesh|undefined)[]=[surface,planetPatchTerrain,landscapeTerrain]')&&terrain.includes('if(waterMesh){meshes.shift();meshes.push(waterMesh);}')&&terrain.includes('builder.edge(a,b);builder.edge(b,c);builder.edge(c,a)'),'Mallas reales de producción y sustitución del globo por agua cuando procede');
+check(terrain.includes('colvis3BuildHF16Horizon({x:0,y:eyeY,z:0},colonySite,surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh)'),'Integración real del terreno y agua en el perfil HF16');
 check(terrain.includes('if(horizonHF16!==undefined)return horizonHF16;')&&preview.includes('this.colonySurfaceContextT7e?.horizonHF16()'),'Perfil fijo cacheado conectado al visor');
 check(night.includes('hf16DiscVisibility(localDiscHF16(star)')&&night.includes('horizonTransmissionHF16:eclipse.horizonTransmissionHF16'),'Conexión HF16 → HF14 → fuentes');
 check(night.includes('!sky.hasAtmosphere&&eclipse.horizonTransmissionHF16!==undefined'),'Crepúsculo atmosférico conservado');

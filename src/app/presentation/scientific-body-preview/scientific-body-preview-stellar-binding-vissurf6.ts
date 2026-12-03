@@ -31,7 +31,10 @@ export function updatePreviewStellarLightBindingVISSURF6(
       if (i === 0) w0 = weight;
       if (i === 1) w1 = weight;
       if (i === 2) w2 = weight;
-      if (source.isOrbitalHost && homeDirections && homeFlags && homeIndex < 2) {
+      if (source.compactFieldORBVIS3) {
+        binding.lightColorsView?.[i]?.set(source.sourceStarColorHex ?? '#ffffff');
+      }
+      if (source.isOrbitalHost && (!source.compactFieldORBVIS3 || weight > 0) && homeDirections && homeFlags && homeIndex < 2) {
         homeDirections[homeIndex]!.copy(direction);
         if (homeIndex === 0) homeFlags.x = 1;
         else homeFlags.y = 1;

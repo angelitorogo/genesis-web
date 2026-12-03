@@ -14,6 +14,10 @@ import { attachColsurf6NativePatch } from './colsurf6-native-patch';
 import { attachColsurf6IColonyStability } from './colsurf6i-colony-stability';
 import {hf16CreateHorizonBuilder,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
 import {colsurfN2SafeEyeHeight} from './colsurf-n2-free-camera';
+import {aquaHorizonHF1R4,type AquaHorizonHF1R4,type AquaHorizonMeshHF1R4} from './colsurf-aqua1-hf1r4-horizon';
+import {attachAqua1Platform} from './colsurf-aqua1-platform';
+import type {Colvis3ColonyDetailsT7c} from './colvis3-colony-visibility-t7c';
+import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
 
 export interface Colvis3NativeTerrainT7i {
   setZoom(zoom:number):void;
@@ -22,6 +26,8 @@ export interface Colvis3NativeTerrainT7i {
   /** Perfil fijo del enclave, calculado una sola vez sobre las mallas reales. */
   horizonHF16():HF16HorizonProfile|null;
   updateFrame(camera:THREE.Camera):void;
+  readonly aquaTargetOffset:number;
+  updateAqua(seconds:number,sky:THREE.Color|null,sources:readonly ColsurfN2IlluminatingSource[]):void;
   dispose():void;
 }
 
@@ -31,6 +37,40 @@ const MINERAL_ATLAS_SIZE_R6=256;
 // site footprints. This radius covers the complete local view with a fade.
 const VISIBLE_FOOTPRINT_RADIUS_T7L=175;
 
+function colvis3BuildHF16Horizon(
+  eye:{x:number;y:number;z:number},
+  colonySite:THREE.Object3D,
+  surface:THREE.Mesh,
+  planetPatchTerrain:THREE.Mesh|undefined,
+  landscapeTerrain:THREE.Mesh|undefined,
+  waterMesh:THREE.Mesh|undefined,
+):HF16HorizonProfile|null{
+  const builder=hf16CreateHorizonBuilder(eye);
+  colonySite.updateWorldMatrix(true,false);
+  const inverse=colonySite.matrixWorld.clone().invert();
+  // Only natural terrain, not buildings, translucent shells or helpers.
+  // The original globe has a shader cut in AQUA; when water exists, exclude
+  // hidden land triangles and feed the actual water horizon instead.
+  const meshes:(THREE.Mesh|undefined)[]=[surface,planetPatchTerrain,landscapeTerrain];
+  if(waterMesh){meshes.shift();meshes.push(waterMesh);}
+  const matrix=new THREE.Matrix4();
+  for(const mesh of meshes){
+    if(!mesh||!mesh.visible)continue;
+    mesh.updateWorldMatrix(true,false);
+    matrix.multiplyMatrices(inverse,mesh.matrixWorld);
+    const positions=mesh.geometry.getAttribute('position'),index=mesh.geometry.getIndex();
+    if(!positions)continue;
+    const vertices=Array.from({length:positions.count},(_,i)=>new THREE.Vector3(
+      positions.getX(i),positions.getY(i),positions.getZ(i)).applyMatrix4(matrix));
+    const size=index?.count??positions.count;
+    for(let i=0;i+2<size;i+=3){
+      const a=vertices[index?.getX(i)??i]!,b=vertices[index?.getX(i+1)??i+1]!,c=vertices[index?.getX(i+2)??i+2]!;
+      builder.edge(a,b);builder.edge(b,c);builder.edge(c,a);
+    }
+  }
+  return builder.finish();
+}
+
 export function attachColvis3NativeTerrainT7i(
   surface:THREE.Mesh,
   colonySite:THREE.Object3D,
@@ -39,6 +79,7 @@ export function attachColvis3NativeTerrainT7i(
   footprintScene:number,
   bodyRadiusScene:number,
   geology?:Colsurf3Environment,
+  details?:Colvis3ColonyDetailsT7c,
 ):Colvis3NativeTerrainT7i|null {
   const original=surface.material;
   if(Array.isArray(original)||!(original instanceof THREE.MeshStandardMaterial)||
@@ -54,9 +95,11 @@ export function attachColvis3NativeTerrainT7i(
   const landscape=moon&&geology&&!planetPatch?attachColsurf3ColonyLandscape(
     colonySite,footprintScene,bodyRadiusScene,seed,geology,surface):null;
   const legacyMoonDetail=moon&&!planetPatch;
+  const aqua=planetPatch?.aqua;
   const colonialStability=planetPatch&&geology
     ?attachColsurf6IColonyStability(colonySite,planetPatch,footprintScene,
-      geology.localMineralTintHexCOLSURF6??geology.baseColorHex):null;
+      aqua?.geography.centreWet?geology.baseColorHex:geology.localMineralTintHexCOLSURF6??geology.baseColorHex,aqua?.geography.shore):null;
+  const platform=planetPatch&&aqua?attachAqua1Platform(colonySite,planetPatch,footprintScene,details):null;
   if(geology&&!planetPatch){
     // Sin placas de respaldo ni fallback silencioso que esconda la regresión.
     console.warn('[GENESIS COLSURF.6G] Terrain not attached',
@@ -112,7 +155,7 @@ export function attachColvis3NativeTerrainT7i(
     uColvisTerrainStrengthT7l:{value:(legacyMoonDetail ? .82 : 1.06)},
     uColvisTerrainExtentT7l:{value:VISIBLE_FOOTPRINT_RADIUS_T7L},
     uColsurf4FootprintSceneT7l:{value:footprintScene},
-    uColsurf4ContextT7l:{value:new THREE.Vector4(locality.coast01,locality.crater01,locality.plain01,locality.water01)},
+    uColsurf4ContextT7l:{value:new THREE.Vector4(aqua?0:locality.coast01,locality.crater01,locality.plain01,aqua?0:locality.water01)},
     uColsurf4OrientationT7l:{value:((seed>>>0)%62831)/10000},
     uColsurf4MoonT7l:{value:legacyMoonDetail?1:0},
   };
@@ -340,6 +383,35 @@ export function attachColvis3NativeTerrainT7i(
     const oldPatchMaterial=planetPatch.terrain.material;
     planetPatch.terrain.material=alignedMaterial;
     oldPatchMaterial.dispose();
+    if(aqua){
+      // Cut ONLY the native globe in the area replaced by the local patch.
+      // The uncut rim stays behind the patch; no shared texture/mesh mutation.
+      const compile=decorated.onBeforeCompile;
+      const key=decorated.customProgramCacheKey();
+      const cutRadius={value:planetPatch.radiusFootprints*.985};
+      decorated.onBeforeCompile=(shader,renderer)=>{
+        compile.call(decorated,shader,renderer);
+        shader.uniforms['uAquaCutRadius'] = cutRadius;
+        shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float uAquaCutRadius;')
+          .replace('if(colvisRadiusT7l<1.0', 'if(length(colvisSiteT7l)<uAquaCutRadius && dot(colvisBodyRayT7l,uColvisTerrainNormalViewT7l)>.8) discard;\nif(colvisRadiusT7l<1.0');
+      };
+      decorated.customProgramCacheKey=()=>`${key}|AQUA1-NATIVE-CUT`;
+      decorated.needsUpdate=true;
+      const patchPositions=planetPatch.terrain.geometry.getAttribute('position');
+      const depth=new Float32Array(patchPositions.count);
+      for(let i=0;i<depth.length;i++)depth[i]=(aqua.geography.level(patchPositions.getX(i),patchPositions.getZ(i))-patchPositions.getY(i))/footprintScene;
+      planetPatch.terrain.geometry.setAttribute('aquaBedDepth',new THREE.BufferAttribute(depth,1));
+      const patchCompile=alignedMaterial.onBeforeCompile;
+      alignedMaterial.onBeforeCompile=(shader,renderer)=>{
+        patchCompile.call(alignedMaterial!,shader,renderer);
+        shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aquaBedDepth; varying float vAquaBedDepth;')
+          .replace('#include <begin_vertex>','#include <begin_vertex>\nvAquaBedDepth=aquaBedDepth;');
+        shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vAquaBedDepth;')
+          .replace('#include <color_fragment>','#include <color_fragment>\nif(vAquaBedDepth>0.0) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.135,.095),smoothstep(0.0,.22,vAquaBedDepth));');
+      };
+      alignedMaterial.customProgramCacheKey=()=>`${key}|COLSURF6R1-GROUND|AQUA1-BED`;
+      alignedMaterial.needsUpdate=true;
+    }
   }
 
 
@@ -349,7 +421,66 @@ export function attachColvis3NativeTerrainT7i(
   let disposed=false;
   const groundRaycasterN2=new THREE.Raycaster();
   let horizonHF16:HF16HorizonProfile|null|undefined;
+  // HF1R4: same natural meshes as HF1R3, captured in the site frame ONCE.
+  // Camera changes invalidate only lazy angular samples, not the geometry.
+  let aquaIndexHF1R4:AquaHorizonHF1R4|null|undefined;
+  const aquaObserverLocalHF1R4=new THREE.Vector3();
+  const cameraWorldHF1R4=new THREE.Vector3();
+  const inverseSiteHF1R4=new THREE.Quaternion();
+  const sourceDirectionHF1R4=new THREE.Vector3();
+  const refreshAquaObserverHF1R4=(camera:THREE.Camera):void=>{
+    if(!aqua)return;
+    colonySite.worldToLocal(camera.getWorldPosition(cameraWorldHF1R4));
+    aquaObserverLocalHF1R4.copy(cameraWorldHF1R4);
+  };
+  const observerHorizonHF1R3=():HF16HorizonProfile|null=>{
+    if(!aqua||!planetPatch)return null;
+    const eye=aquaObserverLocalHF1R4;
+    // Use the rendered patch's cheap local height lookup. Outside its extent
+    // the real camera height is authoritative: no native-globe raycast.
+    const x=eye.x,z=eye.z;
+    const ground=planetPatch.sampleSurfaceAt(x,z)?.height??null;
+    let y=eye.y;
+    if(ground!==null&&Math.hypot(x,z)<planetPatch.radiusFootprints*footprintScene*.985){
+      const support=Math.max(ground,aqua.geography.level(x,z),platform?.deckAt(x,z)??-Infinity);
+      y=Math.max(y,colsurfN2SafeEyeHeight(support,footprintScene)??y);
+    }
+    const observer={x,y,z};
+    if(aquaIndexHF1R4===undefined){
+      const inverse=colonySite.matrixWorld.clone().invert();
+      const matrix=new THREE.Matrix4(),point=new THREE.Vector3();
+      const meshes:AquaHorizonMeshHF1R4[]=[];
+      for(const mesh of [planetPatch.terrain,landscape?.terrain,aqua.water.mesh]){
+        if(!mesh||!mesh.visible)continue;
+        mesh.updateWorldMatrix(true,false);matrix.multiplyMatrices(inverse,mesh.matrixWorld);
+        const position=mesh.geometry.getAttribute('position'),index=mesh.geometry.getIndex();
+        if(!position)continue;
+        const positions=new Float64Array(position.count*3);
+        for(let i=0;i<position.count;i++){
+          point.set(position.getX(i),position.getY(i),position.getZ(i)).applyMatrix4(matrix);
+          positions[i*3]=point.x;positions[i*3+1]=point.y;positions[i*3+2]=point.z;
+        }
+        const indices=index?Uint32Array.from({length:index.count},(_,i)=>index.getX(i)):null;
+        meshes.push({positions,indices});
+      }
+      aquaIndexHF1R4=aquaHorizonHF1R4(meshes,observer);
+    }
+    aquaIndexHF1R4?.setEye(observer);
+    return aquaIndexHF1R4?.profile??null;
+  };
   const context:Colvis3NativeTerrainT7i={
+    aquaTargetOffset:platform?.deckTop??(aqua?Math.max(planetPatch?.sampleSurfaceAt(0,0)?.height??-Infinity,aqua.geography.level(0,0)):0),
+    updateAqua:(seconds,sky,sources)=>{if(!disposed){
+      if(aqua){
+        const inverseSite=colonySite.getWorldQuaternion(inverseSiteHF1R4).invert();
+        const localSources=sources.map(source=>{
+          const direction=sourceDirectionHF1R4.set(source.x,source.y,source.z).applyQuaternion(inverseSite);
+          return {...source,x:direction.x,y:direction.y,z:direction.z};
+        });
+        aqua.water.update(seconds,sky,localSources,observerHorizonHF1R3());
+      }
+      platform?.update(sources);
+    }},
     sampleGroundAt:(x:number,z:number):number|null=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
       colonySite.updateWorldMatrix(true,false);
@@ -357,6 +488,11 @@ export function attachColvis3NativeTerrainT7i(
       // La altura del parche es la del TRIÁNGULO renderizado, no el
       // heightfield analítico: evita atravesar lomas y cortes del LOD.
       const planetHeight=planetPatch?.sampleSurfaceAt(x,z)?.height??null;
+      if(aqua&&planetPatch&&Math.hypot(x,z)<planetPatch.radiusFootprints*footprintScene*.985){
+        const deck=platform?.deckAt(x,z)??null;
+        if(planetHeight!==null||deck!==null||aqua.geography.shore(x,z)>0)
+          return Math.max(planetHeight??-Infinity,aqua.geography.level(x,z),deck??-Infinity);
+      }
       let landscapeHeight:number|null=null;
       if(landscape){
         landscape.terrain.updateWorldMatrix(true,false);
@@ -387,28 +523,7 @@ export function attachColvis3NativeTerrainT7i(
       if(ground===null)return null;
       const eyeY=colsurfN2SafeEyeHeight(ground,footprintScene);
       if(eyeY===null)return null;
-      const builder=hf16CreateHorizonBuilder({x:0,y:eyeY,z:0});
-      colonySite.updateWorldMatrix(true,false);
-      const inverse=colonySite.matrixWorld.clone().invert();
-      // Only natural terrain, not buildings, translucent shells or helpers.
-      // Local rocks receive light but do not switch off the entire enclave.
-      const meshes=[surface,planetPatch?.terrain,landscape?.terrain];
-      const matrix=new THREE.Matrix4();
-      for(const mesh of meshes){
-        if(!mesh||!mesh.visible)continue;
-        mesh.updateWorldMatrix(true,false);
-        matrix.multiplyMatrices(inverse,mesh.matrixWorld);
-        const positions=mesh.geometry.getAttribute('position'),index=mesh.geometry.getIndex();
-        if(!positions)continue;
-        const vertices=Array.from({length:positions.count},(_,i)=>new THREE.Vector3(
-          positions.getX(i),positions.getY(i),positions.getZ(i)).applyMatrix4(matrix));
-        const size=index?.count??positions.count;
-        for(let i=0;i+2<size;i+=3){
-          const a=vertices[index?.getX(i)??i]!,b=vertices[index?.getX(i+1)??i+1]!,c=vertices[index?.getX(i+2)??i+2]!;
-          builder.edge(a,b);builder.edge(b,c);builder.edge(c,a);
-        }
-      }
-      horizonHF16=builder.finish();
+      horizonHF16=colvis3BuildHF16Horizon({x:0,y:eyeY,z:0},colonySite,surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh);
       return horizonHF16;
     },
     setZoom:(zoom:number)=>{
@@ -445,13 +560,16 @@ export function attachColvis3NativeTerrainT7i(
       uniforms['uColvisTerrainStrengthT7l']!.value=(legacyMoonDetail ? .82 : 1.06);
       siteNormalView.copy(siteUp).transformDirection(camera.matrixWorldInverse);
       localClouds?.updateFrame(camera);
+      refreshAquaObserverHF1R4(camera);
     },
     dispose:()=>{
       if(disposed)return;
       disposed=true;
       horizonHF16=null;
+      aquaIndexHF1R4=null;
       localClouds?.dispose();
       landscape?.dispose();
+      platform?.dispose();
       colonialStability?.dispose();
       planetPatch?.dispose();
       surface.material=original;

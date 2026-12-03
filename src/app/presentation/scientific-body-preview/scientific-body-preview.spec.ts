@@ -537,3 +537,50 @@ describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
     }finally{getContext.mockRestore();}
   });
 });
+
+
+describe('GENESIS COLSURF.AQUA.1-HF1R5 · modos coloniales',()=>{
+  it('muestra dos botones fijos y exclusivos en colonias planetarias y lunares',async()=>{
+    const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+    try{
+      await TestBed.configureTestingModule({imports:[ScientificBodyPreview]}).compileComponents();
+      for(const model of [planetPreviewModel(),moonPreviewModel()]){
+        const fixture=TestBed.createComponent(ScientificBodyPreview);
+        try{
+          fixture.componentRef.setInput('model',model);
+          const component=fixture.componentInstance;
+          vi.spyOn(component,'colonyInspectionDetailsT7c').mockReturnValue({tier:'ADVANCED',tierLabel:'Avanzada',
+            purpose:'RESEARCH',purposeLabel:'Investigación',destination:model.kind==='MOON'?'MOON':'PLANET',
+            destinationLabel:model.kind==='MOON'?'Luna':'Planeta',lineageLabel:'Humanoide',
+            technologyLabel:'Hábitat superficial sellado',bandLabel:'Puesto avanzado',
+            populationLabel:'12–150 habitantes',originRegistered:true,markerHex:0xff9d00,lampHex:0xffe0b0,lampBudget:8});
+          component.colonyInspectionIndexCOLVIS2.set(0);
+          // El renderizador no está disponible en este test de interfaz.
+          const free=vi.spyOn(component,'toggleColonyFreeCameraN2').mockImplementation(()=>{
+            component.colonyCameraModeN2.set('FREE');
+          });
+          fixture.detectChanges();
+          const root=fixture.nativeElement as HTMLElement;
+          const group=root.querySelector('.scientific-preview__colony-views')!;
+          const buttons=group.querySelectorAll<HTMLButtonElement>('button');
+          expect(Array.from(buttons,button=>button.textContent?.trim())).toEqual(['VISTA DE COLONIA','MIRADA LIBRE 360°']);
+          const orbit=buttons[0]!,look=buttons[1]!;
+          expect(orbit.getAttribute('aria-pressed')).toBe('true');
+          expect(look.getAttribute('aria-pressed')).toBe('false');
+          look.click();fixture.detectChanges();
+          expect(orbit.getAttribute('aria-pressed')).toBe('false');
+          expect(look.getAttribute('aria-pressed')).toBe('true');
+          expect(look.textContent?.trim()).toBe('MIRADA LIBRE 360°');
+          look.click();fixture.detectChanges();expect(free).toHaveBeenCalledTimes(1);
+          orbit.click();fixture.detectChanges();
+          expect(component.colonyCameraModeN2()).toBe('ORBIT');
+          expect(component.colonyInspectionViewCOLSURF3()).toBe('COLONY');
+          expect(orbit.getAttribute('aria-pressed')).toBe('true');
+          expect(look.getAttribute('aria-pressed')).toBe('false');
+          expect(root.querySelector('[data-testid="t7c-colony-close"]')).not.toBeNull();
+          expect(root.querySelector('.scientific-preview__header')?.textContent).toContain('RESTABLECER VISTA');
+        }finally{fixture.destroy();}
+      }
+    }finally{getContext.mockRestore();}
+  });
+});

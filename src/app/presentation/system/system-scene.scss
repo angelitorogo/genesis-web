@@ -5,7 +5,7 @@
 
 .system-scene {
   position: relative;
-  min-height: clamp(30rem, 68vh, 52rem);
+  min-height: var(--genesis-system-scene-viewport-height, clamp(30rem, 68vh, 52rem));
   overflow: hidden;
   background: #010205;
   isolation: isolate;
@@ -375,7 +375,7 @@
 
 @media (max-width: 48rem) {
   .system-scene {
-    min-height: clamp(24rem, 62vh, 38rem);
+    min-height: var(--genesis-system-scene-viewport-height, clamp(24rem, 62vh, 38rem));
 
     &__hud {
       top: .75rem;
@@ -433,3 +433,18 @@
 }
 .system-scene__orbital-debug strong { color: #88dbfc; font-size: .65rem; }
 .system-scene__orbital-debug > div { display: grid; gap: .1rem; border-top: 1px solid rgba(106,215,255,.18); padding-top: .25rem; }
+
+/* ORBVIS.2: no panel takes input from the scientific canvas. */
+.system-scene__controls > button { white-space: nowrap; }
+.system-scene__clock-orbvis2 {
+  flex: 1 0 100%; box-sizing: border-box; display:grid; gap:.4rem;
+  max-width: 24rem; padding:.55rem; background:rgba(3,10,18,.94);
+  border:1px solid rgba(106,215,255,.25);border-radius:.4rem;
+  color:#b9e8f7;font-size:.62rem;
+  strong {color:var(--genesis-color-primary);}
+  button {white-space:nowrap;min-height:1.55rem;}
+}
+.system-scene__clock-rate-orbvis2 {display:flex;align-items:center;gap:.45rem;output{flex:1;text-align:center;font-size:.95rem;small{display:block;font-size:.58rem;}}}
+.system-scene__clock-actions-orbvis2 {display:flex;flex-wrap:wrap;gap:.35rem;}
+.system-scene__navigator-search-orbvis2 {width:100%;box-sizing:border-box;color:#d3eaf3;background:#07131e;border:1px solid rgba(106,215,255,.35);padding:.45rem;border-radius:.3rem;font:inherit;}
+.system-scene__navigator-category-orbvis2 {display:flex;justify-content:space-between;align-items:center;text-align:left;}

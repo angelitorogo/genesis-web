@@ -201,3 +201,162 @@
     color: #ffc0b5;
   }
 }
+
+/* ORBVIS.2-HF16: shared desktop width for every routed page except /codes.
+ * Keep the HF9 width, responsive breakpoint and safe-area handling.
+ * Only route-level shells and main elements are affected; no inner widgets.
+ */
+@media (min-width: 64rem) {
+  :is(
+    app-discovered-galaxies-page,
+    app-exploration,
+    app-galaxy-detail-page,
+    app-galaxy-knowledge-catalog-page,
+    app-galactic-map-page,
+    app-galaxy-water-moon-index-page,
+    app-galaxy-water-world-index-page,
+    app-archive-discovery-detail,
+    app-genesis-archive,
+    app-home,
+    app-life-species-detail-page,
+    app-minor-body-detail-page,
+    app-moon-detail-page,
+    app-observatory,
+    app-planet-detail-page,
+    app-settings,
+    app-statistics,
+    app-system-page
+  ) > genesis-screen > .genesis-screen > .genesis-screen__content {
+    width: min(86%, 132rem);
+    padding-inline-start: env(safe-area-inset-left, 0px);
+    padding-inline-end: env(safe-area-inset-right, 0px);
+  }
+
+  :is(
+    app-discovered-galaxies-page,
+    app-exploration,
+    app-galaxy-detail-page,
+    app-galaxy-knowledge-catalog-page,
+    app-galactic-map-page,
+    app-galaxy-water-moon-index-page,
+    app-galaxy-water-world-index-page,
+    app-archive-discovery-detail,
+    app-genesis-archive,
+    app-home,
+    app-life-species-detail-page,
+    app-minor-body-detail-page,
+    app-moon-detail-page,
+    app-observatory,
+    app-planet-detail-page,
+    app-settings,
+    app-statistics,
+    app-system-page
+  ) > genesis-screen > .genesis-screen > .genesis-screen__content > main {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin-inline: auto;
+  }
+
+  /* Remove redundant page-level gutters; the shell already provides them.
+   * Preserve vertical padding, inner cards, controls and existing viewer sizes. */
+  :is(app-planet-detail-page, app-moon-detail-page,
+      app-galaxy-knowledge-catalog-page, app-galaxy-water-moon-index-page,
+      app-observatory)
+    > genesis-screen > .genesis-screen > .genesis-screen__content > main {
+    padding-inline: 0;
+  }
+
+  /* Laboratories without a genesis-screen wrapper. */
+  :is(
+    genesis-colvis1-laboratory,
+    app-galactic-object-laboratory,
+    app-galaxy-laboratory,
+    app-laboratory,
+    app-planetary-formation-laboratory,
+    app-stellar-system-fiche-qa,
+    app-stellar-system-laboratory,
+    app-vida38-reptilian-gallery-laboratory-38-2oe5b,
+    app-planetary-history-lab,
+    app-spectroscopy-validation
+  ) > main[class]:not([hidden]) {
+    width: min(86%, 132rem);
+    min-width: 0;
+    max-width: none;
+    margin-inline: auto;
+  }
+
+  :is(genesis-colvis1-laboratory, app-planetary-formation-laboratory)
+    > main[class]:not([hidden]) {
+    padding-inline: 0;
+  }
+}
+
+
+/* ORBVIS.2-HF17: compact stellar classification in the archive detail only.
+ * The schematic is an SVG, not the scientific WebGL scene. Keep its viewBox,
+ * all scientific fields and the shared renderer's laboratory layout intact.
+ */
+.archive-discovery-detail .archive-discovery-detail__system-card {
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  align-items: center;
+}
+
+.archive-discovery-detail .archive-discovery-detail__system-card
+  > app-stellar-system-procedural-render .stellar-system-render {
+  min-height: 0;
+  align-content: start;
+}
+
+.archive-discovery-detail .archive-discovery-detail__system-card
+  > app-stellar-system-procedural-render .stellar-system-render__viewport {
+  width: 100%;
+  height: clamp(13rem, 30vh, 18rem);
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.archive-discovery-detail .archive-discovery-detail__system-card
+  > .archive-discovery-detail__science-copy {
+  min-width: 0;
+  justify-content: flex-start;
+  gap: .75rem;
+}
+
+.archive-discovery-detail .archive-discovery-detail__system-card
+  .archive-discovery-detail__science-status {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.archive-discovery-detail .archive-discovery-detail__system-card
+  .archive-discovery-detail__science-status > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.archive-discovery-detail .archive-discovery-detail__system-card
+  .archive-discovery-detail__science-status > div:last-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 60rem) {
+  .archive-discovery-detail .archive-discovery-detail__system-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .archive-discovery-detail .archive-discovery-detail__system-card
+    > app-stellar-system-procedural-render .stellar-system-render__viewport {
+    height: clamp(12rem, 28vh, 16rem);
+  }
+  .archive-discovery-detail .archive-discovery-detail__system-card
+    .archive-discovery-detail__science-status {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 32rem) {
+  .archive-discovery-detail .archive-discovery-detail__system-card
+    .archive-discovery-detail__science-status {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

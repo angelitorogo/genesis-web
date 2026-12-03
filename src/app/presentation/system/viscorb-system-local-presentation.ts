@@ -83,7 +83,7 @@ export class ViscorbSystemLocalPresentationV1 {
         // VISCORB.1b: scale the VISCORB.1a presentation clamps by 0.85 too,
         // preserving the requested reduction for very small or huge moons.
         // This changes only the presentation group, not the moon snapshot.
-        sizeScale: Math.max(0.102, Math.min(5.1, moonRadius / Math.max(moon.radiusScene, 1e-6))),
+        sizeScale: Math.max(0.102, Math.min(5.1, moonRadius / Math.max(moon.radiusScene / (moon.visualScaleORBVIS2 ?? 1), 1e-6))),
         originalOpacity: line.material instanceof THREE.LineBasicMaterial ? line.material.opacity : 1,
         physicalPosition: new THREE.Vector3(),
         physicalAnchor: new THREE.Vector3(),

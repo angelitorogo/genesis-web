@@ -1,7 +1,8 @@
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {hf16CreateHorizonBuilder,hf16DiscVisibility,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
-import {hf14Snapshot,hf14Eclipse} from './colsurf-n2-hf14-eclipses';
+import {hf14Snapshot,hf14Eclipse,hf14VisualStarRadius} from './colsurf-n2-hf14-eclipses';
+import {colsurfN2HF5OpticalFloorPixels} from './colsurf-n2-hf5-star-targets';
 import {colsurfN2CreateStellarHorizonGate,colsurfN2HF7Exposure} from './colsurf-n2-stellar-horizon-occlusion';
 import {attachColvis3NativeTerrainT7i} from './colvis3-native-terrain-t7i';
 import {attachColsurfN1LocalNight,type ColsurfN1Source} from './colsurf-n1-local-night';
@@ -82,11 +83,21 @@ describe('GENESIS COLSURF.N2-HF16 · horizonte topográfico y luz',()=>{
     const surface=new THREE.Mesh(new THREE.SphereGeometry(1),new THREE.MeshBasicMaterial());scene.add(surface);
     const p=ridge(()=>-.025),binding=attachColsurfN1LocalNight(scene,site,.01,123,{...env,moon},true,surface,p)!;
     try{
-      const up=new THREE.Vector3(0,1,0),s=star(-.025);
-      const update=()=>{binding.update(camera,[s],[],840);return colsurfN2HF7Exposure(up,binding.localSourcesHF11R4());};
-      camera.position.set(0,0,0);camera.lookAt(0,0,1);const first=update();expect(first).toBeCloseTo(.5,5);
+      const up=new THREE.Vector3(0,1,0),s=star(-.025),viewportHeight=840;
+      const opticalRadius=hf14VisualStarRadius(s.angularRadiusRadians!,colsurfN2HF5OpticalFloorPixels(s.weight01),camera.fov,viewportHeight);
+      const update=()=>{binding.update(camera,[s],[],viewportHeight);return colsurfN2HF7Exposure(up,binding.localSourcesHF11R4());};
+      const expectedAt=(azimuth:number)=>hf16DiscVisibility({id:'star:0',direction:direction(-.025,azimuth),angularRadius:opticalRadius,distance:1},[],p,1).available;
+      const verify=(value:number|null,azimuth:number)=>{
+        const expected=expectedAt(azimuth);
+        // A nonzero-altitude small circle is curved in the projected disc.
+        // Half illumination is approximate; the actual HF16 integral is the contract.
+        expect(expected).toBeCloseTo(.5,4);
+        expect(binding.localSourcesHF11R4()[0]!.horizonTransmissionHF16).toBeCloseTo(expected,9);
+        expect(value).toBeCloseTo(expected,9);
+      };
+      camera.position.set(0,0,0);camera.lookAt(0,0,1);const first=update();verify(first,0);
       camera.position.set(.03,.02,.01);camera.lookAt(-1,.1,-1);expect(update()).toBe(first);
-      site.rotation.y=Math.PI/3;expect(update()).toBeCloseTo(.5,5);
+      site.rotation.y=Math.PI/3;verify(update(),-Math.PI/3);
     }finally{binding.dispose();surface.geometry.dispose();surface.material.dispose();}
   });
 });

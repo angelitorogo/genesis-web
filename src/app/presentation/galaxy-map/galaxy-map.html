@@ -24,14 +24,28 @@
         </p>
       </div>
 
-      <a
-        class="galactic-map__link galactic-map__home-link"
-        routerLink="/"
-        data-testid="galaxy-map-home-link"
-      >
-        <span aria-hidden="true">←</span>
-        Volver a Home
-      </a>
+      <nav class="galactic-map__header-actions" aria-label="Navegación del mapa galáctico">
+        @if (facade.state().kind === 'content') {
+          @if (facade.model(); as model) {
+            <a
+              class="galactic-map__link"
+              [routerLink]="['/galaxies', model.galaxyIndex.toString()]"
+              data-testid="galaxy-map-open-fiche-link"
+              aria-label="Abrir ficha de la galaxia activa"
+            >
+              Abrir ficha
+            </a>
+          }
+        }
+        <a
+          class="galactic-map__link galactic-map__home-link"
+          routerLink="/"
+          data-testid="galaxy-map-home-link"
+        >
+          <span aria-hidden="true">←</span>
+          Volver a Home
+        </a>
+      </nav>
     </header>
 
     @switch (facade.state().kind) {
@@ -102,58 +116,6 @@
 
       @case ('content') {
         @if (facade.model(); as model) {
-          <section
-            class="galactic-map__context"
-            data-testid="galactic-map-context"
-          >
-            <div class="galactic-map__context-main">
-              <small class="galactic-map__meta">
-                OBJETIVO EN FOCO
-              </small>
-
-              <strong data-testid="galactic-map-active-galaxy">
-                @if (model.knownName; as knownName) {
-                  {{ knownName }}
-                } @else {
-                  Galaxia {{ model.galaxyIndex }}
-                }
-              </strong>
-
-            </div>
-
-            <dl class="galactic-map__meta galactic-map__facts">
-              <div>
-                <dt>
-                  CONOCIMIENTO
-                </dt>
-
-                <dd data-testid="galactic-map-knowledge-state">
-                  {{ discoveryStateLabel(model.knowledgeState) }}
-                </dd>
-              </div>
-
-              <div>
-                @if (model.galaxyType; as galaxyType) {
-                  <dt>
-                    TIPO GALÁCTICO
-                  </dt>
-
-                  <dd data-testid="galactic-map-galaxy-type">
-                    {{ galaxyTypeLabel(galaxyType) }}
-                  </dd>
-                } @else {
-                  <dt>
-                    MORFOLOGÍA OBSERVADA
-                  </dt>
-
-                  <dd data-testid="galactic-map-morphology-hint">
-                    {{ morphologyLabel(model.preliminaryInformation.morphologyHint) }}
-                  </dd>
-                }
-              </div>
-            </dl>
-          </section>
-
           @if (model.usesOriginOperationalException) {
             <section
               class="galactic-map__meta galactic-map__access-notice"
@@ -182,21 +144,6 @@
           }
 
           @if (model.hasDetailedScene) {
-            @if (model.canExploreSectors && (model.generationKey.generatorVersionCode === 2 || model.generationKey.generatorVersionCode === 3) && maxBlockSize() > 1) {
-              <section class="galactic-map__block-controls" data-testid="galactic-map-block-controls"
-                aria-label="Mejoras de exploración por bloques">
-                <strong>Exploración por bloques</strong>
-                <p>Selecciona el tamaño y pulsa sobre un sector del mapa. El sector seleccionado es el inicio del bloque (X..X+N−1, Y..Y+N−1). No se vuelven a recompensar sectores explorados.</p>
-                <div class="galactic-map__block-options" role="group" aria-label="Tamaño del bloque">
-                  @for (size of blockSizes(); track size) {
-                    <button type="button" [attr.data-testid]="'galactic-map-block-size-' + size"
-                      [attr.aria-pressed]="selectedBlockSize() === size"
-                      [disabled]="facade.inlineExplorationPending()"
-                      (click)="setBlockSize(size)">{{ size }}×{{ size }}</button>
-                  }
-                </div>
-              </section>
-            }
             <section
               class="galactic-map__viewport"
               aria-label="Escena galáctica Three.js interactiva"
@@ -204,6 +151,10 @@
               <app-galactic-map-scene
                 [model]="model"
                 [blockSize]="selectedBlockSize()"
+                [showGalaxyName]="true"
+                [blockSizes]="model.canExploreSectors && (model.generationKey.generatorVersionCode === 2 || model.generationKey.generatorVersionCode === 3) ? blockSizes() : []"
+                [blockSelectionDisabled]="facade.inlineExplorationPending()"
+                (blockSizeChange)="setBlockSize($event)"
                 (sectorExplore)="exploreSector($event)"
                 (regionalSignalScan)="scanRegionalSignals($event)"
               ></app-galactic-map-scene>
@@ -247,6 +198,7 @@
               <small class="galactic-map__meta">
                 ESTRUCTURA DETALLADA RESTRINGIDA
               </small>
+              <strong data-testid="galactic-map-active-galaxy">{{ model.knownName ?? ('Galaxia ' + model.galaxyIndex) }}</strong>
 
               <strong>
                 Esta galaxia solo permite consultar su ficha científica hasta

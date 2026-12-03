@@ -40,7 +40,7 @@ check(html.includes('REANUDAR ANIMACIÓN')&&html.includes('PAUSAR ANIMACIÓN'),
   'Etiqueta bilingüe no introducida: comandos en español');
 check(html.includes('[attr.aria-pressed]="colonyAnimationPausedN2()"'),'Accesibilidad toggle');
 check(html.indexOf('class="scientific-preview__colony-playback"')>
-  html.indexOf('data-testid="colsurf-n2-reset-view"'),'El botón aparece bajo controles N2');
+  html.indexOf('data-testid="colsurf-n2-free-look-toggle"'),'El botón aparece bajo controles N2');
 check(style.includes('.scientific-preview__colony-playback'),'El nuevo control usa estilo propio');
 check(component.includes('this.colonyAnimationPausedN2.set(false)'),
   'El estado se restaura al abrir/cerrar inspección');

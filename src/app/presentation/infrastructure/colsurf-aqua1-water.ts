@@ -1,0 +1,217 @@
+/** AQUA.1-HF1R3-HF1 — native indexed water mesh, variance-preserving specular filtering and observer mask.
+ * Linear construction cost: no raycasts, rectangular resampling or new terrain. */
+import * as THREE from 'three';
+import {hf16DiscVisibility,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
+import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
+import {aqua1AtlasSampler,aqua1AtlasRegion,aqua1SeaLevel,aqua1TimePhase,type Aqua1Mask} from './colsurf-aqua1-field';
+export interface Aqua1Geography {
+ readonly shore:(x:number,z:number)=>number;
+ readonly level:(x:number,z:number)=>number;
+ readonly centreWet:boolean;
+ readonly colorAt:(x:number,z:number)=>string|null;
+ readonly region:ReturnType<typeof aqua1AtlasRegion>;
+}
+export function aqua1Geography(map:THREE.Texture|null,siteToSurface:THREE.Matrix4,
+ centre:THREE.Vector3,radius:number,footprint:number):Aqua1Geography|null{
+ const detail=map?.userData?.['genesisAqua1ClassAtlas'] as Partial<Aqua1Mask>|undefined;
+ const source=map?.userData?.['genesisSolidSurfaceSourceVISSURF1'] as
+  {width?:number;height?:number;surfaceClassMask?:Uint8Array|null}|undefined;
+ const mask=detail?.mask??source?.surfaceClassMask;
+ const width=detail?.width??source?.width,height=detail?.height??source?.height;
+ if(!(mask instanceof Uint8Array)||typeof width!=='number'||typeof height!=='number')return null;
+ const sample=aqua1AtlasSampler({width,height,mask});if(!sample)return null;
+ const localRadius=centre.length();
+ const seaRadius=localRadius>radius*.5&&localRadius<radius*1.5?localRadius:radius;
+ const level=(x:number,z:number)=>aqua1SeaLevel(x,z,centre,seaRadius,footprint*.035);
+ const p=new THREE.Vector3();
+ const uvAt=(x:number,z:number):readonly [number,number]=>{
+  p.set(x,level(x,z),z).applyMatrix4(siteToSurface);
+  const u=((Math.atan2(p.z,-p.x)/(Math.PI*2)%1)+1)%1,v=.5+Math.asin(THREE.MathUtils.clamp(p.y/Math.max(p.length(),1e-20),-1,1))/Math.PI;
+  return [u,map?.flipY?1-v:v];
+ };
+ const shore=(x:number,z:number)=>{const [u,v]=uvAt(x,z);return sample(u,v);};
+ const image=map?.image as {data?:unknown;width?:unknown;height?:unknown}|undefined;
+ const colorAt=(x:number,z:number):string|null=>{
+  if(!image||typeof image.width!=='number'||typeof image.height!=='number'||
+    !(image.data instanceof Uint8Array||image.data instanceof Uint8ClampedArray)||
+    image.data.length<image.width*image.height*4)return null;
+  const [u,v]=uvAt(x,z),ix=Math.min(image.width-1,Math.floor(u*image.width)),iy=Math.min(image.height-1,Math.max(0,Math.floor(v*image.height)));
+  const i=(iy*image.width+ix)*4;
+  return '#'+[image.data[i]!,image.data[i+1]!,image.data[i+2]!].map(c=>c.toString(16).padStart(2,'0')).join('');
+ };
+ const [u,v]=uvAt(0,0);
+ return {shore,level,colorAt,centreWet:shore(0,0)>0,region:aqua1AtlasRegion({width,height,mask},u,v)};
+}
+export interface Aqua1Water {
+ readonly mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+ update(seconds:number,sky:THREE.Color|null,sources?:readonly ColsurfN2IlluminatingSource[],observerHorizon?:HF16HorizonProfile|null):void;
+ dispose():void;
+}
+const clamp=(v:number,a:number,b:number):number=>Math.max(a,Math.min(b,v));
+const clamp01=(v:number):number=>Number.isFinite(v)?clamp(v,0,1):0;
+
+export interface Aqua1ReflectionExposure {readonly direct:number;readonly diffuse:number}
+function aqua1SourceOpticalTransmission(source:ColsurfN2IlluminatingSource):number{
+ return clamp01(source.directTransmissionHF14??source.transmission01??1);
+}
+function aqua1SourceDiffuseTransmission(source:ColsurfN2IlluminatingSource):number{
+ return clamp01(source.horizonDiffuseHF16??source.diffuseTransmissionHF16??source.transmission01??1);
+}
+function aqua1DirectionalPointVisibility(profile:HF16HorizonProfile,source:Pick<ColsurfN2IlluminatingSource,'x'|'y'|'z'>):number{
+ const length=Math.hypot(source.x,source.y,source.z);
+ if(!Number.isFinite(length)||length<=1e-12)return 0;
+ const elevation=Math.asin(clamp(source.y/length,-1,1));
+ const azimuth=Math.atan2(source.x,source.z);
+ return elevation>profile.elevationAt(azimuth)?1:0;
+}
+
+/** Weighted direct/diffuse exposure used only by the water material.
+ * Without an observer-specific horizon, preserve legacy behaviour and rely on
+ * the enclave lighting state already attached to the source. */
+export function aqua1ReflectionExposure(
+ profile:HF16HorizonProfile|null|undefined,
+ sources:readonly ColsurfN2IlluminatingSource[],
+):Aqua1ReflectionExposure{
+ let weightSum=0,directSum=0,diffuseSum=0,valid=0;
+ for(let i=0;i<sources.length;i++){
+  const source=sources[i]!;
+  if(source.physicallyResolved===false)continue;
+  const weight=source.weight01??1;
+  if(!Number.isFinite(weight)||weight<=0)continue;
+  const lengthSq=source.x*source.x+source.y*source.y+source.z*source.z;
+  if(!Number.isFinite(lengthSq)||lengthSq<=1e-12)continue;
+  const optical=aqua1SourceOpticalTransmission(source),diffuseBase=aqua1SourceDiffuseTransmission(source);
+  let direct=source.horizonTransmissionHF16!==undefined?clamp01(source.horizonTransmissionHF16):optical;
+  let diffuse=source.horizonDiffuseHF16!==undefined?clamp01(source.horizonDiffuseHF16):diffuseBase;
+  if(profile){
+   const angular=(source as {angularRadiusRadians?:number|null}).angularRadiusRadians;
+   if(typeof angular==='number'&&Number.isFinite(angular)&&angular>0&&angular<Math.PI/2){
+    const visibility=hf16DiscVisibility({
+      id:(source as {sourceStarId?:string}).sourceStarId??String(i),
+      direction:{x:source.x,y:source.y,z:source.z},
+      angularRadius:angular,
+      distance:(source as {distanceAuHF14?:number}).distanceAuHF14??1,
+    },[],profile,optical);
+    diffuse=visibility.available;
+    direct=visibility.available*visibility.conditional;
+   }else{
+    const clear=aqua1DirectionalPointVisibility(profile,source);
+    direct=clear*optical;
+    diffuse=clear*diffuseBase;
+   }
+  }
+  directSum+=weight*clamp01(direct);
+  diffuseSum+=weight*clamp01(diffuse);
+  weightSum+=weight;
+  valid++;
+ }
+ if(!valid||weightSum<=1e-12)return {direct:1,diffuse:1};
+ return {direct:clamp01(directSum/weightSum),diffuse:clamp01(diffuseSum/weightSum)};
+}
+
+export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footprint:number,
+ site:THREE.Object3D,colorHex:string,foam:boolean):Aqua1Water{
+ const original=terrain.getAttribute('position'),index=terrain.getIndex();
+ const positions:number[]=[],depths:number[]=[],uv:number[]=[];
+ for(let i=0;i<original.count;i++){
+  const x=original.getX(i),z=original.getZ(i),level=geo.level(x,z);
+  positions.push(x,level,z);depths.push((level-original.getY(i))/footprint);uv.push(x/footprint,z/footprint);
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geometry.setAttribute('aquaDepth',new THREE.Float32BufferAttribute(depths,1));
+ if(index)geometry.setIndex(index.clone());geometry.computeVertexNormals();
+ const color=new THREE.Color(colorHex).lerp(new THREE.Color('#155879'),.18);
+ const material=new THREE.MeshStandardMaterial({color,roughness:.22,metalness:0,transparent:true,
+  depthTest:true,depthWrite:true,side:THREE.FrontSide});
+ const time={value:0},sky={value:new THREE.Color(0)},foamUniform={value:foam?1:0},
+  directVisibility={value:1},diffuseVisibility={value:1};
+ material.onBeforeCompile=shader=>{
+  shader.uniforms['aquaFootprint']={value:footprint};shader.uniforms['aquaTime']=time;shader.uniforms['aquaSky']=sky;shader.uniforms['aquaFoam']=foamUniform;
+  shader.uniforms['aquaDirectVisibility']=directVisibility;shader.uniforms['aquaDiffuseVisibility']=diffuseVisibility;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+   uniform float aquaFootprint; attribute float aquaDepth; varying float vAquaDepth; varying vec2 vAquaUV;
+   varying vec3 vAquaAxisX; varying vec3 vAquaAxisZ;`)
+   .replace('#include <begin_vertex>',`#include <begin_vertex>
+   vAquaDepth=aquaDepth; vAquaUV=position.xz/aquaFootprint;
+   vAquaAxisX=normalize(normalMatrix*vec3(1.0,0.0,0.0));
+   vAquaAxisZ=normalize(normalMatrix*vec3(0.0,0.0,1.0));`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+   uniform float aquaTime; uniform vec3 aquaSky; uniform float aquaFoam;
+   uniform float aquaDirectVisibility; uniform float aquaDiffuseVisibility;
+   varying float vAquaDepth; varying vec2 vAquaUV;
+   varying vec3 vAquaAxisX; varying vec3 vAquaAxisZ;
+   // Fade unresolved bands in screen space, before any non-uniform discard.
+   float aquaBand(float phase){return 1.0-smoothstep(.35,2.4,fwidth(phase));}
+   vec2 aquaSlope(vec2 q,vec2 k,float speed,float amplitude,inout float lostVariance){
+    float phase=dot(q,k)+aquaTime*speed;
+    float band=aquaBand(phase);
+    // Transfer unresolved slope energy into the microfacet distribution.
+    // A distant ocean must not become a perfectly smooth mirror.
+    lostVariance+=.5*amplitude*amplitude*(1.0-band*band);
+    return normalize(k)*amplitude*cos(phase)*band;
+   }
+   float aquaFilteredRoughness(float base,float lostVariance){
+    float alpha=base*base;
+    return clamp(sqrt(sqrt(alpha*alpha+8.0*max(0.0,lostVariance))),base,.48);
+   }
+   vec3 aquaSpecularShoulder(vec3 specular){
+    float peak=max(specular.r,max(specular.g,specular.b));
+    float excess=max(0.0,peak-1.0);
+    float compressed=min(peak,1.0)+excess/(1.0+excess/1.5);
+    return specular*(compressed/max(peak,1e-8));
+   }
+   float aquaRipple(vec2 q,vec2 k,float speed){
+    float phase=dot(q,k)+aquaTime*speed;
+    return sin(phase)*aquaBand(phase);
+   }`)
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    // Independent, non-aligned wave bands, in footprint units. Their slopes
+    // are dimensionless rather than heights in arbitrary scene units.
+    vec2 aq=vAquaUV;
+    float aquaLostVariance=0.0;
+    vec2 aquaSlopeHF1R1=aquaSlope(aq,vec2(2.4,-3.6),165.0,.047,aquaLostVariance);
+    aquaSlopeHF1R1+=aquaSlope(aq,vec2(5.3,1.7),-217.0,.036,aquaLostVariance);
+    aquaSlopeHF1R1+=aquaSlope(aq,vec2(-8.7,4.2),330.0,.028,aquaLostVariance);
+    aquaSlopeHF1R1+=aquaSlope(aq,vec2(11.9,9.3),-426.0,.021,aquaLostVariance);
+    aquaSlopeHF1R1+=aquaSlope(aq,vec2(24.1,-15.7),563.0,.014,aquaLostVariance);
+    aquaSlopeHF1R1+=aquaSlope(aq,vec2(-37.3,28.6),-739.0,.010,aquaLostVariance);
+    aquaSlopeHF1R1+=aquaSlope(aq,vec2(63.2,45.9),913.0,.006,aquaLostVariance);
+    float aquaFoamPattern=.5+.24*aquaRipple(aq,vec2(5.7,3.1),963.0)
+       +.16*aquaRipple(aq,vec2(-9.1,13.7),-431.0);
+    if(vAquaDepth<=0.0) discard;
+    float aDepth=max(0.0,vAquaDepth);
+    diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.35,1.35,1.05),diffuseColor.rgb*.43,1.0-exp(-aDepth*.5));
+    float shoreFoam=aquaFoam*(1.0-smoothstep(.02,.18,aDepth))*smoothstep(.15,.83,aquaFoamPattern);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.67,.68),shoreFoam*.32);`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=aquaFilteredRoughness(max(.24,roughnessFactor),aquaLostVariance);`)
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    // Analytic slopes in the local tangent frame: no per-pixel height
+    // differences in tiny world units, no saturated derivative clamp.
+    vec3 aquaPerturb=normalize(vAquaAxisX)*aquaSlopeHF1R1.x+
+      normalize(vAquaAxisZ)*aquaSlopeHF1R1.y;
+    normal=normalize(normal-(aquaPerturb-normal*dot(normal,aquaPerturb)));`)
+   .replace('#include <opaque_fragment>',`float aCos=max(.12,abs(dot(normal,normalize(vViewPosition))));
+    float aFresnel=.025+.975*pow(1.0-aCos,5.0);
+    // Compress only the direct specular highlight, not diffuse light,
+    // sky reflection or the physical intensity of any stellar source.
+    outgoingLight+=aquaSpecularShoulder(reflectedLight.directSpecular)-reflectedLight.directSpecular;
+    outgoingLight-=aquaSpecularShoulder(reflectedLight.directSpecular)*(1.0-aquaDirectVisibility);
+    outgoingLight-=reflectedLight.directDiffuse*(1.0-aquaDiffuseVisibility);
+    outgoingLight+=aquaSky*aFresnel*.42*aquaDiffuseVisibility;
+    diffuseColor.a=clamp(max(aFresnel,1.0-exp(-aDepth*1.7/aCos)),.0,1.0);
+    #include <opaque_fragment>`);
+ };
+ material.customProgramCacheKey=()=> 'COLSURF-AQUA1-PBR-v5-HF1R2-HF1R3-HF1';
+ const mesh=new THREE.Mesh(geometry,material);mesh.name='COLSURF.AQUA.1 superficie líquida';
+ mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.renderOrder=0;site.add(mesh);
+ let disposed=false;
+ return {mesh,update(seconds,background,sources=[],observerHorizon=null){if(disposed)return;
+  time.value=aqua1TimePhase(seconds)*Math.PI*2/86400;if(background)sky.value.copy(background);else sky.value.set(0);
+  const exposure=aqua1ReflectionExposure(observerHorizon,sources);
+  directVisibility.value=exposure.direct;diffuseVisibility.value=exposure.diffuse;
+ },
+ dispose(){if(disposed)return;disposed=true;site.remove(mesh);geometry.dispose();material.dispose();}};
+}

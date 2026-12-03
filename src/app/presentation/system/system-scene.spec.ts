@@ -385,7 +385,7 @@ describe(
       }
     });
 
-    it('ORBVIS.1R4-HF2: releases scientific body following on close or empty-space deselection without resetting the camera', () => {
+    it('ORBVIS.1R9-HF2: preserves stellar following on close or empty-space deselection without resetting the camera', () => {
       const fixture = TestBed.createComponent(SystemScene);
       fixture.componentRef.setInput('snapshot', sceneSnapshot());
       fixture.componentRef.setInput('gameplaySceneControls', true);
@@ -393,7 +393,7 @@ describe(
       fixture.detectChanges();
       const component = fixture.componentInstance;
       const select = capturedSelectionHandler as SystemSceneSelectionChangeHandler;
-      const body = { bodyId: 'planet-1', kind: 'planet' as const, title: 'Jotheria b', label: 'b' };
+      const body = { bodyId: 'star-a', kind: 'star' as const, title: 'Jotheria A', label: 'A' };
       runtime.deselectBody = vi.fn(() => select(null));
       runtime.readCameraDistanceORBVIS1R4 = (bodyId: string) => ({ bodyId,
         centerDistanceScene: 12, pivotDistanceScene: 12, minimumPivotDistanceScene: 0.006,
@@ -406,32 +406,74 @@ describe(
         (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
           '[data-testid="system-scene-body-card-close"]')?.click();
         expect(runtime.deselectBody).toHaveBeenCalledTimes(1);
-        expect(stopFollowing).toHaveBeenCalledTimes(1);
+        expect(stopFollowing).not.toHaveBeenCalled();
         expect(component.selection()).toBeNull();
-        expect(component.trackingSelection()).toBeNull();
+        expect(component.trackingSelection()?.bodyId).toBe(body.bodyId);
         expect(component.bodyCardOpen()).toBe(false);
+        expect(component.manualFreeWheelORBVIS1R6()).toBe(false);
         expect(component.cameraDistanceORBVIS1R4()).toBeNull();
         select(body);
-        expect(component.cameraDistanceORBVIS1R4()?.freeWheelAvailable).toBe(true);
+        expect(component.cameraDistanceORBVIS1R4()?.freeWheelAvailable).toBe(false);
         component.followSelectedBody();
         select(null); // existing canvas picking callback on empty space
-        expect(stopFollowing).toHaveBeenCalledTimes(2);
-        expect(component.trackingSelection()).toBeNull();
+        expect(stopFollowing).not.toHaveBeenCalled();
+        expect(component.trackingSelection()?.bodyId).toBe(body.bodyId);
         select(null);
-        expect(stopFollowing).toHaveBeenCalledTimes(2);
+        expect(stopFollowing).not.toHaveBeenCalled();
         expect(resetView).not.toHaveBeenCalled();
         select(body);
         component.followSelectedBody();
       } finally {
         fixture.destroy();
       }
-      expect(stopFollowing).toHaveBeenCalledTimes(2);
+      expect(stopFollowing).not.toHaveBeenCalled();
     });
 
-    it('ORBVIS.1R6: manual wheel and panel toggles, planet destination and no automatic mode change', () => {
+    it('ORBVIS.2: controls are opt-in, closing the clock preserves time and navigation uses the known scene', () => {
+      const fixture=TestBed.createComponent(SystemScene);
+      const snapshot=sceneSnapshot();
+      const rate=vi.fn(),labels=vi.fn(),context=vi.fn();
+      runtime.setClockRateORBVIS2=rate;runtime.setLabelsORBVIS2=labels;runtime.setOrbvis2Context=context;
+      runtime.navigateToObjectORBVIS2=vi.fn((id:string)=>{
+        const body=snapshot.stars.find(s=>s.id===id)!;
+        (capturedSelectionHandler as SystemSceneSelectionChangeHandler)({bodyId:id,kind:'star',title:body.title,label:body.label});
+        return true;
+      });
+      fixture.componentRef.setInput('snapshot',snapshot);
+      fixture.componentRef.setInput('gameplaySceneControls',true);
+      fixture.detectChanges();
+      const root=fixture.nativeElement as HTMLElement;
+      const click=(id:string)=>{root.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click();fixture.detectChanges();};
+      const component=fixture.componentInstance;
+      try {
+        expect(context).toHaveBeenLastCalledWith(true);
+        expect(rate).toHaveBeenLastCalledWith(1);
+        expect(root.querySelector('[data-testid="system-scene-clock-panel"]')).toBeNull();
+        expect(root.querySelector('[data-testid="system-scene-labels-toggle"]')?.textContent).toContain('OFF');
+        click('system-scene-clock-toggle');
+        expect(root.querySelector('[data-testid="system-scene-clock-panel"]')).not.toBeNull();
+        component.changeClockSpeedORBVIS2(-1);component.changeClockDirectionORBVIS2(-1);
+        expect(rate).toHaveBeenLastCalledWith(-.5);
+        component.toggleClockPauseORBVIS2();expect(rate).toHaveBeenLastCalledWith(0);
+        const calls=rate.mock.calls.length;click('system-scene-clock-toggle');click('system-scene-clock-toggle');
+        expect(rate.mock.calls.length).toBe(calls);expect(component.clockPausedORBVIS2()).toBe(true);
+        component.toggleClockPauseORBVIS2();expect(rate).toHaveBeenLastCalledWith(-.5);
+        click('system-scene-labels-toggle');expect(labels).toHaveBeenLastCalledWith(true);
+        click('system-scene-labels-toggle');expect(labels).toHaveBeenLastCalledWith(false);
+        click('system-scene-planet-navigator-toggle');
+        component.navigatorSearchORBVIS2.set(snapshot.stars[0]!.id);fixture.detectChanges();
+        click('system-scene-object-destination');
+        expect(runtime.navigateToObjectORBVIS2).toHaveBeenCalledWith(snapshot.stars[0]!.id);
+        expect(component.trackingSelection()?.bodyId).toBe(snapshot.stars[0]!.id);
+        expect(root.querySelector('[data-testid="system-scene-planet-navigator"]')).toBeNull();
+      } finally {fixture.destroy();}
+    });
+
+    it('ORBVIS.1R6: manual wheel and panel toggles, planet destination and deselection keeps wheel OFF', () => {
       const fixture = TestBed.createComponent(SystemScene);
       const base = sceneSnapshot();
-      const snapshot = {...base, planets: base.planets.map(planet => ({...planet, orbitalHomeStarIds: [base.stars[0]!.id]}))};
+      const snapshot = Object.freeze({ ...base, planets: Object.freeze(base.planets.map(planet =>
+        Object.freeze({ ...planet, orbitalHomeStarIds: Object.freeze([base.stars[0]!.id]) }))) });
       const manual = vi.fn();
       runtime.setManualFreeWheelORBVIS1R6 = manual;
       runtime.navigateToPlanetORBVIS1R6 = vi.fn((id: string) => {
@@ -446,14 +488,18 @@ describe(
       const root = fixture.nativeElement as HTMLElement;
       const click = (id: string) => { root.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click(); fixture.detectChanges(); };
       try {
+        expect(render).toHaveBeenCalledWith(snapshot, true, true, true);
         expect(manual).toHaveBeenLastCalledWith(true);
         click('system-scene-free-wheel-toggle');
         expect(manual).toHaveBeenLastCalledWith(false);
-        click('system-scene-stellar-distances-toggle');
         expect(root.querySelector('[data-testid="system-scene-lab-stellar-distances"]')).toBeNull();
+        expect(root.querySelector('[data-testid="system-scene-stellar-distances-toggle"]')?.textContent).toContain('OFF');
         click('system-scene-stellar-distances-toggle');
         expect(root.querySelector('[data-testid="system-scene-lab-stellar-distances"]')).not.toBeNull();
+        click('system-scene-stellar-distances-toggle');
+        expect(root.querySelector('[data-testid="system-scene-lab-stellar-distances"]')).toBeNull();
         if (fixture.componentInstance.planetsVisible()) click('system-scene-layer-planets');
+        expect(root.querySelector('[data-testid="system-scene-planet-navigator-toggle"]')?.textContent).toContain('IR A OBJETO');
         click('system-scene-planet-navigator-toggle');
         expect(root.querySelectorAll('[data-testid="system-scene-planet-destination"]')).toHaveLength(snapshot.planets.length);
         click('system-scene-planet-destination');
@@ -491,7 +537,7 @@ describe(
       expect(render).toHaveBeenLastCalledWith(snapshot, true, true, true);
     });
 
-    it('enables production orbit visibility, real AU telemetry and star-only camera tracking without lab IDs', () => {
+    it('enables production orbit visibility, opt-in real AU telemetry and star-only camera tracking', () => {
       const fixture = TestBed.createComponent(SystemScene);
       const snapshot = sceneSnapshot();
       fixture.componentRef.setInput('snapshot', snapshot);
@@ -511,7 +557,20 @@ describe(
         expect.objectContaining({ orbits: false }),
       );
 
-      expect(element.querySelectorAll('[data-testid="system-scene-lab-star-distance"]')).toHaveLength(1);
+      const distances = element.querySelector<HTMLButtonElement>('[data-testid="system-scene-stellar-distances-toggle"]')!;
+      expect(distances).toBeTruthy();
+      expect(distances.getAttribute('aria-pressed')).toBe('false');
+      expect(element.querySelector('[data-testid="system-scene-lab-stellar-distances"]')).toBeNull();
+      distances.click();
+      fixture.detectChanges();
+      expect(distances.getAttribute('aria-pressed')).toBe('true');
+      const measurements = element.querySelectorAll('[data-testid="system-scene-lab-star-distance"]');
+      expect(measurements).toHaveLength(1);
+      expect(measurements[0]!.textContent).toMatch(/\d+\.\d{2} UA/);
+      distances.click();
+      fixture.detectChanges();
+      expect(distances.getAttribute('aria-pressed')).toBe('false');
+      expect(element.querySelector('[data-testid="system-scene-lab-stellar-distances"]')).toBeNull();
       const controls = element.querySelectorAll<HTMLButtonElement>(
         '[data-testid="system-scene-lab-center-system"]',
       );

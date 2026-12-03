@@ -43,7 +43,8 @@ export interface SystemSceneBodyCard {
     'star' |
     'planet' |
     'moon' |
-    'minor-body';
+    'minor-body' |
+    'artificial';
 
   readonly kindLabel:
     string;
@@ -230,6 +231,8 @@ function bodyKindLabel(
       return 'LUNA';
     case 'minor-body':
       return 'CUERPO MENOR';
+    case 'artificial':
+      return 'INFRAESTRUCTURA ORBITAL';
   }
 }
 

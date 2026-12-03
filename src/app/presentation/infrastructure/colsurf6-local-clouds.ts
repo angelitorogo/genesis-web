@@ -239,30 +239,54 @@ function fbm(x:number,y:number,seed:number):number{
 
 
 function cloudTexture(seed:number,variant:number):THREE.DataTexture{
-  const size=192;
+  const size=256;
   const data=new Uint8Array(size*size*4);
   const variantSeed=(seed^((variant+1)*0x45d9f3b))>>>0;
-  const stretchX=.9+.35*hash(variantSeed,7,31);
-  const stretchY=.55+.45*hash(variantSeed,11,59);
-  const skew=.18*(hash(variantSeed,13,73)-.5);
-  const erosion=.44+.14*hash(variantSeed,17,91);
-  const softness=.22+.10*hash(variantSeed,19,101);
-  const offsetX=hash(variantSeed,23,131)*5.7;
-  const offsetY=hash(variantSeed,29,151)*7.3;
+  const lobeCount=4+Math.floor(hash(variantSeed,5,17)*3);
+  const lobes=Array.from({length:lobeCount},(_,index)=>{
+    const angle=hash(variantSeed,index,37)*Math.PI*2;
+    const radius=.14+.18*hash(variantSeed,index,53);
+    return {
+      x:.5+Math.cos(angle)*radius,
+      y:.5+Math.sin(angle)*radius*(.58+.22*hash(variantSeed,index,71)),
+      rx:.18+.17*hash(variantSeed,index,97),
+      ry:.12+.12*hash(variantSeed,index,131),
+      weight:.70+.30*hash(variantSeed,index,173),
+    };
+  });
+  const stretchX=.88+.32*hash(variantSeed,7,31);
+  const stretchY=.62+.28*hash(variantSeed,11,59);
+  const skew=.13*(hash(variantSeed,13,73)-.5);
+  const offsetX=hash(variantSeed,23,131)*4.7;
+  const offsetY=hash(variantSeed,29,151)*6.1;
+  const softness=.32+.12*hash(variantSeed,19,101);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const ux=x/(size-1),uy=y/(size-1);
     const nx=(ux*2-1)*stretchX + (uy-.5)*skew;
     const ny=(uy*2-1)*stretchY;
     const r=Math.sqrt(nx*nx+ny*ny);
-    const envelope=Math.pow(clamp(1-r*1.06,0,1),1.35);
-    const macro=fbm(ux*1.8+offsetX,uy*1.35+offsetY,variantSeed);
-    const detail=fbm(ux*4.6+offsetX*1.7,uy*3.9+offsetY*1.3,variantSeed+97);
-    const wisps=valueNoise(ux+offsetX*2.3,uy+offsetY*1.9,variantSeed+157,10.5);
-    const body=smoothstep(erosion-.18,erosion+.16,macro*.76+detail*.32+wisps*.14);
-    const feather=clamp(envelope*(.58+.42*body),0,1);
-    const internal=clamp(body*.82+detail*.26,0,1);
-    const alpha01=Math.pow(feather*internal,1.08)*(1-smoothstep(1-softness,1,r));
-    const luma=Math.round(236 + 16*clamp(body*.55+detail*.18,0,1));
+    let lobeField=0;
+    for(const lobe of lobes){
+      const dx=(ux-lobe.x)/lobe.rx,dy=(uy-lobe.y)/lobe.ry;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      lobeField=Math.max(lobeField,smoothstep(1.16,.06,d)*lobe.weight);
+    }
+    const macro=fbm(ux*2.1+offsetX,uy*1.8+offsetY,variantSeed);
+    const detail=fbm(ux*5.3+offsetX*1.6,uy*4.4+offsetY*1.4,variantSeed+97);
+    const wisps=valueNoise(ux*1.3+offsetX*2.2,uy*1.2+offsetY*1.8,variantSeed+157,14.0);
+    const erosion=valueNoise(ux+offsetX*3.1,uy+offsetY*2.7,variantSeed+211,18.0);
+    const envelope=Math.pow(clamp(1-r*.98,0,1),1.65);
+    const body=clamp(lobeField*.68 + macro*.26 + detail*.18 + wisps*.10 - erosion*.08,0,1);
+    const edgeNoise=(macro*.55+detail*.35+wisps*.10);
+    const feather=smoothstep(.12,.94,envelope)*smoothstep(.18,.94,body+.10*edgeNoise);
+    const alphaBase=clamp(feather*(.78+.22*body),0,1);
+    const edgeFade=1-smoothstep(1-softness,1,r);
+    // Even the most elongated lobe must fade to zero before the rectangular
+    // sprite boundary. A transparent guard band also survives linear filtering.
+    const edgeDistance=Math.min(ux,1-ux,uy,1-uy);
+    const borderFade=smoothstep(.018,.19+.035*edgeNoise,edgeDistance);
+    const alpha01=Math.pow(alphaBase*edgeFade,1.12)*borderFade;
+    const luma=Math.round(235 + 18*clamp(body*.58+detail*.20,0,1));
     const a=Math.round(255*clamp(alpha01,0,1));
     const i=(y*size+x)*4;
     data[i]=luma;data[i+1]=luma;data[i+2]=luma;data[i+3]=a;

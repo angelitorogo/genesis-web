@@ -30,6 +30,7 @@ export interface ColsurfN1Source extends HF13OpticalIdentity {
   readonly sourceStarColorHex?:string;
   readonly sourceRadiusSolar?:number|null;
   readonly sourceLuminositySolar?:number|null;
+  readonly compactFieldORBVIS3?:boolean;
   /** La fuente de respaldo de fixtures antiguos no constituye un astro real. */
   readonly physicallyResolved?:boolean;
   readonly transmission01?:number;
@@ -107,6 +108,10 @@ export function colsurfN1CalibrateStellarSources(
   const sumSquared=sources.reduce((sum,source)=>sum+
     (Number.isFinite(source.weight01)&&source.weight01>0?source.weight01**2:0),0);
   return Object.freeze(sources.map(source=>{
+    // ORBVIS.3 has already computed the distance from AU ephemerides. Its
+    // display weights are not proportional to physical irradiance: never
+    // infer a new physical distance from them, even for the ordinary companion.
+    if(source.compactFieldORBVIS3)return Object.freeze({...source});
     const radius=source.sourceRadiusSolar??null;
     const luminosity=source.sourceLuminositySolar??null;
     const reliable=source.physicallyResolved!==false &&

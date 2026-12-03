@@ -104,24 +104,41 @@ const events=[];
 const body={bodyId:'C',kind:'star',title:'Aaras C',label:'C'};
 const host={gameplaySceneControls:true,selectionSignal:signal(null),trackingSelectionSignal:signal(null),
   focusedLaboratoryStarSignal:signal(null),bodyCardOpenSignal:signal(false),
+  manualFreeWheelSignalORBVIS1R6:signal(true),isSelectionVisible:()=>true,
   startCameraDistanceORBVIS1R4(){this.telemetry=this.selectionSignal()?.bodyId??null;},
   stopCameraDistanceORBVIS1R4(){this.telemetry=null;},
   bodySelectionChange:{emit:v=>events.push(v)},handleBodySelectionChange:change};
 Object.assign(actual,{selectedBodyId:null,selectionMarker:null,trackedBodyId:null,
   onSelectionChange:v=>change.call(host,v),selectBody:pick,deselectBody:deselect,
+  holdTrackingFramingORBVIS1R9HF2:extract(runtime,"holdTrackingFramingORBVIS1R9HF2"),
+  setManualFreeWheelORBVIS1R6:extract(runtime,"setManualFreeWheelORBVIS1R6"),
   viscorbLocalPresentation:{release(){releases++;}},renderFrame(){frames++;},
   stopFollowing(){stops++;stop.call(this);},
   followBody(id){this.trackedBodyId=id;controller.beginBodyTracking(star,.05);return true;}});
 host.runtime=actual;
 function selectBody(){actual.selectedBodyId=body.bodyId;actual.selectionMarker={removeFromParent(){removedMarkers++;},material:{dispose(){disposedMarkers++;}}};change.call(host,body);}
 function startFollowing(){selectBody();follow.call(host);controller.updateBodyTracking(star,0);controller.updateBodyTracking(star,500);eq(host.trackingSelectionSignal(),body);eq(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable,false);eq(wheel(-100),false);}
-function assertReleased(pos,target,expected){eq(host.selectionSignal(),null);eq(host.trackingSelectionSignal(),null);eq(host.bodyCardOpenSignal(),false);eq(host.telemetry,null);eq(actual.selectedBodyId,null);eq(actual.trackedBodyId,null);eq(actual.selectionMarker,null);eq(stops,expected);eq(releases,expected);eq(removedMarkers,expected);eq(disposedMarkers,expected);eq(events.at(-1),null);near(camera.position.distanceTo(pos),0);near(controller.controls.target.distanceTo(target),0);eq(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable,true);near(controller.readDistanceDiagnosticsORBVIS1R4().minimumPivotDistanceScene,.006);controller.updateBodyTracking(star.clone().add(new Vec(10,20,30)),800);near(camera.position.distanceTo(pos),0);eq(wheel(100),true);}
-setup(production);startFollowing();let pos=camera.position.clone(),target=controller.controls.target.clone();close.call(host);assertReleased(pos,target,1);
-startFollowing();pos=camera.position.clone();target=controller.controls.target.clone();pick.call(actual,null);assertReleased(pos,target,2);
-pick.call(actual,null);eq(stops,2);eq(releases,2);
-// Selecting without following must not reset or stop anything.
-selectBody();eq(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable,true);close.call(host);eq(stops,2);eq(actual.selectedBodyId,null);
+function assertHeld(pos,target,forward,expected){
+  eq(host.selectionSignal(),null);eq(host.trackingSelectionSignal(),body);eq(host.bodyCardOpenSignal(),false);eq(host.telemetry,null);
+  eq(actual.selectedBodyId,null);eq(actual.trackedBodyId,body.bodyId);eq(actual.selectionMarker,null);eq(stops,0);eq(releases,0);
+  eq(removedMarkers,expected);eq(disposedMarkers,expected);eq(events.at(-1),null);eq(host.manualFreeWheelSignalORBVIS1R6(),false);
+  near(camera.position.distanceTo(pos),0);near(controller.controls.target.distanceTo(target),0);near(camera.forward.distanceTo(forward),0);
+  eq(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable,false);
+  controller.updateBodyTracking(star,800);near(camera.position.distanceTo(pos),0);
+  const delta=new Vec(10,20,30);controller.updateBodyTracking(star.clone().add(delta),900);
+  near(camera.position.distanceTo(pos.clone().add(delta)),0);near(controller.controls.target.distanceTo(target.clone().add(delta)),0);
+  near(camera.forward.distanceTo(forward),0);eq(wheel(100),false);
+}
+setup(production);startFollowing();let pos=camera.position.clone(),target=controller.controls.target.clone(),viewDirection=camera.forward.clone();close.call(host);assertHeld(pos,target,viewDirection,1);
+// Both paths hold even during an unfinished approach and with free wheel ON.
+setup(production);selectBody();follow.call(host);controller.setManualFreeWheelORBVIS1R6(true);host.manualFreeWheelSignalORBVIS1R6.set(true);
+controller.updateBodyTracking(star,0);controller.updateBodyTracking(star,150);
+pos=camera.position.clone();target=controller.controls.target.clone();viewDirection=camera.forward.clone();pick.call(actual,null);assertHeld(pos,target,viewDirection,2);
+pick.call(actual,null);eq(stops,0);eq(releases,0);
+// A mere inspection must not initiate a new follow, or change the camera.
+setup(production);actual.trackedBodyId=null;host.trackingSelectionSignal.set(null);selectBody();pos=camera.position.clone();target=controller.controls.target.clone();close.call(host);
+eq(actual.trackedBodyId,null);eq(host.trackingSelectionSignal(),null);near(camera.position.distanceTo(pos),0);near(controller.controls.target.distanceTo(target),0);
 // Lab's close action retains its previous inspection-only semantics.
-host.gameplaySceneControls=false;setup(lab);startFollowing();close.call(host);eq(host.bodyCardOpenSignal(),false);eq(host.selectionSignal(),body);eq(host.trackingSelectionSignal(),body);eq(stops,2);eq(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable,false);
+host.gameplaySceneControls=false;setup(lab);startFollowing();close.call(host);eq(host.bodyCardOpenSignal(),false);eq(host.selectionSignal(),body);eq(host.trackingSelectionSignal(),body);eq(stops,0);eq(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable,false);
 controller.dispose();eq(listeners.has('wheel'),false);
-console.log(`ORBVIS.1R4-HF2: ${count} comprobaciones correctas; selección, cierre, clic vacío, liberación del seguimiento y rueda (dobles de Three.js).`);
+console.log(`ORBVIS.1R4-HF2: ${count} comprobaciones correctas; selección, cierre, clic vacío, conservación del seguimiento y rueda (dobles de Three.js).`);

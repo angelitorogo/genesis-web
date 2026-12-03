@@ -7,8 +7,8 @@
   position: relative;
   isolation: isolate;
   width: 100%;
-  height: clamp(24rem, 62dvh, 46rem);
-  min-height: 20rem;
+  height: var(--genesis-galactic-map-height, clamp(24rem, 62dvh, 46rem));
+  min-height: var(--genesis-galactic-map-min-height, 20rem);
   overflow: hidden;
   border-radius: var(--genesis-radius-lg);
   background:
@@ -305,8 +305,8 @@
 
 @media (max-width: 40rem) {
   .galactic-map-scene {
-    height: min(58dvh, 32rem);
-    min-height: 22rem;
+    height: var(--genesis-galactic-map-height, min(58dvh, 32rem));
+    min-height: var(--genesis-galactic-map-min-height, 22rem);
     border-radius: var(--genesis-radius-md);
 
     &__controls {
@@ -353,4 +353,70 @@
       grid-template-columns: 1fr;
     }
   }
+}
+
+/* HF10: native modal is outside the canvas stacking context in the top layer. */
+.galactic-map-scene__label--galaxy {
+  max-width: max(8rem, calc(100% - 27rem));
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--genesis-color-text);
+  font-size: .88rem;
+  letter-spacing: .03em;
+}
+.galactic-map-scene__block-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.15rem;
+  border: 1px solid rgba(106, 215, 255, .35);
+  border-radius: var(--genesis-radius-lg);
+  background: #080f19;
+  color: var(--genesis-color-text);
+  box-shadow: 0 1.4rem 4rem rgba(0,0,0,.55);
+  &::backdrop { background: rgba(0,0,0,.58); }
+  h2 { margin: 0; font-size: 1.05rem; }
+  p { color: var(--genesis-color-text-muted); font-size: .8rem; line-height: 1.5; }
+  > button { display: block; margin: 1rem 0 0 auto; }
+}
+.galactic-map-scene__block-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .4rem;
+  button {
+    min-height: 2.4rem;
+    padding: .3rem .1rem;
+    border: 1px solid var(--genesis-color-border-subtle);
+    border-radius: .4rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: .82rem;
+    cursor: pointer;
+  }
+  button[aria-pressed='true'] {
+    border-color: var(--genesis-color-primary);
+    background: #234;
+  }
+}
+.galactic-map-scene__block-options button:focus-visible,
+.galactic-map-scene__control-button:focus-visible {
+  outline: 2px solid var(--genesis-color-primary);
+  outline-offset: 2px;
+}
+.galactic-map-scene__block-options button:disabled,
+.galactic-map-scene__control-button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 40rem) {
+  .galactic-map-scene__label--galaxy {
+    left: .75rem;
+    max-width: calc(100% - 11rem);
+  }
+  .galactic-map-scene__block-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

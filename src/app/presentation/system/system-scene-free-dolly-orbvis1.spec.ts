@@ -231,3 +231,81 @@ describe('ORBVIS.1R6 — modo de zoom manual', () => {
     } finally { controller.dispose(); canvas.remove(); }
   });
 });
+
+
+describe('ORBVIS.1R9-HF1 — cambio de pivote sin zoom', () => {
+  it.each([true, false])('conserva posición y proyección con zoom libre %s y seguimiento del anfitrión', enabled => {
+    const canvas = document.createElement('canvas');
+    document.body.appendChild(canvas);
+    const camera = new THREE.PerspectiveCamera(44, 2, .003, 100000);
+    const controller = new SystemSceneCameraController(camera, canvas, () => {}, () => {}, () => null);
+    try {
+      controller.frameSystem(100, false, 6000, true);
+      controller.setManualFreeWheelORBVIS1R6(enabled);
+      const star = new THREE.Vector3(5000, 0, 0);
+      const planet = star.clone().add(new THREE.Vector3(2, 1, 50));
+      controller.beginBodyTracking(planet, .1);
+      controller.updateBodyTracking(planet, 0);
+      controller.updateBodyTracking(planet, 500);
+      const before = camera.position.clone();
+      const fov = camera.fov, zoom = camera.zoom;
+      expect(controller.orientSystemKeepingPositionORBVIS1R9(star, true)).toBe(true);
+      expect(camera.position.distanceTo(before)).toBeLessThan(1e-8);
+      expect(camera.getWorldDirection(new THREE.Vector3()).distanceTo(star.clone().sub(before).normalize())).toBeLessThan(1e-8);
+      expect(camera.fov).toBe(fov); expect(camera.zoom).toBe(zoom);
+      expect(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable).toBe(enabled);
+      controller.updateBodyTracking(star, 2000);
+      expect(camera.position.distanceTo(before)).toBeLessThan(1e-8);
+      const delta = new THREE.Vector3(2, 1, -3);
+      controller.updateBodyTracking(star.clone().add(delta), 2100);
+      expect(camera.position.distanceTo(before.clone().add(delta))).toBeLessThan(1e-8);
+      const after = camera.position.clone();
+      expect(controller.orientSystemKeepingPositionORBVIS1R9(new THREE.Vector3(), false)).toBe(true);
+      expect(camera.position.distanceTo(after)).toBeLessThan(1e-8);
+      expect(camera.getWorldDirection(new THREE.Vector3()).distanceTo(after.clone().negate().normalize())).toBeLessThan(1e-8);
+      controller.updateBodyTracking(star, 2600);
+      expect(camera.position.distanceTo(after)).toBeLessThan(1e-8);
+      // Near-vertical look must not be forced into the default orbit tilt.
+      const nearPole = after.clone().add(new THREE.Vector3(.001, 10, .001));
+      expect(controller.orientSystemKeepingPositionORBVIS1R9(nearPole, true)).toBe(true);
+      expect(camera.position.distanceTo(after)).toBeLessThan(1e-8);
+      expect(camera.getWorldDirection(new THREE.Vector3()).distanceTo(nearPole.clone().sub(after).normalize())).toBeLessThan(1e-8);
+      expect(controller.orientSystemKeepingPositionORBVIS1R9(camera.position.clone(), true)).toBe(false);
+    } finally { controller.dispose(); canvas.remove(); }
+  });
+});
+
+describe('ORBVIS.1R9-HF2 — deselección sin reencuadre', () => {
+  it.each([150, 500])('mantiene el encuadre y el seguimiento al cerrar en t=%i ms', timestamp => {
+    const canvas = document.createElement('canvas');
+    document.body.appendChild(canvas);
+    const camera = new THREE.PerspectiveCamera(44, 2, .003, 100000);
+    const controller = new SystemSceneCameraController(camera, canvas, () => {}, () => {}, () => null);
+    try {
+      controller.frameSystem(100, false, 6000, true);
+      controller.setManualFreeWheelORBVIS1R6(true);
+      const planet = new THREE.Vector3(5000, 0, 50);
+      controller.beginBodyTracking(planet, .1);
+      controller.updateBodyTracking(planet, 0);
+      controller.updateBodyTracking(planet, timestamp);
+      const before = camera.position.clone();
+      const orientation = camera.getWorldDirection(new THREE.Vector3());
+      const pivotDistance = controller.readDistanceDiagnosticsORBVIS1R4().pivotDistanceScene;
+      const fov = camera.fov, zoom = camera.zoom;
+      controller.setManualFreeWheelORBVIS1R6(false);
+      controller.holdTrackingFramingORBVIS1R9HF2();
+      controller.updateBodyTracking(planet, 2000);
+      expect(camera.position.distanceTo(before)).toBeLessThan(1e-8);
+      expect(camera.getWorldDirection(new THREE.Vector3()).distanceTo(orientation)).toBeLessThan(1e-8);
+      const delta = new THREE.Vector3(2, 1, -3);
+      controller.updateBodyTracking(planet.clone().add(delta), 2100);
+      expect(camera.position.distanceTo(before.clone().add(delta))).toBeLessThan(1e-8);
+      expect(camera.getWorldDirection(new THREE.Vector3()).distanceTo(orientation)).toBeLessThan(1e-8);
+      expect(controller.readDistanceDiagnosticsORBVIS1R4().pivotDistanceScene).toBeCloseTo(pivotDistance, 8);
+      expect(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable).toBe(false);
+      expect(camera.fov).toBe(fov); expect(camera.zoom).toBe(zoom);
+      controller.setManualFreeWheelORBVIS1R6(true);
+      expect(controller.readDistanceDiagnosticsORBVIS1R4().freeWheelAvailable).toBe(true);
+    } finally { controller.dispose(); canvas.remove(); }
+  });
+});

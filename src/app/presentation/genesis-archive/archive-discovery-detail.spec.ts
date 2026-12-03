@@ -655,6 +655,29 @@ describe(
           'seed=',
         );
 
+        // HF18: both navigation bars expose the same destinations without
+        // duplicating test IDs or discarding the active universe reference.
+        const topNavigation = element.querySelector<HTMLElement>(
+          '[data-testid="archive-system-navigation-top"]',
+        );
+        const bottomNavigation = element.querySelector<HTMLElement>(
+          '[data-testid="archive-discovery-detail-navigation-bottom"]',
+        );
+        const topLinks = Array.from(topNavigation?.querySelectorAll('a') ?? []);
+        const bottomLinks = Array.from(bottomNavigation?.querySelectorAll('a') ?? []);
+        expect(topLinks).toHaveLength(4);
+        expect(bottomLinks).toHaveLength(4);
+        expect(topLinks.map(link => link.getAttribute('href'))).toEqual(
+          bottomLinks.map(link => link.getAttribute('href')),
+        );
+        expect(topLinks[0]?.getAttribute('href')).toBe(systemPageHref);
+        expect(topLinks[1]?.getAttribute('href')).toContain('/observatory/system/0/0/7');
+        expect(topLinks[1]?.getAttribute('href')).toContain('u=96F17ABD83F31EF747FC750C996EB1C2');
+        expect(topLinks[2]?.getAttribute('href')).toBe('/galaxy-map');
+        expect(topLinks[3]?.getAttribute('href')).toBe('/archive');
+        const navigationIds = [...topLinks, ...bottomLinks].map(link => link.getAttribute('data-testid'));
+        expect(new Set(navigationIds).size).toBe(8);
+
         actionButton?.click();
 
         expect(

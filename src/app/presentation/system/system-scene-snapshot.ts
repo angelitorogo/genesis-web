@@ -536,6 +536,8 @@ export interface SystemSceneBodySnapshot {
 }
 
 export interface SystemSceneMoonSnapshot {
+  /** ORBVIS.2: renderer-only marker; never persisted or used in orbital layout. */
+  readonly visualScaleORBVIS2?: number;
   readonly visualInfrastructurePlans?: readonly Vida38InfrastructurePlan386[];
   readonly id:
     string;

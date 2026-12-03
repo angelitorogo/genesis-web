@@ -22,6 +22,8 @@ export interface SystemScenePlanetLightBindingV1 {
   readonly physicalDirectORBVIS1R7?: boolean;
   readonly eclipseORBVIS1R8?: EclipseBindingR8;
   readonly reflectiveRingEmissionR8?: boolean;
+  /** HF2: opt in only for transparent planetary cloud/haze decks. */
+  readonly planetOpticalLayerHF2?: boolean;
   readonly lightDirectionsView: readonly [
     THREE.Vector3,
     THREE.Vector3,
@@ -166,7 +168,7 @@ export function installSystemSceneDayNightMaterialV1(
     () =>
       `${upstreamProgramKey}|GENESIS-25.6-DAY-NIGHT-V1-${profile.atmospherePresent ? 'ATM' : 'VAC'}-${nightLightsTexture === null ? 'NO-CIV' : 'CIV-LIGHTS-V1'}|GEOM-NORMAL-VISSURF6${binding.physicalDirectORBVIS1R7 ? "|ORBVIS1R7-PBR" : ""}`;
 
-  if (binding.eclipseORBVIS1R8) installEclipseStandardR8(material,binding.eclipseORBVIS1R8,!!binding.physicalDirectORBVIS1R7,!!binding.reflectiveRingEmissionR8);
+  if (binding.eclipseORBVIS1R8) installEclipseStandardR8(material,binding.eclipseORBVIS1R8,!!binding.physicalDirectORBVIS1R7,!!binding.reflectiveRingEmissionR8,!!binding.planetOpticalLayerHF2);
 
   material.userData['genesisDayNightPipeline'] =
     Object.freeze({

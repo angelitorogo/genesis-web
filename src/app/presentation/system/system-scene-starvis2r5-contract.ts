@@ -22,7 +22,7 @@ export function compactBlackHoleDiskTimeSTARVIS2R5(
 ): number {
   if (!Number.isFinite(simulationDay) || !Number.isFinite(playbackDaysPerRealSecond) ||
       playbackDaysPerRealSecond <= 0) return 0;
-  const realSeconds = Math.max(0, simulationDay / playbackDaysPerRealSecond);
+  const realSeconds = simulationDay / playbackDaysPerRealSecond;
   return (realSeconds % 7200) * 0.18;
 }
 

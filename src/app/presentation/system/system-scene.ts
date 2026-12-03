@@ -26,6 +26,7 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   EventEmitter,
   inject,
@@ -85,9 +86,10 @@ import {
   type SystemSceneSnapshot,
 } from './system-scene-snapshot';
 
-import {
-  SystemSimulationClock,
-} from './system-simulation-clock';
+import { Orbvis2Clock, ORBVIS2_SPEEDS } from './system-scene-clock-orbvis2';
+import { orbvis2ScaleSceneMoons } from './system-scene-moon-scale-orbvis2';
+import { orbvis2Destinations, orbvis2DestinationGroups, type Orbvis2Destination } from './system-scene-object-navigator-orbvis2';
+import { Orbvis2LabelOverlay, type Orbvis2LabelCandidate } from './system-scene-labels-orbvis2';
 
 import {
   systemSceneScientificAccess,
@@ -333,7 +335,8 @@ export interface SystemSceneSelection {
     'star' |
     'planet' |
     'moon' |
-    'minor-body';
+    'minor-body' |
+    'artificial';
 
   readonly label:
     string;
@@ -443,13 +446,20 @@ export interface SystemSceneRuntime {
   ): boolean;
 
   focusLaboratorySystem?(starId: string, radiusScene: number): boolean;
+  orientSystemAfterPlanetORBVIS1R9?(starId: string | null): boolean;
 
   stopFollowing?():
     void;
 
   deselectBody?(): void;
+  holdTrackingFramingORBVIS1R9HF2?(): void;
   setManualFreeWheelORBVIS1R6?(enabled: boolean | null): void;
   navigateToPlanetORBVIS1R6?(bodyId: string): boolean;
+  navigateToObjectORBVIS2?(bodyId:string):boolean;
+  setOrbvis2Context?(enabled:boolean):void;
+  setClockRateORBVIS2?(rate:number):void;
+  setLabelsORBVIS2?(visible:boolean):void;
+  artificialDestinationsORBVIS2?():readonly Orbvis2Destination[];
 
   setLayerVisibility?(
     visibility:
@@ -765,10 +775,52 @@ export class SystemScene
   readonly laboratoryDistances = this.laboratoryDistancesSignal.asReadonly();
   private readonly manualFreeWheelSignalORBVIS1R6 = signal(true);
   readonly manualFreeWheelORBVIS1R6 = this.manualFreeWheelSignalORBVIS1R6.asReadonly();
-  private readonly stellarDistancesVisibleSignalORBVIS1R6 = signal(true);
+  private readonly stellarDistancesVisibleSignalORBVIS1R6 = signal(false);
   readonly stellarDistancesVisibleORBVIS1R6 = this.stellarDistancesVisibleSignalORBVIS1R6.asReadonly();
   private readonly planetNavigatorOpenSignalORBVIS1R6 = signal(false);
   readonly planetNavigatorOpenORBVIS1R6 = this.planetNavigatorOpenSignalORBVIS1R6.asReadonly();
+  readonly clockPanelORBVIS2=signal(false);
+  readonly labelsORBVIS2=signal(false);
+  readonly clockSpeedsORBVIS2=ORBVIS2_SPEEDS;
+  readonly clockSpeedIndexORBVIS2=signal(3);
+  readonly clockDirectionORBVIS2=signal<1|-1>(1);
+  readonly clockPausedORBVIS2=signal(false);
+  readonly navigatorSearchORBVIS2=signal('');
+  readonly navigatorCategoryORBVIS2=signal('Planetas');
+  readonly navigatorEntriesORBVIS2=signal<readonly Orbvis2Destination[]>([]);
+  clockSpeedORBVIS2():number{return ORBVIS2_SPEEDS[this.clockSpeedIndexORBVIS2()]??1;}
+  toggleClockPanelORBVIS2():void{this.clockPanelORBVIS2.update(v=>!v);}
+  toggleLabelsORBVIS2():void{this.labelsORBVIS2.update(v=>!v);this.runtime?.setLabelsORBVIS2?.(this.labelsORBVIS2());}
+  changeClockSpeedORBVIS2(delta:number):void{
+    this.clockSpeedIndexORBVIS2.update(i=>Math.max(0,Math.min(ORBVIS2_SPEEDS.length-1,i+delta)));this.applyClockORBVIS2();
+  }
+  changeClockDirectionORBVIS2(direction:1|-1):void{this.clockDirectionORBVIS2.set(direction);this.applyClockORBVIS2();}
+  toggleClockPauseORBVIS2():void{this.clockPausedORBVIS2.update(v=>!v);this.applyClockORBVIS2();}
+  resetClockRateORBVIS2():void{this.clockSpeedIndexORBVIS2.set(3);this.clockDirectionORBVIS2.set(1);this.applyClockORBVIS2();}
+  private applyClockORBVIS2():void{this.runtime?.setClockRateORBVIS2?.(this.clockPausedORBVIS2()?0:this.clockSpeedORBVIS2()*this.clockDirectionORBVIS2());}
+  readonly navigatorGroupsORBVIS2=computed(()=>orbvis2DestinationGroups(this.navigatorEntriesORBVIS2(),this.navigatorSearchORBVIS2()));
+  navigateToObjectORBVIS2(id:string):void{
+    const entry=this.navigatorEntriesORBVIS2().find(e=>e.id===id);
+    if(!this.gameplaySceneControls||!entry||!this.runtime)return;
+    if(entry.kind==='planet'){this.navigateToPlanetORBVIS1R6(id);return;}
+    if(entry.kind==='moon')this.moonsVisibleSignal.set(true);
+    if(entry.kind==='artificial'){this.planetsVisibleSignal.set(true);this.artificialSatellitesVisibleSignal.set(true);}
+    if(entry.kind==='minor-body'){
+      const body=this.snapshot.minorBodies.find(b=>b.id===id);if(!body)return;
+      switch(minorBodyLayerKeyForKind(body.minorBodyKind)){
+        case 'asteroids':this.asteroidsVisibleSignal.set(true);break;
+        case 'comets':this.cometsVisibleSignal.set(true);break;
+        case 'transNeptunianObjects':this.transNeptunianObjectsVisibleSignal.set(true);break;
+        case 'capturedObjects':this.capturedObjectsVisibleSignal.set(true);break;
+      }
+    }
+    this.applyLayerVisibility();
+    if(this.runtime.navigateToObjectORBVIS2?.(id)){
+      this.focusedLaboratoryStarSignal.set(null);
+      this.trackingSelectionSignal.set({bodyId:id,kind:entry.kind,label:entry.label,title:entry.title});
+      this.planetNavigatorOpenSignalORBVIS1R6.set(false);
+    }
+  }
 
   toggleManualFreeWheelORBVIS1R6(): void {
     if (!this.gameplaySceneControls) return;
@@ -782,7 +834,7 @@ export class SystemScene
   }
 
   togglePlanetNavigatorORBVIS1R6(): void {
-    if (!this.gameplaySceneControls || (!this.planetCount() && !this.planetNavigatorOpenORBVIS1R6())) return;
+    if (!this.gameplaySceneControls || (!this.navigatorEntriesORBVIS2().length && !this.planetNavigatorOpenORBVIS1R6())) return;
     this.planetNavigatorOpenSignalORBVIS1R6.update(value => !value);
   }
 
@@ -835,17 +887,19 @@ export class SystemScene
       this.snapshot.motions.length > 0;
   }
 
-  centerLaboratorySystem(starId: string): void {
+  centerLaboratorySystem(starId: string): boolean {
     if ((!this.laboratoryMultipleControls && !this.gameplaySceneControls) ||
         this.snapshot.stars.length < 2 ||
-        !this.snapshot.stars.some(star => star.id === starId)) return;
+        !this.snapshot.stars.some(star => star.id === starId)) return false;
     const radius = this.laboratoryMultipleControls
       ? laboratorySubsystemRadius(this.snapshot, starId)
       : productionStarFocusRadius(this.snapshot, starId);
     if (this.runtime?.focusLaboratorySystem?.(starId, radius)) {
       this.focusedLaboratoryStarSignal.set(starId);
       this.trackingSelectionSignal.set(null);
+      return true;
     }
+    return false;
   }
 
   private updateLaboratoryDistances(day: number): void {
@@ -1338,6 +1392,8 @@ export class SystemScene
         return 'PLANETA';
       case 'moon':
         return 'LUNA';
+      case 'artificial':
+        return 'INFRAESTRUCTURA ORBITAL';
       default:
         return 'CUERPO MENOR';
     }
@@ -1355,6 +1411,11 @@ export class SystemScene
       return null;
     }
 
+    if(selection.kind==='artificial'){
+      const entry=this.navigatorEntriesORBVIS2().find(e=>e.id===selection.bodyId&&e.kind==='artificial');
+      return entry?{bodyId:entry.id,kind:'artificial',kindLabel:entry.category,title:entry.title,designation:entry.label,
+        colorHex:entry.colorHex,hostTitle:entry.host,subtypeLabel:'Reconstrucción visual procedural',orbitLabel:null,orbitKindLabel:null,orbitalRisk:null}:null;
+    }
     return buildSystemSceneBodyCard(
       this.snapshot,
       selection.bodyId,
@@ -1390,12 +1451,19 @@ export class SystemScene
   }
 
   private handleBodySelectionChange(selection: SystemSceneSelection | null): void {
+    const previous = this.selectionSignal();
     this.selectionSignal.set(selection);
     this.bodyCardOpenSignal.set(selection !== null);
-    if (selection === null && this.gameplaySceneControls && this.trackingSelectionSignal() !== null) {
-      // Stop only explicit body following; do not reset the camera or its pivot.
-      this.trackingSelectionSignal.set(null);
-      this.runtime?.stopFollowing?.();
+    if (selection === null && previous !== null && this.gameplaySceneControls &&
+        this.isSelectionVisible(previous)) {
+      // Closing an inspection is not a camera navigation request. Keep the
+      // active tracking target, local lunar frame and exact current framing.
+      // If an approach was still running, freeze that framing, not the orbit.
+      if (this.manualFreeWheelSignalORBVIS1R6()) {
+        this.manualFreeWheelSignalORBVIS1R6.set(false);
+        this.runtime?.setManualFreeWheelORBVIS1R6?.(false);
+      }
+      this.runtime?.holdTrackingFramingORBVIS1R9HF2?.();
     }
     this.startCameraDistanceORBVIS1R4();
     this.bodySelectionChange.emit(selection);
@@ -1511,6 +1579,10 @@ export class SystemScene
       if(identity!==this.lastColonySystemIdentityT7n){
         this.coloniesVisibleSignalT7n.set(false);
         this.planetNavigatorOpenSignalORBVIS1R6.set(false);
+        this.stellarDistancesVisibleSignalORBVIS1R6.set(false);
+        this.clockPanelORBVIS2.set(false);this.labelsORBVIS2.set(false);
+        this.clockSpeedIndexORBVIS2.set(3);this.clockDirectionORBVIS2.set(1);this.clockPausedORBVIS2.set(false);
+        this.navigatorSearchORBVIS2.set('');this.navigatorCategoryORBVIS2.set('Planetas');
         this.lastColonySystemIdentityT7n=identity;
       }
     }
@@ -1535,6 +1607,8 @@ export class SystemScene
     this.removeVisibilityHandling();
 
     // Disposal can emit a final null selection; it must not restart rendering.
+    this.selectionSignal.set(null);
+    this.bodyCardOpenSignal.set(false);
     this.trackingSelectionSignal.set(null);
     this
       .runtime
@@ -1631,6 +1705,8 @@ export class SystemScene
         return this.planetsVisibleSignal();
       case 'moon':
         return this.moonsVisibleSignal();
+      case 'artificial':
+        return this.planetsVisibleSignal() && this.artificialSatellitesVisibleSignal();
       case 'minor-body': {
         const body =
           this.snapshot.minorBodies.find(
@@ -1903,6 +1979,10 @@ export class SystemScene
       null,
     );
     this.focusedLaboratoryStarSignal.set(null);
+    // A snapshot replacement is not a user deselection. The runtime can emit
+    // null while disposing its old objects; never start a focus transition then.
+    this.selectionSignal.set(null);
+    this.bodyCardOpenSignal.set(false);
     this.laboratoryDistancesSignal.set([]);
     this.stopCameraDistanceORBVIS1R4();
 
@@ -1991,6 +2071,7 @@ export class SystemScene
       // ORBVIS.1R3-HF1: close zoom is a CAMERA option, not a laboratory flag.
       // SystemPage uses both close zoom and gameplay controls. Explicitly
       // enable the optical floor there; only actual laboratory controls opt out.
+      this.runtime.setOrbvis2Context?.(this.gameplaySceneControls);
       const info = this.gameplaySceneControls
         ? this.runtime.render(this.snapshot, this.laboratoryCloseZoom, true, true)
         : this.laboratoryOrbitControls || this.laboratoryMultipleControls
@@ -2000,6 +2081,10 @@ export class SystemScene
             : this.runtime.render(this.snapshot);
 
       this.runtime.setManualFreeWheelORBVIS1R6?.(this.gameplaySceneControls ? this.manualFreeWheelORBVIS1R6() : null);
+      if(this.gameplaySceneControls){
+        this.navigatorEntriesORBVIS2.set(orbvis2Destinations(this.snapshot,this.runtime.artificialDestinationsORBVIS2?.()??[]));
+        this.applyClockORBVIS2();this.runtime.setLabelsORBVIS2?.(this.labelsORBVIS2());
+      }
       this.updateLaboratoryDistances(this.snapshot.simulation.epochSimulationDay);
 
       this.applyLayerVisibility();
@@ -2707,7 +2792,7 @@ class ThreeSystemSceneRuntime
     null;
 
   private simulationClock:
-    SystemSimulationClock | null =
+    Orbvis2Clock | null =
     null;
 
   private readonly activeTime =
@@ -2715,6 +2800,47 @@ class ThreeSystemSceneRuntime
 
   private pageVisible =
     true;
+  private orbvis2Context=false;
+  setOrbvis2Context(enabled:boolean):void{this.orbvis2Context=enabled;}
+  private labelsEnabledORBVIS2=false;
+  private labelsOverlayORBVIS2:Orbvis2LabelOverlay|null=null;
+  private readonly labelPositionORBVIS2=new THREE.Vector3();
+  private readonly labelScaleORBVIS2=new THREE.Vector3();
+  private readonly labelViewORBVIS2=new THREE.Vector3();
+  private readonly artificialObjectsORBVIS2=new Map<string,{entry:Orbvis2Destination;group:THREE.Group;radius:number}>();
+  setClockRateORBVIS2(rate:number):void {
+    this.simulationClock?.setRate(rate,this.activeTime.project(currentHighResolutionTimestampMilliseconds()));
+  }
+  setLabelsORBVIS2(visible:boolean):void {
+    if(this.labelsEnabledORBVIS2===visible)return;
+    this.labelsEnabledORBVIS2=visible;
+    if(!visible){this.labelsOverlayORBVIS2?.clear();this.labelsOverlayORBVIS2=null;}
+    this.renderFrame();
+  }
+  artificialDestinationsORBVIS2():readonly Orbvis2Destination[]{return [...this.artificialObjectsORBVIS2.values()].map(x=>x.entry);}
+  private updateLabelsORBVIS2():void{
+    if(!this.labelsEnabledORBVIS2)return;
+    const width=this.canvas.clientWidth,height=this.canvas.clientHeight;if(!width||!height)return;
+    this.scene.updateMatrixWorld(true);this.camera.updateMatrixWorld(true);
+    const candidates:Orbvis2LabelCandidate[]=[];
+    const append=(id:string,title:string,kind:Orbvis2Destination['kind'],radius:number,object:THREE.Group)=>{
+      if(!objectHierarchyVisible(object))return;
+      object.getWorldPosition(this.labelPositionORBVIS2);object.getWorldScale(this.labelScaleORBVIS2);
+      this.labelViewORBVIS2.copy(this.labelPositionORBVIS2).applyMatrix4(this.camera.matrixWorldInverse);
+      const depth=-this.labelViewORBVIS2.z;if(depth<=this.camera.near||depth>this.camera.far)return;
+      this.labelPositionORBVIS2.project(this.camera);
+      const solid=radius*Math.max(Math.abs(this.labelScaleORBVIS2.x),Math.abs(this.labelScaleORBVIS2.y),Math.abs(this.labelScaleORBVIS2.z));
+      const pixels=solid*height*this.camera.projectionMatrix.elements[5]!/(2*depth);
+      const x=(this.labelPositionORBVIS2.x+1)*width/2,y=(1-this.labelPositionORBVIS2.y)*height/2;
+      if(x+pixels<0||x-pixels>width||y+pixels<0||y-pixels>height)return;
+      const focused=id===this.selectedBodyId||id===this.trackedBodyId;
+      const priority=(focused?1000:kind==='star'?75:kind==='planet'?40:kind==='moon'?25:15)+Math.min(50,pixels*2);
+      candidates.push({id,title,x,y,depth,radius:kind==='artificial'?0:pixels,priority,eligible:focused||kind==='star'||pixels>=(kind==='planet'?1.1:2.5)});
+    };
+    for(const [id,body] of this.bodySnapshotById){const object=this.animatedBodies.get(id);if(object&&this.isBodySnapshotVisible(body))append(id,body.title,body.kind,body.radiusScene,object);}
+    for(const {entry,group,radius} of this.artificialObjectsORBVIS2.values())append(entry.id,entry.title,entry.kind,radius,group);
+    this.labelsOverlayORBVIS2??=new Orbvis2LabelOverlay(this.canvas);this.labelsOverlayORBVIS2.draw(candidates);
+  }
 
   private motionById =
     new Map<string, SystemSceneOrbitalMotionSnapshot>();
@@ -3013,6 +3139,7 @@ class ThreeSystemSceneRuntime
   ): SystemSceneRenderInfo {
 
     this.assertAlive();
+    if(this.orbvis2Context)snapshot=orbvis2ScaleSceneMoons(snapshot);
     assertSystemSceneProjectionSnapshot(
       snapshot,
     );
@@ -3069,7 +3196,7 @@ class ThreeSystemSceneRuntime
     this.hasCompactLightingHost389 = snapshot.stars.some(
       star => star.compactHostKind !== undefined);
     this.simulationClock =
-      new SystemSimulationClock(
+      new Orbvis2Clock(
         snapshot.simulation
           .playbackDaysPerRealSecond,
         snapshot.simulation
@@ -3436,13 +3563,8 @@ class ThreeSystemSceneRuntime
           this.trackedBodyId,
         );
 
-      if (
-        tracked ===
-          undefined ||
-        !this.isBodySnapshotVisible(
-          tracked,
-        )
-      ) {
+      const artificial=this.artificialObjectsORBVIS2.get(this.trackedBodyId);
+      if (tracked ? !this.isBodySnapshotVisible(tracked) : !artificial || !objectHierarchyVisible(artificial.group)) {
         this.stopFollowing();
       }
     }
@@ -3456,6 +3578,8 @@ class ThreeSystemSceneRuntime
           this.selectedBodyId,
         );
 
+      const artificial=this.artificialObjectsORBVIS2.get(this.selectedBodyId);
+      if(artificial&&!objectHierarchyVisible(artificial.group)){this.selectBody(null);return;}
       if (
         selected?.kind ===
           'planet' &&
@@ -3656,6 +3780,14 @@ class ThreeSystemSceneRuntime
   ): boolean {
 
     this.assertAlive();
+    const artificial=this.artificialObjectsORBVIS2.get(bodyId);
+    if(artificial){
+      if(!objectHierarchyVisible(artificial.group))return false;
+      if(this.viscorbLocalPresentation.hostId!==null){this.viscorbLocalPresentation.endImmediately();this.applySimulationDay(this.lightingSimulationDay);}
+      this.scene.updateMatrixWorld(true);artificial.group.getWorldPosition(this.trackedWorldPosition);
+      this.trackedBodyId=bodyId;this.cameraController.beginBodyTracking(this.trackedWorldPosition,artificial.radius,artificial.radius,null);
+      this.updateAnimationLoop();this.renderFrame();return true;
+    }
 
     const body =
       this.bodySnapshotById.get(
@@ -3737,6 +3869,23 @@ class ThreeSystemSceneRuntime
     this.trackedBodyId = starId;
     this.viscorbLocalPresentation.release();
     this.cameraController.beginSubsystemTracking(this.trackedWorldPosition, hostStar.radiusScene, radiusScene);
+    this.updateAnimationLoop();
+    this.renderFrame();
+    return true;
+  }
+
+  /** Reorient in place on deselection; the explicit host buttons still frame the entire subsystem. */
+  orientSystemAfterPlanetORBVIS1R9(starId: string | null): boolean {
+    this.assertAlive();
+    if (starId !== null && !this.currentSnapshot?.stars.some(star => star.id === starId)) return false;
+    const star = starId === null ? null : this.animatedBodies.get(starId);
+    if (starId !== null && !star) return false;
+    this.scene.updateMatrixWorld(true);
+    if (star) star.getWorldPosition(this.trackedWorldPosition);
+    else this.trackedWorldPosition.set(0, 0, 0);
+    if (!this.cameraController.orientSystemKeepingPositionORBVIS1R9(this.trackedWorldPosition, starId !== null)) return false;
+    this.trackedBodyId = starId;
+    this.viscorbLocalPresentation.release();
     this.updateAnimationLoop();
     this.renderFrame();
     return true;
@@ -5252,8 +5401,12 @@ class ThreeSystemSceneRuntime
         systemIdentity,
         this.planetTextureCache,
         null,
-        planet.compactPlanetPresentationFill01 ??
-          (this.currentSnapshot?.stars.some(star => star.compactHostKind !== undefined) ? 0.08 : false),
+        // ORBVIS.3: directional reflected light replaces the compact-only
+        // albedo-as-emission fill in the scientific scene. True volcanic and
+        // city emission remain independent of stellar eclipse transmission.
+        this.hasCompactLightingHost389 && usesPhysicalMultistellarLightingORBVIS1R7(this.currentSnapshot)
+          ? false : (planet.compactPlanetPresentationFill01 ??
+            (this.hasCompactLightingHost389 ? 0.08 : false)),
         this.currentSnapshot === null
           ? null
           : resolveSystemSceneAtmospherePhotosphereKelvinV4(this.currentSnapshot.stars),
@@ -5570,6 +5723,7 @@ class ThreeSystemSceneRuntime
         materials: readonly SystemSceneArtificialSatelliteMaterialBindingV1[];
         resources: readonly { dispose(): void }[];
       }>,
+      category:string, ordinal:number, radius:number,
     ): void => {
       const orbitPlane =
         new THREE.Group();
@@ -5651,6 +5805,9 @@ class ThreeSystemSceneRuntime
       group.add(
         orbitPlane,
       );
+      const id=`${planet.id}:infra:${ordinal}`;
+      const title=`${planet.title} · ${category==='Satélites artificiales'?'Satélite':'Estación'} ${ordinal+1}`;
+      this.artificialObjectsORBVIS2.set(id,{entry:{id,title,label:title,kind:'artificial',category,host:planet.title,colorHex:orbitColorHex},group:assetVisual.group,radius:Math.max(radius,1e-6)});
 
       resources.push(
         orbitMaterial,
@@ -5692,6 +5849,7 @@ class ThreeSystemSceneRuntime
         plan.lineColorHex,
         plan.lineOpacity01,
         satelliteVisual,
+        'Satélites artificiales',assetIndex,plan.pointScaleScene,
       );
       assetIndex += 1;
     }
@@ -5714,6 +5872,7 @@ class ThreeSystemSceneRuntime
         plan.lineColorHex,
         plan.lineOpacity01,
         stationVisual,
+        'Estaciones orbitales',assetIndex,plan.stationScaleScene,
       );
       assetIndex += 1;
     }
@@ -5725,6 +5884,9 @@ class ThreeSystemSceneRuntime
       );
       ringVisual.rotationPivot.rotation.y = plan.phaseRadians;
       group.add(ringVisual.group);
+      const id=`${planet.id}:infra:${assetIndex}`,title=`${planet.title} · Anillo artificial ${assetIndex+1}`;
+      this.artificialObjectsORBVIS2.set(id,{entry:{id,title,label:title,kind:'artificial',category:'Anillos artificiales',host:planet.title,colorHex:plan.structureColorHex},group:ringVisual.group,radius:planet.radiusScene*plan.orbitRadiusPlanetRadii});
+      assetIndex++;
       ringShadowRingsVISCIV6n.push({
         root: ringVisual.group, rotor: ringVisual.rotationPivot, plan,
       });
@@ -6567,9 +6729,17 @@ class ThreeSystemSceneRuntime
     return true;
   }
 
+  navigateToObjectORBVIS2(bodyId:string):boolean{
+    this.assertAlive();if(!this.followBody(bodyId))return false;this.selectBody(bodyId);return true;
+  }
+
   deselectBody(): void {
     this.assertAlive();
     this.selectBody(null);
+  }
+
+  holdTrackingFramingORBVIS1R9HF2(): void {
+    this.cameraController.holdTrackingFramingORBVIS1R9HF2();
   }
 
   private selectBody(
@@ -6607,17 +6777,11 @@ class ThreeSystemSceneRuntime
         bodyId,
       );
 
-    const group =
-      this.animatedBodies.get(
-        bodyId,
-      );
+    const artificial=this.artificialObjectsORBVIS2.get(bodyId);
+    const group = this.animatedBodies.get(bodyId)??artificial?.group;
+    const selected=body??artificial?.entry;
 
-    if (
-      body ===
-        undefined ||
-      group ===
-        undefined
-    ) {
+    if (!selected || !group) {
       this.onSelectionChange(
         null,
       );
@@ -6648,13 +6812,10 @@ class ThreeSystemSceneRuntime
         markerMaterial,
       );
 
-    const visualExtentRadius =
-      systemSceneVisualExtentRadiusScene(
-        body,
-      );
+    const visualExtentRadius = body ? systemSceneVisualExtentRadiusScene(body) : artificial!.radius;
 
     const diameter =
-      body.kind ===
+      selected.kind ===
         'star'
         ? Math.max(
             visualExtentRadius *
@@ -6664,7 +6825,7 @@ class ThreeSystemSceneRuntime
         : Math.max(
             visualExtentRadius *
               4.8,
-            0.34,
+            body?.kind==='moon'&&body.visualScaleORBVIS2 ? 0.34*body.visualScaleORBVIS2 : 0.34,
           );
 
     marker.scale.set(
@@ -6675,7 +6836,7 @@ class ThreeSystemSceneRuntime
     marker.renderOrder =
       100;
     marker.name =
-      `${body.title} selection marker`;
+      `${selected.title} selection marker`;
 
     group.add(
       marker,
@@ -6687,13 +6848,13 @@ class ThreeSystemSceneRuntime
     this.onSelectionChange(
       Object.freeze({
         bodyId:
-          body.id,
+          selected.id,
         kind:
-          body.kind,
+          selected.kind,
         label:
-          body.label,
+          selected.label,
         title:
-          body.title,
+          selected.title,
       }),
     );
 
@@ -7075,10 +7236,7 @@ class ThreeSystemSceneRuntime
       return;
     }
 
-    const object =
-      this.animatedBodies.get(
-        this.trackedBodyId,
-      );
+    const object = this.animatedBodies.get(this.trackedBodyId)??this.artificialObjectsORBVIS2.get(this.trackedBodyId)?.group;
 
     if (
       object ===
@@ -7200,6 +7358,8 @@ class ThreeSystemSceneRuntime
       0;
     this.artificialSatelliteBindings.length =
       0;
+    this.artificialObjectsORBVIS2.clear();
+    this.labelsOverlayORBVIS2?.clear();this.labelsOverlayORBVIS2=null;
     this.orbitalSurfaceShadowBindingsVISCIV6n.length = 0;
     this.habitableZoneLayerObjects.length =
       0;
@@ -7305,8 +7465,8 @@ class ThreeSystemSceneRuntime
     if(!snapshot)return [];
     const objects:EclipseSphereR8[]=[];
     const position=new THREE.Vector3(),scale=new THREE.Vector3();
-    // Snapshot contains only disclosed objects. Layer/LOD visibility does not
-    // erase their shadows; optical sprites and guides never enter this list.
+    // Snapshot contains only disclosed objects. LOD and camera visibility are
+    // independent of layer switches; optical sprites/guides never enter here.
     for(const body of [...snapshot.stars,...snapshot.planets,...snapshot.moons,...snapshot.minorBodies,...(snapshot.pulsarPlanetVisuals??[])]){
       const object=this.animatedBodies.get(body.id);
       if(!object)continue;
@@ -7320,7 +7480,11 @@ class ThreeSystemSceneRuntime
 
   private updateEclipsesORBVIS1R8():void {
     if(!this.eclipseEnabledORBVIS1R8() || !this.currentSnapshot)return;
-    const objects=this.eclipseSceneSpheresR8(), byId=new Map(objects.map(body=>[body.id,body])), index=new EclipseIndexR8(objects);
+    const objects=this.eclipseSceneSpheresR8(), byId=new Map(objects.map(body=>[body.id,body]));
+    // R9: the MOONS switch controls visual lunar shadows, not the physical
+    // ephemeris or diagnostic. Keep receivers and source lookup independent.
+    const hiddenMoons = this.layerVisibility.moons ? null : new Set(this.currentSnapshot.moons.map(moon => moon.id));
+    const index = new EclipseIndexR8(hiddenMoons ? objects.filter(body => !hiddenMoons.has(body.id)) : objects);
     const rings:EclipseRingR8[]=[];
     const normal=new THREE.Vector3(),position=new THREE.Vector3(),scale=new THREE.Vector3();
     for(const [id,ring] of this.eclipseRingBindingsR8){
@@ -7545,7 +7709,7 @@ class ThreeSystemSceneRuntime
           const homeId = homeIds[hostIndex]!;
           const homeStar = this.starsById389.get(homeId);
           if (!homeStar || (physicalDirect
-              ? !this.orbvis1r7PhysicalByBody.get(body.id)?.some(source => source.starId === homeId && source.fluxEarth > 0)
+              ? !this.orbvis1r7PhysicalByBody.get(body.id)?.some(source => source.starId === homeId && source.visualWeight > 0)
               : ((homeStar.sourceLuminositySolar ?? 0) <= 0 &&
                 (this.stellarIlluminators389.get(homeId)?.compactReference ?? 0) <= 0))) continue;
           const homeObject = this.animatedBodies.get(homeId);
@@ -8915,6 +9079,7 @@ class ThreeSystemSceneRuntime
         this.scene,
         this.camera,
       );
+    this.updateLabelsORBVIS2();
   }
 
   private assertAlive():
@@ -9022,6 +9187,7 @@ export function createSystemScenePlanetAppearanceV1(
     PLANET_TEXTURE_DETAIL_SIZES_V1.distant.width,
   physicalDirectORBVIS1R7 = false,
   eclipsesORBVIS1R8 = false,
+  retainColsurfAquaAtlas = false,
 ): PlanetAppearance {
   const textureWidth = typeof textureDimensions === 'number'
     ? textureDimensions
@@ -9044,6 +9210,7 @@ export function createSystemScenePlanetAppearanceV1(
               systemIdentity,
               visualSeeds,
               textureWidth,
+              retainColsurfAquaAtlas,
             );
           let disposed = false;
           return Object.freeze({
@@ -9473,6 +9640,7 @@ function createSystemScenePlanetTextureResourceV1(
     SystemScenePlanetVisualSeedPackV1 | null =
       null,
   textureWidth: number = PLANET_TEXTURE_DETAIL_SIZES_V1.distant.width,
+  retainColsurfAquaAtlas = false,
 ): SystemScenePlanetTextureResourceV1 {
 
   const giantAtmosphereTexture =
@@ -9583,6 +9751,12 @@ function createSystemScenePlanetTextureResourceV1(
   }
   if (semanticSurface?.surfaceClassMask) {
     surfaceTexture.userData['genesisSolidSurfaceSourceVISSURF1'] = semanticSurface;
+    if (retainColsurfAquaAtlas && detailedSolidSurface) {
+      surfaceTexture.userData['genesisAqua1ClassAtlas'] = {
+        width: detailedSolidSurface.width, height: detailedSolidSurface.height,
+        mask: detailedSolidSurface.classMask,
+      };
+    }
     surfaceTexture.userData['genesisSolidSurfaceSeedVISSURF1'] =
       visualSeeds?.surfaceTextureSeedUint32 ??
         systemScenePlanetSurfaceTextureSeedV1(systemIdentity, planet.id);
@@ -9904,7 +10078,7 @@ function cloudLayerMeshOrNull(
       buildSystemSceneDayNightMaterialProfileV1(
         atmosphereOptics,
       ),
-      lightBinding,
+      {...lightBinding, planetOpticalLayerHF2: true},
     );
 
     const mesh =
@@ -9983,7 +10157,7 @@ function cloudLayerMeshOrNull(
       ...buildSystemSceneDayNightMaterialProfileV1(atmosphereOptics),
       stellarColorBlend01: stellarHostChromaMixSTARVIS2R4(true),
     },
-    lightBinding,
+    {...lightBinding, planetOpticalLayerHF2: true},
   );
 
   const mesh =

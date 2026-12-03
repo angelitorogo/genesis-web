@@ -124,20 +124,15 @@
           <div><dt>Hábitat</dt><dd>{{colony.technologyLabel}}</dd></div>
           <div><dt>Población</dt><dd>{{colony.populationLabel}}</dd></div>
         </dl>
-        <div class="scientific-preview__colony-views" aria-label="Encuadre de colonia">
+        <div class="scientific-preview__colony-views" role="group" aria-label="Modo de vista colonial">
           <button type="button" class="scientific-preview__action"
-            [attr.aria-pressed]="colonyInspectionViewCOLSURF3()==='COLONY'"
+            data-testid="colsurf-n2-colony-view"
+            [attr.aria-pressed]="colonyCameraModeN2()==='ORBIT'"
             (click)="chooseColonyInspectionViewCOLSURF3('COLONY')">VISTA DE COLONIA</button>
-          <button type="button" class="scientific-preview__action"
-            [attr.aria-pressed]="colonyInspectionViewCOLSURF3()==='PANORAMA'"
-            (click)="chooseColonyInspectionViewCOLSURF3('PANORAMA')">VISTA PANORÁMICA</button>
           <button type="button" class="scientific-preview__action"
             data-testid="colsurf-n2-free-look-toggle"
             [attr.aria-pressed]="colonyCameraModeN2()==='FREE'"
-            (click)="toggleColonyFreeCameraN2()">{{ colonyCameraModeN2()==='FREE' ? 'VOLVER A VISTA ORBITAL' : 'MIRADA LIBRE 360°' }}</button>
-          <button type="button" class="scientific-preview__action"
-            data-testid="colsurf-n2-reset-view"
-            (click)="resetView()">RESTABLECER VISTA</button>
+            (click)="colonyCameraModeN2()!=='FREE' && toggleColonyFreeCameraN2()">MIRADA LIBRE 360°</button>
         </div>
         <div class="scientific-preview__colony-playback" aria-label="Reloj de la colonia">
           <span class="scientific-preview__clock-label">VELOCIDAD DEL RELOJ ASTRONÓMICO</span>

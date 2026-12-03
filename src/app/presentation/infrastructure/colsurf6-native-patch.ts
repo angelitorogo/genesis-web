@@ -3,6 +3,8 @@
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
+import {aqua1Geography,aqua1Water,type Aqua1Geography,type Aqua1Water} from './colsurf-aqua1-water';
+import {aqua1BedHeight,aqua1Classify} from './colsurf-aqua1-field';
 import {colsurf6SampleTerrain,type Colsurf6TerrainFieldInput,type Colsurf6TerrainFieldSample} from './colsurf6-heightfield';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
 import {colsurf3LocalityProfile} from './colsurf3-colonial-geology';
@@ -11,6 +13,7 @@ import {colsurf6iOrganicRockGeometry,colsurf6iRockHash,colsurf6iContactOnTriangl
 export interface Colsurf6NativePatch {
  readonly terrain:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
  readonly rocks:readonly THREE.InstancedMesh[];
+ readonly aqua?:Readonly<{geography:Aqua1Geography;water:Aqua1Water}>;
  /** Posición y normal reales interpoladas de los triángulos renderizados. */
  sampleSurfaceAt(x:number,z:number):Colsurf6IRenderedContact|null;
  readonly radiusFootprints:number;
@@ -63,7 +66,22 @@ export function attachColsurf6NativePatch(
  // COLSURF.6H: cobertura continua hasta detrás del horizonte aparente.
  // La distancia de horizonte es mucho mayor que las antiguas 165 huellas.
  // Un SOLO dominio radial evita islotes o anillos geométricos independientes.
+ const siteToSurface=new THREE.Matrix4().copy(surface.matrixWorld).invert().multiply(site.matrixWorld);
+ const centre=site.worldToLocal(surface.getWorldPosition(new THREE.Vector3()));
+ const aquaCandidate=aqua1Geography(originalMaterial.map,siteToSurface,centre,radius,footprint);
  let outer=Math.min(850,radius*.32/footprint);
+ const extendedOuter=Math.min(radius*.60/footprint,Math.max(outer,Math.sqrt(2*radius/footprint*42)*1.45+30));
+ // Inspect the same atlas in all azimuths, not an arbitrary rotated shoreline.
+ let aqua:Aqua1Geography|null=null;
+ let waterTint:string|null=null;
+ if(aquaCandidate){
+   if(aquaCandidate.centreWet){aqua=aquaCandidate;waterTint=aqua.colorAt(0,0); }
+   else for(let j=1;j<=16&&!aqua;j++)for(let i=0;i<64;i++){
+     const r=extendedOuter*footprint*j/16,a=i*Math.PI/32;
+     if(aquaCandidate.shore(r*Math.cos(a),r*Math.sin(a))>0){aqua=aquaCandidate;waterTint=aqua.colorAt(r*Math.cos(a),r*Math.sin(a));break;}
+   }
+ }
+ if(aqua)outer=extendedOuter;
  let valid=false;
  for(let attempt=0;attempt<5;attempt++){
    if(outer<8)break;
@@ -143,19 +161,23 @@ export function attachColsurf6NativePatch(
  const NEAR_RINGS=52,MIDDLE_RINGS=74,SECTORS=168;
  const RINGS=NEAR_RINGS+MIDDLE_RINGS;
  const nearLimit=Math.min(115,outer*.28);
- const radialAt=(i:number):number=>i<NEAR_RINGS
-   ?nearLimit*Math.pow((i+1)/NEAR_RINGS,1.18)
-   :nearLimit+(outer-nearLimit)*Math.pow((i-NEAR_RINGS+1)/MIDDLE_RINGS,1.24);
+ const radialAt=(i:number):number=>{
+   if(aqua&&nearLimit>5&&i<NEAR_RINGS){
+     // Resolve the coastline beneath the original architectural footprint.
+     return i<18?5*Math.pow((i+1)/18,1.45):5+(nearLimit-5)*Math.pow((i-17)/(NEAR_RINGS-18),1.2);
+   }
+   return i<NEAR_RINGS?nearLimit*Math.pow((i+1)/NEAR_RINGS,1.18)
+     :nearLimit+(outer-nearLimit)*Math.pow((i-NEAR_RINGS+1)/MIDDLE_RINGS,1.24);
+ };
  const vertices:number[]=[];const uvs:number[]=[];const colors:number[]=[];
  const indices:number[]=[];
  const white=new THREE.Color('#ffffff');
- const tint=new THREE.Color(environment.localMineralTintHexCOLSURF6??environment.baseColorHex);
+ const tint=new THREE.Color(aqua?(aqua.centreWet?environment.baseColorHex:aqua.colorAt(0,0)??environment.baseColorHex):environment.localMineralTintHexCOLSURF6??environment.baseColorHex);
  const rockTint=new THREE.Color('#b1a89d');
  const sedimentTint=new THREE.Color('#e4c5a0');
  const ice=environment.localGeographyClassCOLSURF6==='ICE'||environment.iceCoverage01>.65;
  const isDesert=environment.localGeographyClassCOLSURF6==='DESERT';
  const local=new THREE.Vector3(),onBody=new THREE.Vector3();
- const siteToSurface=new THREE.Matrix4().copy(surface.matrixWorld).invert().multiply(site.matrixWorld);
  let maxRelief=0;
  const heightAt=(x:number,z:number,edge=false,sample?:Colsurf6TerrainFieldSample):number=>{
    const terrain=sample??colsurf6SampleTerrain(x,z,field);
@@ -175,7 +197,8 @@ export function attachColsurf6NativePatch(
  const put=(x:number,z:number,edge=false):void=>{
    const h=colsurf6SampleTerrain(x,z,field);
    maxRelief=Math.max(maxRelief,h.height);
-   const y=heightAt(x,z,edge,h);
+   const shore=aqua?.shore(x*footprint,z*footprint);
+   const y=aqua&&shore!==undefined?aqua1BedHeight(aqua.level(x*footprint,z*footprint),shore,h.height,footprint):heightAt(x,z,edge,h);
    vertices.push(x*footprint,y,z*footprint);
    local.set(x*footprint,y,z*footprint);
    onBody.copy(local).applyMatrix4(siteToSurface);
@@ -191,6 +214,11 @@ export function attachColsurf6NativePatch(
      .lerp(sedimentTint,sediment*(isDesert?.22:.10))
      .multiplyScalar(clamp(1+(h.ridge-.3)*.11-h.road*.18,.87,1.12));
    layer.lerp(white,1-influence);
+   if(aqua&&shore!==undefined){
+     // Underwater bed is mineral, not the blue ocean albedo of the globe.
+     if(shore>0)layer.copy(rockTint).lerp(sedimentTint,h.sediment*.38).multiplyScalar(.73+h.rock*.25);
+     else layer.multiplyScalar(.83+.17*Math.min(1,-shore*3));
+   }
    colors.push(layer.r,layer.g,layer.b);
  };
  put(0,0,false);
@@ -219,6 +247,7 @@ export function attachColsurf6NativePatch(
  terrain.name='GENESIS COLSURF.6G suelo local 3D conforme al atlas orbital';
  terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.castShadow=true;
  site.add(terrain);
+ const water=aqua?aqua1Water(geometry,aqua,footprint,site,waterTint??'#236f93',environment.atmospherePresent===true||((environment.pressurePascal??0)>0)):null;
 
  // COLSURF.6I: muestreo EXACTO del triángulo visible. No se extrapola otra
  // esfera ni se supone que la altura continua sea igual a la malla LOD.
@@ -305,6 +334,7 @@ export function attachColsurf6NativePatch(
        if(f.road>.24||colsurf6iRockHash(seed,index+salt,361)>geologyChance)continue;
        const contact=sampleSurfaceAt(x*footprint,z*footprint);
        if(!contact)continue; // Jamás inventar una altura cuando falla el apoyo.
+       if(aqua&&aqua.level(x*footprint,z*footprint)-contact.height>footprint*2.5)continue;
        const sizeValue=batch.min+(batch.max-batch.min)*
          Math.pow(colsurf6iRockHash(seed,index+salt,391),1.5);
        scale.set(footprint*sizeValue*(.82+colsurf6iRockHash(seed,index+salt,401)*.32),
@@ -344,11 +374,20 @@ export function attachColsurf6NativePatch(
  const diagnostics=Object.freeze({status:'ACTIVE' as const,maxReliefFootprints:maxRelief,
    rockCount:totalRocks,supportSamples,foundationLiftFootprints:foundationLift/footprint,rockFamilies:rocks.length});
  site.userData['colsurf6TerrainDiagnostics']=diagnostics;
- return Object.freeze({terrain,rocks:Object.freeze(rocks),sampleSurfaceAt,radiusFootprints:outer,
+ if(aqua){
+   const shoreSamples=[aqua.shore(0,0)];
+   for(let i=0;i<16;i++){const a=i*Math.PI/8;shoreSamples.push(aqua.shore(footprint*Math.cos(a),footprint*Math.sin(a)));}
+   site.userData['colsurfAqua1Diagnostics']=Object.freeze({source:'ORBITAL_CLASS_ATLAS',
+     classification:aqua1Classify(shoreSamples[0]!,shoreSamples),region:aqua.region,
+     scientificStatus:'RECONSTRUCTION_NOT_OBSERVED',waterTint:waterTint??'#236f93'});
+ }
+ return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),sampleSurfaceAt,radiusFootprints:outer,
    triangles:indices.length/3,diagnostics,
    dispose:()=>{
      if(disposed)return;disposed=true;
+     water?.dispose();
      site.remove(terrain,...rocks);
+     if(aqua)delete site.userData['colsurfAqua1Diagnostics'];
      if(site.userData['colsurf6TerrainDiagnostics']===diagnostics)
        delete site.userData['colsurf6TerrainDiagnostics'];
      geometry.dispose();terrain.material.dispose();

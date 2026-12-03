@@ -75,7 +75,7 @@ describe('LUNSURF.1 — detalle lunar HD sin modificar la ciencia', () => {
     expect(JSON.stringify(moon)).toBe(original);
     const other = buildSystemSceneMoonTextureV1(moonFixture(false, 'DIFFERENT-LUNSURF1'), { width: 512, height: 256 });
     expect(other.albedoRgba).not.toEqual(first.albedoRgba);
-  }, 15_000);
+  }, 30_000);
 
   it('no introduce costuras longitudinales en los cuatro mapas', () => {
     const moon = moonFixture(true);

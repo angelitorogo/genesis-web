@@ -96,12 +96,12 @@ const applyManual=new Function('return function(){'+configure.getText(ast)+';}')
 const setManual=extract(runtime,'setManualFreeWheelORBVIS1R6');
 actual.setManualFreeWheelORBVIS1R6=setManual;
 const signal=initial=>{let v=initial;const f=()=>v;f.set=n=>v=n;f.update=fn=>v=fn(v);return f;};
-const manual=signal(true),dist=signal(true),list=signal(false),track=signal(null),selected=signal(null),card=signal(false),focused=signal(null),visible=signal(false);
+const manual=signal(true),dist=signal(false),list=signal(false),track=signal(null),selected=signal(null),card=signal(false),focused=signal(null),visible=signal(false);
 const host={...production,runtime:actual,manualFreeWheelSignalORBVIS1R6:manual,manualFreeWheelORBVIS1R6:manual,
   stellarDistancesVisibleSignalORBVIS1R6:dist,planetNavigatorOpenSignalORBVIS1R6:list,planetNavigatorOpenORBVIS1R6:list,
   planetsVisibleSignal:visible,planetsVisible:visible,trackingSelectionSignal:track,focusedLaboratoryStarSignal:focused,
   selectionSignal:selected,bodyCardOpenSignal:card,bodySelectionChange:{emit(){}},startCameraDistanceORBVIS1R4(){},
-  stellarDistanceControlsAvailable:()=>true,planetCount:()=>1,applyLayerVisibility(){this.layerApplied=true;}};
+  stellarDistanceControlsAvailable:()=>true,isSelectionVisible:()=>true,planetCount:()=>1,navigatorEntriesORBVIS2:()=>[{id:"p"}],applyLayerVisibility(){this.layerApplied=true;}};
 const toggle=extract(component,'toggleManualFreeWheelORBVIS1R6'),toggleDistances=extract(component,'toggleStellarDistancesORBVIS1R6'),toggleList=extract(component,'togglePlanetNavigatorORBVIS1R6');
 const change=extract(component,'handleBodySelectionChange'),navigate=extract(component,'navigateToPlanetORBVIS1R6');
 const runNavigate=extract(runtime,'navigateToPlanetORBVIS1R6');
@@ -123,11 +123,36 @@ Object.assign(actual,{bodySnapshotById:new Map([['p',planet],['C',{kind:'star'}]
 toggle.call(host);eq(active(),false);toggleList.call(host);eq(list(),true);
 navigate.call(host,'unknown');eq(list(),true);eq(visible(),false);eq(runNavigate.call(actual,'C'),false);
 navigate.call(host,'p');eq(visible(),true);eq(host.layerApplied,true);eq(list(),false);eq(selected().bodyId,'p');eq(track().bodyId,'p');eq(active(),false);
-change.call(host,null);eq(track(),null);eq(active(),false);toggle.call(host);eq(active(),true);
-toggleDistances.call(host);eq(dist(),false);toggleDistances.call(host);eq(dist(),true);
+actual.holdTrackingFramingORBVIS1R9HF2=extract(runtime,'holdTrackingFramingORBVIS1R9HF2');
+change.call(host,null);eq(track().bodyId,'p');eq(active(),false);toggle.call(host);eq(active(),true);
+toggleDistances.call(host);eq(dist(),true);toggleDistances.call(host);eq(dist(),false);
 // Snapshot rebuild restores the same user choice; laboratory retains legacy handling.
 toggle.call(host);setup(production);applyManual.call(host);eq(active(),false);
 setup(lab);host.gameplaySceneControls=false;applyManual.call(host);eq(active(),false);toggle.call(host);eq(manual(),false);
+// R9-HF1: exercise the production runtime and the real controller through
+// a planet-to-star handoff, at different zoom levels and in both wheel modes.
+const orientHost=extract(runtime,'orientSystemAfterPlanetORBVIS1R9');
+for(const mode of [true,false]) for(const radius of [.03,2,100,1200]) {
+  setup(production);controller.setManualFreeWheelORBVIS1R6(mode);
+  const planet=star.clone().add(new Vec(3,4,50));
+  controller.beginBodyTracking(planet,.05);
+  controller.updateBodyTracking(planet,0);controller.updateBodyTracking(planet,500);
+  camera.position.copy(planet).add(new Vec(radius*.4,radius*.3,radius));
+  controller.controls.target.copy(planet);controller.controls.update();
+  const before=camera.position.clone();
+  const forward=star.clone().sub(before).normalize();
+  eq(orientHost.call(actual,'C'),true);
+  near(camera.position.distanceTo(before),0);near(camera.forward.distanceTo(forward),0);
+  near(controller.controls.target.distanceTo(star),0);eq(actual.trackedBodyId,'C');eq(active(),mode);
+  controller.updateBodyTracking(star,800);controller.updateBodyTracking(star,1800);
+  near(camera.position.distanceTo(before),0);
+  const moved=star.clone().add(new Vec(1,2,-3));controller.updateBodyTracking(moved,1900);
+  near(camera.position.distanceTo(before.clone().add(new Vec(1,2,-3))),0);
+  const prior=camera.position.clone();eq(orientHost.call(actual,null),true);
+  near(camera.position.distanceTo(prior),0);near(camera.forward.distanceTo(prior.clone().multiplyScalar(-1).normalize()),0);
+  eq(actual.trackedBodyId,null);eq(active(),mode);
+  eq(orientHost.call(actual,'unknown'),false);near(camera.position.distanceTo(prior),0);
+}
 controller.dispose();
 // Actual pure group builder: all known worlds, actual host ids, radial order,
 // no duplicate ids or invented host relationships.

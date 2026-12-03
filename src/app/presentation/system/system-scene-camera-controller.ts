@@ -453,6 +453,8 @@ export class SystemSceneCameraController {
 
     this.manualFreeWheelORBVIS1R6 = null;
     this.stopBodyTracking();
+    this.controls.minPolarAngle = MIN_POLAR_ANGLE;
+    this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
 
     this.laboratoryCloseZoom = laboratoryCloseZoom;
     this.freeNavigationEnabled = freeNavigationEnabled;
@@ -518,6 +520,8 @@ export class SystemSceneCameraController {
   ): void {
 
     this.subsystemFreeWheel = false;
+    this.controls.minPolarAngle = MIN_POLAR_ANGLE;
+    this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
     this.bodyTrackingActive =
       true;
     this.bodyTrackingTransitionComplete =
@@ -603,6 +607,50 @@ export class SystemSceneCameraController {
     // Free dolly protects the actual target surface; the pivot floor is only numerical.
     this.controls.minDistance = this.systemMinDistance;
     this.onChange();
+  }
+
+  /** Pivot toward the host without entering the auto-framing transition.
+   * The eye and projection stay fixed. Its distance to the NEW pivot is
+   * naturally different from the old planet distance, not a zoom gesture.
+   */
+  orientSystemKeepingPositionORBVIS1R9(worldPosition: THREE.Vector3, trackHost: boolean): boolean {
+    const offset = this.camera.position.clone().sub(worldPosition);
+    const distance = offset.length();
+    if (!Number.isFinite(distance) || distance <= 1e-10) return false;
+
+    this.stopBodyTracking();
+    this.controls.target.copy(worldPosition);
+    this.controls.cursor.copy(worldPosition);
+    // Do not let OrbitControls push the eye away to satisfy an old pivot limit.
+    this.controls.minDistance = Math.min(this.systemMinDistance, distance);
+    this.controls.maxDistance = Math.max(this.controls.maxDistance, distance);
+    // This scene uses the Y-up camera. Admit the actual viewing angle if
+    // it lies outside the normal orbit range (e.g. looking almost vertically).
+    const polar = Math.acos(Math.max(-1, Math.min(1, offset.y / distance)));
+    this.controls.minPolarAngle = Math.min(MIN_POLAR_ANGLE, polar);
+    this.controls.maxPolarAngle = Math.max(MAX_POLAR_ANGLE, polar);
+    if (trackHost) {
+      this.subsystemFreeWheel = true;
+      this.bodyTrackingActive = true;
+      this.bodyTrackingTransitionComplete = true;
+      this.trackingLastBodyPosition.copy(worldPosition);
+      this.controls.maxTargetRadius = Number.POSITIVE_INFINITY;
+    }
+    this.controls.update();
+    this.onChange();
+    return true;
+  }
+
+  /** Stop only the automatic approach; subsequent frames retain the body's
+   * translation, the current pivot, camera position and projection. */
+  holdTrackingFramingORBVIS1R9HF2(): void {
+    if (!this.bodyTrackingActive) return;
+    this.bodyTrackingTransitionComplete = true;
+    // An approach may still be outside a close-up limit. Admitting the current
+    // distance avoids a clamp on the next OrbitControls.update().
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    this.controls.minDistance = Math.min(this.controls.minDistance, distance);
+    this.controls.maxDistance = Math.max(this.controls.maxDistance, distance);
   }
 
   updateBodyTracking(
@@ -792,6 +840,8 @@ export class SystemSceneCameraController {
     void {
 
     this.stopBodyTracking();
+    this.controls.minPolarAngle = MIN_POLAR_ANGLE;
+    this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
     // Reset the bound center before OrbitControls restores the saved camera.
     this.controls.cursor.set(0, 0, 0);
     this.controls.reset();

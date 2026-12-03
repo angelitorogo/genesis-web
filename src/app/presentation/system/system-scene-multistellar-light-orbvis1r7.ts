@@ -1,3 +1,4 @@
+import { compactHostVisualLightReferenceSTARVIS2R5l } from './system-scene-orbital-host-light-starvis2r5l';
 import type { SystemSceneSnapshot, SystemSceneBodySnapshot, SystemSceneMotionContributionSnapshot } from './system-scene-snapshot';
 import { v2PhysicalPositionAu, v2PhysicalStellarLuminosity } from './system-scene-v2-comet-stellar-flux';
 
@@ -7,7 +8,8 @@ export const ORBVIS1R7_SECONDARY_EXPONENT = 0.23;
 export function usesPhysicalMultistellarLightingORBVIS1R7(snapshot: Pick<SystemSceneSnapshot,
   'generatorVersionCode' | 'stars' | 'orbitalLayoutORBVIS1'> | null): boolean {
   return snapshot !== null && snapshot.orbitalLayoutORBVIS1 !== undefined &&
-    (snapshot.generatorVersionCode === 2 || snapshot.generatorVersionCode === 3) && snapshot.stars.length > 1;
+    (snapshot.generatorVersionCode === 2 || snapshot.generatorVersionCode === 3) && 
+    (snapshot.stars.length > 1 || snapshot.stars.some(star => star.compactHostKind !== undefined || star.starvisFamily === 'WHITE_DWARF'));
 }
 
 const positive = (n: number | null | undefined): number =>
@@ -28,11 +30,26 @@ export function physicalLuminosityORBVIS1R7(star: SystemSceneBodySnapshot): numb
   return 0;
 }
 
+/** ORBVIS.3: STARVIS reference is a display calibration, NOT solar luminosity.
+ * A conditional, explicitly depicted black-hole disk may emit inspection light;
+ * an isolated/non-depicted disk cannot acquire emission from a fallback. */
+export function compactInspectionReferenceORBVIS3(star: SystemSceneBodySnapshot): number {
+  if (star.compactHostKind === undefined) return 0;
+  if (star.compactHostKind === 'STELLAR_MASS_BLACK_HOLE' &&
+      star.compactHostHasOrbitingPlanets !== true) return 0;
+  return compactHostVisualLightReferenceSTARVIS2R5l(star.compactHostKind,
+    positive(star.compactHostPresentationFlux), positive(star.compactHostInspectionLightFlux),
+    star.compactHostHasOrbitingPlanets !== false);
+}
+
+/** A bounded visual reference at 1 AU, not an irradiance measurement. */
+export const ORBVIS3_INSPECTION_REFERENCE_AT_AU = 0.01;
 export interface Orbvis1r7Source {
   readonly starId: string;
   readonly positionAu: readonly [number, number, number];
   readonly luminositySolar: number;
   readonly photosphereRadiusAu: number;
+  readonly inspectionReferenceORBVIS3?: number;
 }
 export interface Orbvis1r7Contribution {
   readonly starId: string;
@@ -42,6 +59,8 @@ export interface Orbvis1r7Contribution {
   readonly fluxEarth: number;
   readonly relativePhysicalFlux: number;
   readonly visualWeight: number;
+  /** Separate presentation channel, never included in fluxEarth. */
+  readonly inspectionFluxORBVIS3?: number;
 }
 
 export function orbvis1r7Sources(snapshot: Pick<SystemSceneSnapshot,'stars'|'motions'>,
@@ -50,6 +69,9 @@ export function orbvis1r7Sources(snapshot: Pick<SystemSceneSnapshot,'stars'|'mot
     positionAu: v2PhysicalPositionAu(star.motionContributions, snapshot.motions, day),
     luminositySolar: physicalLuminosityORBVIS1R7(star),
     photosphereRadiusAu: positive(star.sourceRadiusSolar) * 0.00465047,
+    ...(star.compactHostKind === undefined ? {} : {
+      inspectionReferenceORBVIS3: compactInspectionReferenceORBVIS3(star),
+    }),
   }));
 }
 
@@ -69,12 +91,17 @@ export function orbvis1r7BodyContributions(parts: readonly SystemSceneMotionCont
     const distanceAu = Math.hypot(position[0]-source.positionAu[0], position[1]-source.positionAu[1], position[2]-source.positionAu[2]);
     const d = Math.max(1e-9, source.photosphereRadiusAu, distanceAu);
     const fluxEarth = Math.min(Number.MAX_VALUE, positive(source.luminositySolar) / (d*d));
-    return {starId: source.starId, distanceAu, luminositySolar: source.luminositySolar, fluxEarth};
+    const inspectionFlux = Math.min(Number.MAX_VALUE,
+      positive(source.inspectionReferenceORBVIS3) * ORBVIS3_INSPECTION_REFERENCE_AT_AU / (d*d));
+    return {starId: source.starId, distanceAu, luminositySolar: source.luminositySolar, fluxEarth,
+      ...(source.inspectionReferenceORBVIS3 === undefined ? {} : {inspectionFluxORBVIS3: inspectionFlux})};
   });
   const peak = raw.reduce((max, source) => Math.max(max, source.fluxEarth), 0);
+  const displayFlux = (source: typeof raw[number]) => Math.max(source.fluxEarth, source.inspectionFluxORBVIS3 ?? 0);
+  const displayPeak = raw.reduce((max, source) => Math.max(max, displayFlux(source)), 0);
   return raw.map(source => ({...source,
     relativePhysicalFlux: peak > 0 ? source.fluxEarth / peak : 0,
-    visualWeight: orbvis1r7VisualWeight(source.fluxEarth, peak),
+    visualWeight: orbvis1r7VisualWeight(displayFlux(source), displayPeak),
   })).sort((a,b) => b.visualWeight-a.visualWeight);
 }
 

@@ -4,6 +4,7 @@ import { ECLIPSE_GLSL_R8, ECLIPSE_MAX_OCCULTORS_R8, ECLIPSE_MAX_RINGS_R8, ECLIPS
 /** Opt-in orbital material uniforms. Never constructed by scientific-body-preview. */
 export interface EclipseBindingR8 {
   readonly centerView: THREE.Vector3;
+  readonly receiverRadius: {value:number};
   readonly sources: THREE.Vector4[];
   readonly occultors: THREE.Vector4[];
   readonly counts: THREE.Vector3;
@@ -16,7 +17,7 @@ export interface EclipseBindingR8 {
   readonly diagnostics: {sourceId:string;slot:number;transmission:number;kind:string;sourceAngularRadius:number;ringTransmission:number;occluders:readonly string[];candidateCount:number;discardedCount:number}[];
 }
 export function createEclipseBindingR8():EclipseBindingR8 {
-  return {centerView:new THREE.Vector3(),sources:Array.from({length:3},()=>new THREE.Vector4()),
+  return {centerView:new THREE.Vector3(),receiverRadius:{value:0},sources:Array.from({length:3},()=>new THREE.Vector4()),
     occultors:Array.from({length:3*ECLIPSE_MAX_OCCULTORS_R8},()=>new THREE.Vector4()),
     counts:new THREE.Vector3(),centerTransmission:new THREE.Vector3(1,1,1),homeSlots:new THREE.Vector2(-1,-1),ringCount:{value:0},ringCenters:Array.from({length:ECLIPSE_MAX_RINGS_R8},()=>new THREE.Vector4()),ringNormals:Array.from({length:ECLIPSE_MAX_RINGS_R8},()=>new THREE.Vector4()),ringBands:Array.from({length:ECLIPSE_MAX_RINGS_R8*ECLIPSE_MAX_BANDS_R8},()=>new THREE.Vector3()),diagnostics:[]};
 }
@@ -24,6 +25,7 @@ export function updateEclipseBindingR8(binding:EclipseBindingR8,receiver:Eclipse
   sources:readonly (EclipseSphereR8|undefined)[],objects:readonly EclipseSphereR8[]|EclipseIndexR8,view:THREE.Matrix4,
   homeIds:readonly string[],includeReceiver=false,rings:readonly EclipseRingR8[]=[],excludeRingId?:string):void {
   binding.centerView.set(...receiver.center).applyMatrix4(view);
+  binding.receiverRadius.value=receiver.radius;
   binding.counts.set(0,0,0);binding.centerTransmission.set(1,1,1);binding.homeSlots.set(-1,-1);
   binding.diagnostics.length=0;
   const scratch=new THREE.Vector3();
@@ -62,6 +64,29 @@ export function updateEclipseBindingR8(binding:EclipseBindingR8,receiver:Eclipse
 function uniformsR8(b:EclipseBindingR8) {
   return {uGenesisR8CenterView:{value:b.centerView},uGenesisR8Sources:{value:b.sources},uGenesisR8Occultors:{value:b.occultors},uGenesisR8Counts:{value:b.counts},uGenesisR8HomeSlots:{value:b.homeSlots},uGenesisR8RingCount:b.ringCount,uGenesisR8RingCenters:{value:b.ringCenters},uGenesisR8RingNormals:{value:b.ringNormals},uGenesisR8RingBands:{value:b.ringBands}};
 }
+/** HF2: the transparent planetary layers are a compositing approximation, not
+ * independent opaque shadow receivers. Use the same camera ray / visible core
+ * intersection for the eclipse field only. Outside the core silhouette use
+ * its continuous tangent continuation, never a second shell-sized shadow.
+ * The ordinary normal, Fresnel, ray depth and stellar directions are untouched. */
+export const ECLIPSE_OPTICAL_PROJECTION_GLSL_HF2 = `
+uniform float uGenesisR8ReceiverRadius;
+vec3 genesisHF2OpticalPoint(vec3 pointView) {
+  float radius = uGenesisR8ReceiverRadius;
+  vec3 center = uGenesisR8CenterView;
+  if (radius <= 0.0 || length(center) <= radius || length(pointView) <= 0.0) return pointView;
+  vec3 ray = normalize(pointView);
+  float along = dot(center, ray);
+  if (along <= 0.0) return pointView;
+  vec3 offset = cross(ray, cross(ray, center));
+  float impact = length(offset);
+  if (impact <= radius) {
+    float chord = sqrt(max(0.0, (radius-impact)*(radius+impact)));
+    return center + offset - ray*chord;
+  }
+  return center + offset*(radius/impact);
+}
+`;
 const common='#include <common>';
 const opaque='#include <opaque_fragment>';
 /** The native single-star point-light loop stays authoritative. Only the
@@ -97,17 +122,23 @@ export function patchEclipseStandardFragmentR8(fragment:string,physicalDirect:bo
   result=result.replace('float genesisHomeDayFactor = max(genesisHomeDay0, genesisHomeDay1);',`if(uGenesisR8HomeSlots.x>=0.0) genesisHomeDay0 *= genesisR8T[int(uGenesisR8HomeSlots.x)];\nif(uGenesisR8HomeSlots.y>=0.0) genesisHomeDay1 *= genesisR8T[int(uGenesisR8HomeSlots.y)];\nfloat genesisHomeDayFactor = max(genesisHomeDay0, genesisHomeDay1);`);
   return result;
 }
-export function installEclipseStandardR8(material:THREE.MeshStandardMaterial,binding:EclipseBindingR8,physicalDirect:boolean,reflectiveRingEmission=false):void {
+export function installEclipseStandardR8(material:THREE.MeshStandardMaterial,binding:EclipseBindingR8,physicalDirect:boolean,reflectiveRingEmission=false,planetOpticalLayer=false):void {
   const upstream=material.onBeforeCompile,key=material.customProgramCacheKey();
   material.onBeforeCompile=(shader,renderer)=>{
     upstream.call(material,shader,renderer);
     Object.assign(shader.uniforms,uniformsR8(binding));
     shader.fragmentShader=patchEclipseStandardFragmentR8(shader.fragmentShader,physicalDirect,THREE.ShaderChunk.lights_fragment_begin);
+    if(planetOpticalLayer){
+      shader.uniforms['uGenesisR8ReceiverRadius']=binding.receiverRadius;
+      shader.fragmentShader=shader.fragmentShader
+        .replace(ECLIPSE_GLSL_R8,`${ECLIPSE_GLSL_R8}\n${ECLIPSE_OPTICAL_PROJECTION_GLSL_HF2}`)
+        .replace('genesisR8Transmissions(geometryPosition)','genesisR8Transmissions(genesisHF2OpticalPoint(geometryPosition))');
+    }
     // Natural ring bands use an authored emissive term to imitate scattered
     // light. Unlike city lamps, this is reflected energy, so it must fade.
     if(reflectiveRingEmission) shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>\n totalEmissiveRadiance *= clamp(dot(uGenesisLightWeights,genesisR8T)/max(0.00001,dot(uGenesisLightWeights,vec3(1.0))),0.0,1.0);`);
   };
-  material.customProgramCacheKey=()=>`${key}|ORBVIS1R8-ECLIPSE${reflectiveRingEmission?"-RING":""}`;
+  material.customProgramCacheKey=()=>`${key}|ORBVIS1R8-ECLIPSE${reflectiveRingEmission?"-RING":""}${planetOpticalLayer?"-HF2-OPTICAL":""}`;
   material.needsUpdate=true;
 }
 /** Both authored atmosphere shells use the same view-position vertex marker. */
@@ -117,8 +148,39 @@ export function installEclipseAtmosphereR8(material:THREE.ShaderMaterial,binding
   Object.assign(material.uniforms,uniformsR8(binding));
   material.vertexShader=material.vertexShader.replace(marker,`varying vec3 vGenesisR8Position;\n${marker}`).replace(vertexMarker,`vGenesisR8Position=genesisViewPosition.xyz;\n${vertexMarker}`);
   // Replace only executable uses of the weight uniform, not the declaration.
+  const planetShell=material.fragmentShader.includes('uniform float uGenesisCoreRadiusRatio;');
+  if(planetShell) material.uniforms['uGenesisR8ReceiverRadius']=binding.receiverRadius;
   const index=material.fragmentShader.indexOf(marker);
-  material.fragmentShader=material.fragmentShader.slice(0,index)+`varying vec3 vGenesisR8Position;\n${ECLIPSE_GLSL_R8}\n${marker}\nvec3 genesisR8Weights=uGenesisLightWeights*genesisR8Transmissions(vGenesisR8Position);\nfloat genesisR8Availability=clamp(dot(genesisR8Weights,vec3(1.0))/max(0.00001,dot(uGenesisLightWeights,vec3(1.0))),0.0,1.0);\n`+material.fragmentShader.slice(index+marker.length).replace(/uGenesisLightWeights/g,'genesisR8Weights').replace('0.08 + 0.92 * genesisDay','0.08 * genesisR8Availability + 0.92 * genesisDay').replace('mix(0.08, 1.0, genesisMoonDay)','mix(0.08 * genesisR8Availability, 1.0, genesisMoonDay)');
+  material.fragmentShader=material.fragmentShader.slice(0,index)+`varying vec3 vGenesisR8Position;\n${ECLIPSE_GLSL_R8}\n${planetShell?ECLIPSE_OPTICAL_PROJECTION_GLSL_HF2:""}\n${marker}\nvec3 genesisR8Weights=uGenesisLightWeights*genesisR8Transmissions(${planetShell?"genesisHF2OpticalPoint(vGenesisR8Position)":"vGenesisR8Position"});\nfloat genesisR8Availability=clamp(dot(genesisR8Weights,vec3(1.0))/max(0.00001,dot(uGenesisLightWeights,vec3(1.0))),0.0,1.0);\n`+material.fragmentShader.slice(index+marker.length).replace(/uGenesisLightWeights/g,'genesisR8Weights').replace('0.08 + 0.92 * genesisDay','0.08 * genesisR8Availability + 0.92 * genesisDay').replace('mix(0.08, 1.0, genesisMoonDay)','mix(0.08 * genesisR8Availability, 1.0, genesisMoonDay)');
+  if(planetShell){
+    const output='gl_FragColor = vec4(genesisTint, genesisAlpha);';
+    if(!material.fragmentShader.includes(output)) throw new Error('HF2 planetary atmosphere output marker missing');
+    material.fragmentShader=material.fragmentShader.replace(output,`// HF2: optical extinction is not a light source. On the disk a shadow
+  // must not punch a transparent hole in the haze. Keep the unoccluded
+  // optical alpha, scale the scattering RGB to retain its attenuated energy.
+  float hf2Day = clamp(dot(vec3(genesisDay0, genesisDay1, genesisDay2), max(uGenesisLightWeights, vec3(0.0))), 0.0, 1.0);
+  float hf2Twilight = clamp(dot(vec3(genesisTwilight0, genesisTwilight1, genesisTwilight2), max(uGenesisLightWeights, vec3(0.0))), 0.0, 1.0);
+  float hf2Illumination = 0.08 + 0.92 * hf2Day;
+  float hf2Veil = uGenesisFrontHaze * (0.18 + 0.25 * genesisLimb) * hf2Illumination * mix(1.0, 0.35, genesisClarity);
+  float hf2Limb = genesisLimb * uGenesisRimStrength * hf2Illumination * 0.48;
+  float hf2TwilightScatter = genesisLimb * hf2Twilight * uGenesisTwilightGlow * 0.20;
+  float hf2Alpha = clamp((gl_FrontFacing
+    ? hf2Veil + genesisOpticalDepth * hf2Illumination + hf2Limb + hf2TwilightScatter
+    : genesisOpticalDepth * 0.32 + hf2Limb * 0.34 + hf2TwilightScatter * 0.42) * genesisEdgeFeather, 0.0, 0.82);
+  vec3 hf2Ray = normalize(vGenesisR8Position);
+  float hf2Impact = length(cross(hf2Ray, uGenesisR8CenterView));
+  // Fade extinction protection into the off-disk halo rather than introducing a hard rim.
+  float hf2Radius = uGenesisR8ReceiverRadius;
+  float hf2Disk = hf2Radius > 0.0 && length(uGenesisR8CenterView) > hf2Radius && dot(hf2Ray, uGenesisR8CenterView)>0.0
+    ? 1.0 - smoothstep(hf2Radius, hf2Radius*1.025, hf2Impact) : 0.0;
+  float hf2CompositeAlpha = mix(genesisAlpha, max(genesisAlpha, hf2Alpha), hf2Disk);
+  // With no eclipse, preserve the original color and opacity exactly.
+  if(any(lessThan(genesisR8Weights, uGenesisLightWeights)) && hf2CompositeAlpha > genesisAlpha && hf2CompositeAlpha > 0.0) {
+    genesisTint *= genesisAlpha / hf2CompositeAlpha;
+    genesisAlpha = hf2CompositeAlpha;
+  }
+  ${output}`);
+  }
   material.needsUpdate=true;
 }
 

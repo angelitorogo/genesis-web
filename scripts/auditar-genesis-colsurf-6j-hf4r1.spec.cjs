@@ -53,6 +53,7 @@ check('Lunas sin atmósfera excluidas',()=>assert.equal(app.colsurf6CloudPlanHF1
 check('Sin atmósfera no crea bancos',()=>assert.equal(app.colsurf6CloudPlanHF1({...env,atmospherePresent:false,localCloudClassCOLSURF6JHF1:'UNDER_CLOUDS',localCloudCoverageFraction01:1}),null));
 const adjacent={...env,localCloudClassCOLSURF6JHF1:'CLOUD_ADJACENT',
   localCloudCoverageFraction01:.75,nearbyCloudCoverageFraction01:.8,cloudBearingRadiansCOLSURF6JHF1:.4};
+check('Conserva nubes en luna con atmosfera y atlas local',()=>assert.equal(app.colsurf6CloudPlanHF1({...adjacent,moon:true})?.count,12));
 const plan=app.colsurf6CloudPlanHF1(adjacent);
 check('Conserva 12 bancos CLOUD_ADJACENT',()=>assert.equal(plan.count,12));
 const layout=app.colsurf6HorizonCloudLayoutHF2(777,plan,.4);
@@ -63,9 +64,14 @@ check('Crea exactamente 12 sprites',()=>assert.equal(site.children[0]?.children.
 const sprites=site.children[0].children;
 const textures=[...new Set(sprites.map(s=>s.material.map))];
 check('Reutiliza tres texturas, no una por sprite',()=>assert.equal(textures.length,3));
-check('Texturas 192×192 RGBA',()=>assert.ok(textures.every(t=>t.image.width===192&&t.image.height===192&&t.image.data.length===192*192*4)));
-check('Bordes transparentes',()=>assert.ok(textures.every(t=>t.image.data[3]===0)));
-check('Texturas con contenido visible',()=>assert.ok(textures.every(t=>t.image.data[(96*192+96)*4+3]>0)));
+check('Texturas 256×256 RGBA',()=>assert.ok(textures.every(t=>t.image.width===256&&t.image.height===256&&t.image.data.length===256*256*4)));
+check('Cuatro bordes completamente transparentes, incluso en nubes elongadas',()=>{
+  for(const t of textures){const {width:w,height:h,data}=t.image;
+    for(let i=0;i<w;i++){assert.equal(data[i*4+3],0);assert.equal(data[((h-1)*w+i)*4+3],0);}
+    for(let j=0;j<h;j++){assert.equal(data[j*w*4+3],0);assert.equal(data[(j*w+w-1)*4+3],0);}
+  }
+});
+check('Texturas con contenido visible',()=>assert.ok(textures.every(t=>t.image.data[(128*256+128)*4+3]>0)));
 check('Rotaciones deterministas',()=>assert.ok(sprites.every(s=>Number.isFinite(s.material.rotation))));
 instance.dispose();
 check('Limpieza del grupo',()=>assert.equal(site.children.length,0));

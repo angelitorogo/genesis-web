@@ -21,6 +21,16 @@
     margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
   }
 
+  &__header-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .55rem;
+    max-width: 100%;
+  }
+
   &__meta {
     font-family: var(--genesis-font-mono);
     font-size: 0.72rem;
@@ -89,7 +99,6 @@
   }
 
   &__panel small,
-  &__context-main small,
   &__viewport-footer span,
   &__boundary span {
     color: var(--genesis-color-primary);
@@ -109,54 +118,6 @@
     border-radius: 50%;
     background: var(--genesis-color-primary);
     box-shadow: 0 0 1.2rem rgba(106, 215, 255, 0.8);
-  }
-
-  &__context {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: var(--genesis-space-5);
-    margin-bottom: 1rem;
-    padding: 1.1rem 1.25rem;
-    border: 1px solid var(--genesis-color-border-subtle);
-    border-radius: var(--genesis-radius-md);
-    background: rgba(15, 19, 31, 0.68);
-  }
-
-  &__context-main {
-    display: grid;
-    min-width: 0;
-    gap: 0.35rem;
-
-    strong {
-      font-size: clamp(1.25rem, 3vw, 1.7rem);
-    }
-
-    code {
-      overflow-wrap: anywhere;
-      color: var(--genesis-color-text-subtle);
-    }
-  }
-
-  &__facts {
-    display: flex;
-    gap: clamp(1rem, 4vw, 2.5rem);
-    margin: 0;
-
-    div {
-      display: grid;
-      gap: 0.25rem;
-    }
-
-    dt {
-      color: var(--genesis-color-text-subtle);
-      font-size: 0.62rem;
-    }
-
-    dd {
-      margin: 0;
-      color: var(--genesis-color-text);
-    }
   }
 
   &__viewport {
@@ -237,18 +198,12 @@
       align-items: stretch;
     }
 
-    &__context {
-      grid-template-columns: 1fr;
-      align-items: stretch;
+    &__header-actions {
+      justify-content: flex-start;
     }
 
     &__home-link {
       width: fit-content;
-    }
-
-    &__facts {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     &__viewport-footer p {
@@ -259,7 +214,6 @@
 
 @media (max-width: 40rem) {
   .galactic-map {
-    &__facts,
     &__boundary,
     &__access-notice {
       grid-template-columns: 1fr;
@@ -391,11 +345,14 @@
   }
 }
 
-.galactic-map__block-controls{padding:1rem;margin-bottom:1rem;border:1px solid var(--genesis-color-border-subtle);border-radius:8px}
-.galactic-map__block-controls p{color:var(--genesis-color-text-muted)}
-.galactic-map__block-options{display:flex;flex-wrap:wrap;gap:.4rem}
-.galactic-map__block-options button{padding:.5rem;border:1px solid var(--genesis-color-border-subtle);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
-.galactic-map__block-options button[aria-pressed=true]{border-color:var(--genesis-color-primary);background:#234}
+/* HF10: only the production map uses the full visible browser height. */
+.galactic-map__viewport > app-galactic-map-scene {
+  --genesis-galactic-map-height: 100vh;
+  --genesis-galactic-map-min-height: 0px;
+  @supports (height: 100dvh) {
+    --genesis-galactic-map-height: 100dvh;
+  }
+}
 
 /* 37.B: aviso pequeño integrado en el mapa; no bloquea ni tapa la escena. */
 .galactic-map__regional-signal {

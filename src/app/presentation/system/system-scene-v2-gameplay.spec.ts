@@ -15,7 +15,7 @@ import { ArchiveV2StellarSystemCardAssembler } from '../genesis-archive/archive-
 import { systemSceneGameplayHostLayout, systemSceneHabitableZoneHostLabel } from './system-scene-gameplay-hosts';
 import { systemScenePlanetNavigationGroupsORBVIS1R6 } from './system-scene-planet-navigator-orbvis1r6';
 import { laboratoryStarDistances, productionStarFocusRadius } from './system-scene-laboratory-controls';
-import { SYSTEM_SCENE_RUNTIME_FACTORY, SystemScene, type SystemSceneRuntime } from './system-scene';
+import { SYSTEM_SCENE_RUNTIME_FACTORY, SystemScene, type SystemSceneRuntime, type SystemSceneSelectionChangeHandler } from './system-scene';
 import { SystemMultihostGameCutover } from './system-multihost-game-cutover';
 
 const seed = UniverseSeed.parse('7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B1');
@@ -104,21 +104,27 @@ describe('13.3: production V2 renderer and controls share the scientific source'
     }, 120_000,
   );
 
-  it('renders gameplay host counts and orbit/focus controls without creating a new planetary population', async () => {
-    const { snapshot } = realV2(StellarSystemMultiplicity.BINARY);
+  it.each([StellarSystemMultiplicity.BINARY, StellarSystemMultiplicity.TRIPLE])('renders %s host controls and keeps the selected planet tracking on deselection', async (multiplicity) => {
+    const { snapshot } = realV2(multiplicity);
     const render = vi.fn().mockReturnValue(Object.freeze({
       renderer: 'WEBGL2' as const, shaderPipeline: 'GLSL_WEBGL2_V1' as const,
       webGpuEvaluation: 'API_UNAVAILABLE' as const, physicalBodyCount: snapshot.planets.length,
       sceneObjectCount: snapshot.planets.length + snapshot.stars.length,
     }));
     const focus = vi.fn((_id: string, _radius: number) => true);
+    const orient = vi.fn((_id: string | null) => true);
+    const hold = vi.fn();
+    const wheel = vi.fn();
     const layers = vi.fn();
     const runtime: SystemSceneRuntime = {
       resize: vi.fn(), render, dispose: vi.fn(), resetView: vi.fn(),
-      focusLaboratorySystem: focus, setLayerVisibility: layers,
+      focusLaboratorySystem: focus, orientSystemAfterPlanetORBVIS1R9: orient, setLayerVisibility: layers,
+      holdTrackingFramingORBVIS1R9HF2: hold, setManualFreeWheelORBVIS1R6: wheel, followBody: vi.fn(() => true),
     };
+    let select: SystemSceneSelectionChangeHandler = () => {};
+    runtime.deselectBody = () => select(null);
     await TestBed.configureTestingModule({ imports: [SystemScene],
-      providers: [provideRouter([]), { provide: SYSTEM_SCENE_RUNTIME_FACTORY, useValue: () => runtime }],
+      providers: [provideRouter([]), { provide: SYSTEM_SCENE_RUNTIME_FACTORY, useValue: (_canvas: HTMLCanvasElement, handler: SystemSceneSelectionChangeHandler) => { select = handler; return runtime; } }],
     }).compileComponents();
     const fixture = TestBed.createComponent(SystemScene);
     fixture.componentRef.setInput('snapshot', snapshot);
@@ -127,7 +133,11 @@ describe('13.3: production V2 renderer and controls share the scientific source'
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     expect(render).toHaveBeenCalledWith(snapshot, true, true, true);
-    expect(root.querySelectorAll('[data-testid="system-scene-v2-host"]')).toHaveLength(3);
+    const distances = root.querySelector<HTMLButtonElement>('[data-testid="system-scene-stellar-distances-toggle"]')!;
+    expect(distances.textContent).toContain('OFF');
+    expect(root.querySelector('[data-testid="system-scene-lab-stellar-distances"]')).toBeNull();
+    distances.click(); fixture.detectChanges();
+    expect(root.querySelectorAll('[data-testid="system-scene-v2-host"]')).toHaveLength(snapshot.stars.length + 1);
     expect(root.querySelector('[data-testid="system-scene-v2-host-layout"]')?.textContent).toContain('V2');
     expect(root.querySelector('[data-testid="system-scene-v2-host"][data-topology="P"]')?.textContent)
       .toContain('A–B');
@@ -135,13 +145,44 @@ describe('13.3: production V2 renderer and controls share the scientific source'
     orbit.click(); fixture.detectChanges();
     expect(layers).toHaveBeenLastCalledWith(expect.objectContaining({ orbits: false }));
     const stars = root.querySelectorAll<HTMLButtonElement>('[data-testid="system-scene-lab-center-system"]');
-    expect(stars).toHaveLength(2);
+    expect(stars).toHaveLength(snapshot.stars.length);
     expect(stars[0]!.textContent).toContain('CENTRAR SISTEMA A');
     stars[0]!.click(); fixture.detectChanges();
     expect(focus).toHaveBeenCalledWith(snapshot.stars[0]!.id,
       productionStarFocusRadius(snapshot, snapshot.stars[0]!.id));
     root.querySelector<HTMLButtonElement>('[data-testid="system-scene-reset-view"]')!.click();
     expect(fixture.componentInstance.focusedLaboratoryStar()).toBeNull();
+    // Real disclosed host grouping, including the third subsystem.
+    for (const [i, star] of snapshot.stars.entries()) {
+      const planet = snapshot.planets.find(body => body.orbitalHomeStarIds?.length === 1 && body.orbitalHomeStarIds[0] === star.id);
+      if (!planet) continue;
+      select({bodyId: planet.id, kind: 'planet', label: planet.label, title: planet.title});
+      fixture.componentInstance.followSelectedBody();
+      if (!fixture.componentInstance.manualFreeWheelORBVIS1R6()) fixture.componentInstance.toggleManualFreeWheelORBVIS1R6();
+      fixture.detectChanges();
+      if (i % 2 === 0) fixture.componentInstance.closeSelectedBodyCard();
+      else select(null);
+      fixture.detectChanges();
+      expect(orient).not.toHaveBeenCalled();
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.focusedLaboratoryStar()).toBeNull();
+      expect(fixture.componentInstance.selection()).toBeNull();
+      expect(fixture.componentInstance.trackingSelection()?.bodyId).toBe(planet.id);
+      expect(fixture.componentInstance.manualFreeWheelORBVIS1R6()).toBe(false);
+      expect(wheel).toHaveBeenLastCalledWith(false);
+      const calls = hold.mock.calls.length;
+      select(null);
+      expect(hold).toHaveBeenCalledTimes(calls);
+    }
+    const pair = snapshot.planets.find(body => (body.orbitalHomeStarIds?.length ?? 0) > 1);
+    if (pair) {
+      select({bodyId: pair.id, kind: 'planet', label: pair.label, title: pair.title});
+      fixture.componentInstance.followSelectedBody();
+      select(null);
+      expect(fixture.componentInstance.trackingSelection()?.bodyId).toBe(pair.id);
+      expect(orient).not.toHaveBeenCalled();
+      expect(runtime.resetView).toHaveBeenCalledTimes(1);
+    }
     expect(root.querySelector('[data-testid="system-scene"]')?.getAttribute('data-system-identity'))
       .toBe(snapshot.proceduralIdentity);
     fixture.destroy();

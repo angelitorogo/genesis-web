@@ -14,11 +14,57 @@
           description="Caracterización científica persistente del objeto, con profundidad limitada por el conocimiento observado."
         ></genesis-section-title>
       } @else {
-        <genesis-section-title
-          eyebrow="ARCHIVO GENESIS / SISTEMA ESTELAR"
-          title="Ficha científica del sistema"
-          description="Caracterización científica persistente del sistema, con profundidad limitada por el conocimiento observado."
-        ></genesis-section-title>
+        <header class="archive-discovery-detail__page-header">
+          <genesis-section-title
+            eyebrow="ARCHIVO GENESIS / SISTEMA ESTELAR"
+            title="Ficha científica del sistema"
+            description="Caracterización científica persistente del sistema, con profundidad limitada por el conocimiento observado."
+          ></genesis-section-title>
+          <nav class="archive-discovery-detail__navigation archive-discovery-detail__navigation--top"
+            aria-label="Navegación superior del sistema"
+            data-testid="archive-system-navigation-top">
+            @if (facade.state().kind === 'content' && headerModel.stellarSystemCard && headerModel.stellarSystemScientificCampaign) {
+              <a
+                [routerLink]="[
+                  '/system',
+                  headerModel.galaxyIndex,
+                  headerModel.sectorKey,
+                  headerModel.galacticObjectIndex
+                ]"
+                [queryParams]="{ u: headerModel.routeUniverseRef }"
+                data-testid="archive-stellar-system-system-page-link"
+              >
+                Abrir SystemPage 3D →
+              </a>
+
+              <a
+                [routerLink]="[
+                  '/observatory/system',
+                  headerModel.galaxyIndex,
+                  headerModel.sectorKey,
+                  headerModel.galacticObjectIndex
+                ]"
+                [queryParams]="{ u: headerModel.routeUniverseRef }"
+                data-testid="archive-stellar-system-observatory-link"
+              >
+                Abrir Observatorio →
+              </a>
+            }
+            <a
+              routerLink="/galaxy-map"
+              data-testid="archive-discovery-detail-map-link-top"
+            >
+              ← Volver al mapa galáctico
+            </a>
+
+            <a
+              routerLink="/archive"
+              data-testid="archive-discovery-detail-archive-link-top"
+            >
+              Volver al Archivo
+            </a>
+          </nav>
+        </header>
       }
     } @else {
       <genesis-section-title
@@ -347,33 +393,6 @@
                     </p>
                   }
 
-                  <nav class="archive-discovery-detail__actions">
-                    <a
-                      [routerLink]="[
-                        '/system',
-                        model.galaxyIndex,
-                        model.sectorKey,
-                        model.galacticObjectIndex
-                      ]"
-                      [queryParams]="{ u: model.routeUniverseRef }"
-                      data-testid="archive-stellar-system-system-page-link"
-                    >
-                      Abrir SystemPage 3D →
-                    </a>
-
-                    <a
-                      [routerLink]="[
-                        '/observatory/system',
-                        model.galaxyIndex,
-                        model.sectorKey,
-                        model.galacticObjectIndex
-                      ]"
-                      [queryParams]="{ u: model.routeUniverseRef }"
-                      data-testid="archive-stellar-system-observatory-link"
-                    >
-                      Abrir Observatorio →
-                    </a>
-                  </nav>
                 </section>
               }
 
@@ -1560,8 +1579,41 @@
 
     <nav
       class="archive-discovery-detail__actions"
+      [class.archive-discovery-detail__navigation]="facade.model()?.locatorKind === 'system'"
       aria-label="Navegación de la ficha"
+      data-testid="archive-discovery-detail-navigation-bottom"
     >
+      @if (facade.state().kind === 'content') {
+        @if (facade.model(); as model) {
+          @if (model.locatorKind === 'system' && model.stellarSystemCard && model.stellarSystemScientificCampaign) {
+            <a
+              [routerLink]="[
+                '/system',
+                model.galaxyIndex,
+                model.sectorKey,
+                model.galacticObjectIndex
+              ]"
+              [queryParams]="{ u: model.routeUniverseRef }"
+              data-testid="archive-stellar-system-system-page-link-bottom"
+            >
+              Abrir SystemPage 3D →
+            </a>
+
+            <a
+              [routerLink]="[
+                '/observatory/system',
+                model.galaxyIndex,
+                model.sectorKey,
+                model.galacticObjectIndex
+              ]"
+              [queryParams]="{ u: model.routeUniverseRef }"
+              data-testid="archive-stellar-system-observatory-link-bottom"
+            >
+              Abrir Observatorio →
+            </a>
+          }
+        }
+      }
       <a
         routerLink="/galaxy-map"
         data-testid="archive-discovery-detail-map-link"

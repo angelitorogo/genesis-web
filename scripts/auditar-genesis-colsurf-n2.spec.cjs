@@ -15,7 +15,11 @@ function check(condition,message){assert.ok(condition,message);checks++;}
 check(component.includes("signal<'ORBIT'|'FREE'>('ORBIT')"),'Mode isolated; orbit default');
 check(component.includes('toggleColonyFreeCameraN2():void'),'Toggle implemented');
 check(template.includes('data-testid="colsurf-n2-free-look-toggle"'),'Visible button');
-check(template.includes('data-testid="colsurf-n2-reset-view"'),'Reset button');
+const views=template.split('class="scientific-preview__colony-views"')[1].split('</div>')[0];
+check(views.includes('data-testid="colsurf-n2-colony-view"')&&views.includes("chooseColonyInspectionViewCOLSURF3('COLONY')"),'Colony view restores orbital camera');
+check((views.match(/<button\b/g)||[]).length===2,'Exactly two view controls');
+check(views.includes('MIRADA LIBRE 360°')&&!views.includes('VOLVER A VISTA ORBITAL'),'Stable free-look label');
+check(views.includes(`colonyCameraModeN2()==='ORBIT'`)&&views.includes(`colonyCameraModeN2()==='FREE'`),'Exclusive camera selection');
 check(component.includes("this.colonyCameraModeN2.set('ORBIT');"),'Orbit restore');
 check(component.includes('this.colonyFreeEyeLocalN2=null;'),'Free eye cleanup');
 check(component.includes('colsurfN2WrapYaw(this.colonyFreeYawN2+deltaX*.008)'),'Pointer 360°');
