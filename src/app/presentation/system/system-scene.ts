@@ -1,3 +1,6 @@
+import { SystemSceneDysonShipPreview } from './system-scene-dyson-ship-preview';
+import { createSystemSceneDysonTrafficVisual, type SystemSceneDysonTrafficVisual, type DysonShipInspection } from './system-scene-dyson-traffic-visual';
+import { createSystemSceneDysonVisual, type SystemSceneDysonVisual } from './system-scene-dyson-visual';
 import { v2PhysicalPositionAu } from './system-scene-v2-comet-stellar-flux';
 import { applyStellarOpticalLayerORBVIS1R3, bindStellarOpticalLayerORBVIS1R3, stellarPointEnergyORBVIS1R3, stellarPointWeightORBVIS1R3, stellarSceneUnitsPerPixelORBVIS1R3, stellarSphereTransmissionORBVIS1R3, type StellarOpticalLayerORBVIS1R3 } from './system-scene-stellar-optics-orbvis1r3';
 import { freeDollyAnchor, preferFreeDollyAnchor, type FreeDollyAnchor, type FreeDollyResolution } from './system-scene-free-dolly-orbvis1';
@@ -336,7 +339,8 @@ export interface SystemSceneSelection {
     'planet' |
     'moon' |
     'minor-body' |
-    'artificial';
+    'artificial' |
+    'ship';
 
   readonly label:
     string;
@@ -459,6 +463,8 @@ export interface SystemSceneRuntime {
   setOrbvis2Context?(enabled:boolean):void;
   setClockRateORBVIS2?(rate:number):void;
   setLabelsORBVIS2?(visible:boolean):void;
+  setDysonShipMarkersVisible?(visible:boolean):void;
+  readDysonShip?(id:string):DysonShipInspection|null;
   artificialDestinationsORBVIS2?():readonly Orbvis2Destination[];
 
   setLayerVisibility?(
@@ -539,6 +545,7 @@ export const SYSTEM_SCENE_RUNTIME_FACTORY =
 
   imports: [
     RouterLink,
+    SystemSceneDysonShipPreview,
   ],
 
   templateUrl:
@@ -689,9 +696,15 @@ export class SystemScene
 
   private startCameraDistanceORBVIS1R4(): void {
     this.stopCameraDistanceORBVIS1R4();
-    if (!this.runtime?.readCameraDistanceORBVIS1R4 || !this.selectionSignal() || !this.bodyCardOpenSignal()) return;
+    if ((!this.runtime?.readCameraDistanceORBVIS1R4 && !this.runtime?.readDysonShip) || !this.selectionSignal() || !this.bodyCardOpenSignal()) return;
     const sample = () => {
       const selection = this.selectionSignal();
+      if(selection?.kind==='ship'){
+        const ship=this.runtime?.readDysonShip?.(selection.bodyId)??null;
+        const old=this.selectedDysonShip();
+        if(ship?.id!==old?.id||ship?.phase!==old?.phase||ship?.visible!==old?.visible)this.selectedDysonShip.set(ship);
+        return;
+      }
       const next = selection && this.bodyCardOpenSignal()
         ? this.runtime?.readCameraDistanceORBVIS1R4?.(selection.bodyId) ?? null : null;
       const previous = this.cameraDistanceSignalORBVIS1R4();
@@ -781,6 +794,36 @@ export class SystemScene
   readonly planetNavigatorOpenORBVIS1R6 = this.planetNavigatorOpenSignalORBVIS1R6.asReadonly();
   readonly clockPanelORBVIS2=signal(false);
   readonly labelsORBVIS2=signal(false);
+  readonly dysonShipMarkersVisible=signal(false);
+  readonly selectedDysonShip=signal<DysonShipInspection|null>(null);
+  readonly dysonShipFicheOpen=signal(false);
+  openDysonShipFiche():void{if(this.selectedDysonShip())this.dysonShipFicheOpen.set(true);}
+  closeDysonShipFiche():void{this.dysonShipFicheOpen.set(false);}
+  dysonShipPhaseLabel(ship:DysonShipInspection):string{
+    return !ship.visible?'Fuera del corredor visible':ship.phase==='DOCKED'?'Acoplada a Dyson':ship.phase==='AT_ORIGIN'?'Detenida en origen':ship.phase==='RETURNING'?'Regresando al origen':'En tránsito hacia Dyson';
+  }
+  dysonShipLineageLabel(ship:DysonShipInspection):string{return ship.lineage==='HUMANOID'?'Humanoide':ship.lineage==='REPTILIAN'?'Reptiliana':'Insectoide';}
+  dysonShipTechnologyLabel(ship:DysonShipInspection):string{return ship.tier === 'VERY_ADVANCED' ? 'Muy avanzada' : 'Avanzada';}
+  dysonShipOriginKindLabel(ship:DysonShipInspection):string{return ship.originKind === 'NATIVE' ? 'Planeta natal' : ship.originKind === 'MOON' ? 'Colonia lunar' : 'Colonia planetaria';}
+  dysonShipDistanceLabel(ship:DysonShipInspection):string{
+    const au = ship.physical.distanceAu;
+    if (au >= .1) return `${this.formatDysonNumber(au, au >= 100 ? 0 : au >= 10 ? 1 : 2)} UA`;
+    const km = ship.physical.distanceKilometers;
+    return km >= 1_000_000 ? `${this.formatDysonNumber(km / 1_000_000, 2)} M km` : `${this.formatDysonNumber(km, 0)} km`;
+  }
+  dysonShipSpeedLabel(kmS: number):string{return `${this.formatDysonNumber(kmS, kmS >= 10_000 ? 0 : 1)} km/s`; }
+  dysonShipLightFractionLabel(fraction: number):string{return `${this.formatDysonNumber(fraction, 4)} c`; }
+  dysonShipDurationLabel(seconds: number):string{
+    if (seconds >= 86400 * 365) return `${this.formatDysonNumber(seconds / (86400 * 365), 1)} años`;
+    if (seconds >= 86400 * 30) return `${this.formatDysonNumber(seconds / (86400 * 30), 1)} meses`;
+    if (seconds >= 86400) return `${this.formatDysonNumber(seconds / 86400, seconds >= 86400 * 10 ? 0 : 1)} días`;
+    if (seconds >= 3600) return `${this.formatDysonNumber(seconds / 3600, seconds >= 3600 * 10 ? 0 : 1)} h`;
+    if (seconds >= 60) return `${this.formatDysonNumber(seconds / 60, seconds >= 600 ? 0 : 1)} min`;
+    return `${this.formatDysonNumber(seconds, seconds >= 10 ? 0 : 1)} s`;
+  }
+  private formatDysonNumber(value:number, maximumFractionDigits:number):string{
+    return new Intl.NumberFormat('es-ES',{maximumFractionDigits,minimumFractionDigits:0}).format(value);
+  }
   readonly clockSpeedsORBVIS2=ORBVIS2_SPEEDS;
   readonly clockSpeedIndexORBVIS2=signal(3);
   readonly clockDirectionORBVIS2=signal<1|-1>(1);
@@ -791,6 +834,7 @@ export class SystemScene
   clockSpeedORBVIS2():number{return ORBVIS2_SPEEDS[this.clockSpeedIndexORBVIS2()]??1;}
   toggleClockPanelORBVIS2():void{this.clockPanelORBVIS2.update(v=>!v);}
   toggleLabelsORBVIS2():void{this.labelsORBVIS2.update(v=>!v);this.runtime?.setLabelsORBVIS2?.(this.labelsORBVIS2());}
+  toggleDysonShipMarkers():void{this.dysonShipMarkersVisible.update(v=>!v);this.runtime?.setDysonShipMarkersVisible?.(this.dysonShipMarkersVisible());}
   changeClockSpeedORBVIS2(delta:number):void{
     this.clockSpeedIndexORBVIS2.update(i=>Math.max(0,Math.min(ORBVIS2_SPEEDS.length-1,i+delta)));this.applyClockORBVIS2();
   }
@@ -1392,6 +1436,8 @@ export class SystemScene
         return 'PLANETA';
       case 'moon':
         return 'LUNA';
+      case 'ship':
+        return 'NAVE ESPACIAL';
       case 'artificial':
         return 'INFRAESTRUCTURA ORBITAL';
       default:
@@ -1411,6 +1457,7 @@ export class SystemScene
       return null;
     }
 
+    if(selection.kind==='ship')return null;
     if(selection.kind==='artificial'){
       const entry=this.navigatorEntriesORBVIS2().find(e=>e.id===selection.bodyId&&e.kind==='artificial');
       return entry?{bodyId:entry.id,kind:'artificial',kindLabel:entry.category,title:entry.title,designation:entry.label,
@@ -1454,6 +1501,10 @@ export class SystemScene
     const previous = this.selectionSignal();
     this.selectionSignal.set(selection);
     this.bodyCardOpenSignal.set(selection !== null);
+    if(selection?.kind==='ship'||previous?.kind==='ship'){
+      this.dysonShipFicheOpen.set(false);
+      this.selectedDysonShip.set(selection?.kind==='ship'?this.runtime?.readDysonShip?.(selection.bodyId)??null:null);
+    }
     if (selection === null && previous !== null && this.gameplaySceneControls &&
         this.isSelectionVisible(previous)) {
       // Closing an inspection is not a camera navigation request. Keep the
@@ -1511,6 +1562,10 @@ export class SystemScene
       this.trackingSelectionSignal.set(
         selection,
       );
+      if(selection.kind==='ship'){
+        this.manualFreeWheelSignalORBVIS1R6.set(false);
+        this.runtime?.setManualFreeWheelORBVIS1R6?.(false);
+      }
     }
   }
 
@@ -1581,6 +1636,7 @@ export class SystemScene
         this.planetNavigatorOpenSignalORBVIS1R6.set(false);
         this.stellarDistancesVisibleSignalORBVIS1R6.set(false);
         this.clockPanelORBVIS2.set(false);this.labelsORBVIS2.set(false);
+        this.dysonShipMarkersVisible.set(false);
         this.clockSpeedIndexORBVIS2.set(3);this.clockDirectionORBVIS2.set(1);this.clockPausedORBVIS2.set(false);
         this.navigatorSearchORBVIS2.set('');this.navigatorCategoryORBVIS2.set('Planetas');
         this.lastColonySystemIdentityT7n=identity;
@@ -1705,6 +1761,8 @@ export class SystemScene
         return this.planetsVisibleSignal();
       case 'moon':
         return this.moonsVisibleSignal();
+      case 'ship':
+        return true;
       case 'artificial':
         return this.planetsVisibleSignal() && this.artificialSatellitesVisibleSignal();
       case 'minor-body': {
@@ -1983,6 +2041,7 @@ export class SystemScene
     // null while disposing its old objects; never start a focus transition then.
     this.selectionSignal.set(null);
     this.bodyCardOpenSignal.set(false);
+    this.selectedDysonShip.set(null);this.dysonShipFicheOpen.set(false);
     this.laboratoryDistancesSignal.set([]);
     this.stopCameraDistanceORBVIS1R4();
 
@@ -2085,6 +2144,7 @@ export class SystemScene
         this.navigatorEntriesORBVIS2.set(orbvis2Destinations(this.snapshot,this.runtime.artificialDestinationsORBVIS2?.()??[]));
         this.applyClockORBVIS2();this.runtime.setLabelsORBVIS2?.(this.labelsORBVIS2());
       }
+      this.runtime.setDysonShipMarkersVisible?.(this.gameplaySceneControls && this.dysonShipMarkersVisible());
       this.updateLaboratoryDistances(this.snapshot.simulation.epochSimulationDay);
 
       this.applyLayerVisibility();
@@ -2402,6 +2462,9 @@ class ThreeSystemSceneRuntime
   private readonly colonySiteCenterT7t=new THREE.Vector3();
   private readonly colonySiteNormalT7t=new THREE.Vector3();
   private readonly colonySiteToCameraT7t=new THREE.Vector3();
+
+  private readonly dysonVisuals: SystemSceneDysonVisual[] = [];
+  private dysonTraffic: SystemSceneDysonTrafficVisual | null = null;
 
   private readonly infrastructureVisualBindings386: Array<{bodyId:string;radius:number;visual:Vida38InfrastructureVisual386}> = [];
 
@@ -2803,6 +2866,14 @@ class ThreeSystemSceneRuntime
   private orbvis2Context=false;
   setOrbvis2Context(enabled:boolean):void{this.orbvis2Context=enabled;}
   private labelsEnabledORBVIS2=false;
+  private dysonShipMarkersEnabled=false;
+  readDysonShip(id:string):DysonShipInspection|null{return this.dysonTraffic?.readShip(id)??null;}
+  setDysonShipMarkersVisible(visible:boolean):void {
+    if(this.dysonShipMarkersEnabled===visible)return;
+    this.dysonShipMarkersEnabled=visible;
+    if(!visible)this.dysonTraffic?.clearMarkers();
+    this.renderFrame();
+  }
   private labelsOverlayORBVIS2:Orbvis2LabelOverlay|null=null;
   private readonly labelPositionORBVIS2=new THREE.Vector3();
   private readonly labelScaleORBVIS2=new THREE.Vector3();
@@ -2881,6 +2952,9 @@ class ThreeSystemSceneRuntime
         this.onSimulationDay(simulationState.simulationDay);
       }
 
+      // Advance the actual ship instances before tracking their current position.
+      if(this.trackedBodyId && this.dysonTraffic?.readShip(this.trackedBodyId))
+        this.dysonTraffic.update(this.lightingSimulationDay,this.camera,this.canvas.clientHeight,this.trackedBodyId);
       this.updateTrackedBodyCamera(
         activeTimestampMilliseconds,
       );
@@ -3293,6 +3367,22 @@ class ThreeSystemSceneRuntime
       this.addStar(
         star,
       );
+      if (this.orbvis2Context && snapshot.visualDysonPlans?.some(plan => plan.hostStarId === star.id)) {
+        const parent = this.animatedBodies.get(star.id);
+        if (parent) {
+          try {
+            const visual = createSystemSceneDysonVisual(snapshot, star.id);
+            if (visual) {
+              parent.add(visual.root);
+              this.dysonVisuals.push(visual);
+              this.frameDisposables.push(visual);
+            }
+          } catch (error) {
+            // A failed optional visual reconstruction must not break the scientific scene.
+            console.warn('DYSON.1: no se pudo representar la megaestructura', star.id, error);
+          }
+        }
+      }
     }
 
     const planetTextureSystemIdentity =
@@ -3328,6 +3418,16 @@ class ThreeSystemSceneRuntime
       this.addMinorBody(
         minorBody,
       );
+    }
+
+    if (this.dysonVisuals.length) {
+      try {
+        this.dysonTraffic = createSystemSceneDysonTrafficVisual(snapshot, this.dysonVisuals,
+          this.presentationRoot, this.animatedBodies);
+        if (this.dysonTraffic) this.frameDisposables.push(this.dysonTraffic);
+      } catch (error) {
+        console.warn('DYSON.2: no se pudo representar el tráfico de construcción', error);
+      }
     }
 
     for (
@@ -3564,7 +3664,7 @@ class ThreeSystemSceneRuntime
         );
 
       const artificial=this.artificialObjectsORBVIS2.get(this.trackedBodyId);
-      if (tracked ? !this.isBodySnapshotVisible(tracked) : !artificial || !objectHierarchyVisible(artificial.group)) {
+      if (!this.dysonTraffic?.readShip(this.trackedBodyId) && (tracked ? !this.isBodySnapshotVisible(tracked) : !artificial || !objectHierarchyVisible(artificial.group))) {
         this.stopFollowing();
       }
     }
@@ -3780,6 +3880,16 @@ class ThreeSystemSceneRuntime
   ): boolean {
 
     this.assertAlive();
+    const ship=this.dysonTraffic?.readShip(bodyId);
+    if(ship){
+      const fleet=this.dysonTraffic!;
+      if(!fleet.readShipPosition(bodyId,this.trackedWorldPosition))return false;
+      if(this.viscorbLocalPresentation.hostId!==null){this.viscorbLocalPresentation.endImmediately();this.applySimulationDay(this.lightingSimulationDay);fleet.update(this.lightingSimulationDay,this.camera,this.canvas.clientHeight);}
+      if(!fleet.readShipPosition(bodyId,this.trackedWorldPosition))return false;
+      this.trackedBodyId=bodyId;
+      this.cameraController.beginDysonShipTracking(this.trackedWorldPosition,fleet.shipRadius(bodyId));
+      this.updateAnimationLoop();this.renderFrame();return true;
+    }
     const artificial=this.artificialObjectsORBVIS2.get(bodyId);
     if(artificial){
       if(!objectHierarchyVisible(artificial.group))return false;
@@ -6673,6 +6783,10 @@ class ThreeSystemSceneRuntime
       this.camera,
     );
 
+    // Marker clicks intentionally take priority over underlying body proxies.
+    const selectedShip=this.selectedBodyId&&this.dysonTraffic?.readShip(this.selectedBodyId)?this.selectedBodyId:null;
+    const markerShip=this.dysonShipMarkersEnabled||selectedShip!==null?this.dysonTraffic?.pickMarker(clientX-bounds.left,clientY-bounds.top,bounds.width,bounds.height,this.camera,this.dysonShipMarkersEnabled?undefined:selectedShip??undefined,selectedShip??undefined):null;
+    if(markerShip){this.selectBody(markerShip);return;}
     this.updateSelectionProxyBatch();
 
     const intersection =
@@ -6686,6 +6800,8 @@ class ThreeSystemSceneRuntime
         false,
       )[0];
 
+    const shipHit=this.dysonTraffic?.pickMesh(this.raycaster);
+    if(shipHit&&(!intersection||shipHit.distance<=intersection.distance)){this.selectBody(shipHit.id);return;}
     const instancedBodyId =
       intersection !==
         undefined &&
@@ -6772,6 +6888,11 @@ class ThreeSystemSceneRuntime
       return;
     }
 
+    const ship=this.dysonTraffic?.readShip(bodyId);
+    if(ship){
+      this.onSelectionChange(Object.freeze({bodyId:ship.id,kind:'ship',label:'Transporte logístico',title:ship.title}));
+      this.renderFrame();return;
+    }
     const body =
       this.bodySnapshotById.get(
         bodyId,
@@ -6880,6 +7001,7 @@ class ThreeSystemSceneRuntime
     const sceneScale =
       snapshot.scale;
     this.lightingSimulationDay = simulationDay;
+    for (const visual of this.dysonVisuals) visual.update(simulationDay);
 
     for (
       const body
@@ -7236,6 +7358,13 @@ class ThreeSystemSceneRuntime
       return;
     }
 
+    if(this.dysonTraffic?.readShip(this.trackedBodyId)){
+      // A temporarily hidden route retains its identity and resumes following
+      // as soon as the existing safe-corridor planner yields a visible position.
+      if(this.dysonTraffic.readShipPosition(this.trackedBodyId,this.trackedWorldPosition))
+        this.cameraController.updateBodyTracking(this.trackedWorldPosition,realTimestampMilliseconds);
+      return;
+    }
     const object = this.animatedBodies.get(this.trackedBodyId)??this.artificialObjectsORBVIS2.get(this.trackedBodyId)?.group;
 
     if (
@@ -7393,6 +7522,8 @@ class ThreeSystemSceneRuntime
     this.bodyLodBindings.clear();
     this.stellarOpticsORBVIS1R3.length = 0;
     this.infrastructureVisualBindings386.length = 0;
+    this.dysonVisuals.length = 0;
+    this.dysonTraffic = null;
     this.colonyBodyMarkerBindingsT7n.length=0;
     this.colonySiteMarkerBindingsT7t.length=0;
     this.pendingMoonVisuals.clear();
@@ -9035,6 +9166,8 @@ class ThreeSystemSceneRuntime
       typeof performance === 'undefined' ? 0 : performance.now(),
       this.projectLocalMotion389,
     );
+    // DYSON.2: after live orbital positions and any transient local moon layout.
+    this.dysonTraffic?.update(this.lightingSimulationDay, this.camera, this.canvas.clientHeight);
     this.updateBodyLod();
     this.updateStellarOpticsORBVIS1R3();
     this.updateInfrastructureLod386();
@@ -9080,6 +9213,9 @@ class ThreeSystemSceneRuntime
         this.camera,
       );
     this.updateLabelsORBVIS2();
+    const selectedShip=this.selectedBodyId&&this.dysonTraffic?.readShip(this.selectedBodyId)?this.selectedBodyId:null;
+    if(this.dysonShipMarkersEnabled||selectedShip!==null)this.dysonTraffic?.drawMarkers(this.canvas,this.camera,selectedShip,this.dysonShipMarkersEnabled);
+    else this.dysonTraffic?.clearMarkers();
   }
 
   private assertAlive():
@@ -10399,7 +10535,7 @@ function assignPlanetLightBindingView(
   return compressedSum;
 }
 
-function stellarPhotosphereMaterial(
+export function stellarPhotosphereMaterial(
   star:
     SystemSceneBodySnapshot,
   visualColorHex:string,
@@ -10808,7 +10944,7 @@ function clamp01(
   );
 }
 
-function createRadialGlowTexture(
+export function createRadialGlowTexture(
   kind:
     'broad' |
     'compact',
@@ -11024,7 +11160,7 @@ function createSelectionRingTexture():
   return texture;
 }
 
-function createStellarGlareTexture():
+export function createStellarGlareTexture():
   THREE.CanvasTexture {
 
   const size =

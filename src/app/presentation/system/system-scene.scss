@@ -448,3 +448,81 @@
 .system-scene__clock-actions-orbvis2 {display:flex;flex-wrap:wrap;gap:.35rem;}
 .system-scene__navigator-search-orbvis2 {width:100%;box-sizing:border-box;color:#d3eaf3;background:#07131e;border:1px solid rgba(106,215,255,.35);padding:.45rem;border-radius:.3rem;font:inherit;}
 .system-scene__navigator-category-orbvis2 {display:flex;justify-content:space-between;align-items:center;text-align:left;}
+
+/* DYSON.3: full-width gameplay toolbar; legends flow below its real wrapped height.
+ * Laboratory layouts keep their original positioning. The empty area never eats canvas input. */
+.system-scene__top-stack { display: contents; }
+.system-scene__top-stack--wide {
+  display: block;
+  position: absolute;
+  top: 2.55rem;
+  left: 1rem;
+  right: 1rem;
+  pointer-events: none;
+
+  > .system-scene__controls {
+    position: relative;
+    top: auto;
+    left: auto;
+    max-width: none;
+    width: 100%;
+    box-sizing: border-box;
+    pointer-events: auto;
+  }
+  > .system-scene__science-panel {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(22rem, 100%);
+    margin: .5rem 0 0 auto;
+  }
+}
+@media (max-width: 48rem) {
+  .system-scene__top-stack--wide {
+    top: 2.2rem;
+    left: .75rem;
+    right: .75rem;
+    > .system-scene__science-panel { width: min(20rem, 100%); }
+    > .system-scene__controls > button { max-width: 100%; white-space: normal; }
+  }
+}
+
+/* DYSON.4: individual ship record stays inside the live viewer. */
+.system-scene__ship-fiche {
+  position:absolute; z-index:12; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+  width:min(48rem,calc(100% - 2rem)); max-height:calc(100% - 2rem); overflow:auto;
+  box-sizing:border-box; padding:clamp(.85rem,2vw,1.5rem); border:1px solid rgba(106,215,255,.5);
+  border-radius:.85rem; background:#0b1520; color:#e7f2fa; box-shadow:0 1rem 5rem #000b;
+  header {display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:.75rem;}
+  header span, dt {color:#81cbe5; font:700 .65rem var(--genesis-font-mono); letter-spacing:.06em;}
+  h2 {margin:.3rem 0;} p {color:#a7bacb; line-height:1.5; margin:.6rem 0;}
+  dl {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr)); gap:.55rem; margin:1rem 0;}
+  dl div {padding:.6rem; border:1px solid #26414f; border-radius:.4rem;}
+  dd {margin:.25rem 0 0; overflow-wrap:anywhere;}
+}
+.system-scene__ship-fiche {
+  .system-scene__ship-fiche-hero {
+    display:grid; grid-template-columns:minmax(18rem,24rem) minmax(0,1fr); gap:1rem; align-items:stretch; margin:1rem 0;
+  }
+  .system-scene__ship-fiche-grid { margin-top:.35rem; }
+  .system-scene__ship-fiche-highlights {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr)); gap:.6rem;
+    article {padding:.8rem; border:1px solid #26414f; border-radius:.55rem; background:rgba(9,19,29,.62); display:grid; gap:.18rem;}
+    span, small { color:#8eb7cb; }
+    span { font:700 .65rem var(--genesis-font-mono); letter-spacing:.06em; text-transform:uppercase; }
+    strong { font-size:1.15rem; line-height:1.2; }
+    small { line-height:1.35; }
+  }
+}
+.system-scene__ship-visual-card {
+  padding:.85rem; border:1px solid rgba(110,214,255,.28); border-radius:.75rem;
+  background:radial-gradient(circle at 50% 30%, rgba(72,139,186,.12), rgba(7,13,22,.25) 40%, rgba(4,8,14,.9) 85%);
+  display:grid; gap:.5rem;
+  small { color:#92b8ca; }
+}
+
+@media (max-width: 48rem) {
+  .system-scene__ship-fiche {
+    .system-scene__ship-fiche-hero { grid-template-columns:1fr; }
+  }
+}

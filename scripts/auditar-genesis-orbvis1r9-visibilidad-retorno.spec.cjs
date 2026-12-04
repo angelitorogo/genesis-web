@@ -38,12 +38,12 @@ host.gameplaySceneControls=false;select(planets[1]);const n=calls.length;host.cl
 // New system defaults OFF; same identity keeps the user's toggle.
 host.gameplaySceneControls=true;
 host.stellarDistancesVisibleSignalORBVIS1R6=signal(true);
-Object.assign(host,{clockPanelORBVIS2:signal(true),labelsORBVIS2:signal(true),clockSpeedIndexORBVIS2:signal(5),clockDirectionORBVIS2:signal(-1),clockPausedORBVIS2:signal(true),navigatorSearchORBVIS2:signal("x"),navigatorCategoryORBVIS2:signal("Lunas")});
+Object.assign(host,{clockPanelORBVIS2:signal(true),labelsORBVIS2:signal(true),dysonShipMarkersVisible:signal(true),clockSpeedIndexORBVIS2:signal(5),clockDirectionORBVIS2:signal(-1),clockPausedORBVIS2:signal(true),navigatorSearchORBVIS2:signal("x"),navigatorCategoryORBVIS2:signal("Lunas")});
 host.coloniesVisibleSignalT7n=signal(true);host.planetNavigatorOpenSignalORBVIS1R6=signal(true);
 host.lastColonySystemIdentityT7n='u|old';host.snapshot={...snap,universeSeed:'u',proceduralIdentity:'new'};
 host.renderSnapshot=()=>{};const onChanges=method('ngOnChanges');onChanges.call(host,{snapshot:{}});
-eq(host.stellarDistancesVisibleSignalORBVIS1R6(),false);
-host.stellarDistancesVisibleSignalORBVIS1R6.set(true);onChanges.call(host,{snapshot:{}});eq(host.stellarDistancesVisibleSignalORBVIS1R6(),true);
+eq(host.stellarDistancesVisibleSignalORBVIS1R6(),false);eq(host.dysonShipMarkersVisible(),false);
+host.stellarDistancesVisibleSignalORBVIS1R6.set(true);host.dysonShipMarkersVisible.set(true);onChanges.call(host,{snapshot:{}});eq(host.stellarDistancesVisibleSignalORBVIS1R6(),true);eq(host.dysonShipMarkersVisible(),true);
 // Runtime disposal can emit a final null. It must not move the camera.
 select(planets[0]);host.removeResizeHandling=()=>{};host.removeVisibilityHandling=()=>{};
 runtime.dispose=()=>host.handleBodySelectionChange(null);const beforeDispose=calls.length;

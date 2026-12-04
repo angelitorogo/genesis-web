@@ -25,9 +25,15 @@
   >
     <span>ESCENA CIENTÍFICA 3D</span>
     <span>REPRESENTACIÓN 3D ADAPTATIVA · WEBGL2</span>
+    @if (gameplaySceneControls) {
+      @if (snapshot.visualDysonPlans?.length; as dysonCount) {
+        <span data-testid="system-scene-dyson-count">DYSON · {{ dysonCount }}</span>
+      }
+    }
   </div>
 
 
+  <div class="system-scene__top-stack" [class.system-scene__top-stack--wide]="gameplaySceneControls">
   <div
     class="system-scene__controls"
     data-testid="system-scene-controls"
@@ -213,6 +219,10 @@
       <button type="button" data-testid="system-scene-labels-toggle"
         [attr.aria-pressed]="labelsORBVIS2()" [class.system-scene__layer-button--active]="labelsORBVIS2()"
         (click)="toggleLabelsORBVIS2()">ETIQUETAS · {{labelsORBVIS2()?'ON':'OFF'}}</button>
+      <button type="button" data-testid="system-scene-dyson-ship-markers-toggle"
+        [attr.aria-pressed]="dysonShipMarkersVisible()" [class.system-scene__layer-button--active]="dysonShipMarkersVisible()"
+        title="Localizadores: círculo azul en tránsito, rombo ámbar al acoplarse"
+        (click)="toggleDysonShipMarkers()">MARCADORES NAVES · {{dysonShipMarkersVisible()?'ON':'OFF'}}</button>
       <button type="button" data-testid="system-scene-planet-navigator-toggle"
         [disabled]="navigatorEntriesORBVIS2().length === 0"
         [attr.aria-expanded]="planetNavigatorOpenORBVIS1R6()"
@@ -263,37 +273,6 @@
       }
     }
   </div>
-
-  @if (stellarDistanceControlsAvailable() && (!gameplaySceneControls || stellarDistancesVisibleORBVIS1R6())) {
-    <aside
-      class="system-scene__stellar-distances"
-      data-testid="system-scene-lab-stellar-distances"
-      aria-label="Separación instantánea entre las estrellas"
-      aria-live="off"
-    >
-      <strong>DISTANCIAS ESTELARES · INSTANTÁNEAS</strong>
-      @for (distance of laboratoryDistances(); track distance.pair) {
-        <div [attr.data-pair]="distance.pair" data-testid="system-scene-lab-star-distance">
-          <span>{{ distance.pair }}</span>
-          <b>{{ distance.au.toFixed(2) }} UA</b>
-        </div>
-      }
-      <small>Separación física en el instante de la simulación; no es la distancia de la escena a escala.</small>
-      @if (gameplayHostLayout(); as hosts) {
-        @if (hosts.length > 0) {
-          <div data-testid="system-scene-v2-host-layout"><strong>ARQUITECTURA PLANETARIA · V2</strong></div>
-          @for (host of hosts; track host.label) {
-            <div data-testid="system-scene-v2-host" [attr.data-host]="host.label"
-              [attr.data-topology]="host.topology">
-              <span>{{ host.topology }} · {{ host.label }}</span>
-              <b>{{ host.planetCount }} planetas</b>
-            </div>
-          }
-          <small>S: alrededor de una estrella; P: alrededor del par A–B. Solo cuerpos ya revelados.</small>
-        }
-      }
-    </aside>
-  }
 
   @if (habitableZoneVisible() || orbitalRiskVisible() || (asteroidsVisible() && asteroidBeltCount() > 0)) {
     <aside
@@ -485,8 +464,98 @@
     </aside>
   }
 
+  </div>
+
+  @if (stellarDistanceControlsAvailable() && (!gameplaySceneControls || stellarDistancesVisibleORBVIS1R6())) {
+    <aside
+      class="system-scene__stellar-distances"
+      data-testid="system-scene-lab-stellar-distances"
+      aria-label="Separación instantánea entre las estrellas"
+      aria-live="off"
+    >
+      <strong>DISTANCIAS ESTELARES · INSTANTÁNEAS</strong>
+      @for (distance of laboratoryDistances(); track distance.pair) {
+        <div [attr.data-pair]="distance.pair" data-testid="system-scene-lab-star-distance">
+          <span>{{ distance.pair }}</span>
+          <b>{{ distance.au.toFixed(2) }} UA</b>
+        </div>
+      }
+      <small>Separación física en el instante de la simulación; no es la distancia de la escena a escala.</small>
+      @if (gameplayHostLayout(); as hosts) {
+        @if (hosts.length > 0) {
+          <div data-testid="system-scene-v2-host-layout"><strong>ARQUITECTURA PLANETARIA · V2</strong></div>
+          @for (host of hosts; track host.label) {
+            <div data-testid="system-scene-v2-host" [attr.data-host]="host.label"
+              [attr.data-topology]="host.topology">
+              <span>{{ host.topology }} · {{ host.label }}</span>
+              <b>{{ host.planetCount }} planetas</b>
+            </div>
+          }
+          <small>S: alrededor de una estrella; P: alrededor del par A–B. Solo cuerpos ya revelados.</small>
+        }
+      }
+    </aside>
+  }
+
   @if (selection(); as selectedBody) {
-    @if (bodyCardOpen()) {
+    @if (selectedBody.kind === 'ship') {
+      @if (selectedDysonShip(); as ship) {
+        <aside class="system-scene__selection system-scene__body-card" data-testid="system-scene-ship-card" aria-label="Ficha de nave">
+          <header class="system-scene__body-card-header">
+            <div><span>FICHA DE NAVE</span><strong>{{ ship.title }}</strong><small>TRANSPORTE LOGÍSTICO · DYSON</small></div>
+            <button type="button" class="system-scene__body-card-close" aria-label="Cerrar ficha de nave" (click)="closeSelectedBodyCard()">×</button>
+          </header>
+          <dl class="system-scene__body-card-data">
+            <div><dt>Origen</dt><dd>{{ ship.originTitle }}</dd></div>
+            <div><dt>Destino</dt><dd>Dyson · {{ ship.hostTitle }}</dd></div>
+            <div><dt>Estado</dt><dd>{{ dysonShipPhaseLabel(ship) }}</dd></div>
+            <div><dt>Civilización</dt><dd>{{ dysonShipLineageLabel(ship) }}</dd></div>
+          </dl>
+          @if (isSelectedBodyTracked()) {<small class="system-scene__tracking-status">SIGUIENDO · {{ ship.title }}</small>}
+          <div class="system-scene__body-card-actions">
+            <button type="button" class="system-scene__follow-button" data-testid="system-scene-follow-ship" [disabled]="isSelectedBodyTracked() || !ship.visible" [attr.aria-pressed]="isSelectedBodyTracked()" (click)="followSelectedBody()">{{ isSelectedBodyTracked() ? 'SIGUIENDO NAVE' : 'SEGUIR NAVE' }}</button>
+            <button type="button" class="system-scene__follow-button" data-testid="system-scene-open-ship-fiche" (click)="openDysonShipFiche()">ABRIR FICHA</button>
+          </div>
+          <small>Reconstrucción visual logística · rueda para acercar la nave.</small>
+        </aside>
+        @if (dysonShipFicheOpen()) {
+          <section class="system-scene__ship-fiche" role="dialog" aria-label="Ficha individual de nave" data-testid="system-scene-ship-fiche" (keydown.escape)="closeDysonShipFiche()">
+            <header><div><span>GENESIS / FLOTA LOGÍSTICA</span><h2>{{ ship.title }}</h2><p>Transporte de construcción de megaestructuras</p></div><button type="button" class="system-scene__follow-button" (click)="closeDysonShipFiche()">VOLVER A LA ESCENA ×</button></header>
+            <div class="system-scene__ship-fiche-hero">
+              <section class="system-scene__ship-visual-card" [attr.data-lineage]="ship.lineage" [attr.data-tier]="ship.tier" [attr.data-structure]="ship.structure">
+                <app-dyson-ship-preview [lineage]="ship.lineage" [shipId]="ship.id" [tier]="ship.tier" [structure]="ship.structure" />
+                <small>Mismo modelo 3D que en la escena · sin emisión propulsora · arrastra para girar, rueda para acercar.</small>
+              </section>
+              <section class="system-scene__ship-fiche-highlights">
+                <article><span>Distancia estimada</span><strong>{{ dysonShipDistanceLabel(ship) }}</strong><small>{{ ship.originTitle }} → {{ ship.hostTitle }}</small></article>
+                <article><span>Crucero estimado</span><strong>{{ dysonShipSpeedLabel(ship.physical.cruiseSpeedKmS) }}</strong><small>{{ dysonShipLightFractionLabel(ship.physical.cruiseSpeedLightFraction) }}</small></article>
+                <article><span>Maniobra final</span><strong>{{ dysonShipSpeedLabel(ship.physical.maneuverSpeedKmS) }}</strong><small>{{ dysonShipLightFractionLabel(ship.physical.maneuverSpeedLightFraction) }}</small></article>
+                <article><span>Tiempo ida / vuelta</span><strong>{{ dysonShipDurationLabel(ship.physical.flightSeconds) }}</strong><small>Ciclo: {{ dysonShipDurationLabel(ship.physical.cycleSeconds) }}</small></article>
+              </section>
+            </div>
+            <dl class="system-scene__ship-fiche-grid">
+              <div><dt>Clase</dt><dd>Nave de transporte</dd></div>
+              <div><dt>Estado actual</dt><dd>{{ dysonShipPhaseLabel(ship) }}</dd></div>
+              <div><dt>Linaje constructor</dt><dd>{{ dysonShipLineageLabel(ship) }}</dd></div>
+              <div><dt>Nivel tecnológico</dt><dd>{{ dysonShipTechnologyLabel(ship) }}</dd></div>
+              <div><dt>Procedencia</dt><dd>{{ ship.originTitle }} · {{ dysonShipOriginKindLabel(ship) }}</dd></div>
+              <div><dt>Destino</dt><dd>{{ ship.structure === 'SPHERE' ? 'Esfera de Dyson' : 'Anillos de Dyson' }} · {{ ship.hostTitle }}</dd></div>
+              <div><dt>Construcción</dt><dd>{{ ship.construction }} %</dd></div>
+              <div><dt>Trayecto visual de inspección</dt><dd>{{ ship.flightSeconds.toFixed(1) }} s</dd></div>
+              <div><dt>Distancia física estimada</dt><dd>{{ dysonShipDistanceLabel(ship) }}</dd></div>
+              <div><dt>Velocidad de crucero</dt><dd>{{ dysonShipSpeedLabel(ship.physical.cruiseSpeedKmS) }} · {{ dysonShipLightFractionLabel(ship.physical.cruiseSpeedLightFraction) }}</dd></div>
+              <div><dt>Velocidad de maniobra</dt><dd>{{ dysonShipSpeedLabel(ship.physical.maneuverSpeedKmS) }} · {{ dysonShipLightFractionLabel(ship.physical.maneuverSpeedLightFraction) }}</dd></div>
+              <div><dt>Tiempo físico de ida</dt><dd>{{ dysonShipDurationLabel(ship.physical.flightSeconds) }}</dd></div>
+              <div><dt>Acoplamiento estimado en Dyson</dt><dd>{{ dysonShipDurationLabel(ship.physical.dockingSeconds) }}</dd></div>
+              <div><dt>Operaciones en origen</dt><dd>{{ dysonShipDurationLabel(ship.physical.originServiceSeconds) }}</dd></div>
+              <div><dt>Ciclo físico completo</dt><dd>{{ dysonShipDurationLabel(ship.physical.cycleSeconds) }}</dd></div>
+            </dl>
+            <p>La escena científica 3D sigue mostrando una reconstrucción visual comprimida para poder observar el tráfico logístico. Los datos de distancia, velocidades y tiempos de esta ficha son estimaciones físicas plausibles derivadas de la separación real entre origen y megaestructura.</p>
+            <button type="button" class="system-scene__follow-button" [disabled]="!ship.visible" (click)="followSelectedBody(); closeDysonShipFiche()">{{ isSelectedBodyTracked() ? 'CENTRAR Y VOLVER' : 'SEGUIR NAVE EN 3D' }}</button>
+          </section>
+        }
+      }
+    } @else if (bodyCardOpen()) {
       @if (selectedBodyCard(); as bodyCard) {
         <aside
           class="system-scene__selection system-scene__body-card"
@@ -539,6 +608,17 @@
                 <dt>Familia</dt>
                 <dd>{{ subtypeLabel }}</dd>
               </div>
+            }
+
+            @if (gameplaySceneControls && bodyCard.kind === 'star') {
+              @for (dyson of snapshot.visualDysonPlans ?? []; track dyson.natalPlanetId) {
+                @if (dyson.hostStarId === bodyCard.bodyId) {
+                  <div data-testid="system-scene-dyson-summary">
+                    <dt>Megaestructura reconstruida</dt>
+                    <dd>{{ dyson.design.structure === 'SPHERE' ? 'Esfera de Dyson' : 'Anillos de Dyson (' + dyson.design.ringCount + ')' }} · {{ dyson.design.progress }} % · {{ dyson.design.state === 'OPERATIONAL' ? 'Operativa' : 'En construcción' }} · {{ dyson.design.style === 'HUMANOID' ? 'Humanoide' : dyson.design.style === 'REPTILIAN' ? 'Reptiliana' : 'Insectoide' }}</dd>
+                  </div>
+                }
+              }
             }
 
             @if (bodyCard.hostTitle; as hostTitle) {

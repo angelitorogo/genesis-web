@@ -1,3 +1,4 @@
+import { buildDysonShipPhysicalMetrics } from './system-scene-dyson-ship-physics';
 import {
   TestBed,
 } from '@angular/core/testing';
@@ -467,6 +468,63 @@ describe(
         expect(component.trackingSelection()?.bodyId).toBe(snapshot.stars[0]!.id);
         expect(root.querySelector('[data-testid="system-scene-planet-navigator"]')).toBeNull();
       } finally {fixture.destroy();}
+    });
+
+    it('DYSON.3: marker switch is independent of labels and only in gameplay controls', () => {
+      const fixture=TestBed.createComponent(SystemScene);
+      const markers=vi.fn(),labels=vi.fn();
+      runtime.setDysonShipMarkersVisible=markers;runtime.setLabelsORBVIS2=labels;
+      fixture.componentRef.setInput('snapshot',sceneSnapshot());fixture.detectChanges();
+      const root=fixture.nativeElement as HTMLElement;
+      const button=()=>root.querySelector<HTMLButtonElement>('[data-testid="system-scene-dyson-ship-markers-toggle"]');
+      try {
+        expect(button()).toBeNull();
+        fixture.componentRef.setInput('gameplaySceneControls',true);fixture.detectChanges();
+        expect(button()?.getAttribute('aria-pressed')).toBe('false');
+        expect(root.querySelector('.system-scene__top-stack--wide')).not.toBeNull();
+        const calls=labels.mock.calls.length;
+        button()!.click();fixture.detectChanges();
+        expect(button()?.getAttribute('aria-pressed')).toBe('true');expect(markers).toHaveBeenLastCalledWith(true);
+        expect(labels.mock.calls.length).toBe(calls);
+        button()!.click();fixture.detectChanges();expect(markers).toHaveBeenLastCalledWith(false);
+        fixture.componentRef.setInput('gameplaySceneControls',false);fixture.detectChanges();
+        expect(button()).toBeNull();expect(root.querySelector('.system-scene__top-stack--wide')).toBeNull();
+      } finally {fixture.destroy();}
+    });
+
+    it('DYSON.4: opens an individual ship fiche, follows it and preserves tracking when returning', () => {
+      const fixture=TestBed.createComponent(SystemScene);
+      fixture.componentRef.setInput('snapshot',sceneSnapshot());
+      fixture.componentRef.setInput('gameplaySceneControls',true);
+      fixture.detectChanges();
+      const component=fixture.componentInstance;
+      const root=fixture.nativeElement as HTMLElement;
+      const select=capturedSelectionHandler as SystemSceneSelectionChangeHandler;
+      const shipId='dyson-ship:fixture';
+      runtime.readDysonShip=id=>id===shipId?{id,title:'Transporte Dyson 001',originTitle:'Jotheria b',hostTitle:'Jotheria A',originKind:'NATIVE',lineage:'HUMANOID',tier:'ADVANCED',structure:'RING',construction:40,flightSeconds:30,physical:buildDysonShipPhysicalMetrics({id:shipId,tier:'ADVANCED',lineage:'HUMANOID',structure:'RING',originKind:'NATIVE',distanceAu:12}),phase:'OUTBOUND',visible:true}:null;
+      runtime.deselectBody=()=>select(null);
+      runtime.followBody=vi.fn(()=>true);
+      try{
+        select({bodyId:shipId,kind:'ship',title:'Transporte Dyson 001',label:'Transporte logístico'});
+        fixture.detectChanges();
+        expect(root.querySelector('[data-testid="system-scene-ship-card"]')?.textContent).toContain('Jotheria b');
+        root.querySelector<HTMLButtonElement>('[data-testid="system-scene-follow-ship"]')!.click();fixture.detectChanges();
+        expect(runtime.followBody).toHaveBeenCalledWith(shipId);
+        expect(component.trackingSelection()?.bodyId).toBe(shipId);
+        expect(component.manualFreeWheelORBVIS1R6()).toBe(false);
+        root.querySelector<HTMLButtonElement>('[data-testid="system-scene-open-ship-fiche"]')!.click();fixture.detectChanges();
+        expect(root.querySelector('[data-testid="system-scene-ship-fiche"]')?.textContent).toContain('30.0 s');
+        expect(root.querySelector('app-dyson-ship-preview')).not.toBeNull();
+        component.closeDysonShipFiche();fixture.detectChanges();
+        expect(root.querySelector('[data-testid="system-scene-ship-fiche"]')).toBeNull();
+        expect(component.trackingSelection()?.bodyId).toBe(shipId);
+        component.closeSelectedBodyCard();fixture.detectChanges();
+        expect(component.selectedDysonShip()).toBeNull();
+        expect(component.trackingSelection()?.bodyId).toBe(shipId);
+        select({bodyId:'star-a',kind:'star',title:'Jotheria A',label:'A'});fixture.detectChanges();
+        expect(root.querySelector('[data-testid="system-scene-body-card"]')).not.toBeNull();
+        expect(root.querySelector('[data-testid="system-scene-ship-card"]')).toBeNull();
+      }finally{fixture.destroy();}
     });
 
     it('ORBVIS.1R6: manual wheel and panel toggles, planet destination and deselection keeps wheel OFF', () => {

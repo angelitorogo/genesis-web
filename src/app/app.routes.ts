@@ -2,6 +2,12 @@ import { Routes } from '@angular/router';
 
 export const genesisRoutes: Routes = [
   {
+    path: 'laboratory/dyson',
+    loadComponent: () => import('./presentation/laboratory/dyson/dyson-laboratory')
+      .then(module => module.DysonLaboratoryPage),
+    title: 'Esferas de Dyson | Laboratorios GENESIS',
+  },
+  {
     path: 'laboratorio/colvis1',
     loadComponent: () => import('./presentation/colvis1-laboratory/colvis1-laboratory')
       .then(module => module.Colvis1Laboratory),

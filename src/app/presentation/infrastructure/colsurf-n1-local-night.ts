@@ -1,3 +1,4 @@
+import {EMPTY_COLSURF_DYSON_SKY,projectColsurfDyson,colsurfDysonTexture,type ColsurfDysonSky,type ColsurfDysonLayer,type ColsurfDysonProjection} from './colsurf-dyson-stellar-visual';
 /** GENESIS COLSURF.N1 — cielo colonial dinámico (solo reconstrucción de la ficha).
  * El tiempo y los cuerpos proceden del simulador; las estrellas de fondo son
  * puntos de contexto procedurales, NO observaciones astrométricas catalogadas.
@@ -89,7 +90,7 @@ export interface ColsurfN1NightBinding {
   eclipseDiagnosticHF14?():readonly {label:string;value:string}[];
   renderHF11R4(renderer:THREE.WebGLRenderer,camera:THREE.Camera):void;
   moonRenderStateHF11R3(id:string):HF11R3MoonRenderState|undefined;
-  update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number):void;
+  update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky):void;
   dispose():void;
 }
 const SOLAR_RADIUS_AU=0.00465046726;
@@ -343,6 +344,11 @@ export function attachColsurfN1LocalNight(
   sunGlareTexture.minFilter=THREE.LinearMipmapLinearFilter;
   sunGlareTexture.generateMipmaps=true;sunGlareTexture.needsUpdate=true;
   const solarDiscs=new Map<string,SunDisplay>();
+  const dysonDiscs=new Map<string,{layers:readonly ColsurfDysonLayer[];projection:ColsurfDysonProjection;direction:THREE.Vector3;sprite:THREE.Sprite}>();
+  const removeDyson=(key:string)=>{
+    const old=dysonDiscs.get(key);if(!old)return;
+    scene.remove(old.sprite);old.sprite.material.map?.dispose();old.sprite.material.dispose();dysonDiscs.delete(key);
+  };
   const makeSolarDisc=(key:string,colorHex:string):SunDisplay=>{
     const intrinsicColor=new THREE.Color(/^#[0-9a-f]{6}$/i.test(colorHex)?colorHex:'#fff3df');
     // HF16R2: the photosphere is emissive, just like its optical fringe.
@@ -433,7 +439,7 @@ export function attachColsurfN1LocalNight(
   let previousElevation:number|undefined;
   let lastDiagnosticSignature:string|null=null;
   const update=(viewCamera:THREE.Camera,sources:readonly ColsurfN1Source[],
-    moonList:readonly ColsurfN1Moon[],viewportHeightPx=720)=>{
+    moonList:readonly ColsurfN1Moon[],viewportHeightPx=720,dysonSky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY)=>{
     if(!(viewCamera instanceof THREE.PerspectiveCamera))return;
     const camera=viewCamera;
     const skyDistance=colsurfN1SkyDistance(camera);
@@ -639,11 +645,39 @@ export function attachColsurfN1LocalNight(
       sun.halo.material.opacity=optics.innerOpacity;
       sun.outerHalo.material.opacity=optics.outerOpacity;
       sun.glare.material.opacity=optics.glareOpacity;
+      // Only a verified Dyson host gets an overlay. A change to the async
+      // inventory replaces just this sprite, without restarting inspection.
+      const layers=source.sourceStarId===undefined?undefined:dysonSky.get(source.sourceStarId);
+      if(!layers?.length){removeDyson(key);return;}
+      let dyson=dysonDiscs.get(key);
+      if(!dyson||dyson.layers!==layers||dyson.direction.dot(direction)<1-1e-8){
+        removeDyson(key);
+        const projection=projectColsurfDyson(layers,direction);
+        const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:colsurfDysonTexture(projection),
+          color:0xffffff,transparent:true,opacity:1,depthWrite:false,depthTest:true,fog:false,toneMapped:false}));
+        sprite.name='COLSURF.DYSON módulos instalados '+key;sprite.frustumCulled=false;
+        scene.add(sprite);dyson={layers,projection,direction:direction.clone(),sprite};dysonDiscs.set(key,dyson);
+      }
+      const sprite=dyson.sprite;
+      sprite.position.copy(sun.core.position);
+      const diameter=presentation.renderedDiameter*dyson.projection.extentInStars;
+      sprite.scale.set(diameter,diameter,1);
+      // The sprite uses the star's in-world projection basis, not camera roll.
+      const q=camera.getWorldQuaternion(new THREE.Quaternion());
+      const cameraRight=new THREE.Vector3(1,0,0).applyQuaternion(q);
+      const cameraUp=new THREE.Vector3(0,1,0).applyQuaternion(q);
+      sprite.material.rotation=Math.atan2(-dyson.projection.up.dot(cameraRight),dyson.projection.up.dot(cameraUp));
+      sprite.renderOrder=rank+4.5;
+      sprite.visible=eclipse>0&&(topographicOcclusionHF15R1||altitude>-radius*dyson.projection.extentInStars);
+      // Keep dark modules legible even in a bright atmosphere, without adding light.
+      sprite.material.opacity=1-haze*.15;
     });
     for(const [id,sun] of solarDiscs){
       if(desiredSolarIds.has(id))continue;
       sun.core.visible=false;sun.halo.visible=false;sun.outerHalo.visible=false;sun.glare.visible=false;
     }
+
+    for(const key of dysonDiscs.keys())if(!desiredSolarIds.has(key))removeDyson(key);
 
     // El cielo lejano no tiene paralaje local: el observador está en el centro
     // de la bóveda, pero las DIRECCIONES permanecen fijas en el mundo.
@@ -854,6 +888,7 @@ export function attachColsurfN1LocalNight(
     renderHF11R4:(renderer:THREE.WebGLRenderer,camera:THREE.Camera)=>{
       const background:THREE.Object3D[]=[stars];
       for(const sun of solarDiscs.values())background.push(sun.outerHalo,sun.halo,sun.glare,sun.core);
+      for(const dyson of dysonDiscs.values())background.push(dyson.sprite);
       // Hidden bodies remain hidden in the terrain pass. Avoid a per-body
       // pass if its enclosing sphere is outside the camera frustum.
       compositor.render(renderer,scene,camera,background,skyDraws);
@@ -867,6 +902,7 @@ export function attachColsurfN1LocalNight(
       sun.core.material.dispose();sun.halo.material.dispose();sun.outerHalo.material.dispose();sun.glare.material.dispose();
     }
     solarDiscs.clear();
+    for(const key of dysonDiscs.keys())removeDyson(key);
     sunCoreTexture.dispose();sunHaloTexture.dispose();sunGlareTexture.dispose();
     for(const moon of moons.values()){
       scene.remove(moon.object);

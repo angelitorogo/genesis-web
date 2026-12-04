@@ -216,3 +216,28 @@ describe('GENESIS 38.7 — fail-closed even for a stale CONFIRMED scene', () => 
     expect(withCivilization.planets[0]!.visualCivilizationTier).toBe('ADVANCED');
   });
 });
+
+describe('DYSON.1 — same confirmed VIDA.9 authorization boundary', () => {
+  it('attaches only a verified native founder to a non-natal star and strips stale plans', () => {
+    const base = snapshotFixture();
+    const snapshot: SystemSceneSnapshot = Object.freeze({...base,
+      multiplicityName:'BINARY',componentCount:2,
+      stars:Object.freeze(['A','B'].map(id=>Object.freeze({...base.planets[0]!,id,kind:'star' as const}))),
+      planets:Object.freeze(base.planets.map(p=>Object.freeze({...p,orbitalHomeStarIds:Object.freeze(['A'])}))),
+    });
+    const record = {bodyIndex:'0',tier:'VERY_ADVANCED' as const,universeSeed:'seed',generatorVersionCode:3,
+      systemKey:'0/0/0',nativeDysonFounder:{lineage:'REPTILIAN' as const,founderSpeciesId:'native'}};
+    const map=civilizationVisualMapOf([record]);
+    const result=decorateSystemSceneSnapshotWithCivilizationTiers(snapshot,map);
+    expect(result.visualDysonPlans).toHaveLength(1);
+    expect(result.visualDysonPlans?.[0]?.hostStarId).toBe('B');
+    expect(result.visualDysonPlans?.[0]?.design.style).toBe('REPTILIAN');
+    expect(snapshot.visualDysonPlans).toBeUndefined();
+    expect(stripSystemSceneBiologyVisuals387(result).visualDysonPlans).toEqual([]);
+    expect(decorateSystemSceneSnapshotWithCivilizationTiers({...result,knowledgeLevel:ArchiveStellarSystemKnowledgeLevel.CATALOGUED},map).visualDysonPlans).toEqual([]);
+    expect(decorateSystemSceneSnapshotWithCivilizationTiers(snapshot,civilizationVisualMapOf([{...record,universeSeed:'other'}])).visualDysonPlans).toBeUndefined();
+    expect(decorateSystemSceneSnapshotWithCivilizationTiers(snapshot,civilizationVisualMapOf([{...record,nativeDysonFounder:undefined}])).visualDysonPlans).toBeUndefined();
+    expect(decorateSystemSceneSnapshotWithCivilizationTiers(snapshot,civilizationVisualMapOf([record,{...record,bodyIndex:'99'}])).visualDysonPlans).toBeUndefined();
+    expect(decorateSystemSceneSnapshotWithCivilizationTiers(result,new Map()).visualDysonPlans).toEqual([]);
+  });
+});

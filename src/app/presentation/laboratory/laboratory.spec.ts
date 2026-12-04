@@ -68,7 +68,7 @@ describe(
     );
 
     it(
-      'should expose exactly the five laboratories already implemented',
+      'should expose exactly eight permanent laboratory entries including the synthetic Dyson prototype',
       () => {
         const fixture =
           TestBed
@@ -88,13 +88,13 @@ describe(
             '.laboratory__card',
           ),
         ).toHaveLength(
-          5,
+          8,
         );
       },
     );
 
     it(
-      'should link only to the five canonical permanent laboratory routes',
+      'should link to the eight canonical permanent laboratory routes',
       () => {
         const fixture =
           TestBed
@@ -169,6 +169,15 @@ describe(
         ).toBe(
           '/laboratory/planetary-formation',
         );
+        for (const [testId, route] of [
+          ['vida38-oe5b-laboratory-entry', '/laboratorio/reptilianos-civilizados'],
+          ['laboratory-colonies-link', '/laboratorio/colvis1'],
+          ['laboratory-dyson-link', '/laboratory/dyson'],
+        ]) {
+          expect(element.querySelector<HTMLAnchorElement>(`[data-testid="${testId}"]`)?.getAttribute('href')).toBe(route);
+        }
+        expect(Array.from(element.querySelectorAll('.laboratory__card-index'), node => node.textContent?.trim())).toEqual(['01','02','03','04','05','06','07','08']);
+
       },
     );
   },

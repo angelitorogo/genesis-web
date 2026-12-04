@@ -34,6 +34,7 @@ check('strict nullable data-source record is assignable',()=>{
  const virtualFile='/__genesis387a_contract_check.ts';
  const contract=`
    type Vida7CivilizationTier='PRIMITIVE'|'ADVANCED'|'VERY_ADVANCED';
+   type Vida7CivilizableLineage='HUMANOID'|'REPTILIAN'|'INSECTOID';
    type SystemScenePlanetVegetationProfileV1={coverageFraction01:number};
    type Vida38InfrastructurePlan386={readonly id:string};
    ${interfaceNode.getText(visualsAst)}
@@ -76,17 +77,20 @@ check('safe default and no changes to detection',()=>{
 });
 const mockLevels = {CONFIRMED:'CONFIRMED',CATALOGUED:'CATALOGUED'};
 const source=ts.transpileModule(visual,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const dysonModule={exports:{}};
+new Function('module','exports',ts.transpileModule(read('src/app/presentation/system/system-scene-dyson.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(dysonModule,dysonModule.exports);
 const compiledModule={exports:{}};
 const mockRequire=name=>{
  if(name.includes('archive-stellar-system-card')) return {ArchiveStellarSystemKnowledgeLevel:mockLevels};
  if(name.includes('discovery-state')) return {DiscoveryState:{CONFIRMED:{code:5}}};
+ if(name==='./system-scene-dyson') return dysonModule.exports;
  throw new Error('unexpected runtime dependency '+name);
 };
 new Function('module','exports','require',source)(compiledModule,compiledModule.exports,mockRequire);
 const api=compiledModule.exports;
 const profile={floraSpeciesCount:3,coverageFraction01:.4,lushness01:.5,paletteHexes:['#64ae49']};
 const recs=api.civilizationVisualMapOf([{bodyIndex:'0',tier:null,vegetationProfile:profile}]);
-const base={knowledgeLevel:'CONFIRMED',discoveryStateCode:5,planets:[{id:'planet-1',visualCivilizationTier:null,visualVegetationProfile:null}],stars:[]};
+const base={knowledgeLevel:'CONFIRMED',discoveryStateCode:5,planets:[{id:'planet-1',visualCivilizationTier:null,visualVegetationProfile:null}],stars:[],moons:[]};
 check('confirmed no-civilization biosphere remains available',()=>{
  const res=api.decorateSystemSceneSnapshotWithCivilizationTiers(base,recs);
  assert.equal(res.planets[0].visualCivilizationTier,null);

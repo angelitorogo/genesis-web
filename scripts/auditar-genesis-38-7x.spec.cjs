@@ -28,6 +28,7 @@ const level = {DETECTED:'DETECTED',IDENTIFIED:'IDENTIFIED',CATALOGUED:'CATALOGUE
 const visuals = loadIsolatedTS(base+'system/system-scene-civilization-visuals.ts', name => {
   if (name.includes('archive-stellar-system-card')) return {ArchiveStellarSystemKnowledgeLevel:level};
   if (name.includes('discovery-state')) return {DiscoveryState:{CONFIRMED:{code:5}}};
+  if (name === './system-scene-dyson') return loadIsolatedTS(base+'system/system-scene-dyson.ts');
   throw new Error('Unexpected non-type import: '+name);
 });
 const cache = loadIsolatedTS(base+'system/system-scene-planet-civilization-cache-visciv1b.ts');

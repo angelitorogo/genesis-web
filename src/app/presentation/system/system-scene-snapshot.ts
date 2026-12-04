@@ -1,3 +1,4 @@
+import type { SystemSceneDysonPlan } from './system-scene-dyson';
 import type { Vida38InfrastructurePlan386 } from '../infrastructure/vida38-infrastructure-plan-38-6';
 import { type CompactPlanetaryHostType } from '../../domain/stellar/compact-planetary-host';
 import { compactStellarHostKindSTARVIS2 } from './system-scene-starvis2-contract';
@@ -827,6 +828,8 @@ export interface SystemSceneSimulationSnapshot {
  * projection.
  */
 export interface SystemSceneSnapshot {
+  /** DYSON.1: confirmed native civilization visual reconstruction only. */
+  readonly visualDysonPlans?: readonly SystemSceneDysonPlan[];
   /** ORBVIS.1: optional game-page-only visual orbital framing; not a scientific scale. */
   readonly orbitalLayoutORBVIS1?: Readonly<{overviewRadiusScene:number; navigationRadiusScene:number}>;
   readonly universeSeed:

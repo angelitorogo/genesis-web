@@ -175,20 +175,41 @@
       </strong>
     </a>
   
-        <!-- VIDA38_2OE5B_LAB_INDEX: sexta entrada del laboratorio -->
-        <a href="/laboratorio/reptilianos-civilizados" data-testid="vida38-oe5b-laboratory-entry"
-          style="display:flex;flex-direction:column;gap:1rem;justify-content:space-between;min-height:205px;padding:1.25rem 1.45rem;border:1px solid rgba(76,182,232,.28);border-radius:16px;background:#0c1320;color:#eef8ff;text-decoration:none;">
-          <div>
-            <small style="color:#55ccff;letter-spacing:.11em;font-size:.68rem;font-weight:700;">FASE 38 · VIDA / THREE.JS</small>
-            <h3 style="margin:.65rem 0 .45rem;color:#f4faff;font-size:1.3rem;">Civilizaciones</h3>
-            <p style="line-height:1.6;color:#98b0ca;margin:.25rem 0;">Galerías comparativas de civilizaciones: reptilianos e insectoides muy avanzados, con anatomía, vestimentas y accesorios deterministas. Preparado para incorporar humanoides y otros niveles.</p>
-          </div>
-          <span style="color:#53d1fb;font-size:.78rem;font-weight:700;">Abrir laboratorio →</span>
-        </a>
-</section>
+    <!-- VIDA38_2OE5B_LAB_INDEX: sexta entrada del laboratorio -->
+    <a class="laboratory__card" data-testid="vida38-oe5b-laboratory-entry"
+       routerLink="/laboratorio/reptilianos-civilizados">
+      <span class="laboratory__card-index">06</span>
+      <div>
+        <p class="laboratory__eyebrow">FASE 38 · VIDA / THREE.JS</p>
+        <h2>Civilizaciones</h2>
+        <p>Galerías comparativas de civilizaciones: reptilianos e insectoides muy avanzados, con anatomía, vestimentas y accesorios deterministas. Preparado para incorporar humanoides y otros niveles.</p>
+      </div>
+      <strong>Abrir laboratorio →</strong>
+    </a>
+    <a class="laboratory__card" data-testid="laboratory-colonies-link"
+       routerLink="/laboratorio/colvis1">
+      <span class="laboratory__card-index">07</span>
+      <div>
+        <p class="laboratory__eyebrow">COLVIS.2 · COLONIAS / THREE.JS</p>
+        <h2>Colonias</h2>
+        <p>Arquitectura colonial de civilizaciones avanzadas y muy avanzadas en planetas y lunas. Compara familias, poblaciones, hábitats y funciones.</p>
+      </div>
+      <strong>Abrir laboratorio →</strong>
+    </a>
+    <a class="laboratory__card" data-testid="laboratory-dyson-link"
+       routerLink="/laboratory/dyson">
+      <span class="laboratory__card-index">08</span>
+      <div>
+        <p class="laboratory__eyebrow">DYSON.LAB.3 · MEGAESTRUCTURAS / THREE.JS</p>
+        <h2>Esferas y anillos de Dyson</h2>
+        <p>Prototipos abiertos con cinco familias de esferas, ocho familias de anillos y estilos arquitectónicos alternativos alrededor de una estrella anfitriona.</p>
+      </div>
+      <strong>Abrir laboratorio →</strong>
+    </a>
+  </section>
 
   <footer class="laboratory__footer">
-    Los laboratorios muestran únicamente sistemas ya implementados.
-    No anticipan contenido de fases futuras.
+    Los laboratorios muestran únicamente sistemas ya implementados o prototipos visuales identificados expresamente como sintéticos.
+    Los prototipos no modifican la partida ni anticipan descubrimientos.
   </footer>
 </main>

@@ -1,4 +1,6 @@
+import * as THREE from 'three';
 import {
+  SystemSceneCameraController,
   systemSceneBodyFocusDistance,
   systemSceneTrackedBodyMinDistanceV1,
   systemSceneCameraLimits,
@@ -143,3 +145,28 @@ describe(
     );
   },
 );
+
+describe('DYSON.4 — ship-scale camera tracking',()=>{
+  it('approaches a small ship, preserves the viewing offset as it moves, and restores normal tracking afterwards',()=>{
+    const camera=new THREE.PerspectiveCamera(44,1,.003,1e6);
+    const canvas=document.createElement('canvas');
+    const controller=new SystemSceneCameraController(camera,canvas,()=>{},()=>{});
+    try{
+      controller.frameSystem(100,true,100,true);
+      controller.setManualFreeWheelORBVIS1R6(false);
+      const ship=new THREE.Vector3(5,2,-3);
+      controller.beginDysonShipTracking(ship,.004);
+      controller.updateBodyTracking(ship,0);controller.updateBodyTracking(ship,1000);
+      const offset=camera.position.clone().sub(ship);
+      expect(offset.length()).toBeCloseTo(.024,8);
+      expect(controller.readDistanceDiagnosticsORBVIS1R4().minimumPivotDistanceScene).toBeCloseTo(.0075,8);
+      const moved=ship.clone().add(new THREE.Vector3(3,-1,2));
+      controller.updateBodyTracking(moved,1100);
+      expect(camera.position.clone().sub(moved).distanceTo(offset)).toBeLessThan(1e-8);
+      controller.stopBodyTracking();
+      controller.beginBodyTracking(ship,.3);
+      controller.updateBodyTracking(ship,1200);controller.updateBodyTracking(ship,2200);
+      expect(camera.position.distanceTo(ship)).toBeCloseTo(1.05,8);
+    }finally{controller.dispose();}
+  });
+});

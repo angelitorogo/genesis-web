@@ -56,6 +56,7 @@ check('Strict TS validates extended record and preexisting minimal records',()=>
   const virtual='/__genesis387b_typecheck.ts';
   const text=`
     type Vida7CivilizationTier = 'PRIMITIVE'|'ADVANCED'|'VERY_ADVANCED';
+    type Vida7CivilizableLineage = 'HUMANOID'|'REPTILIAN'|'INSECTOID';
     type Vida38InfrastructurePlan386 = { readonly id: string };
     type SystemScenePlanetVegetationProfileV1 = { readonly floraSpeciesCount: number };
     ${iface.getText(parsed)}

@@ -1,3 +1,4 @@
+import {injectDysonColonySky} from '../scientific-body-preview/dyson-colony-sky-source';
 import { effect } from '@angular/core';
 import { DiscoveryState } from '../../domain/discovery/discovery-state';
 import type { Vida9BiologyRecord } from '../../domain/life/vida9-biology-exploration';
@@ -136,6 +137,9 @@ export class MoonDetailPage
     const model = this.facade.model();
     return model === null || this.compactSession() !== null ? null : SystemV2SingleScientificSession.buildOrNull(model);
   });
+
+  readonly dysonColonySky=injectDysonColonySky(()=>this.facade.model(),()=>
+    this.compactSession()?.scene??this.multihostSession()?.scene??this.v2SingleSession()?.scene??null);
 
   readonly resolution =
     computed(

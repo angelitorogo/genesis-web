@@ -40,10 +40,13 @@ function isolate(sourceText,names){
   new Function('module','exports',compile(members.join('\n'))) (module,module.exports);
   return module.exports;
 }
-// Executed runtime check of the real decorator, with only the enum dependency stubbed.
+// Executed runtime check of the real decorator and pure Dyson planner.
+const dysonModule={exports:{}};
+new Function('module','exports',compile(get('system/system-scene-dyson.ts')))(dysonModule,dysonModule.exports);
 const stubRequire=(id)=>{
   if(id.includes('archive-stellar-system-card'))return {ArchiveStellarSystemKnowledgeLevel:{CONFIRMED:'CONFIRMED'}};
   if(id.includes('domain/discovery/discovery-state'))return {DiscoveryState:{CONFIRMED:{code:5}}};
+  if(id==='./system-scene-dyson')return dysonModule.exports;
   throw Error('Unexpected dependency '+id);
 };
 const moduleVisual={exports:{}};
@@ -53,25 +56,25 @@ const strip=moduleVisual.exports.stripSystemSceneBiologyVisuals387;
 const known=moduleVisual.exports.civilizationVisualMapOf([{bodyIndex:'0',tier:'VERY_ADVANCED',vegetationProfile:{floraSpeciesCount:5}}]);
 for(const level of ['DETECTED','IDENTIFIED','CATALOGUED']){
   const planet=Object.freeze({id:'planet-1',visualCivilizationTier:'ADVANCED',visualVegetationProfile:{floraSpeciesCount:2}});
-  const before=Object.freeze({knowledgeLevel:level,discoveryStateCode:4,planets:Object.freeze([planet]),stars:[]});
+  const before=Object.freeze({knowledgeLevel:level,discoveryStateCode:4,planets:Object.freeze([planet]),stars:[],moons:[]});
   const after=decorator(before,known);
   check(`${level}: sin civilización`,()=>assert.equal(after.planets[0].visualCivilizationTier,null));
   check(`${level}: sin vegetación privada`,()=>assert.equal(after.planets[0].visualVegetationProfile,null));
   check(`${level}: instantánea original intacta`,()=>assert.equal(planet.visualCivilizationTier,'ADVANCED'));
 }
 check('estado CONFIRMED anterior no filtra mientras se valida identidad',()=>{
-  const previous={knowledgeLevel:'CONFIRMED',discoveryStateCode:5,planets:[{id:'planet-1',visualCivilizationTier:'ADVANCED',visualVegetationProfile:{floraSpeciesCount:3}}]};
+  const previous={knowledgeLevel:'CONFIRMED',discoveryStateCode:5,moons:[],planets:[{id:'planet-1',visualCivilizationTier:'ADVANCED',visualVegetationProfile:{floraSpeciesCount:3}}]};
   const safe=strip(previous);
   assert.equal(safe.planets[0].visualCivilizationTier,null);
   assert.equal(safe.planets[0].visualVegetationProfile,null);
 });
 check('CONFIRMED: sigue autorizando visuales',()=>{
-  const snapshot={knowledgeLevel:'CONFIRMED',discoveryStateCode:5,stars:[],planets:[{id:'planet-1'}]};
+  const snapshot={knowledgeLevel:'CONFIRMED',discoveryStateCode:5,stars:[],moons:[],planets:[{id:'planet-1'}]};
   const result=decorator(snapshot,known);
   assert.equal(result.planets[0].visualCivilizationTier,'VERY_ADVANCED');
 });
 check('un escenario con etiqueta CONFIRMED y código no confirmado nunca filtra',()=>{
-  const suspect={knowledgeLevel:'CONFIRMED',discoveryStateCode:4,stars:[],planets:[{id:'planet-1',visualCivilizationTier:'ADVANCED',visualVegetationProfile:{floraSpeciesCount:5}}]};
+  const suspect={knowledgeLevel:'CONFIRMED',discoveryStateCode:4,stars:[],moons:[],planets:[{id:'planet-1',visualCivilizationTier:'ADVANCED',visualVegetationProfile:{floraSpeciesCount:5}}]};
   const safe=decorator(suspect,known);
   assert.equal(safe.planets[0].visualCivilizationTier,null);
   assert.equal(safe.planets[0].visualVegetationProfile,null);

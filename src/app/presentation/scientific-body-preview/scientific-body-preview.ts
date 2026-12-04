@@ -1,3 +1,4 @@
+import {EMPTY_COLSURF_DYSON_SKY,type ColsurfDysonSky} from '../infrastructure/colsurf-dyson-stellar-visual';
 import { orbvis2MoonScale } from '../system/system-scene-moon-scale-orbvis2';
 import {hf11r5StabilizeAtmosphere} from '../infrastructure/colsurf-n2-hf11r5-sky';
 import {hf11r4LinearHex} from '../infrastructure/colsurf-n2-hf11r4-optics';
@@ -415,6 +416,8 @@ export class ScientificBodyPreview
   @Input({ required: true })
   model!:
     ScientificBodyPreviewModel;
+
+  @Input() dysonColonySky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY;
 
   /** Temporary QA panel enabled by &debugOrbital=1 in the planet URL. */
   @Input()
@@ -3729,7 +3732,7 @@ export class ScientificBodyPreview
     if(!night||!camera)return;
     const moons=this.colonyProjectedMoonsN2;
     night.update(camera,this.colonyStellarSourcesN1,moons,
-      this.canvasRef.nativeElement.clientHeight);
+      this.canvasRef.nativeElement.clientHeight,this.dysonColonySky);
     this.updateColonyHostDiagnosticHF11R3();
     this.updateColonyEclipseDiagnosticHF14();
   }

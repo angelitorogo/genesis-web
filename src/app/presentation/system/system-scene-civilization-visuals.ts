@@ -1,4 +1,5 @@
-import { type Vida7CivilizationTier } from '../../domain/life/vida7-intelligence-civilizations';
+import { planSystemSceneDyson, type DysonNativeWorld } from './system-scene-dyson';
+import { type Vida7CivilizationTier, type Vida7CivilizableLineage } from '../../domain/life/vida7-intelligence-civilizations';
 import { ArchiveStellarSystemKnowledgeLevel } from '../genesis-archive/archive-stellar-system-card';
 import { DiscoveryState } from '../../domain/discovery/discovery-state';
 import type { SystemScenePlanetVegetationProfileV1 } from './system-scene-planet-surface-texture';
@@ -13,7 +14,7 @@ export function systemSceneMoonVisualKey387x(bodyIndex: string, moonIndex: strin
 
 /** Fail closed on a non-confirmed or stale scene, including infrastructure. */
 export function stripSystemSceneBiologyVisuals387(snapshot: SystemSceneSnapshot): SystemSceneSnapshot {
-  let leaked = false;
+  let leaked = (snapshot.visualDysonPlans?.length ?? 0) > 0;
   const safePlanets = snapshot.planets.map(planet => {
     if ((planet.visualCivilizationTier ?? null) === null &&
         (planet.visualVegetationProfile ?? null) === null &&
@@ -33,6 +34,7 @@ export function stripSystemSceneBiologyVisuals387(snapshot: SystemSceneSnapshot)
   });
   return leaked ? Object.freeze({
     ...snapshot, planets: Object.freeze(safePlanets), moons: Object.freeze(safeMoons),
+    ...(snapshot.visualDysonPlans ? {visualDysonPlans: Object.freeze([])} : {}),
   }) : snapshot;
 }
 
@@ -57,15 +59,18 @@ export function decorateSystemSceneSnapshotWithCivilizationTiers(
     return stripSystemSceneBiologyVisuals387(snapshot);
   }
 
-  if (tiersByBodyIndex.size === 0) return snapshot;
+  if (tiersByBodyIndex.size === 0) return (snapshot.visualDysonPlans?.length ?? 0)
+    ? Object.freeze({...snapshot, visualDysonPlans: Object.freeze([])}) : snapshot;
 
   let changed = false;
+  const nativeWorlds: DysonNativeWorld[] = [];
   const planets = snapshot.planets.map(planet => {
     const bodyIndex = bodyIndexForPlanet(snapshot, planet.id);
     const candidate = bodyIndex === null ? undefined : tiersByBodyIndex.get(bodyIndex);
     const record = candidate && systemSceneVisualRecordAuthorized387x(candidate, snapshot)
       ? candidate : undefined;
     const tier = record?.tier ?? null;
+    if (tier !== null) nativeWorlds.push({planetId: planet.id, bodyIndex: bodyIndex ?? undefined, tier, ...record?.nativeDysonFounder});
     const vegetationProfile = record?.vegetationProfile ?? null;
     const infrastructurePlans = record?.infrastructurePlans ?? Object.freeze([]);
     if ((planet.visualCivilizationTier ?? null) === tier &&
@@ -94,8 +99,17 @@ export function decorateSystemSceneSnapshotWithCivilizationTiers(
     return Object.freeze({ ...moon, visualInfrastructurePlans: infrastructurePlans });
   });
 
-  return changed ? Object.freeze({
+  // Do not assign a star if any verified native home lacks a public planet binding.
+  const mappedHomes = new Set(nativeWorlds.map(world => bodyIndexForPlanet(snapshot, world.planetId)));
+  const unresolvedNativeHome = [...tiersByBodyIndex.values()].some(record =>
+    record.tier !== null && record.nativeDysonFounder !== undefined &&
+    (record.moonIndex === null || record.moonIndex === undefined) &&
+    systemSceneVisualRecordAuthorized387x(record, snapshot) && !mappedHomes.has(record.bodyIndex));
+  const dyson = unresolvedNativeHome ? [] : planSystemSceneDyson(snapshot, nativeWorlds);
+  const hasDyson = dyson.length > 0 || (snapshot.visualDysonPlans?.length ?? 0) > 0;
+  return changed || hasDyson ? Object.freeze({
     ...snapshot, planets: Object.freeze(planets), moons: Object.freeze(moons),
+    ...(hasDyson ? {visualDysonPlans: dyson} : {}),
   }) : snapshot;
 }
 
@@ -140,6 +154,8 @@ export interface SystemSceneCivilizationVisualRecord {
   readonly bodyIndex: string;
   /** Null is a confirmed biosphere without a VIDA.7 civilization. */
   readonly tier: Vida7CivilizationTier | null;
+  /** Verified native founder only; never inferred from colonial population. */
+  readonly nativeDysonFounder?: Readonly<{lineage: Vida7CivilizableLineage; founderSpeciesId: string}>;
   readonly vegetationProfile?: SystemScenePlanetVegetationProfileV1 | null;
   /** 38.6: optional provenance of the confirmed system. Older fixtures omit it. */
   readonly universeSeed?: string;

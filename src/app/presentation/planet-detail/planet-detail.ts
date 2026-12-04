@@ -1,3 +1,4 @@
+import {injectDysonColonySky} from '../scientific-body-preview/dyson-colony-sky-source';
 import { effect, signal } from '@angular/core';
 import type { Vida9BiologyRecord } from '../../domain/life/vida9-biology-exploration';
 import { PlanetConfirmedBiologyDataSource38BisT4 } from './planet-confirmed-biology-38bis-t4';
@@ -114,6 +115,9 @@ export class PlanetDetailPage
     const model = this.facade.model();
     return model === null || this.compactSession() !== null ? null : SystemV2SingleScientificSession.buildOrNull(model);
   });
+
+  readonly dysonColonySky=injectDysonColonySky(()=>this.facade.model(),()=>
+    this.compactSession()?.scene??this.multihostSession()?.scene??this.v2SingleSession()?.scene??null);
 
   readonly resolution =
     computed(

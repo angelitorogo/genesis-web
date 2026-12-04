@@ -1,0 +1,48 @@
+<main class="dyson-lab" data-testid="dyson-laboratory-page">
+  <header class="hero"><div><p class="eyebrow">08 · DYSON.LAB.3 / THREE.JS</p><h1>Esferas y anillos de Dyson</h1><p>Laboratorio de megaestructuras estelares · Reconstrucción sintética, sin modificar la partida.</p></div><a routerLink="/laboratory">← Volver a Laboratorios</a></header>
+  <section class="panel" aria-label="Configuración del prototipo">
+    <div class="section-heading"><div><p class="eyebrow">ESTRELLA ANFITRIONA</p><h2>Diseñar la megaestructura</h2></div><span class="tag">Prototipo aislado</span></div>
+    <div class="fields">
+      <label>Estado evolutivo<select [value]="stellarType" (change)="setStellarType($any($event.target).value)">@for (type of stellarCategories; track type.id) {<option [value]="type.id">{{type.label}}</option>}</select></label>
+      @if (stellarType==='MAIN_SEQUENCE') {<label>Clase espectral<select [value]="spectralType" (change)="setSpectralType($any($event.target).value)">@for (type of spectralClasses; track type.id) {<option [value]="type.id">Tipo {{type.id}}</option>}</select></label>}
+      @if (stellarType==='GIANT') {<label>Fase de gigante<select [value]="giantStage" (change)="setGiantStage($any($event.target).value)"><option value="RGB">Gigante roja (RGB)</option><option value="AGB">Gigante asintótica (AGB)</option></select></label>}
+      <label>Semilla visual<input type="number" min="0" max="99999" [value]="seed.toString()" (change)="setSeed($any($event.target).value)"></label>
+    </div>
+    <div class="structure-options" aria-label="Tipo de megaestructura">
+      <button type="button" [class.active]="structure==='SPHERE'" [attr.aria-pressed]="structure==='SPHERE'" (click)="setStructure('SPHERE')">Esferas de Dyson</button>
+      <button type="button" [class.active]="structure==='RING'" [attr.aria-pressed]="structure==='RING'" (click)="setStructure('RING')">Anillos de Dyson</button>
+    </div>
+    <div class="fields design-fields">
+      <label>Familia constructiva<select [value]="variant" (change)="setVariant($any($event.target).value)">@for (v of variants; track v.id) {<option [value]="v.id">{{v.label}}</option>}</select></label>
+      <label>Estilo arquitectónico<select [value]="style" (change)="setStyle($any($event.target).value)">@for (v of styles; track v.id) {<option [value]="v.id">{{v.label}}</option>}</select></label>
+      <label>Densidad máxima · {{density}} %<input type="range" min="50" max="100" step="5" [value]="density.toString()" (change)="setDensity($any($event.target).value)"></label>
+      @if (structure==='RING') {
+        <label>Número de anillos<input type="number" min="1" max="8" [value]="ringCount.toString()" (change)="setRingCount($any($event.target).value)"></label>
+        <label>Dispersión de inclinaciones · {{inclination}}°<input type="range" min="0" max="85" step="5" [value]="inclination.toString()" (change)="setInclination($any($event.target).value)"></label>
+        <label>Sentido de rotación<select [value]="rotation" (change)="setRotation($any($event.target).value)"><option value="SAME">Mismo sentido</option><option value="ALTERNATING">Contrarrotación alterna</option><option value="MIXED">Mixto procedural</option></select></label>
+      }
+    </div>
+    <p class="hint">Los estilos son propuestas de arquitectura experimental, no una regla biológica de las especies. La densidad y la semilla modifican el diseño, no la ciencia del sistema.</p>
+    <div class="states" aria-label="Estado de construcción">
+      <button type="button" [class.active]="state==='NONE'" [attr.aria-pressed]="state==='NONE'" (click)="setState('NONE')"><small>50 %</small><strong>Sin megaestructura</strong><span>Estrella libre</span></button>
+      <button type="button" [class.active]="state==='BUILDING'" [attr.aria-pressed]="state==='BUILDING'" (click)="setState('BUILDING')"><small>30 %</small><strong>En construcción</strong><span>Montaje modular</span></button>
+      <button type="button" [class.active]="state==='OPERATIONAL'" [attr.aria-pressed]="state==='OPERATIONAL'" (click)="setState('OPERATIONAL')"><small>20 %</small><strong>Operativa al 100 %</strong><span>Aberturas permanentes</span></button>
+    </div>
+    @if (state==='BUILDING') {<label class="progress">Avance de construcción <strong>{{progress}} %</strong><input type="range" min="1" max="99" [value]="progress.toString()" (change)="setProgress($any($event.target).value)"></label>}
+    <p class="hint">Distribución objetivo: 5 / 3 / 2 por cada 10 civilizaciones avanzadas elegibles. Todavía no se aplica a la generación del universo.</p>
+  </section>
+  <section class="panel visual"><div class="section-heading"><div><p class="eyebrow">PROTOTIPO · {{variantName}}</p><h2>{{state==='NONE'?'Estrella sin megaestructura':state==='BUILDING'?structureName+' en construcción':structureName+' · operativo al 100 %'}}</h2></div><span class="tag">No observacional</span></div>
+    <div class="actions"><button type="button" (click)="nextSeed()">Regenerar diseño</button><button type="button" (click)="toggleColony()">{{colony?'Ocultar colonia':'Mostrar colonia'}}</button><button type="button" [disabled]="!colony" (click)="toggleMoons()">{{moons?'Ocultar lunas':'Mostrar lunas'}}</button><button type="button" (click)="rotating=!rotating">{{rotating?'Pausar rotación':'Reanudar rotación'}}</button><button type="button" (click)="resetCamera()">Restablecer cámara</button></div>
+    <div class="viewport" #viewport data-testid="dyson-laboratory-viewport" aria-label="Vista tridimensional sintética de la megaestructura de Dyson"></div>
+    <div class="legend"><span><i class="dot star"></i> Estrella anfitriona · colectores</span><span><i class="dot colony"></i> Colonia exterior opcional</span><span>Planetas y lunas · render científico GENESIS</span><span>Arrastra para girar · rueda para zoom</span></div>
+    <div class="metrics"><div><small>AVANCE DEL PROYECTO</small><strong>{{metrics.progress}} %</strong></div><div><small>CELDAS CONSTRUIDAS</small><strong>{{metrics.installed}} / {{metrics.target}}</strong></div><div><small>CELDAS OCUPADAS</small><strong>{{metrics.occupied}} %</strong></div><div><small>CELDAS LIBRES</small><strong>{{100-metrics.occupied}} %</strong></div></div>
+    @if (structure==='RING' && state!=='NONE') {
+      <div class="ring-readout" aria-label="Configuración individual de anillos">
+        @for (layer of layers; track $index) {
+          <div><strong>Anillo {{$index+1}}</strong><span>Radio {{layer.radius.toFixed(2)}} u. visuales</span><span>Inclinación {{(layer.tilt*180/3.141592653589793).toFixed(1)}}°</span><span>Densidad {{layer.density}} % · ancho {{layer.width.toFixed(2)}}×</span><span>{{layer.speed>0?'Directo':'Retrógrado'}} · {{(layer.speed*180/3.141592653589793).toFixed(2)}}°/s</span><span>{{layer.layout.installed.length}} / {{layer.layout.target.length}} celdas</span></div>
+        }
+      </div>
+    }
+    <p class="hint">El 100 % de funcionamiento significa completar el diseño, no cerrar la estrella. Los huecos son geométricos. Las celdas de los anillos corresponden solo a sus bandas orbitales. Los porcentajes no equivalen a una medida física del flujo luminoso. Distancias y tamaños ilustrativos.</p>
+  </section>
+</main>

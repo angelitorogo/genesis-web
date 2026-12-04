@@ -64,9 +64,10 @@ export class SystemSceneCivilizationVisualsDataSource {
             if (!record) continue;
             const plan=vida38InfrastructurePlansFromConfirmed386(record);
             // Native lights retain exactly the existing verified-civilization rule.
-            const tier=record.identity.kind==='PLANET'
-              ? extractConfirmedCivilization(row,new Set([systemKey]))?.intelligence.civilization?.tier ?? null
+            const nativeCivilization=record.identity.kind==='PLANET'
+              ? extractConfirmedCivilization(row,new Set([systemKey]))?.intelligence.civilization ?? null
               : null;
+            const tier=nativeCivilization?.tier ?? null;
             const vegetationProfile = record.identity.kind === 'PLANET'
               ? resolvePlanetVegetationPreviewProfileV1(record, undefined)
               : null;
@@ -76,6 +77,9 @@ export class SystemSceneCivilizationVisualsDataSource {
               systemKey,bodyIndex:record.identity.bodyIndex,
               moonIndex:record.identity.kind==='MOON'?record.identity.moonIndex:null,
               tier,infrastructurePlans:plan,
+              ...(nativeCivilization ? {nativeDysonFounder: Object.freeze({
+                lineage: nativeCivilization.lineage, founderSpeciesId: nativeCivilization.founderSpeciesId,
+              })} : {}),
               vegetationProfile,
             }));
           } catch(error) {

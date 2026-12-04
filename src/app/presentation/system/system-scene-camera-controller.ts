@@ -595,6 +595,17 @@ export class SystemSceneCameraController {
     this.onChange();
   }
 
+  /** Ship-only framing: keep the pivot near the actual cargo geometry,
+   * rather than applying the planet's absolute inspection distance floor. */
+  beginDysonShipTracking(worldPosition:THREE.Vector3,radiusScene:number):void{
+    const radius=Math.max(1e-6,radiusScene);
+    this.beginBodyTracking(worldPosition,radius);
+    const floor=Math.max(this.camera.near*2.5,radius*1.6);
+    this.trackedNativeMinDistanceORBVIS1R6=floor;
+    this.controls.minDistance=floor;
+    this.trackingDesiredDistance=Math.min(this.controls.maxDistance,Math.max(floor*2.5,radius*6));
+  }
+
   /** A host overview is a framing extent, not the solid radius of a body. */
   beginSubsystemTracking(worldPosition: THREE.Vector3, solidRadiusScene: number,
     framingRadiusScene: number): void {
