@@ -6,11 +6,12 @@ import { disposeDysonLabObject } from '../laboratory/dyson/dyson-laboratory-visu
 import type { DysonStyle } from '../laboratory/dyson/dyson-laboratory-design';
 import { resolveDysonShipDesign, type DysonShipDesignInput } from './system-scene-dyson-ship-design';
 import { createDysonShipInspectionModel } from './system-scene-dyson-ship-model';
+import { createSystemSceneColonialHubVisualVISCIV7, type SystemSceneColonialHubInspectionVISCIV7 } from './system-scene-colonial-hub-visciv7';
 
 @Component({
   selector:'app-dyson-ship-preview', standalone:true,
   changeDetection:ChangeDetectionStrategy.OnPush,
-  template:'<div #viewport class="ship-viewport" role="img" aria-label="Modelo tridimensional de la nave, sin emisión propulsora"></div>',
+  template:'<div #viewport class="ship-viewport" role="img" [attr.aria-label]="hub ? \'Modelo tridimensional de la megaestación\' : \'Modelo tridimensional de la nave, sin emisión propulsora\'"></div>',
   styles:[`:host{display:block;min-width:0}.ship-viewport{height:clamp(13rem,24vh,19rem);width:100%;overflow:hidden;border-radius:.65rem;background:#060c14;display:grid;place-items:center;color:#a7bacb;text-align:center}`],
 })
 export class SystemSceneDysonShipPreview implements AfterViewInit,OnChanges,OnDestroy {
@@ -18,6 +19,8 @@ export class SystemSceneDysonShipPreview implements AfterViewInit,OnChanges,OnDe
   @Input({required:true}) shipId='';
   @Input({required:true}) tier:DysonShipDesignInput['tier']='ADVANCED';
   @Input({required:true}) structure:DysonShipDesignInput['structure']='SPHERE';
+  @Input() mission:DysonShipDesignInput['mission']='CONSTRUCTION';
+  @Input() hub:SystemSceneColonialHubInspectionVISCIV7|null=null;
   @ViewChild('viewport',{static:true}) private viewport!:ElementRef<HTMLDivElement>;
   private readonly browser=isPlatformBrowser(inject(PLATFORM_ID));
   private renderer?:THREE.WebGLRenderer;
@@ -57,7 +60,13 @@ export class SystemSceneDysonShipPreview implements AfterViewInit,OnChanges,OnDe
   private rebuild():void {
     if(!this.scene)return;
     if(this.model)disposeDysonLabObject(this.model);
-    this.model=createDysonShipInspectionModel(resolveDysonShipDesign({id:this.shipId,lineage:this.lineage,tier:this.tier,structure:this.structure}));
+    if(this.hub){
+      // Same terminal constructor, normalized only for inspection camera units.
+      this.model=createSystemSceneColonialHubVisualVISCIV7({...this.hub.plan,stationScaleScene:1},0).group;
+      this.model.rotation.y=this.hub.rotationY;
+    }else{
+      this.model=createDysonShipInspectionModel(resolveDysonShipDesign({id:this.shipId,lineage:this.lineage,tier:this.tier,structure:this.structure,mission:this.mission}));
+    }
     this.scene.add(this.model);this.fit();
   }
   private fit=():void=>{

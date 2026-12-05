@@ -1,3 +1,5 @@
+import {projectColsurfPlanetsHF14,EARTH_RADIUS_AU_HF14,type PlanetSkyPoint} from '../infrastructure/colsurf-hf14-planet-sky';
+import type {SystemSceneSnapshot} from '../system/system-scene-snapshot';
 import {EMPTY_COLSURF_DYSON_SKY,type ColsurfDysonSky} from '../infrastructure/colsurf-dyson-stellar-visual';
 import { orbvis2MoonScale } from '../system/system-scene-moon-scale-orbvis2';
 import {hf11r5StabilizeAtmosphere} from '../infrastructure/colsurf-n2-hf11r5-sky';
@@ -418,6 +420,7 @@ export class ScientificBodyPreview
     ScientificBodyPreviewModel;
 
   @Input() dysonColonySky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY;
+  @Input() colonyPlanetSkyHF14:SystemSceneSnapshot|null=null;
 
   /** Temporary QA panel enabled by &debugOrbital=1 in the planet URL. */
   @Input()
@@ -494,6 +497,13 @@ export class ScientificBodyPreview
   private colonyMoonAimIdN2:string|null=null;
   private colonyMoonTransitionN2:{yaw:number;pitch:number;elapsed:number}|null=null;
   private colonyProjectedMoonsN2:readonly ColsurfN1Moon[]=[];
+  readonly colonyPlanetMenuHF14=signal(false);
+  readonly colonyPlanetTargetsHF14=signal<readonly {id:string;label:string;visible:boolean}[]>([]);
+  readonly colonyPlanetSelectedHF14=signal<string|null>(null);
+  readonly colonyPlanetFeedbackHF14=signal('');
+  private colonyPlanetAimHF14:string|null=null;
+  private colonyProjectedPlanetsHF14:readonly PlanetSkyPoint[]=[];
+
 
   private colonySurfaceContextT7e:Colvis3NativeTerrainT7i|null=null;
   private colonyGroundContactT7o:Colvis3ColonyGroundContactT7o|null=null;
@@ -680,6 +690,8 @@ export class ScientificBodyPreview
     this.colonyMoonOrbitsN1=[];
     this.colonyProjectedMoonsN2=[];
     this.colonyMoonTargetsN2.set([]);
+    this.colonyProjectedPlanetsHF14=[];
+    this.colonyPlanetTargetsHF14.set([]);
     this.colonyStellarSourcesN1=[];
     this.resetColonyStarFocusN2();
     this.colonyStarTargetsN2.set([]);
@@ -860,7 +872,40 @@ export class ScientificBodyPreview
     }
   }
 
+  private resetColonyPlanetFocusHF14():void{
+    this.colonyPlanetMenuHF14.set(false);this.colonyPlanetSelectedHF14.set(null);
+    this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('');
+  }
+  toggleColonyPlanetMenuHF14():void{
+    if(this.colonyInspectionIndexCOLVIS2()!==null)this.colonyPlanetMenuHF14.update(v=>!v);
+  }
+  centreColonyPlanetHF14(id:string):void{
+    if(this.colonyInspectionIndexCOLVIS2()===null||!this.colonyPlanetTargetsHF14().some(p=>p.id===id))return;
+    if(!this.colonyNightN1?.planetVisibleHF14?.(id)){
+      this.colonyPlanetSelectedHF14.set(id);this.colonyPlanetAimHF14=null;
+      this.colonyPlanetFeedbackHF14.set('Planeta no visible ahora: horizonte, ocultación, brillo o resplandor estelar.');return;
+    }
+    if(this.colonyCameraModeN2()!=='FREE')this.toggleColonyFreeCameraN2();
+    if(this.colonyCameraModeN2()!=='FREE'){
+      this.colonyPlanetFeedbackHF14.set('No es posible activar la mirada libre en este terreno.');return;
+    }
+    this.resetColonyStarFocusN2();
+    this.colonyPlanetMenuHF14.set(true);this.colonyPlanetSelectedHF14.set(id);this.colonyPlanetAimHF14=id;
+    this.colonyPlanetFeedbackHF14.set('Centrando la cámara en el planeta seleccionado…');
+  }
+  private updateColonyPlanetTrackingHF14(deltaSeconds:number):void{
+    const id=this.colonyPlanetAimHF14,site=this.colonyNightSiteN1;
+    if(id===null||!site||this.colonyCameraModeN2()!=='FREE')return;
+    const point=this.colonyProjectedPlanetsHF14.find(p=>p.id===id);
+    const aim=point&&!point.occulted&&this.colonyNightN1?.planetVisibleHF14?.(id)
+      ?colsurfN2HF5AimForSource(site.getWorldQuaternion(new THREE.Quaternion()),{...point.direction,weight01:1}):null;
+    if(!aim){this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('Planeta no visible ahora.');return;}
+    const next=colsurfN2HF5Approach(this.colonyFreeYawN2,this.colonyFreePitchN2,aim.yaw,aim.pitch,deltaSeconds);
+    this.colonyFreeYawN2=next.yaw;this.colonyFreePitchN2=next.pitch;
+    if(next.done){this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('Planeta centrado. Su brillo y posición son estimaciones orbitales.');}
+  }
   private resetColonyMoonFocusN2():void{
+    this.resetColonyPlanetFocusHF14();
     this.colonyMoonMenuOpenN2.set(false);
     this.colonyMoonSelectedIdN2.set(null);
     this.colonyMoonFollowingN2.set(false);
@@ -870,6 +915,7 @@ export class ScientificBodyPreview
   }
 
   private cancelColonyMoonTrackingN2():void{
+    if(this.colonyPlanetAimHF14!==null){this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('Centrado detenido por movimiento manual.');}
     if(this.colonyMoonFollowingN2()||this.colonyMoonAimIdN2!==null){
       this.colonyMoonFollowingN2.set(false);
       this.colonyMoonAimIdN2=null;
@@ -3409,7 +3455,9 @@ export class ScientificBodyPreview
         this.updateInfrastructureLod386();
         this.updateColonyStarTrackingN2(wallElapsedSeconds);
         this.updateColonyMoonProjectionN2();
+        this.updateColonyPlanetProjectionHF14();
         this.updateColonyMoonTrackingN2(wallElapsedSeconds);
+        this.updateColonyPlanetTrackingHF14(wallElapsedSeconds);
         this.updateColonyInspectionCameraCOLVIS2();
         this.updateColonyNightSceneN1();
         // N2-HF2: impedir que luces estelares globales atraviesen el planeta
@@ -3726,13 +3774,38 @@ export class ScientificBodyPreview
       {label:'Control de luces',value:exposure===null?'Fuentes sin resolver; señalización mínima':'Exposición directa y difusa restante; independiente de planetshine'},
       {label:'Reloj astronómico',value:`${this.colonyTimeDirectionHF15()===-1?'−':'+'}×${this.colonySpeedHF12().factor} · ${this.colonyAnimationPausedN2()?'En pausa':'Activo'}`}]);
   }
+  private updateColonyPlanetProjectionHF14():void{
+    const snapshot=this.colonyPlanetSkyHF14,site=this.colonyNightSiteN1;
+    const planet=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
+    if(!snapshot||!site||!this.colonyNightN1||!planet||!(planet.radiusEarth>0)){
+      this.colonyProjectedPlanetsHF14=[];return;
+    }
+    // The local host/moon geometry already uses the shared clock, including
+    // synchronous spin and the lunar observer's offset from the host centre.
+    const up=new THREE.Vector3(0,1,0).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion()));
+    const hostObserver=this.colonyProjectedMoonsN2.find(m=>m.id==='host-planet')?.reflectionHF11R4?.observer;
+    if(this.colonyInspectedMoonHF11R1&&!hostObserver){this.colonyProjectedPlanetsHF14=[];return;}
+    const offset=(hostObserver?.clone()??up.multiplyScalar(1.000001)).multiplyScalar(planet.radiusEarth*EARTH_RADIUS_AU_HF14);
+    this.colonyProjectedPlanetsHF14=projectColsurfPlanetsHF14(snapshot,planet.planetId,this.localSimulationDay,this.colonyStellarSourcesN1,offset);
+  }
   private updateColonyNightSceneN1():void{
     const night=this.colonyNightN1;
     const camera=this.camera;
     if(!night||!camera)return;
     const moons=this.colonyProjectedMoonsN2;
+    // The free eye is stored in colony-local coordinates. Pan/zoom, spin,
+    // clock direction and camera aim cannot change its measured silhouette.
+    const eye=this.colonyCameraModeN2()==='FREE'?this.colonyFreeEyeLocalN2:null;
+    const observerHorizonHF15=eye?this.colonySurfaceContextT7e?.horizonHF16(eye):undefined;
     night.update(camera,this.colonyStellarSourcesN1,moons,
-      this.canvasRef.nativeElement.clientHeight,this.dysonColonySky);
+      this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15);
+    const targets=this.colonyProjectedPlanetsHF14.map(p=>({id:p.id,label:p.label,visible:night.planetVisibleHF14?.(p.id)??false}));
+    const previous=this.colonyPlanetTargetsHF14();
+    if(targets.length!==previous.length||targets.some((p,i)=>p.id!==previous[i]?.id||p.label!==previous[i]?.label||p.visible!==previous[i]?.visible)){
+      this.colonyPlanetTargetsHF14.set(targets);
+      const selected=this.colonyPlanetSelectedHF14();
+      if(selected!==null&&!targets.some(p=>p.id===selected))this.resetColonyPlanetFocusHF14();
+    }
     this.updateColonyHostDiagnosticHF11R3();
     this.updateColonyEclipseDiagnosticHF14();
   }

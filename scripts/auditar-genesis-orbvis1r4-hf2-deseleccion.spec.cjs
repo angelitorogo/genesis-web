@@ -102,7 +102,7 @@ const signal=initial=>{let v=initial;const f=()=>v;f.set=n=>v=n;return f;};
 let releases=0,stops=0,frames=0,disposedMarkers=0,removedMarkers=0;
 const events=[];
 const body={bodyId:'C',kind:'star',title:'Aaras C',label:'C'};
-const host={gameplaySceneControls:true,selectionSignal:signal(null),trackingSelectionSignal:signal(null),
+const host={gameplaySceneControls:true,dysonRemainingRouteVisible:signal(false),selectedColonialHub:signal(null),selectionSignal:signal(null),trackingSelectionSignal:signal(null),
   focusedLaboratoryStarSignal:signal(null),bodyCardOpenSignal:signal(false),
   manualFreeWheelSignalORBVIS1R6:signal(true),isSelectionVisible:()=>true,
   startCameraDistanceORBVIS1R4(){this.telemetry=this.selectionSignal()?.bodyId??null;},

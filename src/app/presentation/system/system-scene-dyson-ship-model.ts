@@ -98,14 +98,58 @@ export function createDysonShipParts(includePropulsion: boolean, design:DysonShi
     geometry.scale(MODEL_SCALE,MODEL_SCALE,MODEL_SCALE);
     parts.push({name,geometry,material,tint,propulsion});
   };
-  const {lineage,variant:v,refined}=design;
+  const {lineage,variant:v,refined,mission}=design;
   const detailCount=refined?5:3;
   const metal=(color:number,metalness=.48,roughness=.44)=>new THREE.MeshStandardMaterial({color,metalness,roughness,emissive:0x111823,emissiveIntensity:.46});
   const box=(x:number,y:number,z:number,px=0,py=0,pz=0)=>new THREE.BoxGeometry(x,y,z).translate(px,py,pz);
   const ellipsoid=(x:number,y:number,z:number,py:number,pz=0)=>new THREE.SphereGeometry(1,refined?20:14,10).scale(x,y,z).translate(0,py,pz);
   const ribs=(count:number,x:number,y:number,z:number,span:number)=>combine(Array.from({length:count},(_,i)=>
     box(x,.034,z,0,y+i*span/Math.max(1,count-1))));
-  if(lineage==='HUMANOID'){
+  // Passenger hulls are independent designs, not cargo ships with accessories.
+  // +Y is the docking nose, and the common nozzle at -.98 keeps HF2 exhaust alignment.
+  if(mission==='PASSENGER') {
+    const deckWindows = (x:number,z:number,y0:number,length:number,count:number,depth=.025, surfaceZ?:(y:number)=>number) => {
+      const windows:THREE.BufferGeometry[]=[];
+      for(let i=0;i<count;i++){
+        const y=y0+length*i/Math.max(1,count-1);
+        for(const side of [-1,1])windows.push(box(.065,.033,depth,side*x,y,surfaceZ?surfaceZ(y):z));
+      }
+      return combine(windows);
+    };
+    const glass = new THREE.MeshStandardMaterial({color:0xc9e7fa,metalness:.15,roughness:.27,emissive:0x7299b6,emissiveIntensity:.65});
+    const profile=(rows:readonly (readonly [number,number])[])=>new THREE.LatheGeometry(rows.map(([r,y])=>new THREE.Vector2(r,y)),32);
+    if(lineage==='HUMANOID'){
+      // Long, smooth passenger liner with rounded nose and panoramic decks.
+      const w=.28+v*.035;
+      add('passenger-liner',profile([[.15,-.86],[.23,-.76],[w,-.48],[w,.59],[w*.93,.80],[w*.55,1.05],[0,1.15]]),metal(0xe4edf4,.38,.32),'trim');
+      add('observation-deck',ellipsoid(w*.85,.17,.12,.65,w*.75),metal(0x456b86,.24,.25),'aux');
+      add('cabin-decks',deckWindows(w*.48,w*.90,-.43,.95,10+v*2),glass,'glow');
+      add('cabin-decks-lower',deckWindows(w*.49,-w*.90,-.43,.95,10+v*2),glass.clone(),'glow');
+      add('service-pods',pair(ellipsoid(.11,.41,.13,-.31),w+.14),metal(0xc0d1dc),'metal');
+      add('pod-connectors',pair(box(.18,.15,.13,0,-.35),w),metal(0x8195a8),'aux');
+      add('deck-seams',combine([-.55,.16,.53].map(y=>new THREE.TorusGeometry(w,.012,6,40).rotateX(Math.PI/2).translate(0,y,0))),metal(0x8b9ca8),'aux');
+    }else if(lineage==='REPTILIAN'){
+      // Broad, blunt ceremonial liner. Layered curved decks, no cargo wedge.
+      const w=.43+v*.035;
+      add('passenger-citadel',ellipsoid(w,.92,.28,.23),metal(0xd8c6ad,.42,.36),'metal');
+      add('stern-taper',profile([[.16,-.86],[.26,-.70],[.29,-.48],[.22,-.30]]),metal(0xa8957d),'aux');
+      add('dorsal-atrium',ellipsoid(w*.65,.47,.12,.30,.24),metal(0xf1dfc5,.38,.34),'trim');
+      add('side-galleries',pair(ellipsoid(.12,.52,.16,.02),w*.84),metal(0xb7a58d),'trim');
+      add('gallery-windows',deckWindows(w*.40,.30,-.31,.91,9+v*2,.025,y=>.28*Math.sqrt(Math.max(0,1-.16-((y-.23)/.92)**2))),glass,'glow');
+      add('gallery-windows-lower',deckWindows(w*.40,-.26,-.31,.91,9+v*2,.025,y=>-.28*Math.sqrt(Math.max(0,1-.16-((y-.23)/.92)**2))),glass.clone(),'glow');
+      add('deck-arches',combine([-.32,-.06,.20,.46].map(y=>new THREE.TorusGeometry(.24,.018,8,32).scale(1.38,1,.75).rotateX(Math.PI/2).translate(0,y,0))),metal(0x927c65),'aux');
+    }else{
+      // A central transit spine surrounded by oval residential capsules.
+      const spread=.30+v*.035;
+      add('passenger-spindle',profile([[.15,-.86],[.21,-.57],[.20,-.24],[.15,.18],[.19,.67],[.13,.97],[0,1.15]]),metal(0xc6dac5,.35,.32),'metal');
+      add('residential-capsules',pair(ellipsoid(.20,.56,.20,.08),spread),metal(0xd0e5d0,.32,.34),'trim');
+      add('forward-observatories',pair(ellipsoid(.12,.22,.13,.69),spread*.66),metal(0x648779,.22,.28),'aux');
+      add('capsule-windows',deckWindows(spread,.19,-.27,.72,9+v*2,.025,y=>.20*Math.sqrt(Math.max(0,1-((y-.08)/.56)**2))),glass,'glow');
+      add('capsule-windows-lower',deckWindows(spread,-.19,-.27,.72,9+v*2,.025,y=>-.20*Math.sqrt(Math.max(0,1-((y-.08)/.56)**2))),glass.clone(),'glow');
+      add('transit-bridges',combine([-.30,.20,.54].map(y=>box(spread*2,.065,.13,0,y))),metal(0x8ba791),'aux');
+      add('capsule-seams',pair(combine([-.18,.10,.38].map(y=>new THREE.TorusGeometry(.19,.012,6,32).rotateX(Math.PI/2).translate(0,y,0))),spread),metal(0x7d9d89),'aux');
+    }
+  } else   if(lineage==='HUMANOID'){
     const width=.22+v*.035;
     add('hull',new THREE.CylinderGeometry(.13,width,1.58,refined?12:8),metal(0xe2edf8),'metal');
     add('spine',box(.22,.94,.18,0,.04,.16),metal(0xa7bac7),'trim');

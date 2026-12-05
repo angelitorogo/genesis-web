@@ -474,6 +474,7 @@ describe(
       const fixture=TestBed.createComponent(SystemScene);
       const markers=vi.fn(),labels=vi.fn();
       runtime.setDysonShipMarkersVisible=markers;runtime.setLabelsORBVIS2=labels;
+      runtime.shipCountHF11=()=>1;
       fixture.componentRef.setInput('snapshot',sceneSnapshot());fixture.detectChanges();
       const root=fixture.nativeElement as HTMLElement;
       const button=()=>root.querySelector<HTMLButtonElement>('[data-testid="system-scene-dyson-ship-markers-toggle"]');
@@ -483,10 +484,24 @@ describe(
         expect(button()?.getAttribute('aria-pressed')).toBe('false');
         expect(root.querySelector('.system-scene__top-stack--wide')).not.toBeNull();
         const calls=labels.mock.calls.length;
+        const art=root.querySelector<HTMLButtonElement>('[data-testid="system-scene-layer-artificial-satellites"]')!;
+        expect(fixture.componentInstance.moonsVisible()).toBe(true);
+        expect(button()?.disabled).toBe(true);
+        art.click();fixture.detectChanges();
+        expect(button()?.disabled).toBe(false);
         button()!.click();fixture.detectChanges();
         expect(button()?.getAttribute('aria-pressed')).toBe('true');expect(markers).toHaveBeenLastCalledWith(true);
         expect(labels.mock.calls.length).toBe(calls);
         button()!.click();fixture.detectChanges();expect(markers).toHaveBeenLastCalledWith(false);
+        button()!.click();fixture.detectChanges();
+        art.click();fixture.detectChanges();
+        expect(button()?.disabled).toBe(true);
+        expect(button()?.getAttribute('aria-pressed')).toBe('false');
+        expect(markers).toHaveBeenLastCalledWith(false);
+        expect(setLayerVisibility).toHaveBeenLastCalledWith(expect.objectContaining({artificialSatellites:false,moons:true}));
+        art.click();fixture.detectChanges();
+        expect(button()?.getAttribute('aria-pressed')).toBe('false');
+        expect(setLayerVisibility).toHaveBeenLastCalledWith(expect.objectContaining({artificialSatellites:true,moons:true}));
         fixture.componentRef.setInput('gameplaySceneControls',false);fixture.detectChanges();
         expect(button()).toBeNull();expect(root.querySelector('.system-scene__top-stack--wide')).toBeNull();
       } finally {fixture.destroy();}
@@ -504,10 +519,21 @@ describe(
       runtime.readDysonShip=id=>id===shipId?{id,title:'Transporte Dyson 001',originTitle:'Jotheria b',hostTitle:'Jotheria A',originKind:'NATIVE',lineage:'HUMANOID',tier:'ADVANCED',structure:'RING',construction:40,flightSeconds:30,physical:buildDysonShipPhysicalMetrics({id:shipId,tier:'ADVANCED',lineage:'HUMANOID',structure:'RING',originKind:'NATIVE',distanceAu:12}),phase:'OUTBOUND',visible:true}:null;
       runtime.deselectBody=()=>select(null);
       runtime.followBody=vi.fn(()=>true);
+      runtime.setDysonRemainingRoute=vi.fn();
+      runtime.shipCountHF11=()=>1;
+      component.toggleArtificialSatellites();
       try{
         select({bodyId:shipId,kind:'ship',title:'Transporte Dyson 001',label:'Transporte logístico'});
         fixture.detectChanges();
         expect(root.querySelector('[data-testid="system-scene-ship-card"]')?.textContent).toContain('Jotheria b');
+        const routeButton=()=>root.querySelector<HTMLButtonElement>('[data-testid="system-scene-ship-route"]')!;
+        expect(routeButton().textContent).toContain('VER RUTA');
+        routeButton().click();fixture.detectChanges();
+        expect(runtime.setDysonRemainingRoute).toHaveBeenLastCalledWith(shipId);
+        expect(routeButton().textContent).toContain('OCULTAR RUTA');
+        routeButton().click();fixture.detectChanges();
+        expect(runtime.setDysonRemainingRoute).toHaveBeenLastCalledWith(null);
+        routeButton().click();fixture.detectChanges();
         root.querySelector<HTMLButtonElement>('[data-testid="system-scene-follow-ship"]')!.click();fixture.detectChanges();
         expect(runtime.followBody).toHaveBeenCalledWith(shipId);
         expect(component.trackingSelection()?.bodyId).toBe(shipId);
@@ -520,10 +546,32 @@ describe(
         expect(component.trackingSelection()?.bodyId).toBe(shipId);
         component.closeSelectedBodyCard();fixture.detectChanges();
         expect(component.selectedDysonShip()).toBeNull();
+        expect(component.dysonRemainingRouteVisible()).toBe(false);
         expect(component.trackingSelection()?.bodyId).toBe(shipId);
         select({bodyId:'star-a',kind:'star',title:'Jotheria A',label:'A'});fixture.detectChanges();
         expect(root.querySelector('[data-testid="system-scene-body-card"]')).not.toBeNull();
         expect(root.querySelector('[data-testid="system-scene-ship-card"]')).toBeNull();
+      }finally{fixture.destroy();}
+    });
+
+    it('HF7: clicking an orbital terminal opens its own inspection fiche',()=>{
+      const fixture=TestBed.createComponent(SystemScene);
+      fixture.componentRef.setInput('snapshot',sceneSnapshot());
+      fixture.componentRef.setInput('gameplaySceneControls',true);fixture.detectChanges();
+      const select=capturedSelectionHandler as SystemSceneSelectionChangeHandler;
+      runtime.readColonialHubVISCIV7=id=>id==='terminal'?{id,title:'Jotheria b · Megaestación',hostTitle:'Jotheria b',dockCount:8,routeCount:3,rotationY:0,
+        plan:{id:'terminal',natalPlanetId:'home',founderSpeciesId:'species',lineage:'INSECTOID',structure:'RING',orbitRadiusPlanetRadii:40,
+          inclinationRadians:.1,ascendingNodeRadians:0,phaseRadians:0,angularSpeedRadiansPerDay:.02,stationScaleScene:.024,hullColorHex:'#b7c8d6',lineColorHex:'#a3ddff',lineOpacity01:.4}}:null;
+      runtime.deselectBody=()=>select(null);
+      try{
+        select({bodyId:'terminal',kind:'artificial',title:'Jotheria b · Megaestación',label:'Terminal'});fixture.detectChanges();
+        const root=fixture.nativeElement as HTMLElement;
+        const fiche=root.querySelector('[data-testid="system-scene-colonial-hub-fiche"]');
+        expect(fiche?.textContent).toContain('Jotheria b');expect(fiche?.textContent).toContain('Insectoide');
+        expect(fiche?.textContent).toContain('Muelles de acoplamiento');expect(fiche?.textContent).toContain('Rutas comerciales');
+        expect(fiche?.querySelector('app-dyson-ship-preview')).not.toBeNull();
+        fiche!.querySelector<HTMLButtonElement>('header button')!.click();fixture.detectChanges();
+        expect(root.querySelector('[data-testid="system-scene-colonial-hub-fiche"]')).toBeNull();
       }finally{fixture.destroy();}
     });
 

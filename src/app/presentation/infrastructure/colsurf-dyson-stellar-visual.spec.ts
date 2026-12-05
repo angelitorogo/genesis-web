@@ -1,3 +1,4 @@
+import {colsurfDysonAtmosphereHF18} from './colsurf-dyson-atmosphere-hf18';
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {colsurfDysonSky,projectColsurfDyson,EMPTY_COLSURF_DYSON_SKY} from './colsurf-dyson-stellar-visual';
@@ -68,12 +69,92 @@ describe('DYSON.6-HF5 colonial stellar projection',()=>{
         expect(binding.localSourcesHF11R4()).toEqual(baseline);expect((scene.background as THREE.Color).equals(before)).toBe(true);
         expect(camera.matrixWorld.equals(cameraBefore)).toBe(true);
         binding.update(camera,stars,[],840,map);expect(scene.getObjectByName(name)).toBe(sprite);
+        // A distant, unresolved star and its constructed shell must magnify
+        // together. The underlying illumination and orbital anchor must not.
+        const distant=stars.map(s=>({...s,angularRadiusRadians:.0004}));
+        binding.update(camera,distant,[],840,map);
+        const layers=[core,sprite,
+          scene.getObjectByName('COLSURF.N1R1 halo estelar 0:'+plan.hostStarId) as THREE.Sprite,
+          scene.getObjectByName('COLSURF.N2.HF13 halo exterior 0:'+plan.hostStarId) as THREE.Sprite,
+          scene.getObjectByName('COLSURF.N2.HF13 destellos 0:'+plan.hostStarId) as THREE.Sprite];
+        const sizes=layers.map(layer=>layer.scale.x),position=core.position.clone();
+        const lightBefore=binding.localSourcesHF11R4();
+        const skyBefore=(scene.background as THREE.Color).clone();
+        for(const zoom of [.6,2,5,1]){
+          camera.zoom=zoom;camera.updateProjectionMatrix();
+          binding.update(camera,distant,[],840,map);
+          layers.forEach((layer,i)=>expect(layer.scale.x).toBeCloseTo(sizes[i]!,10));
+          expect(core.position.equals(position)).toBe(true);
+          expect(binding.localSourcesHF11R4()).toEqual(lightBefore);
+          expect((scene.background as THREE.Color).equals(skyBefore)).toBe(true);
+          expect(scene.getObjectByName(name)).toBe(sprite);
+          expect(camera.zoom).toBe(zoom);
+        }
+        binding.update(camera,stars,[],840,map);
         const passes:string[][]=[];
         const renderer={autoClear:true,localClippingEnabled:false,info:{autoReset:true,reset:()=>{}},clearDepth:()=>{},render:(stage:THREE.Scene)=>passes.push(stage.children.map(o=>o.name))} as unknown as THREE.WebGLRenderer;
         binding.renderHF11R4(renderer,camera);expect(passes[0]).toContain(name);expect(passes.at(-1)).not.toContain(name);
         binding.update(camera,[{...stars[0]!,transmission01:0},stars[1]!],[],840,map);expect(sprite.visible).toBe(false);
         binding.update(camera,stars,[],840,map);expect(sprite.visible).toBe(true);
         binding.update(camera,stars,[],840,EMPTY_COLSURF_DYSON_SKY);expect(scene.getObjectByName(name)).toBeUndefined();
+      }finally{binding.dispose();}
+    }
+  });
+});
+
+
+describe('DYSON.6-HF18 atmospheric filtering only on colony Dyson overlays',()=>{
+  it('keeps vacuum exact and smoothly increases softening with optical depth, clouds and low elevation',()=>{
+    const optics=colsurfDysonAtmosphereHF18;
+    for(const angle of [-.1,0,.2,Math.PI/2]){
+      expect(optics(false,1,angle,1,0)).toEqual({blurTexels:0,opacity:1,veil:0});
+      const thin=optics(true,.2,angle,0,0),dense=optics(true,1,angle,0,0),cloud=optics(true,1,angle,1,0);
+      expect(thin.blurTexels).toBeLessThan(dense.blurTexels);
+      expect(dense.blurTexels).toBeLessThanOrEqual(cloud.blurTexels);
+      expect(cloud.opacity).toBeGreaterThanOrEqual(.7);
+      expect(cloud.opacity).toBeLessThan(1);
+      expect(cloud.blurTexels).toBeLessThanOrEqual(6);
+      expect(optics(true,1,angle,1,1).veil).toBe(0);
+    }
+    expect(optics(true,.8,0,.3,0).blurTexels).toBeGreaterThan(optics(true,.8,Math.PI/2,.3,0).blurTexels);
+    expect(optics(true,0,0,1,0)).toEqual({blurTexels:0,opacity:1,veil:0});
+  });
+  it('preserves projection, geometry, illumination, zoom and the ordinary star shader, using a local atmospheric sprite shader',()=>{
+    const map=sky(), name='COLSURF.DYSON módulos instalados 0:'+plan.hostStarId;
+    for(const moon of [false,true])for(const atmospherePresent of [false,true]){
+      const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
+      scene.add(site);scene.background=new THREE.Color('#000000');camera.lookAt(direction);camera.updateMatrixWorld(true);
+      const binding=attachColsurfN1LocalNight(scene,site,.01,123,{...env,moon,atmospherePresent,pressurePascal:atmospherePresent?101325:0},true)!;
+      const sources=[source(plan.hostStarId,direction),source('mh-b-star-a',new THREE.Vector3(.6,.6,-.5).normalize())];
+      try{
+        binding.update(camera,sources,[],840);
+        const lightBefore=binding.localSourcesHF11R4();const backgroundBefore=(scene.background as THREE.Color).clone();
+        binding.update(camera,sources,[],840,map);
+        const sprite=scene.getObjectByName(name) as THREE.Sprite;
+        const core=scene.getObjectByName('COLSURF.N1R1 disco estelar 0:'+plan.hostStarId) as THREE.Sprite;
+        const ordinary=scene.getObjectByName('COLSURF.N1R1 disco estelar 1:mh-b-star-a') as THREE.Sprite;
+        const shaderFor=(material:THREE.SpriteMaterial)=>{
+          const shader={uniforms:{},fragmentShader:THREE.ShaderLib.sprite.fragmentShader,vertexShader:THREE.ShaderLib.sprite.vertexShader} as unknown as Parameters<THREE.SpriteMaterial['onBeforeCompile']>[0];
+          material.onBeforeCompile(shader,{} as THREE.WebGLRenderer);return shader;
+        };
+        const shader=shaderFor(sprite.material);
+        expect(shader.fragmentShader.includes('uColsurfDysonBlurStep')).toBe(atmospherePresent);
+        expect(shaderFor(core.material).fragmentShader).not.toContain('uColsurfDysonBlurStep');
+        expect(shaderFor(ordinary.material).fragmentShader).not.toContain('uColsurfDysonBlurStep');
+        if(atmospherePresent){
+          expect(shader.fragmentShader).toContain('cell.rgb * cell.a');
+          expect(shader.uniforms['uColsurfDysonBlurStep']!.value).toBeGreaterThan(0);
+          expect(sprite.material.opacity).toBeLessThan(1);
+        }else expect(sprite.material.opacity).toBe(1);
+        expect(binding.localSourcesHF11R4()).toEqual(lightBefore);
+        expect((scene.background as THREE.Color).equals(backgroundBefore)).toBe(true);
+        const size=sprite.scale.clone(),texture=sprite.material.map;
+        expect(sprite.position.equals(core.position)).toBe(true);
+        camera.zoom=5;camera.updateProjectionMatrix();binding.update(camera,sources,[],840,map);
+        expect(sprite.scale.equals(size)).toBe(true);expect(sprite.material.map).toBe(texture);
+        expect(scene.getObjectByName(name)).toBe(sprite);
+        binding.update(camera,[{...sources[0]!,transmission01:0},sources[1]!],[],840,map);
+        expect(sprite.visible).toBe(false);
       }finally{binding.dispose();}
     }
   });

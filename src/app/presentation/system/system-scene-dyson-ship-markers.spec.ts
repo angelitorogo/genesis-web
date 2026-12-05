@@ -28,3 +28,12 @@ describe('DYSON.3 — localizadores de naves',()=>{
     expect(project(marker,0)).toBeNull();expect(project(marker,390,0)).toBeNull();
   });
 });
+
+it('HF9: keeps partial markers visible and pickable until the whole locator leaves the canvas',()=>{
+  const identity=new THREE.Matrix4().elements,camera=new THREE.PerspectiveCamera(60,1,.1,100);
+  const edge=10*Math.tan(Math.PI/6),width=1000,height=1000;
+  const marker:DysonShipMarker={x:edge*1.01,y:0,z:-10,visible:true,docked:false};
+  expect(projectDysonShipMarker(marker,identity,identity,camera.projectionMatrix.elements,width,height)).toBeNull();
+  expect(projectDysonShipMarker(marker,identity,identity,camera.projectionMatrix.elements,width,height,12)?.x).toBeCloseTo(1005,5);
+  expect(projectDysonShipMarker({...marker,x:edge*1.1},identity,identity,camera.projectionMatrix.elements,width,height,12)).toBeNull();
+});

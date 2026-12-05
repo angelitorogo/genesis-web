@@ -158,13 +158,39 @@ describe('DYSON.4 — ship-scale camera tracking',()=>{
       controller.beginDysonShipTracking(ship,.004);
       controller.updateBodyTracking(ship,0);controller.updateBodyTracking(ship,1000);
       const offset=camera.position.clone().sub(ship);
-      expect(offset.length()).toBeCloseTo(.024,8);
-      expect(controller.readDistanceDiagnosticsORBVIS1R4().minimumPivotDistanceScene).toBeCloseTo(.0075,8);
+      expect(offset.length()).toBeCloseTo(.018,8);
+      expect(camera.near).toBeCloseTo(.0008,10);
+      expect(controller.readDistanceDiagnosticsORBVIS1R4().minimumPivotDistanceScene).toBeCloseTo(.0064,8);
       const moved=ship.clone().add(new THREE.Vector3(3,-1,2));
       controller.updateBodyTracking(moved,1100);
       expect(camera.position.clone().sub(moved).distanceTo(offset)).toBeLessThan(1e-8);
       controller.stopBodyTracking();
+      expect(camera.near).toBeCloseTo(.003,10);
       controller.beginBodyTracking(ship,.3);
+      controller.updateBodyTracking(ship,1200);controller.updateBodyTracking(ship,2200);
+      expect(camera.position.distanceTo(ship)).toBeCloseTo(1.05,8);
+    }finally{controller.dispose();}
+  });
+});
+
+
+describe('HF11 — tiny vessel framing',()=>{
+  it('frames vessels far smaller than the system near plane and restores the projection for a planet',()=>{
+    const camera=new THREE.PerspectiveCamera(44,1,.01,1e6);
+    const controller=new SystemSceneCameraController(camera,document.createElement('canvas'),()=>{},()=>{});
+    try{
+      controller.frameSystem(100,true,100,true);
+      controller.setManualFreeWheelORBVIS1R6(false);
+      const ship=new THREE.Vector3(5,2,-3);
+      for(const radius of [1e-5,1e-4,.001,.02]){
+        controller.beginDysonShipTracking(ship,radius);
+        controller.updateBodyTracking(ship,0);controller.updateBodyTracking(ship,1000);
+        expect(camera.position.distanceTo(ship)/radius).toBeCloseTo(4.5,6);
+        expect(camera.near).toBeLessThanOrEqual(radius*.2);
+        expect(controller.readDistanceDiagnosticsORBVIS1R4().minimumPivotDistanceScene/radius).toBeCloseTo(1.6,6);
+      }
+      controller.beginBodyTracking(ship,.3);
+      expect(camera.near).toBe(.01);
       controller.updateBodyTracking(ship,1200);controller.updateBodyTracking(ship,2200);
       expect(camera.position.distanceTo(ship)).toBeCloseTo(1.05,8);
     }finally{controller.dispose();}

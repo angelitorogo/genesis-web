@@ -113,17 +113,6 @@
             data-testid="t7c-colony-close" (click)="exitColonyInspectionCOLVIS2()"
             aria-label="Cerrar inspección colonial">CERRAR ✕</button>
         </header>
-        <p class="scientific-preview__colony-note">Reconstrucción arquitectónica procedural;
-          sus coordenadas y edificios no son observaciones científicas.</p>
-        <dl>
-          <div><dt>Cuerpo anfitrión</dt><dd>{{colonyHostBodyLabelT7d()}}</dd></div>
-          <div><dt>Destino</dt><dd>{{colony.destinationLabel}}</dd></div>
-          <div><dt>Función</dt><dd>{{colony.purposeLabel}}</dd></div>
-          <div><dt>Civilización fundadora</dt><dd>{{colony.tierLabel}} · {{colony.lineageLabel}}</dd></div>
-          <div><dt>Tamaño colonial</dt><dd>{{colony.bandLabel}}</dd></div>
-          <div><dt>Hábitat</dt><dd>{{colony.technologyLabel}}</dd></div>
-          <div><dt>Población</dt><dd>{{colony.populationLabel}}</dd></div>
-        </dl>
         <div class="scientific-preview__colony-views" role="group" aria-label="Modo de vista colonial">
           <button type="button" class="scientific-preview__action"
             data-testid="colsurf-n2-colony-view"
@@ -235,6 +224,24 @@
             }
           </div>
         }
+        @if (colonyPlanetTargetsHF14().length > 0) {
+          <div class="scientific-preview__colony-stars" aria-label="Observación de otros planetas del sistema">
+            <button type="button" class="scientific-preview__action" data-testid="colsurf-hf14-planet-menu"
+              [attr.aria-expanded]="colonyPlanetMenuHF14()" (click)="toggleColonyPlanetMenuHF14()">CENTRAR EN PLANETA</button>
+            @if (colonyPlanetMenuHF14()) {
+              <div class="scientific-preview__star-list" aria-label="Planetas del sistema confirmado">
+                @for (planet of colonyPlanetTargetsHF14(); track planet.id) {
+                  <button type="button" class="scientific-preview__action" [attr.aria-pressed]="colonyPlanetSelectedHF14()===planet.id"
+                    (click)="centreColonyPlanetHF14(planet.id)">{{ planet.label }}{{ planet.visible ? '' : ' · No visible' }}</button>
+                }
+              </div>
+              @if (colonyPlanetFeedbackHF14()) {
+                <p class="scientific-preview__star-status" role="status">{{ colonyPlanetFeedbackHF14() }}</p>
+              }
+              <small>Brillo reflejado estimado; los puntos no representan tamaños físicos ampliados.</small>
+            }
+          </div>
+        }
         <div class="scientific-preview__colony-stars" data-testid="colsurf-n2-hf14-diagnostic">
           <button type="button" class="scientific-preview__action"
             [attr.aria-expanded]="colonyEclipseDiagnosticOpenHF14()"
@@ -263,6 +270,20 @@
             }
           </div>
         }
+        <details class="scientific-preview__colony-data" data-testid="colony-data-disclosure">
+          <summary class="scientific-preview__action">DATOS DE LA COLONIA</summary>
+          <p class="scientific-preview__colony-note">Reconstrucción arquitectónica procedural;
+            sus coordenadas y edificios no son observaciones científicas.</p>
+          <dl>
+            <div><dt>Cuerpo anfitrión</dt><dd>{{colonyHostBodyLabelT7d()}}</dd></div>
+            <div><dt>Destino</dt><dd>{{colony.destinationLabel}}</dd></div>
+            <div><dt>Función</dt><dd>{{colony.purposeLabel}}</dd></div>
+            <div><dt>Civilización fundadora</dt><dd>{{colony.tierLabel}} · {{colony.lineageLabel}}</dd></div>
+            <div><dt>Tamaño colonial</dt><dd>{{colony.bandLabel}}</dd></div>
+            <div><dt>Hábitat</dt><dd>{{colony.technologyLabel}}</dd></div>
+            <div><dt>Población</dt><dd>{{colony.populationLabel}}</dd></div>
+          </dl>
+        </details>
       </aside>
     }
 

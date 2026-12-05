@@ -24,7 +24,7 @@ const end = statements.findIndex(n => n.getText(ast).includes('this.camera.updat
 assert.ok(end >= 0);
 // Execute the real production initialization, not a reimplementation of the flag.
 const prefix = `function init(${render.parameters.map(p=>p.getText(ast)).join(',')}) {${statements.slice(0,end+1).map(n=>n.getText(ast)).join('\n')}}`;
-const init = new Function('assertSystemSceneProjectionSnapshot',trans(prefix)+'\nreturn init;')(()=>{});
+const init = new Function('assertSystemSceneProjectionSnapshot','genesisVisualSceneTrace388',trans(prefix)+'\nreturn init;')(()=>{},()=>null);
 const snapshot = Object.freeze({id:'synthetic-triple'});
 let checks = 0;
 function eq(a,b,message){assert.deepEqual(a,b,message);checks++;}
@@ -37,7 +37,7 @@ function flagsFromTemplate(file) {
 }
 function run(flags, expected, label) {
   const calls = [];
-  const actual = {assertAlive(){},camera:{near:0,updateProjectionMatrix(){this.updates=(this.updates??0)+1;}}};
+  const actual = {assertAlive(){},scene:{userData:{}},renderer:{setAnimationLoop(){}},clearFrameObjects(){},camera:{near:0,updateProjectionMatrix(){this.updates=(this.updates??0)+1;}}};
   const host = {snapshot, ...flags, runtime:{render(...args){calls.push(args);init.apply(actual,args);return 'ready';}}};
   eq(invoke.call(host),'ready',label);
   eq(calls.length,1,label);

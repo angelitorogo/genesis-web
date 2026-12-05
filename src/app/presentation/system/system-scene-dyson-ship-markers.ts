@@ -17,7 +17,7 @@ function affine(p:Point,m:Matrix):Point {
 /** Project an actual visible instance using the current camera. Do not mark
  * hidden routes, objects behind the camera or outside the view frustum. */
 export function projectDysonShipMarker(marker:Readonly<DysonShipMarker>,model:Matrix,view:Matrix,projection:Matrix,
-  width:number,height:number):DysonShipMarkerPlacement|null {
+  width:number,height:number,edgeMarginPx=0):DysonShipMarkerPlacement|null {
   if(!marker.visible||!(width>0&&height>0))return null;
   const {x,y,z}=affine(affine(marker,model),view);
   const w=projection[3]!*x+projection[7]!*y+projection[11]!*z+projection[15]!;
@@ -25,7 +25,7 @@ export function projectDysonShipMarker(marker:Readonly<DysonShipMarker>,model:Ma
   const nx=(projection[0]!*x+projection[4]!*y+projection[8]!*z+projection[12]!)/w;
   const ny=(projection[1]!*x+projection[5]!*y+projection[9]!*z+projection[13]!)/w;
   const nz=(projection[2]!*x+projection[6]!*y+projection[10]!*z+projection[14]!)/w;
-  if(!Number.isFinite(nx+ny+nz)||Math.abs(nx)>1||Math.abs(ny)>1||Math.abs(nz)>1)return null;
+  if(!Number.isFinite(nx+ny+nz)||Math.abs(nx)>1+2*edgeMarginPx/width||Math.abs(ny)>1+2*edgeMarginPx/height||Math.abs(nz)>1)return null;
   return {x:(nx+1)*width/2,y:(1-ny)*height/2,docked:marker.docked};
 }
 
@@ -35,7 +35,7 @@ export function pickDysonShipMarker(markers:readonly DysonShipMarker[],model:Mat
   width:number,height:number,x:number,y:number,selectedIndex=-1):number|null {
   let best:number|null=null, distance=Infinity, depth=Infinity;
   for(const [i,marker] of markers.entries()){
-    const p=projectDysonShipMarker(marker,model,view,projection,width,height);if(!p)continue;
+    const p=projectDysonShipMarker(marker,model,view,projection,width,height,i===selectedIndex?17:12);if(!p)continue;
     const d=Math.hypot(p.x-x,p.y-y);if(d>(i===selectedIndex?17:12))continue;
     const z=-affine(affine(marker,model),view).z;
     if(d<distance || (d===distance && z<depth)){best=i;distance=d;depth=z;}
@@ -66,9 +66,14 @@ export class DysonShipMarkerOverlay {
     const ctx=canvas.getContext('2d');if(!ctx)return;
     ctx.setTransform(pw/width,0,0,ph/height,0,0);ctx.clearRect(0,0,width,height);
     root.updateWorldMatrix(true,false);camera.updateMatrixWorld(true);
-    for(const [i,marker] of markers.entries()){
+    // Paint the selected locator last: overlapping fleets must never erase
+    // its ring. Let the canvas clip partial circles at the viewport edge.
+    const order=markers.map((_,i)=>i).filter(i=>i!==selectedIndex);
+    if(selectedIndex>=0&&selectedIndex<markers.length)order.push(selectedIndex);
+    for(const i of order){
+      const marker=markers[i]!;
       if(!all && i!==selectedIndex)continue;
-      const p=projectDysonShipMarker(marker,root.matrixWorld.elements,camera.matrixWorldInverse.elements,camera.projectionMatrix.elements,width,height);
+      const p=projectDysonShipMarker(marker,root.matrixWorld.elements,camera.matrixWorldInverse.elements,camera.projectionMatrix.elements,width,height,i===selectedIndex?17:12);
       if(!p)continue;
       const {x,y,docked}=p;
       ctx.beginPath();

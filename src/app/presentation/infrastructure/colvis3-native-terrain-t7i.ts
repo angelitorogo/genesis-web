@@ -12,7 +12,7 @@ import { colsurf4r6MineralAtlas } from './colsurf4r6-mineral-atlas';
 import { attachColsurf6LocalClouds } from './colsurf6-local-clouds';
 import { attachColsurf6NativePatch } from './colsurf6-native-patch';
 import { attachColsurf6IColonyStability } from './colsurf6i-colony-stability';
-import {hf16CreateHorizonBuilder,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
+import {hf16CreateHorizonBuilder,type HF16HorizonProfile,type HF16Vector} from './colsurf-n2-hf16-topographic-horizon';
 import {colsurfN2SafeEyeHeight} from './colsurf-n2-free-camera';
 import {aquaHorizonHF1R4,type AquaHorizonHF1R4,type AquaHorizonMeshHF1R4} from './colsurf-aqua1-hf1r4-horizon';
 import {attachAqua1Platform} from './colsurf-aqua1-platform';
@@ -23,8 +23,8 @@ export interface Colvis3NativeTerrainT7i {
   setZoom(zoom:number):void;
   /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
   sampleGroundAt(x:number,z:number):number|null;
-  /** Perfil fijo del enclave, calculado una sola vez sobre las mallas reales. */
-  horizonHF16():HF16HorizonProfile|null;
+  /** Perfil del enclave o del ojo libre, medido sobre las mallas naturales reales. */
+  horizonHF16(eye?:HF16Vector):HF16HorizonProfile|null;
   updateFrame(camera:THREE.Camera):void;
   readonly aquaTargetOffset:number;
   updateAqua(seconds:number,sky:THREE.Color|null,sources:readonly ColsurfN2IlluminatingSource[]):void;
@@ -421,6 +421,37 @@ export function attachColvis3NativeTerrainT7i(
   let disposed=false;
   const groundRaycasterN2=new THREE.Raycaster();
   let horizonHF16:HF16HorizonProfile|null|undefined;
+  // HF15 DYSON: a free-look eye is fixed in colony coordinates, but it is
+  // not the centre of the enclave. Index the same natural triangles once;
+  // moving to another observation point only invalidates angular samples.
+  let observerHorizonIndexHF15:AquaHorizonHF1R4|null|undefined;
+  const horizonFromEyeHF15=(eye:HF16Vector):HF16HorizonProfile|null=>{
+    if(![eye.x,eye.y,eye.z].every(Number.isFinite))return null;
+    if(observerHorizonIndexHF15===undefined){
+      colonySite.updateWorldMatrix(true,false);
+      const inverse=colonySite.matrixWorld.clone().invert();
+      const matrix=new THREE.Matrix4(),point=new THREE.Vector3();
+      const naturalMeshes:(THREE.Mesh|undefined)[]=[surface,planetPatch?.terrain,landscape?.terrain];
+      if(aqua){naturalMeshes.shift();naturalMeshes.push(aqua.water.mesh);}
+      const meshes:AquaHorizonMeshHF1R4[]=[];
+      for(const mesh of naturalMeshes){
+        if(!mesh||!mesh.visible)continue;
+        mesh.updateWorldMatrix(true,false);matrix.multiplyMatrices(inverse,mesh.matrixWorld);
+        const position=mesh.geometry.getAttribute('position'),index=mesh.geometry.getIndex();
+        if(!position)continue;
+        const positions=new Float64Array(position.count*3);
+        for(let i=0;i<position.count;i++){
+          point.set(position.getX(i),position.getY(i),position.getZ(i)).applyMatrix4(matrix);
+          positions[i*3]=point.x;positions[i*3+1]=point.y;positions[i*3+2]=point.z;
+        }
+        const indices=index?Uint32Array.from({length:index.count},(_,i)=>index.getX(i)):null;
+        meshes.push({positions,indices});
+      }
+      observerHorizonIndexHF15=aquaHorizonHF1R4(meshes,eye);
+    }
+    observerHorizonIndexHF15?.setEye(eye);
+    return observerHorizonIndexHF15?.profile??null;
+  };
   // HF1R4: same natural meshes as HF1R3, captured in the site frame ONCE.
   // Camera changes invalidate only lazy angular samples, not the geometry.
   let aquaIndexHF1R4:AquaHorizonHF1R4|null|undefined;
@@ -515,8 +546,9 @@ export function attachColvis3NativeTerrainT7i(
         .filter((height):height is number=>height!==null&&Number.isFinite(height));
       return heights.length?Math.max(...heights):null;
     },
-    horizonHF16:()=>{
+    horizonHF16:(eye?:HF16Vector)=>{
       if(disposed)return null;
+      if(eye!==undefined)return horizonFromEyeHF15(eye);
       if(horizonHF16!==undefined)return horizonHF16;
       horizonHF16=null;
       const ground=context.sampleGroundAt(0,0);
@@ -566,6 +598,7 @@ export function attachColvis3NativeTerrainT7i(
       if(disposed)return;
       disposed=true;
       horizonHF16=null;
+      observerHorizonIndexHF15=null;
       aquaIndexHF1R4=null;
       localClouds?.dispose();
       landscape?.dispose();

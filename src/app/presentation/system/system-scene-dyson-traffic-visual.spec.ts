@@ -72,6 +72,12 @@ describe('DYSON.2 — cargo vessel scene integration',()=>{
         expect(fleet.pickMarker((projected.x+1)*450,(1-projected.y)*450,900,900,camera)).toBe(id);
         const ray=new THREE.Raycaster(camera.position.clone(),world.clone().sub(camera.position).normalize());
         expect(fleet.pickMesh(ray)?.id).toBe(id);
+        fleet.root.visible=false;
+        expect(fleet.pickMesh(ray)).toBeNull();
+        expect(fleet.pickMarker((projected.x+1)*450,(1-projected.y)*450,900,900,camera)).toBeNull();
+        expect(fleet.readShipPosition(id,new THREE.Vector3())).toBe(true);
+        fleet.root.visible=true;
+        expect(fleet.pickMesh(ray)?.id).toBe(id);
         expect(fleet.shipRadius(id)).toBeGreaterThan(0);
       };
       // Plume length is relative to the actual ship scale, not camera zoom.
@@ -88,6 +94,23 @@ describe('DYSON.2 — cargo vessel scene integration',()=>{
       expect(exhaustRatio(.4)).toBeCloseTo(1,5);
       expect(exhaustRatio(.9)).toBeCloseTo(.28,5);
       expect(exhaustRatio(.98)).toBeCloseTo(.12*Math.sqrt(.05)+.88*.05,5);
+      // HF7: the same path begins at the actual vessel and ends at the active berth.
+      fleet.setRemainingRoute(id);
+      fleet.update((f*.4-offset)*10,camera,900);
+      const routeLine=fleet.root.getObjectByName('HF7 · tramo pendiente de la nave seleccionada') as THREE.Line<THREE.BufferGeometry,THREE.LineBasicMaterial>;
+      expect(routeLine.visible).toBe(true);
+      expect(routeLine.material.color.getHex()).toBe(0x42ff75);
+      const vertex=(index:number)=>new THREE.Vector3().fromBufferAttribute(routeLine.geometry.getAttribute('position'),index);
+      const last=()=>vertex(routeLine.geometry.drawRange.count-1);
+      const actual=new THREE.Vector3();expect(fleet.readShipPosition(id,actual)).toBe(true);
+      expect(vertex(0).distanceTo(fleet.root.worldToLocal(actual))).toBeLessThan(1e-5);
+      expect(last().distanceTo(expectedCenter())).toBeLessThan(1e-5);
+      verify();inspect();expect(routeLine.visible).toBe(false);
+      fleet.update((f+2+f*.4-offset)*10,camera,900);
+      expect(routeLine.visible).toBe(true);
+      expect(last().distanceTo(source.position)).toBeCloseTo(1.12,5);
+      fleet.setRemainingRoute(null);expect(routeLine.visible).toBe(false);
+      fleet.update((f*.4-offset)*10,camera,900);expect(routeLine.visible).toBe(false);
       verify();inspect();host.position.set(2,1,-1);rotor.rotation.y=.73;verify();inspect();
       fleet.update((f+3-offset)*10,camera,900);hull.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix);
       expect(position.distanceTo(expectedCenter())).toBeGreaterThan(0);
@@ -138,4 +161,47 @@ describe('DYSON.2 — cargo vessel scene integration',()=>{
       }
     }finally{fleet.dispose();}
   });
+  it('HF8: renders a continuous marker and remaining line across consecutive obstructed frames',()=>{
+    const plan:SystemSceneDysonPlan={hostStarId:'B',natalPlanetId:'natal',founderSpeciesId:'founder',tier:'ADVANCED',
+      design:{seed:3,state:'BUILDING',progress:40,structure:'RING',variant:'LATTICE',style:'REPTILIAN',ringCount:3,inclination:60,density:70,rotation:'ALTERNATING'}};
+    const parent=new THREE.Group(),source=new THREE.Group(),host=new THREE.Group(),blocker=new THREE.Group(),root=new THREE.Group(),rotor=new THREE.Group();
+    source.position.set(30,0,0);blocker.position.set(4.704,0,0);parent.add(source,host,blocker);host.add(root);root.add(rotor);
+    const point=new THREE.Vector3(0,4,0);
+    const visual:SystemSceneDysonVisual={root,docks:[{plan,rotor,points:[point],envelopeRadius:4.2}],update:()=>{},dispose:()=>{}};
+    const snapshot:DysonTrafficVisualScene={stars:[{id:'B',radiusScene:2,position:{x:0,y:0,z:0},motionContributions:[]}],
+      planets:[{id:'natal',radiusScene:1,position:{x:30,y:0,z:0},motionContributions:[]},
+        {id:'blocker',radiusScene:.5,position:{x:4.704,y:0,z:0},motionContributions:[]}],moons:[],motions:[],simulation:{epochSimulationDay:0,playbackDaysPerRealSecond:10}};
+    const fleet=createSystemSceneDysonTrafficVisual(snapshot,[visual],parent,new Map([['B',host],['natal',source],['blocker',blocker]]))!;
+    const id='dyson-ship:'+JSON.stringify(['B','natal','founder','natal','NATIVE']);
+    const f=dysonFlightSeconds(30,2),seed=dysonTrafficOrigins(snapshot,plan)[0]!.seed,offset=seed/4294967296*dysonTrafficCycleSeconds(f);
+    const camera=new THREE.PerspectiveCamera(60,1,.01,1000);camera.position.set(15,10,80);camera.lookAt(15,0,0);camera.updateMatrixWorld(true);
+    fleet.setRemainingRoute(id);
+    try{
+      for(const leg of [0,f+2]){
+        let previousPosition:THREE.Vector3|null=null;
+        for(let i=0;i<180;i++){
+        blocker.position.z=Math.sin(i*.05)*.3;rotor.rotation.z=i*.001;
+        const day=(leg+f*.4+i/60-offset)*10;
+        // Same frame is first sampled by tracking, then by the full render.
+        fleet.update(day,camera,900,id);
+        const firstPose=new THREE.Vector3();expect(fleet.readShipPosition(id,firstPose)).toBe(true);
+        fleet.update(day,camera,900);
+        expect(fleet.readShip(id)?.visible).toBe(true);
+        const world=new THREE.Vector3();expect(fleet.readShipPosition(id,world)).toBe(true);
+        expect(world.distanceTo(firstPose)).toBeLessThan(1e-10);
+        if(previousPosition)expect(world.distanceTo(previousPosition)).toBeLessThan(.08);
+        previousPosition=world.clone();
+        const projected=world.clone().project(camera);
+        expect(fleet.pickMarker((projected.x+1)*450,(1-projected.y)*450,900,900,camera)).toBe(id);
+        const line=fleet.root.getObjectByName('HF7 · tramo pendiente de la nave seleccionada') as THREE.Line<THREE.BufferGeometry,THREE.LineBasicMaterial>;
+        expect(line.visible).toBe(true);expect(line.material.depthTest).toBe(false);
+        const first=new THREE.Vector3().fromBufferAttribute(line.geometry.getAttribute('position'),0);
+        expect(first.distanceTo(fleet.root.worldToLocal(world))).toBeLessThan(1e-5);
+        // Re-selecting the same route must not erase the current line.
+        fleet.setRemainingRoute(id);expect(line.visible).toBe(true);
+        }
+      }
+    }finally{fleet.dispose();}
+  });
+
 });

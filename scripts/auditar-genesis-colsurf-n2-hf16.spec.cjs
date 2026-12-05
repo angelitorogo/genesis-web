@@ -96,3 +96,35 @@ check(night.includes('hf16DiscVisibility(localDiscHF16(star)')&&night.includes('
 check(night.includes('!sky.hasAtmosphere&&eclipse.horizonTransmissionHF16!==undefined'),'Crepúsculo atmosférico conservado');
 check(night.includes('const reflectedLights=host?hostLights(host,sources):[]'),'Planetshine conservado');
 console.log(`GENESIS HF16: ${n} comprobaciones geométricas, numéricas, de consumidores con dobles e integración estática correctas.`);
+
+// DYSON.6-HF15: two eyes at different heights over the same real triangles.
+// A fixed central profile would incorrectly give the same result to both.
+const {aquaHorizonHF1R4}=load('colsurf-aqua1-hf1r4-horizon');
+const ridgeMesh={positions:new Float64Array([-10,0,10,10,0,10,-10,2,10,10,2,10]),indices:new Uint32Array([0,1,2,1,3,2])};
+const observerIndex=aquaHorizonHF1R4([ridgeMesh],{x:0,y:0,z:0});
+assert.ok(observerIndex);
+let extra=0;
+const eq=(a,b,t=1e-9)=>{assert.ok(Math.abs(a-b)<=t,`${a} != ${b}`);extra++;};
+const observe=(e,eye)=>{
+ observerIndex.setEye(eye);
+ const source={...direction(e),sourceStarId:'A',weight01:1,angularRadiusRadians:.006,distanceAuHF14:1};
+ const result=snapshot([source],[],up,[.006],undefined,(s,o,t)=>visibility(s,o,observerIndex.profile,t))[0];
+ const effective={...source,horizonTransmissionHF16:result.horizonTransmissionHF16,directTransmissionHF14:result.directTransmission,horizonDiffuseHF16:result.horizonTransmissionHF16,diffuseTransmissionHF16:result.directTransmission};
+ const l=new DirectionalLight(.8),a=new HemisphereLight(.28),g=gate.colsurfN2CreateStellarHorizonGate([l,a],[source]);
+ g.update(up,[effective]);
+ const exposure=gate.colsurfN2HF7Exposure(up,[effective]);
+ eq(l.intensity,.8*exposure);eq(a.intensity,.0025+(.28-.0025)*exposure);
+ return exposure;
+};
+const lowEye={x:0,y:0,z:0},highEye={x:0,y:2.5,z:0};
+eq(observe(.1,lowEye),0);eq(observe(.1,highEye),1);eq(observe(.1,lowEye),0);
+const sunrise=Array.from({length:121},(_,i)=>observe(.17+i*.0005,lowEye));
+eq(sunrise[0],0);eq(sunrise.at(-1),1);
+for(let i=1;i<sunrise.length;i++){assert.ok(sunrise[i]>=sunrise[i-1]-1e-10);extra++;}
+const eyeChanges=observerIndex.stats.eyeChanges;
+for(let i=120;i>=0;i--)eq(observe(.17+i*.0005,lowEye),sunrise[i]);
+eq(observerIndex.stats.eyeChanges,eyeChanges);
+assert.ok(terrain.includes('observerHorizonIndexHF15=aquaHorizonHF1R4(meshes,eye)')&&terrain.includes('observerHorizonIndexHF15?.setEye(eye)'));
+assert.ok(preview.includes("this.colonyCameraModeN2()==='FREE'?this.colonyFreeEyeLocalN2:null")&&preview.includes('this.colonySurfaceContextT7e?.horizonHF16(eye)')&&preview.includes('this.colonyProjectedPlanetsHF14,observerHorizonHF15'));
+assert.ok(night.includes('observerHorizonHF15??horizonHF16')&&night.includes('occluders.map(localDiscHF16),activeHorizonHF15,transmission)')&&night.includes('const horizon=activeHorizonHF15?.elevationAt('));
+console.log(`DYSON.6-HF15: ${extra} comprobaciones adicionales de horizonte del observador, transición y transmisión directa/difusa en vacío; 3 contratos de integración estática.`);

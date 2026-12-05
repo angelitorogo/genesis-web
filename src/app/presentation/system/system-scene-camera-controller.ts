@@ -86,6 +86,15 @@ export class SystemSceneCameraController {
       Math.min(nativeFloor, Math.max(this.systemMinDistance, this.camera.position.distanceTo(this.controls.target)));
   }
 
+  private shipPreviousNearHF11: number | null = null;
+
+  private restoreShipNearHF11():void {
+    if(this.shipPreviousNearHF11===null)return;
+    this.camera.near=this.shipPreviousNearHF11;
+    this.shipPreviousNearHF11=null;
+    this.camera.updateProjectionMatrix();
+  }
+
   private subsystemFreeWheel = false;
 
   private bodyTrackingActive =
@@ -519,6 +528,7 @@ export class SystemSceneCameraController {
     preferredViewDirection: THREE.Vector3 | null = null,
   ): void {
 
+    this.restoreShipNearHF11();
     this.subsystemFreeWheel = false;
     this.controls.minPolarAngle = MIN_POLAR_ANGLE;
     this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
@@ -598,12 +608,16 @@ export class SystemSceneCameraController {
   /** Ship-only framing: keep the pivot near the actual cargo geometry,
    * rather than applying the planet's absolute inspection distance floor. */
   beginDysonShipTracking(worldPosition:THREE.Vector3,radiusScene:number):void{
-    const radius=Math.max(1e-6,radiusScene);
+    const radius=Number.isFinite(radiusScene)&&radiusScene>0?radiusScene:1e-6;
     this.beginBodyTracking(worldPosition,radius);
-    const floor=Math.max(this.camera.near*2.5,radius*1.6);
+    // Do not let the system-wide near plane dictate the close-up of tiny vessels.
+    this.shipPreviousNearHF11=this.camera.near;
+    this.camera.near=Math.min(this.camera.near,radius*.2);
+    this.camera.updateProjectionMatrix();
+    const floor=radius*1.6;
     this.trackedNativeMinDistanceORBVIS1R6=floor;
     this.controls.minDistance=floor;
-    this.trackingDesiredDistance=Math.min(this.controls.maxDistance,Math.max(floor*2.5,radius*6));
+    this.trackingDesiredDistance=Math.min(this.controls.maxDistance,radius*4.5);
   }
 
   /** A host overview is a framing extent, not the solid radius of a body. */
@@ -831,6 +845,7 @@ export class SystemSceneCameraController {
   stopBodyTracking():
     void {
 
+    this.restoreShipNearHF11();
     this.subsystemFreeWheel = false;
     this.bodyTrackingActive =
       false;

@@ -1,3 +1,4 @@
+import {colonyPlanetSkySourceHF14} from '../scientific-body-preview/colony-planet-sky-source';
 import {injectDysonColonySky} from '../scientific-body-preview/dyson-colony-sky-source';
 import { effect } from '@angular/core';
 import { DiscoveryState } from '../../domain/discovery/discovery-state';
@@ -137,6 +138,9 @@ export class MoonDetailPage
     const model = this.facade.model();
     return model === null || this.compactSession() !== null ? null : SystemV2SingleScientificSession.buildOrNull(model);
   });
+
+  readonly colonyPlanetSkyHF14=computed(()=>colonyPlanetSkySourceHF14(this.facade.model(),()=>
+    this.compactSession()?.scene??this.multihostSession()?.scene??this.v2SingleSession()?.scene??null));
 
   readonly dysonColonySky=injectDysonColonySky(()=>this.facade.model(),()=>
     this.compactSession()?.scene??this.multihostSession()?.scene??this.v2SingleSession()?.scene??null);

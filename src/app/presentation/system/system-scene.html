@@ -157,7 +157,7 @@
       type="button"
       data-testid="system-scene-layer-artificial-satellites"
       [attr.aria-pressed]="artificialSatellitesVisible()"
-      [disabled]="artificialSatellitePlanetCount() === 0"
+      [disabled]="!artificialLayerAvailableHF11()"
       [class.system-scene__layer-button--active]="artificialSatellitesVisible()"
       (click)="toggleArtificialSatellites()"
     >
@@ -220,6 +220,7 @@
         [attr.aria-pressed]="labelsORBVIS2()" [class.system-scene__layer-button--active]="labelsORBVIS2()"
         (click)="toggleLabelsORBVIS2()">ETIQUETAS · {{labelsORBVIS2()?'ON':'OFF'}}</button>
       <button type="button" data-testid="system-scene-dyson-ship-markers-toggle"
+        [disabled]="!artificialSatellitesVisible()"
         [attr.aria-pressed]="dysonShipMarkersVisible()" [class.system-scene__layer-button--active]="dysonShipMarkersVisible()"
         title="Localizadores: círculo azul en tránsito, rombo ámbar al acoplarse"
         (click)="toggleDysonShipMarkers()">MARCADORES NAVES · {{dysonShipMarkersVisible()?'ON':'OFF'}}</button>
@@ -502,12 +503,12 @@
       @if (selectedDysonShip(); as ship) {
         <aside class="system-scene__selection system-scene__body-card" data-testid="system-scene-ship-card" aria-label="Ficha de nave">
           <header class="system-scene__body-card-header">
-            <div><span>FICHA DE NAVE</span><strong>{{ ship.title }}</strong><small>TRANSPORTE LOGÍSTICO · DYSON</small></div>
+            <div><span>FICHA DE NAVE</span><strong>{{ ship.title }}</strong><small>{{ dysonShipFleetLabel(ship) }}</small></div>
             <button type="button" class="system-scene__body-card-close" aria-label="Cerrar ficha de nave" (click)="closeSelectedBodyCard()">×</button>
           </header>
           <dl class="system-scene__body-card-data">
-            <div><dt>Origen</dt><dd>{{ ship.originTitle }}</dd></div>
-            <div><dt>Destino</dt><dd>Dyson · {{ ship.hostTitle }}</dd></div>
+            <div><dt>Origen</dt><dd>{{ dysonShipCurrentOrigin(ship) }}</dd></div>
+            <div><dt>Destino actual</dt><dd>{{ dysonShipCurrentDestination(ship) }}</dd></div>
             <div><dt>Estado</dt><dd>{{ dysonShipPhaseLabel(ship) }}</dd></div>
             <div><dt>Civilización</dt><dd>{{ dysonShipLineageLabel(ship) }}</dd></div>
           </dl>
@@ -515,45 +516,82 @@
           <div class="system-scene__body-card-actions">
             <button type="button" class="system-scene__follow-button" data-testid="system-scene-follow-ship" [disabled]="isSelectedBodyTracked() || !ship.visible" [attr.aria-pressed]="isSelectedBodyTracked()" (click)="followSelectedBody()">{{ isSelectedBodyTracked() ? 'SIGUIENDO NAVE' : 'SEGUIR NAVE' }}</button>
             <button type="button" class="system-scene__follow-button" data-testid="system-scene-open-ship-fiche" (click)="openDysonShipFiche()">ABRIR FICHA</button>
+            <button type="button" class="system-scene__follow-button" data-testid="system-scene-ship-route" [attr.aria-pressed]="dysonRemainingRouteVisible()" (click)="toggleDysonRemainingRoute()">{{ dysonRemainingRouteVisible() ? 'OCULTAR RUTA' : 'VER RUTA' }}</button>
           </div>
+          @if (dysonRemainingRouteVisible()) {
+            <small style="color:#77f79a">{{ ship.phase === 'DOCKED' || ship.phase === 'AT_ORIGIN' ? 'Ruta en espera: la nave está detenida.' : 'Ruta verde · tramo pendiente hasta el destino actual.' }}</small>
+          }
           <small>Reconstrucción visual logística · rueda para acercar la nave.</small>
         </aside>
         @if (dysonShipFicheOpen()) {
           <section class="system-scene__ship-fiche" role="dialog" aria-label="Ficha individual de nave" data-testid="system-scene-ship-fiche" (keydown.escape)="closeDysonShipFiche()">
-            <header><div><span>GENESIS / FLOTA LOGÍSTICA</span><h2>{{ ship.title }}</h2><p>Transporte de construcción de megaestructuras</p></div><button type="button" class="system-scene__follow-button" (click)="closeDysonShipFiche()">VOLVER A LA ESCENA ×</button></header>
+            <header><div><span>GENESIS / FLOTA LOGÍSTICA</span><h2>{{ ship.title }}</h2><p>{{ dysonShipMissionLabel(ship) }}</p></div><button type="button" class="system-scene__follow-button" (click)="closeDysonShipFiche()">VOLVER A LA ESCENA ×</button></header>
             <div class="system-scene__ship-fiche-hero">
               <section class="system-scene__ship-visual-card" [attr.data-lineage]="ship.lineage" [attr.data-tier]="ship.tier" [attr.data-structure]="ship.structure">
-                <app-dyson-ship-preview [lineage]="ship.lineage" [shipId]="ship.id" [tier]="ship.tier" [structure]="ship.structure" />
+                <app-dyson-ship-preview [lineage]="ship.lineage" [shipId]="ship.id" [tier]="ship.tier" [structure]="ship.structure" [mission]="ship.service === 'COLONIAL_COMMERCIAL' ? 'PASSENGER' : 'CONSTRUCTION'" />
                 <small>Mismo modelo 3D que en la escena · sin emisión propulsora · arrastra para girar, rueda para acercar.</small>
               </section>
               <section class="system-scene__ship-fiche-highlights">
-                <article><span>Distancia estimada</span><strong>{{ dysonShipDistanceLabel(ship) }}</strong><small>{{ ship.originTitle }} → {{ ship.hostTitle }}</small></article>
+                <article><span>Distancia estimada</span><strong>{{ dysonShipDistanceLabel(ship) }}</strong><small>{{ ship.originTitle }} → {{ dysonShipDestinationLabel(ship) }}</small></article>
                 <article><span>Crucero estimado</span><strong>{{ dysonShipSpeedLabel(ship.physical.cruiseSpeedKmS) }}</strong><small>{{ dysonShipLightFractionLabel(ship.physical.cruiseSpeedLightFraction) }}</small></article>
                 <article><span>Maniobra final</span><strong>{{ dysonShipSpeedLabel(ship.physical.maneuverSpeedKmS) }}</strong><small>{{ dysonShipLightFractionLabel(ship.physical.maneuverSpeedLightFraction) }}</small></article>
                 <article><span>Tiempo ida / vuelta</span><strong>{{ dysonShipDurationLabel(ship.physical.flightSeconds) }}</strong><small>Ciclo: {{ dysonShipDurationLabel(ship.physical.cycleSeconds) }}</small></article>
               </section>
             </div>
             <dl class="system-scene__ship-fiche-grid">
-              <div><dt>Clase</dt><dd>Nave de transporte</dd></div>
+              <div><dt>Clase</dt><dd>{{ dysonShipClassLabel(ship) }}</dd></div>
               <div><dt>Estado actual</dt><dd>{{ dysonShipPhaseLabel(ship) }}</dd></div>
               <div><dt>Linaje constructor</dt><dd>{{ dysonShipLineageLabel(ship) }}</dd></div>
               <div><dt>Nivel tecnológico</dt><dd>{{ dysonShipTechnologyLabel(ship) }}</dd></div>
               <div><dt>Procedencia</dt><dd>{{ ship.originTitle }} · {{ dysonShipOriginKindLabel(ship) }}</dd></div>
-              <div><dt>Destino</dt><dd>{{ ship.structure === 'SPHERE' ? 'Esfera de Dyson' : 'Anillos de Dyson' }} · {{ ship.hostTitle }}</dd></div>
+              <div><dt>Destino</dt><dd>{{ dysonShipDestinationLabel(ship) }}</dd></div>
               <div><dt>Construcción</dt><dd>{{ ship.construction }} %</dd></div>
               <div><dt>Trayecto visual de inspección</dt><dd>{{ ship.flightSeconds.toFixed(1) }} s</dd></div>
               <div><dt>Distancia física estimada</dt><dd>{{ dysonShipDistanceLabel(ship) }}</dd></div>
               <div><dt>Velocidad de crucero</dt><dd>{{ dysonShipSpeedLabel(ship.physical.cruiseSpeedKmS) }} · {{ dysonShipLightFractionLabel(ship.physical.cruiseSpeedLightFraction) }}</dd></div>
               <div><dt>Velocidad de maniobra</dt><dd>{{ dysonShipSpeedLabel(ship.physical.maneuverSpeedKmS) }} · {{ dysonShipLightFractionLabel(ship.physical.maneuverSpeedLightFraction) }}</dd></div>
               <div><dt>Tiempo físico de ida</dt><dd>{{ dysonShipDurationLabel(ship.physical.flightSeconds) }}</dd></div>
-              <div><dt>Acoplamiento estimado en Dyson</dt><dd>{{ dysonShipDurationLabel(ship.physical.dockingSeconds) }}</dd></div>
+              <div><dt>Acoplamiento estimado en destino</dt><dd>{{ dysonShipDurationLabel(ship.physical.dockingSeconds) }}</dd></div>
               <div><dt>Operaciones en origen</dt><dd>{{ dysonShipDurationLabel(ship.physical.originServiceSeconds) }}</dd></div>
               <div><dt>Ciclo físico completo</dt><dd>{{ dysonShipDurationLabel(ship.physical.cycleSeconds) }}</dd></div>
             </dl>
-            <p>La escena científica 3D sigue mostrando una reconstrucción visual comprimida para poder observar el tráfico logístico. Los datos de distancia, velocidades y tiempos de esta ficha son estimaciones físicas plausibles derivadas de la separación real entre origen y megaestructura.</p>
+            <p>La escena científica 3D sigue mostrando una reconstrucción visual comprimida para poder observar el tráfico logístico y colonial. Los datos de distancia, velocidades y tiempos de esta ficha son estimaciones físicas plausibles derivadas de la separación real entre el origen y el destino reconstruido.</p>
             <button type="button" class="system-scene__follow-button" [disabled]="!ship.visible" (click)="followSelectedBody(); closeDysonShipFiche()">{{ isSelectedBodyTracked() ? 'CENTRAR Y VOLVER' : 'SEGUIR NAVE EN 3D' }}</button>
           </section>
         }
+      }
+    } @else if (selectedColonialHub(); as hub) {
+      @if (bodyCardOpen()) {
+        <section class="system-scene__ship-fiche" role="dialog" aria-label="Ficha de megaestación orbital" data-testid="system-scene-colonial-hub-fiche" (keydown.escape)="closeSelectedBodyCard()">
+          <header>
+            <div><span>GENESIS / INFRAESTRUCTURA ORBITAL</span><h2>{{ hub.title }}</h2><p>Terminal orbital de pasajeros · civilización muy avanzada</p></div>
+            <button type="button" class="system-scene__follow-button" (click)="closeSelectedBodyCard()">VOLVER A LA ESCENA ×</button>
+          </header>
+          <div class="system-scene__ship-fiche-hero">
+            <section class="system-scene__ship-visual-card">
+              <app-dyson-ship-preview [lineage]="hub.plan.lineage" [shipId]="hub.id" [tier]="'VERY_ADVANCED'" [structure]="hub.plan.structure" [hub]="hub" />
+              <small>Misma geometría 3D de la terminal · arrastra para girar, rueda para acercar.</small>
+            </section>
+            <section class="system-scene__ship-fiche-highlights">
+              <article><span>Planeta natal</span><strong>{{ hub.hostTitle }}</strong></article>
+              <article><span>Linaje constructor</span><strong>{{ colonialHubLineageLabel(hub) }}</strong></article>
+              <article><span>Muelles de acoplamiento</span><strong>{{ hub.dockCount }}</strong></article>
+              <article><span>Rutas comerciales</span><strong>{{ hub.routeCount }}</strong><small>Enlaces con colonias de la civilización</small></article>
+            </section>
+          </div>
+          <dl class="system-scene__ship-fiche-grid">
+            <div><dt>Clase</dt><dd>Megaestación orbital</dd></div>
+            <div><dt>Función</dt><dd>Transporte intercolonial de pasajeros</dd></div>
+            <div><dt>Nivel tecnológico</dt><dd>Muy avanzada</dd></div>
+            <div><dt>Estado</dt><dd>Operativa</dd></div>
+            <div><dt>Anillos habitables</dt><dd>2</dd></div>
+            <div><dt>Radio orbital visual</dt><dd>{{ colonialHubOrbitLabel(hub) }}</dd></div>
+            <div><dt>Inclinación orbital</dt><dd>{{ colonialHubInclinationLabel(hub) }}</dd></div>
+            <div><dt>Período orbital visual</dt><dd>{{ colonialHubPeriodLabel(hub) }}</dd></div>
+          </dl>
+          <p>Reconstrucción visual de infraestructura colonial. El radio y el período corresponden al modelo de inspección; no son medidas físicas ni observaciones adicionales.</p>
+          <button type="button" class="system-scene__follow-button" (click)="followSelectedBody(); closeSelectedBodyCard()">{{ isSelectedBodyTracked() ? 'CENTRAR Y VOLVER' : 'SEGUIR MEGAESTACIÓN EN 3D' }}</button>
+        </section>
       }
     } @else if (bodyCardOpen()) {
       @if (selectedBodyCard(); as bodyCard) {

@@ -205,3 +205,367 @@ export function sampleDysonTrafficPath(path: readonly V[], fraction: number, dir
   }
   return {position:path[0]!,heading:{x:direction,y:0,z:0}};
 }
+
+/** HF7: trim the same polyline used for flight by arc length. Never draw
+ * the leg already travelled, nor replace a curved approach by a chord. */
+export function remainingDysonTrafficPath(path: readonly V[], fraction: number, direction: 1|-1): readonly V[] {
+  if(path.length<2||!Number.isFinite(fraction))return [];
+  const f=Math.max(0,Math.min(1,fraction));
+  if((direction===1&&f===1)||(direction===-1&&f===0))return [];
+  const lengths=path.slice(1).map((p,i)=>norm(sub(p,path[i]!)));
+  let distance=lengths.reduce((sum,n)=>sum+n,0)*f;
+  for(let i=0;i<lengths.length;i++){
+    const length=lengths[i]!;
+    if(distance<=length||i===lengths.length-1){
+      const position=sampleDysonTrafficPath(path,f,direction).position;
+      const tail=direction===1?path.slice(i+1):path.slice(0,i+1).reverse();
+      const result=[position,...tail];
+      return result.filter((p,j)=>j===0||norm(sub(p,result[j-1]!))>1e-12);
+    }
+    distance-=length;
+  }
+  return [];
+}
+
+/** HF8: retain the alternate corridor while it is still geometrically safe.
+ * All coordinates are presentation units; no persistent scientific orbit changes. */
+export interface DysonTrafficCorridorState {
+  alternate: readonly V[] | null;
+  host: V | null;
+  dockDirection: V | null;
+  retaining: boolean;
+}
+export function createDysonTrafficCorridorState(): DysonTrafficCorridorState {
+  return {alternate:null,host:null,dockDirection:null,retaining:false};
+}
+const routeClear=(points:readonly V[],obstacles:readonly DysonTrafficObstacle[]):boolean=>
+  points.length>=2&&points.every((p,i)=>i===0||clear(points[i-1]!,p,obstacles));
+const unitDirections:readonly V[]=Array.from({length:27},(_,i)=>({x:i%3-1,y:Math.floor(i/3)%3-1,z:Math.floor(i/9)-1}))
+  .filter(p=>norm(p)>0).map(unit);
+
+/** Bounded visibility graph, used only when the usual polar approach fails.
+ * Unlike the old single midpoint detour, it can move the approach entry and
+ * pass several independent obstacles. Every accepted edge is checked against
+ * ALL solids, not just the objects used to generate waypoints. */
+function alternateTransfer(start:V, end:V, obstacles:readonly DysonTrafficObstacle[], hostGuard:DysonTrafficObstacle):V[]|null {
+  const guards=[...obstacles,hostGuard];
+  if(guards.some(o=>norm(sub(start,o.center))<o.radius||norm(sub(end,o.center))<o.radius))return null;
+  if(clear(start,end,guards))return [start,end];
+  const quick=transfer(start,end,guards);if(quick)return quick;
+  const relevant=obstacles.filter(o=>dysonSegmentClearance(start,end,o.center)<o.radius*2.5)
+    .sort((a,b)=>dysonSegmentClearance(start,end,a.center)/a.radius-dysonSegmentClearance(start,end,b.center)/b.radius).slice(0,8);
+  const nodes=[start,end];
+  for(const o of [hostGuard,...relevant])for(const direction of unitDirections){
+    const p=add(o.center,mul(direction,o.radius*1.65));
+    if(guards.every(g=>norm(sub(p,g.center))>=g.radius))nodes.push(p);
+  }
+  const distance=nodes.map(()=>Infinity), previous=nodes.map(()=>-1), visited=nodes.map(()=>false);
+  distance[0]=0;
+  for(let n=0;n<nodes.length;n++){
+    let i=-1;for(let j=0;j<nodes.length;j++)if(!visited[j]&&(i<0||distance[j]!<distance[i]!))i=j;
+    if(i<0||!Number.isFinite(distance[i]!))break;
+    if(i===1){const result:V[]=[];for(let k=1;k>=0;k=previous[k]!)result.push(nodes[k]!);return result.reverse();}
+    visited[i]=true;
+    for(let j=0;j<nodes.length;j++)if(!visited[j]){
+      const cost=distance[i]!+norm(sub(nodes[j]!,nodes[i]!));
+      if(cost<distance[j]!&&clear(nodes[i]!,nodes[j]!,guards)){distance[j]=cost;previous[j]=i;}
+    }
+  }
+  return null;
+}
+
+/** The last radial leg can enter the bounding envelope, but must never cross
+ * a real solid. The rest of the corridor remains outside the envelope. */
+export function stableDysonTrafficPath(state:DysonTrafficCorridorState,origin:V,originRadius:number,host:V,dock:V,
+  envelopeRadius:number,obstacles:readonly DysonTrafficObstacle[]=[],approachPole?:V,fraction=.5):readonly V[]|null {
+  const start=dysonOriginDockCenter(origin,originRadius,host),radial=sub(dock,host),dockDistance=norm(radial);
+  const clearance=Math.max(envelopeRadius,dockDistance)*1.12;
+  if(![originRadius,dockDistance,clearance,norm(sub(start,host))].every(Number.isFinite)||originRadius<=0||dockDistance<=0)return null;
+  const solids=[...obstacles,{center:origin,radius:originRadius}];
+  const guard={center:host,radius:Math.min(clearance*.99,norm(sub(start,host))*.995)};
+  const dockDirection=unit(radial);
+  const exit=add(host,mul(dockDirection,clearance));
+  const valid=(path:readonly V[]):boolean=>routeClear(path,solids)&&
+    routeClear(path.slice(0,-1),[guard])&&dysonSegmentClearance(path[path.length-2]!,dock,host)>=Math.min(dockDistance,guard.radius)-1e-8;
+  const remember=(path:readonly V[],retaining:boolean):readonly V[]=>{
+    state.alternate=path.map(p=>({...p}));state.host={...host};state.dockDirection=dockDirection;state.retaining=retaining;return path;
+  };
+  // Ordinary paths remain unchanged when they move continuously. If a valid
+  // previous lane exists, do not jump to the opposite side of an obstruction
+  // just because that side becomes marginally shorter on this frame.
+  const normal=state.retaining?null:dysonTrafficPath(origin,originRadius,host,dock,envelopeRadius,obstacles,approachPole);
+  if(guard.radius>=envelopeRadius&&state.alternate&&state.host){
+    const shift=sub(host,state.host);
+    // Rotate the previous staging direction with the berth, keeping the
+    // selected side of the approach instead of switching on every frame.
+    const oldDirection=state.dockDirection??dockDirection;
+    const oldExit=unit(sub(state.alternate[state.alternate.length-2]!,state.host));
+    const axis=cross(oldDirection,dockDirection),cosine=dot(oldDirection,dockDirection);
+    const rotated=cosine>-.999999?add(add(oldExit,cross(axis,oldExit)),mul(cross(axis,cross(axis,oldExit)),1/(1+cosine))):dockDirection;
+    const staging=add(host,mul(unit(rotated),clearance));
+    const candidate=[start,...state.alternate.slice(1,-2).map(p=>add(p,shift)),staging,dock];
+    if(valid(candidate)&&(!normal||norm(sub(sampleDysonTrafficPath(candidate,fraction,1).position,
+      sampleDysonTrafficPath(normal,fraction,1).position))>Math.max(envelopeRadius*.08,norm(sub(start,dock))*.015)))
+      return remember(candidate,true);
+  }
+  const primary=normal??(state.retaining?dysonTrafficPath(origin,originRadius,host,dock,envelopeRadius,obstacles,approachPole):null);
+  state.alternate=null;state.host=null;state.dockDirection=null;state.retaining=false;
+  if(primary)return remember(primary,false);
+  // The conservative 12% staging margin is not a solid. Allow a nearby
+  // departure outside the actual envelope even if it is inside that margin.
+  if(guard.radius<envelopeRadius)return null;
+  const side=unit(cross(dockDirection,Math.abs(dockDirection.y)<.9?{x:0,y:1,z:0}:{x:1,y:0,z:0}));
+  const up=unit(cross(side,dockDirection));
+  const exits=[exit];
+  for(const angle of [Math.PI/12,Math.PI/6,Math.PI/4])for(const axis of [side,up,mul(side,-1),mul(up,-1)])
+    exits.push(add(host,mul(add(mul(dockDirection,Math.cos(angle)),mul(axis,Math.sin(angle))),clearance)));
+  for(const staging of exits){
+    if(!clear(staging,dock,solids)||dysonSegmentClearance(staging,dock,host)<Math.min(dockDistance,guard.radius)-1e-8)continue;
+    const alternate=alternateTransfer(start,staging,solids,guard);
+    if(!alternate)continue;
+    const result=[...alternate,dock];
+    if(!valid(result))continue;
+    return remember(result,true);
+  }
+  return null;
+}
+
+/** Keep a safe last pose without a wall-clock expiry/recovery blink. A genuine
+ * geometric obstruction is not permission to draw through a body. */
+export function dysonTrafficDisplay(valid:boolean,safeHold:boolean):'LIVE'|'HOLD'|'HIDDEN' {
+  return valid?'LIVE':safeHold?'HOLD':'HIDDEN';
+}
+
+/** During a real hold, keep only a verified remainder with live endpoint.
+ * Never retain an obsolete green line through a moving solid. */
+export function revalidateDysonHeldRoute(previous:readonly V[]|null,position:V,destination:V,
+  obstacles:readonly DysonTrafficObstacle[],host:V,envelopeRadius:number,direction:1|-1):readonly V[] {
+  if(!previous||previous.length<2)return [];
+  const path=[{...position},...previous.slice(1,-1),{...destination}];
+  if(!routeClear(path,obstacles))return [];
+  // The final (outbound) or initial (return) radial docking segment may be
+  // inside the structure's bounding envelope, as in the original planner.
+  const outer=direction===1?path.slice(0,-1):path.slice(1);
+  if(outer.length>=2&&!routeClear(outer,[{center:host,radius:envelopeRadius}]))return [];
+  return path;
+}
+
+/** HF9: persistent cursor on the actual corridor. A route change may change
+ * the remaining waypoints, but never resample the already travelled distance. */
+export interface DysonFlightCursor {
+  position: V | null;
+  towardOrigin: readonly V[];
+  towardDock: readonly V[];
+  rawSeconds: number | null;
+  clock: number;
+  referenceLength: number;
+  heading: V;
+  previousStart: V | null;
+  previousDock: V | null;
+  previousHost: V | null;
+  previousSolids: readonly DysonTrafficObstacle[] | null;
+}
+export function createDysonFlightCursor(): DysonFlightCursor {
+  return {position:null,towardOrigin:[],towardDock:[],rawSeconds:null,clock:0,referenceLength:0,heading:{x:1,y:0,z:0},previousStart:null,previousDock:null,previousHost:null,previousSolids:null};
+}
+const polylineLength=(p:readonly V[]):number=>p.slice(1).reduce((sum,v,i)=>sum+norm(sub(v,p[i]!)),0);
+const samePoint=(a:V,b:V):boolean=>norm(sub(a,b))<=1e-10;
+function withoutDuplicates(p:readonly V[]):V[]{return p.filter((v,i)=>i===0||!samePoint(v,p[i-1]!));}
+
+/** Connect from the real ship, not the original launch point. The outer
+ * envelope guards transfer segments; only radial docking/undocking is exempt. */
+function cursorConnection(position:V,end:V,host:V,envelope:number,solids:readonly DysonTrafficObstacle[],toDock:boolean):V[]|null {
+  if(samePoint(position,end))return [{...position}];
+  const clearance=Math.max(envelope,toDock?norm(sub(end,host)):0)*1.12;
+  const guard={center:host,radius:Math.min(clearance*.99, Math.max(envelope,1e-8))};
+  const aInside=norm(sub(position,host))<guard.radius, bInside=norm(sub(end,host))<guard.radius;
+  if(clear(position,end,solids)&&(!aInside&&!bInside?clear(position,end,[guard]):
+    dysonSegmentClearance(position,end,host)>=Math.min(norm(sub(position,host)),norm(sub(end,host)),guard.radius)-1e-8))return [position,end];
+  const stage=(p:V):V=>add(host,mul(unit(sub(p,host)),clearance));
+  const start=aInside?stage(position):position, finish=bInside?stage(end):end;
+  if(!clear(position,start,solids)||!clear(finish,end,solids))return null;
+  const middle=alternateTransfer(start,finish,solids,guard);
+  return middle?withoutDuplicates([position,...middle,end]):null;
+}
+function retargetCursorPath(position:V,tail:readonly V[],end:V,host:V,envelope:number,
+  solids:readonly DysonTrafficObstacle[],toDock:boolean):V[]|null {
+  const candidate=withoutDuplicates([position,...tail.slice(0,-1),end]);
+  if(candidate.length===1)return candidate;
+  const guard={center:host,radius:envelope};
+  // Allow the radial docking segment only, not a shortcut across the host.
+  const outer=toDock?candidate.slice(0,-1):candidate.slice(1);
+  const firstRadius=norm(sub(position,host)),lastRadius=norm(sub(end,host));
+  const radialSafe=candidate.every((p,i)=>i===0||dysonSegmentClearance(candidate[i-1]!,p,host)>=
+    Math.min(envelope,norm(sub(candidate[i-1]!,host)),norm(sub(p,host)))-1e-8);
+  if(routeClear(candidate,solids)&&radialSafe&&(outer.length<2||routeClear(outer,[guard])||firstRadius<envelope||lastRadius<envelope))return candidate;
+  return cursorConnection(position,end,host,envelope,solids,toDock);
+}
+export interface DysonFlightCursorFrame {
+  readonly position: V;
+  readonly heading: V;
+  readonly remaining: readonly V[];
+  readonly phase: ReturnType<typeof dysonTrafficPhase>;
+  readonly seconds: number;
+  readonly waiting: boolean;
+}
+/** An arbitrary explicit clock seek is reconstructed deterministically. During
+ * consecutive frames the cursor consumes distance along a retained polyline.
+ * If a safe corridor is temporarily unavailable the local flight clock waits;
+ * no phase transition is allowed to teleport the ship to its next berth. */
+export function advanceDysonFlightCursor(state:DysonFlightCursor,raw:number,flight:number,offset:number,
+  origin:V,originRadius:number,host:V,dock:V,envelope:number,obstacles:readonly DysonTrafficObstacle[],pole:V,
+  continuous=false):DysonFlightCursorFrame {
+  const start=dysonOriginDockCenter(origin,originRadius,host);
+  const solids=[...obstacles,{center:origin,radius:originRadius}];
+  const cycle=dysonTrafficCycleSeconds(flight);
+  const at=(s:number)=>dysonTrafficPhase(s,flight,offset);
+  const dt=state.rawSeconds===null?0:raw-state.rawSeconds;
+  const initialize=state.position===null||(!continuous&&Math.abs(dt)>1);
+  state.rawSeconds=raw;
+  let waiting=false;
+  if(initialize){
+    state.clock=raw;
+    const p=at(raw);
+    const route=p.docked||p.atOrigin?null:stableDysonTrafficPath(createDysonTrafficCorridorState(),origin,originRadius,host,dock,envelope,obstacles,pole,p.fraction);
+    if(p.docked||p.atOrigin){state.position={...(p.docked?dock:start)};state.towardOrigin=[];state.towardDock=[];}
+    else if(route){
+      const sample=sampleDysonTrafficPath(route,p.fraction,p.direction);
+      state.position=sample.position;state.heading=sample.heading;
+      state.towardOrigin=remainingDysonTrafficPath(route,p.fraction,-1).slice(1);
+      state.towardDock=remainingDysonTrafficPath(route,p.fraction,1).slice(1);
+      state.referenceLength=polylineLength(route);
+    }else{
+      // A blocked initial flight starts at its departure berth, not at an
+      // invented point in a star. Keep its identity while awaiting a corridor.
+      const base=Math.floor((raw+offset)/cycle)*cycle-offset;
+      state.clock=base+(p.direction===1?0:flight+DYSON_DOCK_SECONDS);
+      state.position={...(p.direction===1?start:dock)};state.towardOrigin=[];state.towardDock=[];waiting=true;
+    }
+    state.referenceLength=Math.max(state.referenceLength,norm(sub(start,dock)),1e-6);
+  }else if(dt!==0){
+    // HF10: transport the complete corridor in the moving reference frame
+    // of its two berths. Orbital translation/rotation is not paid out of the
+    // ship's relative cruise budget, otherwise a fast binary can outrun it.
+    if(state.previousStart&&state.previousDock&&state.previousHost&&state.position){
+      const p=state.position,oldStart=state.previousStart,oldDock=state.previousDock;
+      const oldAxis=sub(oldDock,oldStart),newAxis=sub(dock,start);
+      const oldLength=norm(oldAxis),newLength=norm(newAxis);
+      const a=unit(oldAxis),b=unit(newAxis),axis=cross(a,b),cosine=dot(a,b);
+      const rotate=(v:V):V=>{
+        if(cosine>-.999999)return add(add(v,cross(axis,v)),mul(cross(axis,cross(axis,v)),1/(1+cosine)));
+        const perpendicular=unit(cross(a,Math.abs(a.y)<.9?{x:0,y:1,z:0}:{x:1,y:0,z:0}));
+        return sub(mul(perpendicular,2*dot(perpendicular,v)),v);
+      };
+      const mapPoint=(point:V):V=>{
+        if(oldLength<1e-8||newLength<1e-8)return add(point,sub(dock,oldDock));
+        const relative=sub(point,oldStart),along=dot(relative,a);
+        return add(start,add(mul(b,along*newLength/oldLength),rotate(sub(relative,mul(a,along)))));
+      };
+      const moved=mapPoint(p);
+      // Test the swept motion relative to each moving solid, rather than
+      // testing yesterday's ship position against today's displaced star.
+      // The list of solids is stable within a scene; when it changes, fall
+      // back to the current geometry instead of assuming correspondence.
+      const previousSolids=state.previousSolids;
+      const transportedSafe=solids.every((solid,index)=>{
+        const previous=previousSolids?.length===solids.length?previousSolids[index]:undefined;
+        const oldCenter=previous?.center??solid.center;
+        return dysonSegmentClearance(sub(p,oldCenter),sub(moved,solid.center),{x:0,y:0,z:0})>=solid.radius-1e-8;
+      });
+      if(transportedSafe){
+        state.position=moved;
+        state.heading=unit(rotate(state.heading));
+        state.towardOrigin=state.towardOrigin.map(mapPoint);
+        state.towardDock=state.towardDock.map(mapPoint);
+      }
+    }
+    // Integrate at most one cycle per display frame at extreme clock rates;
+    // avoid aliasing several complete flights into a single teleport.
+    let left=Math.min(Math.abs(dt),cycle),sign=dt>0?1:-1;
+    for(let n=0;n<8&&left>1e-9;n++){
+      const epsilon=1e-8;
+      const base=Math.floor((state.clock+offset+sign*epsilon)/cycle)*cycle-offset;
+      const local=state.clock-base;
+      const boundaries=[0,flight,flight+DYSON_DOCK_SECONDS,2*flight+DYSON_DOCK_SECONDS,cycle];
+      let segment=0;
+      while(segment<3&&local+sign*epsilon>=boundaries[segment+1]!)segment++;
+      const edge=base+boundaries[segment+(sign>0?1:0)]!;
+      const step=Math.min(left,Math.max(0,sign*(edge-state.clock)));
+      if(step<=1e-10){state.clock=edge;break;}
+      if(segment===1||segment===3){
+        state.position={...(segment===1?dock:start)};
+        state.towardOrigin=[];state.towardDock=[];state.clock+=sign*step;left-=step;continue;
+      }
+      const outbound=segment===0;
+      const begin=base+boundaries[segment]!;
+      const progress=(t:number)=>dysonManeuverProgress((t-begin)/flight);
+      const p=progress(state.clock),q=progress(state.clock+sign*step);
+      const toDock=outbound===(sign>0);
+      const target=toDock?dock:start;
+      const previous=state.position!;
+      const tail=toDock?state.towardDock:state.towardOrigin;
+      let corridor=retargetCursorPath(previous,tail,target,host,envelope,solids,toDock);
+      if(!corridor){
+        // Retry through the full safe approach only from the actual berth.
+        // Never insert a new route's fractional position into the old flight.
+        if(samePoint(previous,toDock?start:dock)){
+          const full=stableDysonTrafficPath(createDysonTrafficCorridorState(),origin,originRadius,host,dock,envelope,obstacles,pole);
+          if(full)corridor=toDock?[...full]:[...full].reverse();
+        }
+      }
+      if(!corridor){waiting=true;break;}
+      // A rotating berth can stretch a retained tail into an unnecessary
+      // loop. Shorten it only when the replacement is substantially better;
+      // the ship's current position remains the first vertex in either case.
+      let length=polylineLength(corridor);
+      if(length>Math.max(norm(sub(previous,target))*1.8,state.referenceLength*(sign>0?1-p:p)*1.3)){
+        const shorter=cursorConnection(previous,target,host,envelope,solids,toDock);
+        if(shorter&&polylineLength(shorter)<length*.7){corridor=shorter;length=polylineLength(shorter);}
+      }
+      const ratio=Math.min(1,Math.abs(q-p)/Math.max(1e-12,sign>0?1-p:p));
+      const requested=length*ratio;
+      // Bound motion even when a replan makes the remaining route much longer.
+      // Small endpoint motion is accommodated by the same budget, not a snap.
+      const expected=state.referenceLength*(sign>0?1-p:p);
+      const recovery=length>Math.max(expected*1.25,state.referenceLength*.005)
+        ? Math.min(1,Math.max(.15,length/(state.referenceLength*.15)))*state.referenceLength*step/(flight*DYSON_MANEUVER_DISTANCE_FACTOR):0;
+      const budget=Math.max(state.referenceLength*2.5*Math.abs(q-p),state.referenceLength*.12*step/flight,recovery);
+      const advance=Math.min(length,requested,budget);
+      const sample=length<=1e-10?{position:target,heading:state.heading}:sampleDysonTrafficPath(corridor,advance/length,1);
+      const remainder=length<=1e-10?[]:remainingDysonTrafficPath(corridor,advance/length,1).slice(1);
+      const traversed=length<=1e-10?[]:remainingDysonTrafficPath(corridor,advance/length,-1).slice(1);
+      const reverse=withoutDuplicates([...traversed,...(toDock?state.towardOrigin:state.towardDock)]);
+      // Keep at most the geometric waypoints, not a breadcrumb every frame.
+      const compact:V[]=[];
+      for(const point of reverse){
+        if(compact.length>=2&&dysonSegmentClearance(compact[compact.length-2]!,point,compact[compact.length-1]!)<state.referenceLength*.0005&&clear(compact[compact.length-2]!,point,solids))compact.pop();
+        compact.push(point);
+      }
+      if(compact.length>64)compact.splice(63,compact.length-64);
+      state.position=sample.position;state.heading=mul(sample.heading,sign);
+      if(toDock){state.towardDock=remainder;state.towardOrigin=compact;}else{state.towardOrigin=remainder;state.towardDock=compact;}
+      const consumed=requested>1e-12?step*Math.min(1,advance/requested):step;
+      // A zero-length remainder has reached the endpoint. Otherwise never
+      // advance into a dwell before the actual ship reaches it.
+      if(Math.abs(step-Math.abs(edge-state.clock))<1e-8&&!samePoint(state.position,target)){
+        state.clock+=sign*Math.min(consumed,Math.max(0,step-4*epsilon));waiting=advance<=1e-12;break;
+      }
+      state.clock+=sign*consumed;left-=consumed;
+      if(consumed<step-1e-10){waiting=advance<=1e-12;break;}
+    }
+  }
+  const phase=at(state.clock);
+  // Docked models are rigidly attached to the live berth even while paused.
+  if(phase.docked||phase.atOrigin)state.position={...(phase.docked?dock:start)};
+  const position=state.position!;
+  const target=phase.direction===1?dock:start;
+  let remaining:readonly V[]=[];
+  if(!phase.docked&&!phase.atOrigin){
+    const tail=phase.direction===1?state.towardDock:state.towardOrigin;
+    const path=retargetCursorPath(position,tail,target,host,envelope,solids,phase.direction===1);
+    if(path){remaining=path;if(phase.direction===1)state.towardDock=path.slice(1);else state.towardOrigin=path.slice(1);}
+    else waiting=true;
+  }
+  state.previousStart={...start};state.previousDock={...dock};state.previousHost={...host};state.previousSolids=solids.map(solid=>({center:{...solid.center},radius:solid.radius}));
+  return {position,heading:state.heading,remaining,phase,seconds:state.clock,waiting};
+}

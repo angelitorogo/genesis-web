@@ -21,7 +21,7 @@ function planet(label,hosts){return {id:`mh-${label.toLowerCase()}-planet-1`,kin
 const planets=stars.map(s=>planet(s.label,[s.id]));const pair=planet('P',[stars[0].id,stars[1].id]);
 const snap={stars,planets:[...planets,pair],moons:[],minorBodies:[],motions:[],orbits:stars.map((s,i)=>({id:`mh-${s.label.toLowerCase()}-orbit`,kind:'planetary',semiMajorScene:10+i*5,focusOffsetScene:1})),generatorVersionCode:3,multiplicityName:'TRIPLE'};
 const calls=[];const runtime={focusLaboratorySystem(id,r){calls.push(['focus',id,r]);return true;},orientSystemAfterPlanetORBVIS1R9(id){calls.push(['orient',id]);return true;},holdTrackingFramingORBVIS1R9HF2(){calls.push(['hold']);},setManualFreeWheelORBVIS1R6(v){calls.push(['wheel',v]);},resetView(){calls.push(['reset']);},stopFollowing(){calls.push(['stop']);}};
-const host={snapshot:snap,runtime,gameplaySceneControls:true,laboratoryMultipleControls:false,selectionSignal:signal(null),bodyCardOpenSignal:signal(false),trackingSelectionSignal:signal(null),focusedLaboratoryStarSignal:signal(null),manualFreeWheelSignalORBVIS1R6:signal(true),isSelectionVisible(){return true;},stellarDistanceControlsAvailable(){return this.snapshot.stars.length>1;},startCameraDistanceORBVIS1R4(){},stopCameraDistanceORBVIS1R4(){},bodySelectionChange:{emit(){}},};
+const host={snapshot:snap,runtime,gameplaySceneControls:true,laboratoryMultipleControls:false,dysonRemainingRouteVisible:signal(false),selectedColonialHub:signal(null),selectionSignal:signal(null),bodyCardOpenSignal:signal(false),trackingSelectionSignal:signal(null),focusedLaboratoryStarSignal:signal(null),manualFreeWheelSignalORBVIS1R6:signal(true),isSelectionVisible(){return true;},stellarDistanceControlsAvailable(){return this.snapshot.stars.length>1;},startCameraDistanceORBVIS1R4(){},stopCameraDistanceORBVIS1R4(){},bodySelectionChange:{emit(){}},};
 for(const name of ['handleBodySelectionChange','planetNavigationGroupsORBVIS1R6','centerLaboratorySystem','resetView','closeSelectedBodyCard'])host[name]=method(name);
 runtime.deselectBody=()=>host.handleBodySelectionChange(null);
 const select=p=>{const sel={bodyId:p.id,kind:p.kind,label:p.label,title:p.title};host.handleBodySelectionChange(sel);host.trackingSelectionSignal.set(sel);};
@@ -40,10 +40,10 @@ host.gameplaySceneControls=true;
 host.stellarDistancesVisibleSignalORBVIS1R6=signal(true);
 Object.assign(host,{clockPanelORBVIS2:signal(true),labelsORBVIS2:signal(true),dysonShipMarkersVisible:signal(true),clockSpeedIndexORBVIS2:signal(5),clockDirectionORBVIS2:signal(-1),clockPausedORBVIS2:signal(true),navigatorSearchORBVIS2:signal("x"),navigatorCategoryORBVIS2:signal("Lunas")});
 host.coloniesVisibleSignalT7n=signal(true);host.planetNavigatorOpenSignalORBVIS1R6=signal(true);
-host.lastColonySystemIdentityT7n='u|old';host.snapshot={...snap,universeSeed:'u',proceduralIdentity:'new'};
+host.lastColonySystemIdentityT7n='u|old';host.snapshot={...snap,layers:{moonCount:1},universeSeed:'u',proceduralIdentity:'new'};host.moonsVisibleSignal=signal(false);
 host.renderSnapshot=()=>{};const onChanges=method('ngOnChanges');onChanges.call(host,{snapshot:{}});
-eq(host.stellarDistancesVisibleSignalORBVIS1R6(),false);eq(host.dysonShipMarkersVisible(),false);
-host.stellarDistancesVisibleSignalORBVIS1R6.set(true);host.dysonShipMarkersVisible.set(true);onChanges.call(host,{snapshot:{}});eq(host.stellarDistancesVisibleSignalORBVIS1R6(),true);eq(host.dysonShipMarkersVisible(),true);
+eq(host.stellarDistancesVisibleSignalORBVIS1R6(),false);eq(host.dysonShipMarkersVisible(),false);eq(host.moonsVisibleSignal(),true);
+host.stellarDistancesVisibleSignalORBVIS1R6.set(true);host.dysonShipMarkersVisible.set(true);host.moonsVisibleSignal.set(false);onChanges.call(host,{snapshot:{}});eq(host.stellarDistancesVisibleSignalORBVIS1R6(),true);eq(host.dysonShipMarkersVisible(),true);eq(host.moonsVisibleSignal(),false);
 // Runtime disposal can emit a final null. It must not move the camera.
 select(planets[0]);host.removeResizeHandling=()=>{};host.removeVisibilityHandling=()=>{};
 runtime.dispose=()=>host.handleBodySelectionChange(null);const beforeDispose=calls.length;

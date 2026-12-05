@@ -42,6 +42,24 @@ describe('GENESIS COLSURF.N2-HF5 · óptica y seguimiento de soles locales',()=>
       .toBeCloseTo(2.75,7);
   });
 
+  it('amplía tanto soles puntuales como resueltos con el zoom óptico, sin alterar sus radios',()=>{
+    const camera=new THREE.PerspectiveCamera(60,16/9,.001,.3);
+    for(const radius of [.00001,.0004,.015,.08]){
+      for(const floor of [2.75,8,12,16]){
+        camera.zoom=1;camera.updateProjectionMatrix();
+        const initial=colsurfN1StellarDiscPresentation(camera,.14,radius,900,floor);
+        for(const zoom of [.6,1,2,3,5,1]){
+          camera.zoom=zoom;camera.updateProjectionMatrix();
+          const disc=colsurfN1StellarDiscPresentation(camera,.14,radius,900,floor);
+          expect(disc.physicalDiameter).toBeCloseTo(initial.physicalDiameter,12);
+          expect(disc.renderedDiameter).toBeCloseTo(initial.renderedDiameter,12);
+          expect(disc.physicalPixels).toBeCloseTo(initial.physicalPixels*zoom,8);
+          expect(disc.renderedPixels).toBeCloseTo(initial.renderedPixels*zoom,8);
+        }
+      }
+    }
+  });
+
   it('centra en la dirección física sin cambiar su origen ni mover cámara',()=>{
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/5);
     const worldDirection=new THREE.Vector3(1,.4,.3).normalize().applyQuaternion(q);

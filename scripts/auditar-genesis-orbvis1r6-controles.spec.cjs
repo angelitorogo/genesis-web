@@ -100,7 +100,7 @@ const manual=signal(true),dist=signal(false),list=signal(false),track=signal(nul
 const host={...production,runtime:actual,manualFreeWheelSignalORBVIS1R6:manual,manualFreeWheelORBVIS1R6:manual,
   stellarDistancesVisibleSignalORBVIS1R6:dist,planetNavigatorOpenSignalORBVIS1R6:list,planetNavigatorOpenORBVIS1R6:list,
   planetsVisibleSignal:visible,planetsVisible:visible,trackingSelectionSignal:track,focusedLaboratoryStarSignal:focused,
-  selectionSignal:selected,bodyCardOpenSignal:card,bodySelectionChange:{emit(){}},startCameraDistanceORBVIS1R4(){},
+  dysonRemainingRouteVisible:signal(false),selectedColonialHub:signal(null),selectionSignal:selected,bodyCardOpenSignal:card,bodySelectionChange:{emit(){}},startCameraDistanceORBVIS1R4(){},
   stellarDistanceControlsAvailable:()=>true,isSelectionVisible:()=>true,planetCount:()=>1,navigatorEntriesORBVIS2:()=>[{id:"p"}],applyLayerVisibility(){this.layerApplied=true;}};
 const toggle=extract(component,'toggleManualFreeWheelORBVIS1R6'),toggleDistances=extract(component,'toggleStellarDistancesORBVIS1R6'),toggleList=extract(component,'togglePlanetNavigatorORBVIS1R6');
 const change=extract(component,'handleBodySelectionChange'),navigate=extract(component,'navigateToPlanetORBVIS1R6');
