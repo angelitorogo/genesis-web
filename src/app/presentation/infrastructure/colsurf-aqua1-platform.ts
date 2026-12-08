@@ -1,6 +1,7 @@
 /** AQUA.1 — reversible inspection-only adaptation of actual colonial instances. */
 import * as THREE from 'three';
 import {aqua1BoundsUnion,aqua1Deck,aqua1DeckTiles,aqua1WetFootprint,type Aqua1Bounds} from './colsurf-aqua1-field';
+import {surfaceSupportBottom39} from './surface-colony-contact-39';
 import type {Colsurf6NativePatch} from './colsurf6-native-patch';
 import type {Colvis3ColonyDetailsT7c} from './colvis3-colony-visibility-t7c';
 import {colsurfN2HF10Activity} from './colsurf-n2-hf10-colony-lighting';
@@ -8,14 +9,16 @@ import {colsurfN2HF7Exposure,type ColsurfN2IlluminatingSource} from './colsurf-n
 interface Part {readonly mesh:THREE.InstancedMesh;readonly index:number;readonly matrix:THREE.Matrix4;readonly toSite:THREE.Matrix4;readonly bounds:Aqua1Bounds}
 export interface Aqua1Platform {
  readonly deckTop:number;
+ /** The same resolved implantation is used in inspection and remote views. */
+ readonly descriptor39:Readonly<{kind:'FIXED'|'FLOATING'|'MIXED';waterDatum:number;deckTop:number;bounds:Aqua1Bounds}>;
+ reconcileContact39(contact:(x:number,z:number)=>{ground:number;water:number|null}|null):boolean;
  deckAt(x:number,z:number):number|null;
  update(sources:readonly ColsurfN2IlluminatingSource[]):void;
  dispose():void;
 }
 export function attachAqua1Platform(site:THREE.Object3D,patch:Colsurf6NativePatch,footprint:number,
  details?:Colvis3ColonyDetailsT7c):Aqua1Platform|null{
- const aqua=patch.aqua;if(!aqua)return null;
- const geo=aqua.geography;
+ const geo=patch.aqua?.geography??patch.supportGeography39;if(!geo)return null;
  site.updateWorldMatrix(true,true);
  const inverse=site.matrixWorld.clone().invert();
  const parts:Part[]=[],legacy:Part[]=[];
@@ -126,7 +129,32 @@ export function attachAqua1Platform(site:THREE.Object3D,patch:Colsurf6NativePatc
  const refresh=()=>{for(const mesh of changed){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();}};
  refresh();site.add(group);
  let disposed=false;
- return {deckTop:deck.top,deckAt,update(sources){if(disposed)return;
+ const descriptor39=Object.freeze({kind:mixed?'MIXED' as const:deck.floating?'FLOATING' as const:'FIXED' as const,
+  waterDatum:geo.level(0,0),deckTop:deck.top,bounds:deck.bounds});
+ return {deckTop:deck.top,descriptor39,deckAt,reconcileContact39(contact){
+  if(disposed)return false;
+  // Only for the remote view: preserve the approved deck and architectural lift,
+  // but make the vertical supports end at the actual visible bed/water datum.
+  const resolved=supports.map(p=>{const c=contact(p.x,p.z);if(!c)return null;
+   const bottom=surfaceSupportBottom39(p.top,c.ground,c.water,p.floating,footprint);
+   return bottom===null?null:{...p,bottom};
+  });
+  if(resolved.some(p=>p===null))return false;
+  let floatIndex=0;
+  rotation.identity();
+  for(let i=0;i<resolved.length;i++){
+   const p=resolved[i]!,h=p.top-p.bottom,r=columnRadius*(p.floating?2:1);
+   position.set(p.x,(p.top+p.bottom)*.5,p.z);scale.set(r,h,r);mat.compose(position,rotation,scale);columns.setMatrixAt(i,mat);
+   if(p.floating){position.set(p.x,p.bottom+footprint*.10,p.z);scale.set(footprint*.24,footprint*.20,footprint*.24);
+    mat.compose(position,rotation,scale);pontoons.setMatrixAt(floatIndex++,mat);}
+  }
+  columns.instanceMatrix.needsUpdate=true;columns.computeBoundingBox();columns.computeBoundingSphere();
+  if(floatIndex){pontoons.instanceMatrix.needsUpdate=true;pontoons.computeBoundingBox();pontoons.computeBoundingSphere();}
+  // Bracing is authored against the canonical bed. At distance omit the
+  // optional diagonal braces rather than leave disconnected ends after fitting.
+  braces.visible=false;
+  return true;
+ },update(sources){if(disposed)return;
   const worldUp=new THREE.Vector3(0,1,0).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion()));
   lampMaterial.opacity=colsurfN2HF10Activity(colsurfN2HF7Exposure(worldUp,sources));
  },dispose(){if(disposed)return;disposed=true;

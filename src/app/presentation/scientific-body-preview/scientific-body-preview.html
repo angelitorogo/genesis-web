@@ -19,6 +19,12 @@
     </div>
 
     <div class="scientific-preview__actions" aria-label="Controles de representación 3D">
+      @if (surfaceAvailable39()) {
+        <button type="button" class="scientific-preview__action" data-testid="surface-explore-39"
+          [attr.aria-pressed]="surfacePickMode39()" (click)="toggleSurfacePick39()">
+          {{surfacePickMode39()?'CANCELAR EXPLORACIÓN':'EXPLORAR SUPERFICIE'}}
+        </button>
+      }
       @if (contextAvailable()) {
         <button
           type="button"
@@ -74,16 +80,37 @@
     </div>
   </header>
 
+  @if (surfacePickMode39()) {
+    <div class="scientific-preview__surface-selection39" data-testid="surface-selection-39">
+      <div><small>COORDENADAS GEOGRÁFICAS · 39.1</small><span role="status">{{surfaceFeedback39()}}</span></div>
+      <div class="scientific-preview__surface-coordinate39">
+        <label>Latitud (°)<input #latitude39 type="number" min="-90" max="90" step="0.0001" [value]="surfaceRegionSelected39()?.latitude ?? ''" /></label>
+        <label>Longitud (°)<input #longitude39 type="number" step="0.0001" [value]="surfaceRegionSelected39()?.longitude ?? ''" /></label>
+        <button type="button" class="scientific-preview__action" (click)="selectCoordinates39(latitude39.value,longitude39.value)">SELECCIONAR COORDENADAS</button>
+        <button type="button" class="scientific-preview__action" data-testid="surface-open-39" [disabled]="!surfaceRegionSelected39()" (click)="openSurface39()">ABRIR PAISAJE LOCAL 3D</button>
+      </div>
+      @if (surfaceColonies39().length > 0) {
+        <div class="scientific-preview__surface-coordinate39" aria-label="Coordenadas exactas de colonias confirmadas">
+          @for (site of surfaceColonies39(); track site.index) {
+            <button type="button" class="scientific-preview__action" data-testid="surface-colony-coordinate-39" (click)="selectColonyRegion39(site.index)">
+              CENTRO COLONIA {{site.index + 1}} · {{site.region.latitude.toFixed(4)}}° / {{site.region.longitude.toFixed(4)}}°
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
   @if (colonyInspectionIndexCOLVIS2() !== null) {
     <button type="button" class="scientific-preview__colony-scrim" tabindex="-1"
       aria-label="Cerrar inspección ampliada de colonia"
       data-testid="t7c-colony-backdrop" (click)="exitColonyInspectionCOLVIS2()"></button>
   }
   <div class="scientific-preview__viewport"
+    [attr.data-testid]="surfaceExplorationActive39() ? 'surface-scene-39' : null"
     [class.scientific-preview__viewport--colony-modal]="colonyInspectionIndexCOLVIS2() !== null"
     [attr.role]="colonyInspectionIndexCOLVIS2() !== null ? 'dialog' : null"
     [attr.aria-modal]="colonyInspectionIndexCOLVIS2() !== null ? 'true' : null"
-    [attr.aria-label]="colonyInspectionIndexCOLVIS2() !== null ? 'Inspección ampliada de colonia confirmada' : null">
+    [attr.aria-label]="colonyInspectionIndexCOLVIS2() !== null ? (surfaceExplorationActive39() ? 'Exploración superficial' : 'Inspección ampliada de colonia confirmada') : null">
     <canvas
       #canvas
       class="scientific-preview__canvas"
@@ -103,11 +130,12 @@
       (keydown)="onKeyDown($event)"
     ></canvas>
 
-    @if (colonyInspectionDetailsT7c(); as colony) {
-      <aside class="scientific-preview__colony-panel" data-testid="t7c-colony-details">
+    @if (colonyInspectionIndexCOLVIS2() !== null) {
+      @let colony = colonyInspectionDetailsT7c();
+      <aside class="scientific-preview__colony-panel" data-testid="t7c-colony-details" [attr.data-surface-entry]="surfaceExplorationActive39() ? 'coordinates' : 'colony'">
         <header>
-          <div><small>INSPECCIÓN COLONIAL · COLVIS.2</small>
-            <h3>Colonia confirmada {{(colonyInspectionIndexCOLVIS2() ?? 0) + 1}}</h3>
+          <div><small>{{surfaceExplorationActive39() ? 'EXPLORACIÓN SUPERFICIAL · 39.1-HF2' : 'INSPECCIÓN COLONIAL · COLVIS.2'}}</small>
+            <h3>{{colony ? 'Colonia confirmada ' + ((colonyInspectionIndexCOLVIS2() ?? 0) + 1) : colonyHostBodyLabelT7d()}}</h3>
           </div>
           <button type="button" class="scientific-preview__action"
             data-testid="t7c-colony-close" (click)="exitColonyInspectionCOLVIS2()"
@@ -117,7 +145,7 @@
           <button type="button" class="scientific-preview__action"
             data-testid="colsurf-n2-colony-view"
             [attr.aria-pressed]="colonyCameraModeN2()==='ORBIT'"
-            (click)="chooseColonyInspectionViewCOLSURF3('COLONY')">VISTA DE COLONIA</button>
+            (click)="chooseColonyInspectionViewCOLSURF3('COLONY')">{{surfaceExplorationActive39() ? 'VISTA AÉREA' : 'VISTA DE COLONIA'}}</button>
           <button type="button" class="scientific-preview__action"
             data-testid="colsurf-n2-free-look-toggle"
             [attr.aria-pressed]="colonyCameraModeN2()==='FREE'"
@@ -270,18 +298,35 @@
             }
           </div>
         }
+        @if (surfaceExplorationActive39()) {
+          <button type="button" class="scientific-preview__action" (click)="resetView()">RESTABLECER VISTA</button>
+          <button type="button" class="scientific-preview__action" (click)="exitColonyInspectionCOLVIS2()">CAMBIAR REGIÓN</button>
+        }
         <details class="scientific-preview__colony-data" data-testid="colony-data-disclosure">
-          <summary class="scientific-preview__action">DATOS DE LA COLONIA</summary>
-          <p class="scientific-preview__colony-note">Reconstrucción arquitectónica procedural;
-            sus coordenadas y edificios no son observaciones científicas.</p>
+          <summary class="scientific-preview__action">{{colony ? 'DATOS DE LA COLONIA' : 'DATOS DEL PAISAJE'}}</summary>
+          <p class="scientific-preview__colony-note">{{colony ? 'Reconstrucción arquitectónica procedural; sus coordenadas y edificios no son observaciones científicas.' : 'Reconstrucción geográfica procedural; no constituye una observación científica.'}}</p>
           <dl>
             <div><dt>Cuerpo anfitrión</dt><dd>{{colonyHostBodyLabelT7d()}}</dd></div>
+            @if (activeSurfaceRegion39(); as region) {
+              <div><dt>Latitud</dt><dd>{{region.latitude.toFixed(4)}}°</dd></div>
+              <div><dt>Longitud</dt><dd>{{region.longitude.toFixed(4)}}°</dd></div>
+              <div><dt>Versión geográfica</dt><dd>{{region.version}}</dd></div>
+              <div><dt>Clase del atlas orbital</dt><dd>{{surfaceGeographyLabel39()}}</dd></div>
+            }
+            @if (!colony) {
+              @if (surfaceEnvironment39(); as environment) {
+                <div><dt>Temperatura media del mundo</dt><dd>{{environment.temperatureKelvin===null?'No disponible':environment.temperatureKelvin+' K'}}</dd></div>
+                <div><dt>Presión del mundo</dt><dd>{{environment.pressurePascal===null?'No disponible':environment.pressurePascal+' Pa'}}</dd></div>
+              }
+            }
+            @if (colony) {
             <div><dt>Destino</dt><dd>{{colony.destinationLabel}}</dd></div>
             <div><dt>Función</dt><dd>{{colony.purposeLabel}}</dd></div>
             <div><dt>Civilización fundadora</dt><dd>{{colony.tierLabel}} · {{colony.lineageLabel}}</dd></div>
             <div><dt>Tamaño colonial</dt><dd>{{colony.bandLabel}}</dd></div>
             <div><dt>Hábitat</dt><dd>{{colony.technologyLabel}}</dd></div>
             <div><dt>Población</dt><dd>{{colony.populationLabel}}</dd></div>
+            }
           </dl>
         </details>
       </aside>

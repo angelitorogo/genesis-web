@@ -1,0 +1,117 @@
+<dialog #dialog class="surface39" (cancel)="cancel($event)" aria-label="Exploración superficial" data-testid="surface-scene-39">
+  <div class="surface39__layout">
+    <div class="surface39__viewport">
+      <canvas #canvas tabindex="0" aria-label="Paisaje local 3D. Arrastra para orientar la vista, rueda para ampliar; también flechas y más o menos."
+        (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp($event)" (pointercancel)="pointerUp($event)" (wheel)="wheel($event)" (keydown)="key($event)"></canvas>
+      @if (state() !== 'ready') {
+        <div class="surface39__status" role="status">{{state()==='loading'?'Preparando paisaje local…':error()}}</div>
+      }
+      <div class="surface39__coordinate">{{request.region.latitude.toFixed(4)}}° LAT · {{request.region.longitude.toFixed(4)}}° LON</div>
+    </div>
+    <aside class="surface39__panel">
+      <header class="surface39__header">
+        <div>
+          <small>EXPLORACIÓN SUPERFICIAL · 39.1</small>
+          <h2>{{request.world.title}}</h2>
+        </div>
+        <button type="button" class="surface39__action" (click)="close()" autofocus>CERRAR ✕</button>
+      </header>
+
+      <div class="surface39__views" role="group" aria-label="Modo de vista superficial">
+        <button type="button" class="surface39__action" [disabled]="state()!=='ready'" [attr.aria-pressed]="view()==='AERIAL'" (click)="chooseView('AERIAL')">VISTA AÉREA</button>
+        <button type="button" class="surface39__action" [disabled]="state()!=='ready'" [attr.aria-pressed]="view()==='FREE'" (click)="chooseView('FREE')">MIRADA LIBRE 360°</button>
+      </div>
+      <button type="button" class="surface39__action" [disabled]="state()!=='ready'" (click)="chooseView(view())">RESTABLECER VISTA</button>
+
+      @if (clockAvailable) {
+        <div class="surface39__playback" aria-label="Reloj del paisaje local">
+          <span class="surface39__clock-label">VELOCIDAD DEL RELOJ ASTRONÓMICO</span>
+          <div class="surface39__clock-controls">
+            <button type="button" class="surface39__action" aria-label="Disminuir velocidad" [disabled]="speedIndex()===0" (click)="changeSpeed(-1)">−</button>
+            <div class="surface39__clock-value" aria-live="polite">
+              <strong>{{ direction()===-1 ? '−' : '+' }}×{{ speed().factor }}</strong>
+              <span>{{ speed().label }}</span>
+            </div>
+            <button type="button" class="surface39__action" aria-label="Aumentar velocidad" [disabled]="speedIndex()===speeds.length-1" (click)="changeSpeed(1)">+</button>
+          </div>
+          <span class="surface39__clock-cycle">Ciclo de referencia: {{ speed().cycle }}</span>
+          <span class="surface39__clock-label">SENTIDO DEL TIEMPO</span>
+          <div class="surface39__clock-direction" role="group" aria-label="Sentido del tiempo">
+            <button type="button" class="surface39__action" [attr.aria-pressed]="direction()===-1" (click)="direction.set(-1)">« RETROCEDER</button>
+            <button type="button" class="surface39__action" [attr.aria-pressed]="direction()===1" (click)="direction.set(1)">AVANZAR »</button>
+          </div>
+          <button type="button" class="surface39__action" [attr.aria-pressed]="paused()" (click)="paused.set(!paused())">
+            {{paused() ? 'REANUDAR ANIMACIÓN' : 'PAUSAR ANIMACIÓN'}}
+          </button>
+        </div>
+      }
+
+      @if (stars().length > 0) {
+        <div class="surface39__group" aria-label="Observación de estrellas locales">
+          <button type="button" class="surface39__action" [attr.aria-expanded]="starMenuOpen()" (click)="toggleStarMenu()">CENTRAR EN ESTRELLA</button>
+          @if (starMenuOpen()) {
+            <div class="surface39__list" aria-label="Soles reales del sistema">
+              @for (star of stars(); track star.index) {
+                <button type="button" class="surface39__action" (click)="centreStar(star.index)">{{ star.label }}</button>
+              }
+            </div>
+            <small>Las estrellas mantienen la referencia física del sistema; el encuadre no altera la irradiancia.</small>
+          }
+        </div>
+      }
+
+      @if (moons().length > 0) {
+        <div class="surface39__group" aria-label="Observación de lunas y cuerpos locales">
+          <button type="button" class="surface39__action" [attr.aria-expanded]="moonMenuOpen()" (click)="toggleMoonMenu()">
+            {{ request.world.environment.moon ? 'CENTRAR EN PLANETA / LUNAS' : 'CENTRAR EN LUNA' }}
+          </button>
+          @if (moonMenuOpen()) {
+            <div class="surface39__list" aria-label="Cuerpos locales visibles desde la superficie">
+              @for (moon of moons(); track moon.id) {
+                <button type="button" class="surface39__action" (click)="centreMoon(moon.id)">
+                  {{ moon.label ?? moon.id }}{{ moonVisible(moon) ? '' : ' · No visible' }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      @if (planets().length > 0) {
+        <div class="surface39__group" aria-label="Observación de otros planetas del sistema">
+          <button type="button" class="surface39__action" [attr.aria-expanded]="planetMenuOpen()" (click)="togglePlanetMenu()">CENTRAR EN PLANETA</button>
+          @if (planetMenuOpen()) {
+            <div class="surface39__list" aria-label="Planetas del sistema confirmado">
+              @for (planet of planets(); track planet.id) {
+                <button type="button" class="surface39__action" (click)="centrePlanet(planet.id)">
+                  {{ planet.label }}{{ planetVisible(planet) ? '' : ' · No visible' }}
+                </button>
+              }
+            </div>
+            <small>Los puntos se reconstruyen como referencias ópticas; no representan tamaños físicos ampliados.</small>
+          }
+        </div>
+      }
+
+      @if (skyNotice()) {
+        <p class="surface39__status-note" role="status">{{skyNotice()}}</p>
+      }
+
+      <button type="button" class="surface39__action" (click)="close()">CAMBIAR REGIÓN</button>
+
+      <details class="surface39__data">
+        <summary class="surface39__action">DATOS DEL PAISAJE</summary>
+        <p class="surface39__note">Reconstrucción geográfica procedural, no observación. En 39.1 no se incorporan seres vivos ni asentamientos.</p>
+        <dl>
+          <div><dt>Latitud</dt><dd>{{request.region.latitude.toFixed(4)}}°</dd></div>
+          <div><dt>Longitud</dt><dd>{{request.region.longitude.toFixed(4)}}°</dd></div>
+          <div><dt>Versión de generación</dt><dd>{{request.region.version}}</dd></div>
+          <div><dt>Nivel de detalle</dt><dd>Local</dd></div>
+          <div><dt>Clase del atlas orbital</dt><dd>{{geography()?.surfaceClass==='LIQUID'?'Agua superficial (escenario)':geography()?.surfaceClass==='ICE'?'Hielo':geography()?.surfaceClass==='DESERT'?'Desierto':geography()?.surfaceClass==='LAND'?'Tierra':'No disponible'}}</dd></div>
+          <div><dt>Temperatura media del mundo</dt><dd>{{request.world.environment.temperatureKelvin===null?'No disponible':request.world.environment.temperatureKelvin+' K'}}</dd></div>
+          <div><dt>Presión del mundo</dt><dd>{{request.world.environment.pressurePascal===null?'No disponible':request.world.environment.pressurePascal+' Pa'}}</dd></div>
+        </dl>
+      </details>
+    </aside>
+  </div>
+</dialog>

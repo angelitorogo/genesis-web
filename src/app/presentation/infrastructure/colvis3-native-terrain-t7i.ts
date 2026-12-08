@@ -11,6 +11,7 @@ import { colsurf3LocalityProfile, type Colsurf3Environment } from './colsurf3-co
 import { colsurf4r6MineralAtlas } from './colsurf4r6-mineral-atlas';
 import { attachColsurf6LocalClouds } from './colsurf6-local-clouds';
 import { attachColsurf6NativePatch } from './colsurf6-native-patch';
+import {surfaceTerrainDetailExtent39} from './surface-terrain-detail-39';
 import { attachColsurf6IColonyStability } from './colsurf6i-colony-stability';
 import {hf16CreateHorizonBuilder,type HF16HorizonProfile,type HF16Vector} from './colsurf-n2-hf16-topographic-horizon';
 import {colsurfN2SafeEyeHeight} from './colsurf-n2-free-camera';
@@ -19,7 +20,11 @@ import {attachAqua1Platform} from './colsurf-aqua1-platform';
 import type {Colvis3ColonyDetailsT7c} from './colvis3-colony-visibility-t7c';
 import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
 
+export interface SurfaceContactHF3 {readonly ground:THREE.Vector3;readonly water:THREE.Vector3|null}
+
 export interface Colvis3NativeTerrainT7i {
+  /** One-shot world-space contact against the triangles in the active parcel. */
+  sampleContactHF3(origin:THREE.Vector3,up:THREE.Vector3):SurfaceContactHF3|null;
   setZoom(zoom:number):void;
   /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
   sampleGroundAt(x:number,z:number):number|null;
@@ -33,8 +38,8 @@ export interface Colvis3NativeTerrainT7i {
 
 const TEXTURE_SIZE_T7L=512;
 const MINERAL_ATLAS_SIZE_R6=256;
-// At the approved maximum zoom the camera sees tens, not thousands, of
-// site footprints. This radius covers the complete local view with a fade.
+// Minimum extent for the legacy lunar/native fallback. HF4 extends detail
+// to the actual high-resolution parcel radius, never to the camera zoom.
 const VISIBLE_FOOTPRINT_RADIUS_T7L=175;
 
 function colvis3BuildHF16Horizon(
@@ -80,6 +85,7 @@ export function attachColvis3NativeTerrainT7i(
   bodyRadiusScene:number,
   geology?:Colsurf3Environment,
   details?:Colvis3ColonyDetailsT7c,
+  naturalRegion39=false,
 ):Colvis3NativeTerrainT7i|null {
   const original=surface.material;
   if(Array.isArray(original)||!(original instanceof THREE.MeshStandardMaterial)||
@@ -89,17 +95,18 @@ export function attachColvis3NativeTerrainT7i(
   // HF11R1: mismo terreno nativo COLSURF.6G/6I para ambos destinos.
   // Las lunas conservan su propio atlas y geometría (también irregular).
   const planetPatch=geology?attachColsurf6NativePatch(
-    surface,colonySite,footprintScene,bodyRadiusScene,seed,geology):null;
+    surface,colonySite,footprintScene,bodyRadiusScene,seed,geology,naturalRegion39):null;
+  if(naturalRegion39&&!planetPatch)return null;
   // Si la geometría no ofrece apoyo suficiente, conservar la presentación
   // lunar histórica (su malla de terreno está desactivada), no inventar apoyo.
   const landscape=moon&&geology&&!planetPatch?attachColsurf3ColonyLandscape(
     colonySite,footprintScene,bodyRadiusScene,seed,geology,surface):null;
   const legacyMoonDetail=moon&&!planetPatch;
   const aqua=planetPatch?.aqua;
-  const colonialStability=planetPatch&&geology
+  const colonialStability=!naturalRegion39&&planetPatch&&geology
     ?attachColsurf6IColonyStability(colonySite,planetPatch,footprintScene,
       aqua?.geography.centreWet?geology.baseColorHex:geology.localMineralTintHexCOLSURF6??geology.baseColorHex,aqua?.geography.shore):null;
-  const platform=planetPatch&&aqua?attachAqua1Platform(colonySite,planetPatch,footprintScene,details):null;
+  const platform=!naturalRegion39&&planetPatch&&aqua?attachAqua1Platform(colonySite,planetPatch,footprintScene,details):null;
   if(geology&&!planetPatch){
     // Sin placas de respaldo ni fallback silencioso que esconda la regresión.
     console.warn('[GENESIS COLSURF.6G] Terrain not attached',
@@ -123,6 +130,7 @@ export function attachColvis3NativeTerrainT7i(
   texture.wrapS=THREE.RepeatWrapping;
   texture.wrapT=THREE.RepeatWrapping;
   texture.generateMipmaps=true;
+  texture.anisotropy=8;
   texture.needsUpdate=true;
 
   // Atlas nuevo: la textura anterior modulaba sobre todo el color; ésta aporta
@@ -153,7 +161,7 @@ export function attachColvis3NativeTerrainT7i(
     uColvisTerrainNormalViewT7l:{value:siteNormalView},
     uColvisTerrainMeanT7l:{value:meanBrightness},
     uColvisTerrainStrengthT7l:{value:(legacyMoonDetail ? .82 : 1.06)},
-    uColvisTerrainExtentT7l:{value:VISIBLE_FOOTPRINT_RADIUS_T7L},
+    uColvisTerrainExtentT7l:{value:surfaceTerrainDetailExtent39(VISIBLE_FOOTPRINT_RADIUS_T7L,planetPatch?.radiusFootprints)},
     uColsurf4FootprintSceneT7l:{value:footprintScene},
     uColsurf4ContextT7l:{value:new THREE.Vector4(aqua?0:locality.coast01,locality.crater01,locality.plain01,aqua?0:locality.water01)},
     uColsurf4OrientationT7l:{value:((seed>>>0)%62831)/10000},
@@ -285,7 +293,7 @@ export function attachColvis3NativeTerrainT7i(
          float colsurf5TrackWarpT7l=(texture2D(uColsurf4MineralTextureR6,colvisSiteT7l/15.0+vec2(.14,.82)).a-.5)*3.6;
          float colsurf5TrackCurveT7l=colvisSiteT7l.y*.20+sin(colvisSiteT7l.x*.055+uColsurf4OrientationT7l*2.1)*1.6+colsurf5TrackWarpT7l;
          float colsurf5TrackMaskT7l=(1.0-smoothstep(.7,1.9,abs(colsurf5TrackCurveT7l)))*
-           smoothstep(2.5,13.0,colvisSiteT7l.x+12.0)*colsurf5PlanetMaskT7l;
+           smoothstep(2.5,13.0,colvisSiteT7l.x+12.0)*colsurf5PlanetMaskT7l${naturalRegion39?'*0.0':''};
          float colsurf5RockFieldT7l=smoothstep(.56,.88,colsurf5ReliefMidT7l.a+.22*colsurf5ReliefFineT7l.b)*colsurf5PlanetMaskT7l;
          diffuseColor.rgb*=clamp(1.0+
            colsurf5RidgeMaskT7l*.14+
@@ -359,7 +367,7 @@ export function attachColvis3NativeTerrainT7i(
         '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*(1.0+colsurf4SurfaceDetailT7l*.44)+colsurf4MineralRoughnessR6*.24,mix(.54,.84,uColsurf4MoonT7l),1.0),.18,colsurf4WetnessT7l);');
     }
   };
-  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1`;
+  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1${naturalRegion39?'|SURFACE39-NATURAL':''}`;
   surface.material=decorated;
   decorated.needsUpdate=true;
   // Nunca volver a dibujar la malla beige de R6: usar exactamente el mismo
@@ -499,8 +507,34 @@ export function attachColvis3NativeTerrainT7i(
     aquaIndexHF1R4?.setEye(observer);
     return aquaIndexHF1R4?.profile??null;
   };
+  const remoteContactRay39=new THREE.Raycaster();
   const context:Colvis3NativeTerrainT7i={
-    aquaTargetOffset:platform?.deckTop??(aqua?Math.max(planetPatch?.sampleSurfaceAt(0,0)?.height??-Infinity,aqua.geography.level(0,0)):0),
+    sampleContactHF3:(origin,up)=>{
+      if(disposed||!planetPatch||up.lengthSq()<1e-12)return null;
+      colonySite.updateWorldMatrix(true,false);
+      const normal=new THREE.Vector3(0,1,0).transformDirection(colonySite.matrixWorld);
+      if(normal.dot(up)<=0)return null;
+      // Ray along the OTHER settlement's radial up, not the observer's up.
+      // The returned elevations belong to the actually rendered triangles.
+      const scale=colonySite.getWorldScale(new THREE.Vector3());
+      const range=bodyRadiusScene*Math.max(scale.x,scale.y,scale.z)*.4;
+      const dir=up.clone().normalize();
+      remoteContactRay39.set(origin.clone().addScaledVector(dir,range),dir.clone().negate());
+      remoteContactRay39.near=0;remoteContactRay39.far=range*2;
+      planetPatch.terrain.updateWorldMatrix(true,false);
+      const terrainHit=remoteContactRay39.intersectObject(planetPatch.terrain,false)[0];
+      if(!terrainHit)return null;
+      // On dry worlds the native mesh is still present. Its exposed facets
+      // are part of the actual contact surface, as in sampleGroundAt().
+      surface.updateWorldMatrix(true,false);
+      const nativeHit=!aqua?remoteContactRay39.intersectObject(surface,false)[0]:undefined;
+      const ground=nativeHit&&nativeHit.distance<terrainHit.distance?nativeHit.point:terrainHit.point;
+      const waterMesh=aqua?.water.mesh;
+      waterMesh?.updateWorldMatrix(true,false);
+      const water=waterMesh?remoteContactRay39.intersectObject(waterMesh,false)[0]?.point??null:null;
+      return {ground:ground.clone(),water:water?.clone()??null};
+    },
+    aquaTargetOffset:platform?.descriptor39.deckTop??(aqua?Math.max(planetPatch?.sampleSurfaceAt(0,0)?.height??-Infinity,aqua.geography.level(0,0)):0),
     updateAqua:(seconds,sky,sources)=>{if(!disposed){
       if(aqua){
         const inverseSite=colonySite.getWorldQuaternion(inverseSiteHF1R4).invert();

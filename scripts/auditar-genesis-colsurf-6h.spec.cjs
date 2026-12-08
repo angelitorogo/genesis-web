@@ -50,8 +50,8 @@ check(Math.max(...channels(white.skyHex))-Math.min(...channels(white.skyHex))<45
 check(white.skyHex!==blue.skyHex,'El cielo no es azul genérico');
 check(white.hazeFarFootprints>850,'La bruma no borra el relieve de media/larga distancia');
 const native=read(`${root}colsurf6-native-patch.ts`),preview=read(changed[10]),system=read(changed[11]);
-check(native.includes('const NEAR_RINGS=52,MIDDLE_RINGS=74,SECTORS=168'),
- 'Malla local única con dos resoluciones radiales');
+check(native.includes('const NEAR_RINGS=52,MIDDLE_RINGS=74,SECTORS=168')&&native.includes('surfaceTerrainLayout39('),
+ 'Malla local única con anillos originales y refinamiento exterior HF4');
 check(native.includes('let outer=Math.min(850,radius*.32/footprint)'),
  'Terreno lejano extendido más allá de las 165 huellas iniciales');
 check(native.includes('foundationFade=1-smooth(13,52,r)'),

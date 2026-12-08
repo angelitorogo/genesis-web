@@ -43,8 +43,10 @@ const patch=read(paths[2]),native=read(paths[3]),preview=read(paths[5]),geo=read
 check(patch.includes('proxyMaterial=new THREE.MeshBasicMaterial({side:THREE.DoubleSide})'),
  'Intersección nativa robusta incluso desde dentro de la esfera facetada');
 check(patch.includes('const NEAR_RINGS=52,MIDDLE_RINGS=74,SECTORS=168'),
- 'Malla multirresolución cercana/media/lejanas de un solo dominio, <45000 triángulos');
-check(patch.includes('indices.push(a,b,c,b,d,c)'),'Triángulos ordenados con normal superior');
+ 'Se conserva el contrato de anillos originales de COLSURF.6G');
+const topology=read(`${dir}surface-terrain-detail-39.ts`);
+check(patch.includes('surfaceTerrainIndices39(layout39)')&&topology.includes('return [a,b,c,b,d,c]')&&topology.includes('return [a,b,m,a,m,c,b,d,m]'),
+ 'Triángulos orientados con normal superior y unión 1:2; auditor HF4 comprueba la topología real');
 check(patch.includes('foundationLift*foundationFade'),'Edificios nivelados contra terreno real');
 check(patch.includes('sampleSurfaceAt(x*footprint,z*footprint)')&&
  patch.includes('contact.height-minY-scale.y*.09'),

@@ -75,6 +75,21 @@ describe('GENESIS COLSURF.6G · reconciliación del parche con la superficie nat
     expect(groundMaterial.depthWrite).toBe(true);
     expect(groundMaterial.polygonOffset).toBe(true);
     const pos=ground.geometry.getAttribute('position') as THREE.BufferAttribute;
+    // HF4: the original mineral shader must cover the whole actual mesh,
+    // with spatially stable UV frequencies and no zoom-dependent cutoff.
+    const shader={vertexShader:'#include <common>\n#include <begin_vertex>',
+      fragmentShader:'#include <common>\n#include <map_fragment>',
+      uniforms:{} as Record<string,THREE.IUniform>};
+    groundMaterial.onBeforeCompile(shader as never,null as never);
+    let maxRadius=0;
+    for(let i=0;i<pos.count;i++)maxRadius=Math.max(maxRadius,Math.hypot(pos.getX(i),pos.getZ(i))/.0002);
+    const extent=shader.uniforms['uColvisTerrainExtentT7l']!.value as number;
+    expect(extent*.74+1e-3).toBeGreaterThanOrEqual(maxRadius);
+    expect(extent).toBeGreaterThan(175);
+    for(const zoom of [.32,1,5,8]){
+      context.setZoom(zoom);
+      expect(shader.uniforms['uColvisTerrainExtentT7l']!.value).toBe(extent);
+    }
     const nativeY=colsurf4r6NativeGroundY(surface,site,0,0,1)!;
     expect(Math.abs(pos.getY(0)-nativeY)).toBeLessThan(.0002*.15);
     expect(site.children.filter(child=>child.name.includes('acceso compactado'))

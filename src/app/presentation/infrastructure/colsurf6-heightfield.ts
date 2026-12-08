@@ -11,6 +11,8 @@ export interface Colsurf6TerrainFieldInput {
   readonly surfaceStyle?:string;
   readonly iceFraction01?:number;
   readonly lunar?:boolean;
+  /** 39.1: natural region, no settlement clearing or access roads. */
+  readonly naturalRegion39?:boolean;
 }
 export interface Colsurf6TerrainFieldSample {
   readonly height:number;
@@ -77,7 +79,7 @@ export function colsurf6SampleTerrain(
   // comienzan después de un amplio corredor de implantación (20..54 huellas).
   // El mismo campo continúa hasta la región lejana y sólo se atenúa
   // suavemente en el borde exterior, fuera de la zona de observación.
-  const entry=config.lunar
+  const entry=config.naturalRegion39?1:config.lunar
     ?smooth(Math.min(20,Math.max(3,radius*.25)),Math.min(54,Math.max(6,radius*.60)),r)
     :smooth(20,54,r);
   const exit=1-smooth(radius*.86,radius*.995,r);
@@ -87,7 +89,7 @@ export function colsurf6SampleTerrain(
   const roadZ=-x*Math.sin(roadAngle)+z*Math.cos(roadAngle);
   const roadAxis=roadZ-1.65*Math.sin(roadX*.044+seed*.00019)-
     (fbm(roadX/17,roadZ/17,seed+1211)-.5)*3.2;
-  const road=(1-smooth(.60,2.6,Math.abs(roadAxis)))*smooth(4,13,roadX)*
+  const road=config.naturalRegion39?0:(1-smooth(.60,2.6,Math.abs(roadAxis)))*smooth(4,13,roadX)*
     (1-smooth(radius*.66,radius*.88,roadX));
   let height=Math.max(0,localShape-1.0)*feature;
   // Un enclave con localidad de cráter conocida conserva un borde irregular
