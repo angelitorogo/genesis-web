@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {hf16DiscVisibility,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
 import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
+import {surfaceWaterTopology39} from './surface-water-topology-39';
 import {aqua1AtlasSampler,aqua1AtlasRegion,aqua1SeaLevel,aqua1TimePhase,type Aqua1Mask} from './colsurf-aqua1-field';
 export interface Aqua1Geography {
  readonly shore:(x:number,z:number)=>number;
@@ -115,13 +116,18 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
  const positions:number[]=[],depths:number[]=[],uv:number[]=[];
  for(let i=0;i<original.count;i++){
   const x=original.getX(i),z=original.getZ(i),level=geo.level(x,z);
-  positions.push(x,level,z);depths.push((level-original.getY(i))/footprint);uv.push(x/footprint,z/footprint);
+  // Use the very same Float32 height the GPU will draw.
+  const renderedLevel=Math.fround(level);
+  positions.push(x,renderedLevel,z);depths.push((renderedLevel-original.getY(i))/footprint);
  }
+ const source=Array.from({length:index?.count??original.count},(_,i)=>index?index.getX(i):i);
+ const clipped=surfaceWaterTopology39(positions,depths,source);
+ for(let i=0;i<positions.length;i+=3)uv.push(positions[i]!/footprint,positions[i+2]!/footprint);
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
  geometry.setAttribute('aquaDepth',new THREE.Float32BufferAttribute(depths,1));
- if(index)geometry.setIndex(index.clone());geometry.computeVertexNormals();
+ geometry.setIndex(clipped.indices);geometry.computeVertexNormals();
  const color=new THREE.Color(colorHex).lerp(new THREE.Color('#155879'),.18);
  const material=new THREE.MeshStandardMaterial({color,roughness:.22,metalness:0,transparent:true,
   depthTest:true,depthWrite:true,side:THREE.FrontSide});
@@ -201,10 +207,12 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
     outgoingLight-=aquaSpecularShoulder(reflectedLight.directSpecular)*(1.0-aquaDirectVisibility);
     outgoingLight-=reflectedLight.directDiffuse*(1.0-aquaDiffuseVisibility);
     outgoingLight+=aquaSky*aFresnel*.42*aquaDiffuseVisibility;
-    diffuseColor.a=clamp(max(aFresnel,1.0-exp(-aDepth*1.7/aCos)),.0,1.0);
+    // The zero-depth contour is transparent, even at grazing incidence.
+    // Prevent sub-pixel blue/white lines from a coplanar shoreline.
+    diffuseColor.a=clamp(max(aFresnel,1.0-exp(-aDepth*1.7/aCos)),.0,1.0)*smoothstep(0.0,.012,aDepth);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'COLSURF-AQUA1-PBR-v5-HF1R2-HF1R3-HF1';
+ material.customProgramCacheKey=()=> 'COLSURF-AQUA1-PBR-v5-HF1R2-HF1R3-HF1|WET-TOPOLOGY-39.2-HF3';
  const mesh=new THREE.Mesh(geometry,material);mesh.name='COLSURF.AQUA.1 superficie líquida';
  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.renderOrder=0;site.add(mesh);
  let disposed=false;

@@ -31,17 +31,18 @@ for(let channel=0;channel<4;channel++){
  check(Math.sqrt(variance)>12,`Canal ${channel} tiene contraste real`);
 }
 const native=read(files[2]),landscape=read(files[3]);
-check(native.includes('colsurf4r6MineralAtlas(seed,moon,MINERAL_ATLAS_SIZE_R6)'),'Material usa atlas generado');
+check(native.includes('const materialSeed39=globalGeology39?.seed??seed')&&native.includes('colsurf4r6MineralAtlas(materialSeed39,moon,MINERAL_ATLAS_SIZE_R6)'),'Material usa atlas generado con semilla mundial, conserva semilla previa sin perfil');
+check(native.includes('geologyTri39(uColsurf4MineralTextureR6'),'El atlas mineral también llega al shader global');
 check(native.includes('uniform sampler2D uColsurf4MineralTextureR6'),'Shader enlazado al atlas');
 check(native.includes('mineralTexture.dispose()'),'Recursos liberados');
-check(native.includes('colsurf4MineralRoughnessR6*.20'),'La rugosidad del nuevo atlas llega al material');
+check(native.includes('colsurf4MineralRoughnessR6*.24'),'La rugosidad del nuevo atlas llega al material');
 check(native.includes('colsurf4HeightT7l+=((mineralMacroR6.g'),'Microaltura se suma después de altura principal');
 check(native.includes('colonySite,footprintScene,bodyRadiusScene,seed,geology,surface'),'Pasa la malla anfitriona');
 check(landscape.includes('caster.intersectObject(surface,false)'),'Apoyo por raycast real');
 check(landscape.includes('lowestRockVertex*scale.y-burial'),'Base de roca enterrada y no flotante');
 check(landscape.includes('if(nativeY===null)continue'),'Sin suelo: no se crea roca');
 check(landscape.includes('rocks.count=placedRocks'),'Instancias sin apoyo omitidas');
-check(landscape.includes('mesh.visible=false'),'Corteza extra sigue oculta');
+check(landscape.includes('mesh.visible=!environment.moon && nativeAligned'),'Corteza solo si hay soporte nativo y no es una luna, contrato COLSURF consolidado');
 check(!landscape.includes('horizonMesh'),'Sin anillo de horizonte');
 console.log(`GENESIS COLSURF.4R6: ${count}/${count} auditorías aisladas correctas.`);
 console.log('Quedan pendientes Angular/Vitest completo, WebGL y verificación visual en GENESIS.');

@@ -1,3 +1,4 @@
+import {surfaceGeologyProfile39,type SurfaceGeologySettlement39} from '../infrastructure/surface-global-geology-39';
 import {SURFACE_FOOTPRINT_39} from '../surface-scene/surface-camera-39';
 import {surfaceCoordinateEqual39,surfaceLegacyColonySeed39,surfaceBackgroundSeed39,surfaceColonyLocalDistance39,SURFACE_COLONY_NEAR_FOOTPRINTS_39, type SurfaceInspectionClock39} from '../surface-scene/surface-shared-context-39';
 import {surfaceCoordinateFromDirection39,surfaceDirection39,surfaceRegion39,type SurfaceRegion39} from '../surface-scene/surface-coordinates-39';
@@ -429,6 +430,21 @@ interface SurfaceTemporalSnapshot39 extends SurfaceInspectionClock39 {
   readonly siteKey:string;
   readonly camera:{mode:'ORBIT'|'FREE';eye:THREE.Vector3|null;yaw:number;pitch:number;zoom:number;orbitAzimuth:number;orbitElevation:number;orbitZoom:number};
 }
+/** Orbital preview state is independent of the surface inspection clock.
+ * Restore only while the same scene is alive; never transfer it to another body. */
+interface SurfaceOrbitalReturn39 {
+  readonly root:THREE.Group;
+  readonly camera:THREE.PerspectiveCamera;
+  readonly rootPosition:THREE.Vector3;
+  readonly rootOrientation:THREE.Quaternion;
+  readonly cameraDistance:number;
+  readonly autoRotate:boolean;
+  readonly spinDay:number;
+  readonly orbitDay:number;
+  readonly lunarPhases:SurfaceTemporalSnapshot39['lunarPhases'];
+  readonly lunarOffsets:SurfaceTemporalSnapshot39['lunarOffsets'];
+  readonly spinOffsets:SurfaceTemporalSnapshot39['spinOffsets'];
+}
 // Internal mode only. Never enters the confirmed colony inventory or persistence.
 const NATURAL_SURFACE_INDEX_39=-2;
 
@@ -483,12 +499,15 @@ export class ScientificBodyPreview
   readonly surfaceExplorationActive39=signal(false);
   readonly activeSurfaceRegion39=signal<SurfaceRegion39|null>(null);
   readonly surfaceGeographyLabel39=signal('No disponible');
+  readonly surfaceGeologyVersionLabel39=signal<string>('COLSURF heredado');
   surfaceEnvironment39():Colsurf3Environment|null{return this.surfaceHost39?.geology??null;}
   private surfaceHost39:SurfaceHostBinding39|null=null;
   private naturalSurfaceSite39:LocalSurfaceSite39|null=null;
   private surfaceNearbyColony39=false;
   private surfaceObserverLocal39:THREE.Vector3|null=null;
   private surfaceTemporal39:SurfaceTemporalSnapshot39|null=null;
+  private surfaceOrbitalReturn39:SurfaceOrbitalReturn39|null=null;
+  readonly surfaceOrbitalPlaceholderHeight39=signal(0);
   readonly surfaceFeedback39=signal('');
   private surfaceMesh39:THREE.Mesh|null=null;
   private surfaceMarker39:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null=null;
@@ -804,6 +823,7 @@ export class ScientificBodyPreview
     if(!entry||!site)return;
     this.scene?.updateMatrixWorld(true);
     const {seed,environment,orbitalGeography}=this.surfaceTerrainInputsHF3(entry,site,colony);
+    this.surfaceGeologyVersionLabel39.set(environment?.globalGeology39?.version??'COLSURF heredado');
     this.surfaceGeographyLabel39.set(orbitalGeography?.surfaceClass==='LIQUID'?'Agua superficial (escenario)':
       orbitalGeography?.surfaceClass==='ICE'?'Hielo':orbitalGeography?.surfaceClass==='DESERT'?'Desierto':
       orbitalGeography?.surfaceClass==='LAND'?'Tierra':'No disponible');
@@ -875,7 +895,7 @@ export class ScientificBodyPreview
 
   /** Resolve the exact same legacy seed and atlas inputs for either access. */
   private surfaceTerrainInputsHF3(
-    entry:{surfaceMesh:THREE.Mesh;geology?:Colsurf3Environment;planetaryOverlays?:readonly THREE.Object3D[];visual?:Vida38InfrastructureVisual386},
+    entry:{surfaceMesh:THREE.Mesh;geology?:Colsurf3Environment;planetaryOverlays?:readonly THREE.Object3D[];visual?:Vida38InfrastructureVisual386;planet?:ScientificPlanetPreviewVisual;moon?:ScientificMoonPreviewVisual},
     site:LocalSurfaceSite39,colony?:SurfaceColonyAnchor39,
   ){
     // El patrón de suelo depende también de la posición real del enclave
@@ -893,8 +913,42 @@ export class ScientificBodyPreview
       originalSurfaceMaterial instanceof THREE.MeshStandardMaterial
       ?originalSurfaceMaterial.map:null;
     const orbitalGeography=colsurf6GeographyAtDirection(canonicalMap,directionOnBody);
+    // Physical inputs are read from the body, NEVER from the selected colony
+    // or a coordinate-dependent region seed. Identity-only moons keep their
+    // pre-existing restricted representation; no geology is inferred for them.
+    const p=entry.planet,m=entry.moon,mp=m?.sourceMoonPresentation,ps=p?.surface;
+    const globalGeology39=p&&ps?.solidSurfaceAvailable&&p.giantAtmosphere===null
+      ?surfaceGeologyProfile39({identity:p.planetId,variant:p.surfaceVisualVariantUint32,
+        radiusEarth:p.radiusEarth,gravityMps2:p.opticalSurfaceGravityMetersPerSecondSquared,
+        activity01:ps.geologicalActivityIndex01,volcanism01:ps.volcanismIndex01,
+        ice01:ps.surfaceIceCoverageFraction01,liquid01:ps.surfaceLiquidWaterCoverageFraction01,
+        pressurePa:ps.retainedSurfacePressurePascal,temperatureK:ps.meanSurfaceTemperatureKelvin,
+        style:p.surfaceStyle,moon:false})
+      :m&&mp?.version===1&&mp.sourceMoonIdentity&&Number.isFinite(mp.sourceMassEarth)&&mp.sourceMassEarth>0&&
+        Number.isFinite(mp.sourceEstimatedSurfaceTemperatureKelvin)&&mp.sourceEstimatedSurfaceTemperatureKelvin>0&&mp.sourceGeologyRegime
+        ?surfaceGeologyProfile39({identity:mp.sourceMoonIdentity,variant:m.visualVariantUint32,
+          radiusEarth:m.radiusEarth,gravityMps2:mp.sourceSurfaceGravityEarth*9.80665,
+          activity01:mp.sourceGeologicalActivityIndex01,volcanism01:m.presentationVolcanicCoverage01,
+          ice01:m.presentationIceCoverage01,liquid01:m.presentationLiquidCoverage01,
+          pressurePa:m.presentationAtmospherePresent?null:0,temperatureK:mp.sourceEstimatedSurfaceTemperatureKelvin,
+          style:m.surfaceStyle,moon:true}):null;
+    const globalGeologySettlements39:SurfaceGeologySettlement39[]=[];
+    if(globalGeology39){
+      // All confirmed visual sites on this same world contribute, regardless
+      // of which inspection is active. Never create settlements for a region.
+      for(const binding of this.infrastructureVisuals){
+        if(binding.surfaceMesh!==entry.surfaceMesh)continue;
+        for(const settlement of binding.visual.colonialSitesCOLVIS2){
+          const point=entry.surfaceMesh.worldToLocal(settlement.site.getWorldPosition(new THREE.Vector3())).normalize();
+          const footprintAngle=settlement.footprintScene/settlement.bodyRadiusScene;
+          if(Number.isFinite(footprintAngle)&&footprintAngle>0&&point.lengthSq()>.99)
+            globalGeologySettlements39.push({x:point.x,y:point.y,z:point.z,footprintAngle});
+        }
+      }
+    }
     const environment=entry.geology
       ?colsurf6ApplyGeography({...entry.geology,...localityContext,...localCloudContext,
+        ...(globalGeology39?{globalGeology39,globalGeologySettlements39:Object.freeze(globalGeologySettlements39)}:{}),
         function:colony?.details.purpose??'RECONSTRUCTION'},orbitalGeography):undefined;
     return {seed,environment,orbitalGeography};
   }
@@ -1285,6 +1339,7 @@ export class ScientificBodyPreview
     const choices=this.colonyInspectionChoicesCOLVIS2();
     if(!Number.isInteger(index)||(!choices.includes(index)&&!(index===NATURAL_SURFACE_INDEX_39&&this.naturalSurfaceSite39&&this.surfaceExplorationActive39())))return;
     if(this.colonyInspectionIndexCOLVIS2()!==null)this.exitColonyInspectionCOLVIS2();
+    if(this.surfaceExplorationActive39())this.captureSurfaceOrbitalReturn39();
     this.detachColonySurfaceContextT7e();
     this.captureLunarPhasesHF11R3();
     this.applyPreviewMoonScaleORBVIS2(true);
@@ -1354,7 +1409,44 @@ export class ScientificBodyPreview
     if(this.surfaceMarker39)this.surfaceMarker39.visible=false;
     this.updateColonyInspectionCameraCOLVIS2();
     // El mismo WebGL y la misma geometría se amplían: no se crea otro visor.
-    if(isPlatformBrowser(this.platformId))this.canvasRef.nativeElement.focus();
+    if(isPlatformBrowser(this.platformId))this.canvasRef.nativeElement.focus({preventScroll:true});
+  }
+
+  private captureSurfaceOrbitalReturn39():void{
+    const root=this.root,camera=this.camera;
+    if(!root||!camera||this.surfaceOrbitalReturn39)return;
+    this.surfaceOrbitalReturn39={root,camera:camera.clone(),rootPosition:root.position.clone(),
+      rootOrientation:root.quaternion.clone(),cameraDistance:this.cameraDistance,autoRotate:this.autoRotate(),
+      spinDay:this.localSpinSimulationDay,orbitDay:this.localSimulationDay,
+      lunarPhases:new Map(this.lunarEntryPhasesHF11R3),lunarOffsets:new Map(this.lunarPhaseOffsetsHF11R3),
+      spinOffsets:new Map(this.colonyBodySpinOffsetsHF11R1)};
+    // The modal moves the existing viewport to position:fixed. Keep its former
+    // space in the page so opening/closing cannot collapse the scroll extent.
+    if(isPlatformBrowser(this.platformId)){
+      const height=this.canvasRef.nativeElement.parentElement?.getBoundingClientRect().height??0;
+      this.surfaceOrbitalPlaceholderHeight39.set(Math.max(0,height));
+    }
+  }
+
+  private restoreSurfaceOrbitalReturn39():boolean{
+    const saved=this.surfaceOrbitalReturn39,root=this.root,camera=this.camera;
+    this.surfaceOrbitalReturn39=null;
+    this.surfaceOrbitalPlaceholderHeight39.set(0);
+    if(!saved||!root||!camera||saved.root!==root)return false;
+    root.position.copy(saved.rootPosition);root.quaternion.copy(saved.rootOrientation);
+    this.cameraDistance=saved.cameraDistance;
+    camera.copy(saved.camera,false);
+    this.localSpinSimulationDay=saved.spinDay;this.localSimulationDay=saved.orbitDay;
+    this.lunarEntryPhasesHF11R3.clear();for(const [id,phase] of saved.lunarPhases)this.lunarEntryPhasesHF11R3.set(id,phase);
+    this.lunarPhaseOffsetsHF11R3.clear();for(const [id,offset] of saved.lunarOffsets)this.lunarPhaseOffsetsHF11R3.set(id,offset);
+    this.colonyBodySpinOffsetsHF11R1.clear();for(const [spin,offset] of saved.spinOffsets)this.colonyBodySpinOffsetsHF11R1.set(spin,offset);
+    this.autoRotate.set(saved.autoRotate);
+    // Restore after leaving colonial mode so these use the orbital formulas.
+    this.updateLocalOrbitalDynamics();this.updateLocalSpinDynamics();
+    root.updateMatrixWorld(true);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+    // Do not advance the restored frame by the elapsed time in the modal.
+    this.lastAnimationTimestampMs=null;
+    return true;
   }
 
   private saveSurfaceTemporal39():void{
@@ -1426,8 +1518,11 @@ export class ScientificBodyPreview
     this.colonyInspectionZoomCOLVIS2=1;
     this.unlockBackgroundScrollT7d();
     for(const {visual} of this.infrastructureVisuals)visual.setColonialInspectionActiveCOLVIS2(false);
-    if(this.camera){this.camera.up.set(0,1,0);this.camera.zoom=1;this.camera.near=.01;this.camera.far=80;this.camera.updateProjectionMatrix();}
-    this.fitCurrentModelCamera();
+    if(!this.restoreSurfaceOrbitalReturn39()){
+      // Direct colonial inspection keeps its historical return behaviour.
+      if(this.camera){this.camera.up.set(0,1,0);this.camera.zoom=1;this.camera.near=.01;this.camera.far=80;this.camera.updateProjectionMatrix();}
+      this.fitCurrentModelCamera();
+    }
     this.resize();
   }
 
@@ -4316,6 +4411,7 @@ export class ScientificBodyPreview
     void {
     this.clearSurfaceSelection39();
     this.surfaceMesh39=null;this.surfaceHost39=null;this.surfaceTemporal39=null;
+    this.surfaceOrbitalReturn39=null;this.surfaceOrbitalPlaceholderHeight39.set(0);
     this.naturalSurfaceSite39?.site.removeFromParent();this.naturalSurfaceSite39=null;
     this.surfaceExplorationActive39.set(false);this.activeSurfaceRegion39.set(null);
     this.surfaceNearbyColony39=false;this.surfaceObserverLocal39=null;

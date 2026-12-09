@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
+import {surfaceAtlasStride39} from './surface-global-geology-39';
 
 export interface Colsurf6Geography {
   readonly source:'CANONICAL_SURFACE_ATLAS';
@@ -25,7 +26,7 @@ function atlasOf(map:THREE.Texture|null|undefined):SurfaceAtlas|null{
   const a=raw as Partial<SurfaceAtlas>;
   if(!Number.isInteger(a.width)||!Number.isInteger(a.height)||!a.width||!a.height||
      a.width<2||a.height<2||!(a.surfaceClassMask instanceof Uint8Array)||
-     !(a.rgba instanceof Uint8Array)||a.surfaceClassMask.length<(a.width-1)*a.height||
+     !(a.rgba instanceof Uint8Array)||surfaceAtlasStride39(a.width,a.height,a.surfaceClassMask.length)===null||
      a.rgba.length<a.width*a.height*4)return null;
   return a as SurfaceAtlas;
 }
@@ -47,9 +48,10 @@ export function colsurf6GeographyAtDirection(
   const width=atlas.width-1,height=atlas.height;
   const x=Math.min(width-1,Math.floor(u*width));
   const y=Math.min(height-1,Math.floor(v*height));
-  const index=(row:number,col:number)=>row*width+((col%width)+width)%width;
+  const stride=surfaceAtlasStride39(atlas.width,height,atlas.surfaceClassMask!.length)!;
+  const index=(row:number,col:number)=>row*stride+((col%width)+width)%width;
   const kind=atlas.surfaceClassMask![index(y,x)]!;
-  if(kind<1||kind>4)return null;
+  if(kind<1||kind>6)return null; // 5=vegetated land, 6=volcanic land; both are solid.
   // Es un indicador de proximidad a la costa orbital, no una distancia física.
   let opposite=0,total=0;
   for(let dy=-4;dy<=4;dy+=2){

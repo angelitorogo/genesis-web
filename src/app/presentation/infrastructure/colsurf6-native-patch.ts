@@ -3,6 +3,7 @@
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
+import {sampleSurfaceGeology39,geologyHeightScene39,surfaceGeologyVisualGain39,createSurfaceMineralSampler39,surfaceGeologySettlementBlend39,type SurfaceMineralAtlas39} from './surface-global-geology-39';
 import {aqua1Geography,aqua1Water,type Aqua1Geography,type Aqua1Water} from './colsurf-aqua1-water';
 import {aqua1BedHeight,aqua1Classify} from './colsurf-aqua1-field';
 import {colsurf6SampleTerrain,type Colsurf6TerrainFieldInput,type Colsurf6TerrainFieldSample} from './colsurf6-heightfield';
@@ -19,7 +20,11 @@ export interface Colsurf6NativePatch {
  readonly aqua?:Readonly<{geography:Aqua1Geography;water:Aqua1Water}>;
  /** Posición y normal reales interpoladas de los triángulos renderizados. */
  sampleSurfaceAt(x:number,z:number):Colsurf6IRenderedContact|null;
+ /** Exact water height on the same rendered terrain triangle (null on dry ground). */
+ sampleWaterAt39?(x:number,z:number):number|null;
  readonly radiusFootprints:number;
+ /** Actual final polygon resolution, used by the native globe cut. */
+ readonly outerSectors39?:number;
  readonly triangles:number;
  readonly diagnostics:Readonly<{status:'ACTIVE';maxReliefFootprints:number;rockCount:number;supportSamples:number;foundationLiftFootprints:number;rockFamilies:number}>;
  dispose():void;
@@ -76,6 +81,15 @@ export function attachColsurf6NativePatch(
  const aquaCandidate=aqua1Geography(originalMaterial.map,siteToSurface,centre,radius,footprint);
  let outer=Math.min(850,radius*.32/footprint);
  const extendedOuter=Math.min(radius*.60/footprint,Math.max(outer,Math.sqrt(2*radius/footprint*42)*1.45+30));
+ const NEAR_RINGS=52,MIDDLE_RINGS=74,SECTORS=168;
+ const FULL_RINGS=NEAR_RINGS+MIDDLE_RINGS;
+ const radiusAt39=(i:number,extent:number,wet:boolean):number=>{
+   const near=Math.min(115,extent*.28);
+   if(wet&&near>5&&i<NEAR_RINGS)
+     return i<18?5*Math.pow((i+1)/18,1.45):5+(near-5)*Math.pow((i-17)/(NEAR_RINGS-18),1.2);
+   return i<NEAR_RINGS?near*Math.pow((i+1)/NEAR_RINGS,1.18)
+     :near+(extent-near)*Math.pow((i-NEAR_RINGS+1)/MIDDLE_RINGS,1.24);
+ };
  // Inspect the same atlas in all azimuths, not an arbitrary rotated shoreline.
  let aqua:Aqua1Geography|null=null;
  let waterTint:string|null=null;
@@ -84,6 +98,16 @@ export function attachColsurf6NativePatch(
    else for(let j=1;j<=16&&!aqua;j++)for(let i=0;i<64;i++){
      const r=extendedOuter*footprint*j/16,a=i*Math.PI/32;
      if(aquaCandidate.shore(r*Math.cos(a),r*Math.sin(a))>0){aqua=aquaCandidate;waterTint=aqua.colorAt(r*Math.cos(a),r*Math.sin(a));break;}
+   }
+   // A narrow inlet or small lake may fall between the old 16x64 probes.
+   // Check the actual prospective mesh vertices before declaring it dry.
+   // Full and support-only builds use the same test and near-ring layout.
+   if(!aqua){
+     const prospective=surfaceTerrainLayout39(Array.from({length:FULL_RINGS},(_,i)=>radiusAt39(i,extendedOuter,true)),NEAR_RINGS,SECTORS);
+     findWet:for(const ring of prospective.rings)for(let j=0;j<ring.sectors;j++){
+       const a=j/ring.sectors*Math.PI*2,x=ring.radius*footprint*Math.cos(a),z=ring.radius*footprint*Math.sin(a);
+       if(aquaCandidate.shore(x,z)>0){aqua=aquaCandidate;waterTint=aqua.colorAt(x,z);break findWet;}
+     }
    }
  }
  if(aqua)outer=extendedOuter;
@@ -164,30 +188,63 @@ export function attachColsurf6NativePatch(
  // HF4: conservar el núcleo de 52 anillos de COLSURF y refinar los 74
  // radios exteriores originales, con transición angular 1:2 sin T-junctions.
  // Presupuesto fijo de vértices y sin reconstrucción al mover la cámara.
- const NEAR_RINGS=52,MIDDLE_RINGS=74,SECTORS=168;
- const FULL_RINGS=NEAR_RINGS+MIDDLE_RINGS;
  const RINGS=supportOnly39?NEAR_RINGS:FULL_RINGS;
  const nearLimit=Math.min(115,outer*.28);
- const radialAt=(i:number):number=>{
-   if(aqua&&nearLimit>5&&i<NEAR_RINGS){
-     // Resolve the coastline beneath the original architectural footprint.
-     return i<18?5*Math.pow((i+1)/18,1.45):5+(nearLimit-5)*Math.pow((i-17)/(NEAR_RINGS-18),1.2);
-   }
-   return i<NEAR_RINGS?nearLimit*Math.pow((i+1)/NEAR_RINGS,1.18)
-     :nearLimit+(outer-nearLimit)*Math.pow((i-NEAR_RINGS+1)/MIDDLE_RINGS,1.24);
- };
+ const radialAt=(i:number)=>radiusAt39(i,outer,aqua!==null);
  const layout39=surfaceTerrainLayout39(Array.from({length:RINGS},(_,i)=>radialAt(i)),NEAR_RINGS,SECTORS);
  const vertices:number[]=[];const uvs:number[]=[];const colors:number[]=[];
  const white=new THREE.Color('#ffffff');
  const tint=new THREE.Color(aqua?(aqua.centreWet?environment.baseColorHex:aqua.colorAt(0,0)??environment.baseColorHex):environment.localMineralTintHexCOLSURF6??environment.baseColorHex);
+ const globalTint39=new THREE.Color(environment.baseColorHex);
+ const iceTint39=new THREE.Color('#e3eaf0');
+ const volcanicTint39=new THREE.Color('#6e6764');
  const rockTint=new THREE.Color('#b1a89d');
  const sedimentTint=new THREE.Color('#e4c5a0');
  const ice=environment.localGeographyClassCOLSURF6==='ICE'||environment.iceCoverage01>.65;
  const isDesert=environment.localGeographyClassCOLSURF6==='DESERT';
  const local=new THREE.Vector3(),onBody=new THREE.Vector3();
  let maxRelief=0;
+ const worldGeology=environment.globalGeology39;
+ const visualReliefGain39=worldGeology?surfaceGeologyVisualGain39(worldGeology):1;
+ const geologyDirection=new THREE.Vector3();
+ const rawAtlas39=originalMaterial.map?.userData?.['genesisSolidSurfaceSourceVISSURF1'] as Partial<SurfaceMineralAtlas39>|undefined;
+ const mineralSampler39=worldGeology&&rawAtlas39&&typeof rawAtlas39.width==='number'&&typeof rawAtlas39.height==='number'&&rawAtlas39.surfaceClassMask instanceof Uint8Array
+   ?createSurfaceMineralSampler39({width:rawAtlas39.width,height:rawAtlas39.height,surfaceClassMask:rawAtlas39.surfaceClassMask,reliefRgba:rawAtlas39.reliefRgba}):null;
+ type TerrainSample39=Colsurf6TerrainFieldSample&{worldBlend?:number;iceWeight?:number;desertWeight?:number;volcanicWeight?:number};
+ // The canonical field uses the body-space direction of the native surface,
+ // not the tangent patch's x/z coordinates or its settlement seed.
+ const terrainAt=(x:number,z:number):TerrainSample39=>{
+   if(!worldGeology)return colsurf6SampleTerrain(x,z,field);
+   const r=Math.hypot(x,z);
+   const colonyBlend=naturalRegion39?1:smooth(20,54,r);
+   if(colonyBlend===0)return colsurf6SampleTerrain(x,z,field);
+   const nativeY=baseAt(x,z);
+   geologyDirection.set(x*footprint,nativeY,z*footprint).applyMatrix4(siteToSurface);
+   const atlas=mineralSampler39?.(geologyDirection.x,geologyDirection.y,geologyDirection.z);
+   const global=sampleSurfaceGeology39(worldGeology,geologyDirection.x,geologyDirection.y,geologyDirection.z,atlas);
+   if(!global)return colsurf6SampleTerrain(x,z,field);
+   const boundary=1-smooth(outer*.86,outer*.996,r);
+   // A radial geological height projects onto the tangent patch's vertical
+   // direction. The correction avoids compressing relief near the far rim.
+   const radialCos=clamp((nativeY-centre.y)/Math.max(1e-12,Math.hypot(x*footprint-centre.x,nativeY-centre.y,z*footprint-centre.z)),.55,1);
+   const canonicalHeight=geologyHeightScene39(global.elevationMeters,worldGeology,radius)*visualReliefGain39/(footprint*radialCos);
+   const clearance=Math.min(colonyBlend,surfaceGeologySettlementBlend39(geologyDirection.x,geologyDirection.y,geologyDirection.z,environment.globalGeologySettlements39??[]));
+   // Versioned compatibility: retain the built enclave and its local access
+   // roads, blend out before the regional landscape. Outside the settlement
+   // all elevations and geological weights come from the same world field.
+   const legacy=colonyBlend<1?colsurf6SampleTerrain(x,z,field):null;
+   return {height:(legacy?legacy.height*(1-colonyBlend):0)+canonicalHeight*boundary*clearance,
+     rock:legacy?legacy.rock*(1-colonyBlend)+global.rock*colonyBlend:global.rock,
+     sediment:legacy?legacy.sediment*(1-colonyBlend)+global.sediment*colonyBlend:global.sediment,
+     road:(legacy?.road??0)*(1-colonyBlend),
+     ridge:legacy?legacy.ridge*(1-colonyBlend)+global.ridge*colonyBlend:global.ridge,
+     slope:legacy?legacy.slope*(1-colonyBlend)+global.slope*colonyBlend:global.slope,
+     worldBlend:colonyBlend,iceWeight:(ice?1:0)*(1-colonyBlend)+(atlas?.ice??worldGeology.ice01)*colonyBlend,
+     desertWeight:(isDesert?1:0)*(1-colonyBlend)+(atlas?.desert??0)*colonyBlend,
+     volcanicWeight:(atlas?.volcanic??worldGeology.volcanism01)*colonyBlend};
+ };
  const heightAt=(x:number,z:number,edge=false,sample?:Colsurf6TerrainFieldSample):number=>{
-   const terrain=sample??colsurf6SampleTerrain(x,z,field);
+   const terrain=sample??terrainAt(x,z);
    // Always positive relative to the original mesh: no intersections that
    // reveal the underlying globe as giant regular-colored polygons.
    // En regiones bajas y perímetro usamos la intersección exacta contra el
@@ -202,12 +259,14 @@ export function attachColsurf6NativePatch(
      footprint*terrain.height+lift;
  };
  const put=(x:number,z:number,edge=false):void=>{
-   const h=colsurf6SampleTerrain(x,z,field);
+   const h=terrainAt(x,z);
    maxRelief=Math.max(maxRelief,h.height);
    const shore=aqua?.shore(x*footprint,z*footprint);
    const y=aqua&&shore!==undefined?aqua1BedHeight(aqua.level(x*footprint,z*footprint),shore,h.height,footprint):heightAt(x,z,edge,h);
    vertices.push(x*footprint,y,z*footprint);
-   local.set(x*footprint,y,z*footprint);
+   // AQUA classification and albedo must use the same radial reference.
+   // A high ridge must not pull the blue atlas texels uphill.
+   local.set(x*footprint,aqua?aqua.level(x*footprint,z*footprint):y,z*footprint);
    onBody.copy(local).applyMatrix4(siteToSurface);
    const [u,v]=UV(onBody);uvs.push(u,v);
    // Vertex color is a bounded *MULTIPLIER* on the real orbital map, not a
@@ -216,10 +275,16 @@ export function attachColsurf6NativePatch(
    const influence=1-smooth(outer*.72,outer*.995,r);
    const rock=.23+.31*h.rock;
    const sediment=.12+.24*h.sediment;
-   const layer=white.clone().lerp(tint,.12+rock*.13)
-     .lerp(rockTint,rock*(ice?.12:.19))
-     .lerp(sedimentTint,sediment*(isDesert?.22:.10))
+   const materialIce=h.iceWeight??(ice?1:0),materialDesert=h.desertWeight??(isDesert?1:0);
+   const blendTint=(h.worldBlend??0)>0?tint.clone().lerp(globalTint39,h.worldBlend!):tint;
+   const layer=white.clone().lerp(blendTint,.12+rock*.13)
+     .lerp(rockTint,rock*(h.worldBlend?(.19-.07*materialIce):(ice?.12:.19)))
+     .lerp(sedimentTint,sediment*(h.worldBlend?(.10+.12*materialDesert):(isDesert?.22:.10)))
      .multiplyScalar(clamp(1+(h.ridge-.3)*.11-h.road*.18,.87,1.12));
+   if(h.worldBlend){
+     layer.lerp(iceTint39,materialIce*.16*h.worldBlend);
+     layer.lerp(volcanicTint39,(h.volcanicWeight??0)*.20);
+   }
    layer.lerp(white,1-influence);
    if(aqua&&shore!==undefined){
      // Underwater bed is mineral, not the blue ocean albedo of the globe.
@@ -264,6 +329,20 @@ export function attachColsurf6NativePatch(
      const contact=colsurf6iContactOnTriangle(renderedPoint(triangles[i]!),
        renderedPoint(triangles[i+1]!),renderedPoint(triangles[i+2]!),x,z);
      if(contact)return contact;
+   }
+   return null;
+ };
+ const waterPositions39=water?.mesh.geometry.getAttribute('position');
+ const sampleWaterAt39=(x:number,z:number):number|null=>{
+   if(!waterPositions39||!Number.isFinite(x)||!Number.isFinite(z))return null;
+   const waterPoint=(i:number)=>new THREE.Vector3(waterPositions39.getX(i),waterPositions39.getY(i),waterPositions39.getZ(i));
+   const triangles=surfaceTerrainContactTriangles39(layout39,x/footprint,z/footprint);
+   for(let i=0;i<triangles.length;i+=3){
+     const a=triangles[i]!,b=triangles[i+1]!,c=triangles[i+2]!;
+     const bed=colsurf6iContactOnTriangle(renderedPoint(a),renderedPoint(b),renderedPoint(c),x,z);
+     if(!bed)continue;
+     const wet=colsurf6iContactOnTriangle(waterPoint(a),waterPoint(b),waterPoint(c),x,z);
+     return wet&&wet.height>bed.height?wet.height:null;
    }
    return null;
  };
@@ -320,7 +399,7 @@ export function attachColsurf6NativePatch(
        const distance=Math.hypot(x,z);
        if(distance>=outer*.72||distance<minDistance||
            (near&&distance>45)||(!near&&distance<23*distributionScale))continue;
-       const f=colsurf6SampleTerrain(x,z,field);
+       const f=terrainAt(x,z);
        const geologyChance=clamp(.34+f.rock*.56+f.slope*.16-f.sediment*.22,0,1);
        if(f.road>.24||colsurf6iRockHash(seed,index+salt,361)>geologyChance)continue;
        const contact=sampleSurfaceAt(x*footprint,z*footprint);
@@ -372,7 +451,7 @@ export function attachColsurf6NativePatch(
      classification:aqua1Classify(shoreSamples[0]!,shoreSamples),region:aqua.region,
      scientificStatus:'RECONSTRUCTION_NOT_OBSERVED',waterTint:waterTint??'#236f93'});
  }
- return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),...(supportOnly39&&aqua?{supportGeography39:aqua}:{}),sampleSurfaceAt,radiusFootprints:supportOnly39?nearLimit:outer,
+ return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),...(supportOnly39&&aqua?{supportGeography39:aqua}:{}),sampleSurfaceAt,sampleWaterAt39,radiusFootprints:supportOnly39?nearLimit:outer,outerSectors39:layout39.rings[layout39.rings.length-1]!.sectors,
    triangles:indices.length/3,diagnostics,
    dispose:()=>{
      if(disposed)return;disposed=true;

@@ -2,9 +2,13 @@
  * No genera observaciones científicas, modifica VIDA ni asigna biomas.
  * Todos los números espaciales se expresan en huellas COLVIS.2.
  */
+import type {SurfaceGeologyProfile39,SurfaceGeologySettlement39} from './surface-global-geology-39';
 export type Colsurf3GeologyKind = 'REGOLITH' | 'ICE' | 'VOLCANIC' | 'ROCK' | 'MIXED';
 export interface Colsurf3Environment {
   readonly moon:boolean;
+  /** 39.2: world-only, independent of the selected locality. */
+  readonly globalGeology39?:SurfaceGeologyProfile39;
+  readonly globalGeologySettlements39?:readonly SurfaceGeologySettlement39[];
   readonly surfaceStyle:string;
   readonly iceCoverage01:number;
   readonly baseColorHex:string;
