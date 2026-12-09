@@ -4,6 +4,9 @@
  * Sin nuevos meshes, sin paneles superpuestos y sin cambiar ciencia VIDA.8.
  */
 import * as THREE from 'three';
+import type {SurfaceSettlementContact39} from './surface-settlement-render-39';
+import {aerialEnvelopeFromMeshes39} from './surface-aerial-envelope-three-39';
+import type {AerialEnvelope39} from './surface-aerial-camera-39';
 import { colvis3ColonyTerrainAtlasT7k } from './colvis3-colony-terrain-atlas-t7k';
 import { colvis3TerrainDualBasisT7l } from './colvis3-colony-terrain-frame-t7l';
 import { attachColsurf3ColonyLandscape,colsurf4r6NativeGroundY } from './colsurf3-colony-landscape';
@@ -29,6 +32,10 @@ export interface Colvis3NativeTerrainT7i {
   setZoom(zoom:number):void;
   /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
   sampleGroundAt(x:number,z:number):number|null;
+  /** 39.4: dry support and water kept separate, unlike camera clearance. */
+  sampleInfrastructureContact39?(x:number,z:number):SurfaceSettlementContact39|null;
+  /** HF1: conservative top of rendered terrain/water in the camera clearance square. */
+  aerialEnvelope39?():AerialEnvelope39;
   /** Perfil del enclave o del ojo libre, medido sobre las mallas naturales reales. */
   horizonHF16(eye?:HF16Vector):HF16HorizonProfile|null;
   updateFrame(camera:THREE.Camera):void;
@@ -130,6 +137,8 @@ export function attachColvis3NativeTerrainT7i(
   const locality=colsurf3LocalityProfile(geology);
 
   const globalGeology39=geology?.globalGeology39;
+  const lunarNaturalHF2=moon&&!!globalGeology39?.lunar39&&!!planetPatch;
+  const dryLunarOpticsHF2R3=lunarNaturalHF2&&!aqua;
   const materialSeed39=globalGeology39?.seed??seed;
   const bytes=colvis3ColonyTerrainAtlasT7k(materialSeed39,moon,TEXTURE_SIZE_T7L);
   let brightness=0,samples=0;
@@ -191,6 +200,9 @@ export function attachColvis3NativeTerrainT7i(
   const previousKey=original.customProgramCacheKey();
   decorated.onBeforeCompile=(shader,renderer)=>{
     previousCompile.call(decorated,shader,renderer);
+    // The orbital night atlas is a distant optical signal, not a local light.
+    // Physical local windows/lamps provide the artificial contribution instead.
+    shader.fragmentShader=shader.fragmentShader.replace('outgoingLight += genesisUrbanEmission * genesisUrbanVisibility * 2.30;','/* 39.4: local artificial light from physical infrastructure only */');
     if(!shader.vertexShader.includes('#include <begin_vertex>')||
        !shader.fragmentShader.includes('#include <map_fragment>')||
        !shader.vertexShader.includes('#include <common>')||
@@ -256,11 +268,13 @@ export function attachColvis3NativeTerrainT7i(
          float geoMidLuma39=dot(geoMid39.rgb,vec3(.2126,.7152,.0722))-uColvisTerrainMeanT7l;
          float geoMineral39=(geoMacro39.r-.5)*.55+(geoPebble39.r-.5)*.62+(geoGrain39.r-.5)*.47+(geoPebble39.b-.5)*.22;
          float geoColor39=(geoBroadLuma39*1.3+geoMidLuma39*1.92)*.66+geoMineral39;
+         ${lunarNaturalHF2?'geoColor39*=.55;':''}
          diffuseColor.rgb*=clamp(1.0+geoColor39*geoFade39,.62,1.43);
          colsurf4SurfaceDetailT7l=clamp(abs(geoColor39)+abs(geoGrain39.r-.5)*.54,0.0,1.0)*geoFade39;
          colsurf4MineralRoughnessR6=((geoPebble39.a*.55+geoGrain39.a*.45)-.5)*geoFade39;
          colsurf4HeightT7l=(geoBroadLuma39*.38+geoMidLuma39*.19+(geoMacro39.g-.5)*.080+
            (geoPebble39.g-.5)*.048+(geoGrain39.g-.5)*.012)*uGeologyWorldFootprint39*geoFade39;
+         ${lunarNaturalHF2?'colsurf4HeightT7l*=.26;':''}
          `:`
          vec2 colvisUvMacroT7l=colvisSiteT7l/12.0+vec2(.23,.31);
          vec2 colvisUvFineT7l=mat2(.866,-.5,.5,.866)*colvisSiteT7l/1.86+vec2(.38,.19);
@@ -405,19 +419,33 @@ export function attachColvis3NativeTerrainT7i(
         // amortiguación a incidencia rasante y normalización segura.
         float colsurf4AbsDetT7l=max(abs(colsurf4DetT7l),1e-8);
         float colsurf4MaxSlopeT7l=mix(.24,.18,uColsurf4MoonT7l)*colsurf4AbsDetT7l;
+        ${lunarNaturalHF2?'colsurf4MaxSlopeT7l=min(colsurf4MaxSlopeT7l,.075*colsurf4AbsDetT7l);':''}
         float colsurf4GradientNormT7l=max(length(colsurf4GradientT7l),1e-8);
         colsurf4GradientT7l*=min(1.0,colsurf4MaxSlopeT7l/colsurf4GradientNormT7l);
         float colsurf4GrazingT7l=smoothstep(.13,.52,
           abs(dot(normal,normalize(vViewPosition))));
-        normal=normalize(colsurf4AbsDetT7l*normal-
-          colsurf4GradientT7l*colsurf4GrazingT7l);`);
+        ${dryLunarOpticsHF2R3?`
+        // HF2R3: derivatives on nearly edge-on/sliver fragments are poorly
+        // conditioned. Fade the mineral micro-normal before the determinant
+        // collapses. Never divide by an absolute scene-unit epsilon.
+        float lunarScale39=length(colsurf4DpxT7l)*length(colsurf4DpyT7l);
+        float lunarQuality39=smoothstep(.04,.25,abs(colsurf4DetT7l)/max(lunarScale39,1e-30));
+        float lunarGrazing39=smoothstep(.25,.65,abs(dot(normal,normalize(vViewPosition))));
+        if(lunarScale39>1e-30 && abs(colsurf4DetT7l)>lunarScale39*.04){
+          vec3 lunarPerturb39=colsurf4GradientT7l/abs(colsurf4DetT7l);
+          lunarPerturb39*=min(1.0,.045/max(length(lunarPerturb39),1e-8));
+          normal=normalize(normal-lunarPerturb39*lunarQuality39*lunarGrazing39);
+        }
+        `:`normal=normalize(colsurf4AbsDetT7l*normal-
+          colsurf4GradientT7l*colsurf4GrazingT7l);`}
+        `);
     }
     if(shader.fragmentShader.includes('#include <roughnessmap_fragment>')){
       shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*(1.0+colsurf4SurfaceDetailT7l*.44)+colsurf4MineralRoughnessR6*.24,mix(.54,.84,uColsurf4MoonT7l),1.0),.18,colsurf4WetnessT7l);');
     }
   };
-  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}`;
+  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}`;
   surface.material=decorated;
   decorated.needsUpdate=true;
   // Nunca volver a dibujar la malla beige de R6: usar exactamente el mismo
@@ -437,6 +465,27 @@ export function attachColvis3NativeTerrainT7i(
     alignedMaterial.polygonOffsetFactor=-1;
     alignedMaterial.polygonOffsetUnits=-2;
     alignedMaterial.side=THREE.DoubleSide;
+    if(lunarNaturalHF2){
+      // Orbital macro bump already exists as local geometry. Avoid doubling
+      // crater rims, shadow-like creases and steep derivatives on this patch.
+      // Keep native albedo, roughness, emission and all stellar lighting.
+      alignedMaterial.bumpMap=null;
+      alignedMaterial.bumpScale=0;
+      alignedMaterial.normalScale.multiplyScalar(.22);
+    }
+    if(dryLunarOpticsHF2R3){
+      // The orbital tangent normal atlas describes the very same craters,
+      // and its UV derivatives become unstable at grazing incidence. The
+      // dry local mesh has its own continuous geometric + mineral normals.
+      alignedMaterial.normalMap=null;
+      alignedMaterial.flatShading=false;
+      // HF3 already masks the native globe under the patch. A slope-based
+      // polygon offset changes depth differently per triangle and can expose
+      // dashed contours at grazing angles. The existing raised outer rim
+      // still overlaps the native globe; retain the HF3 cut unchanged.
+      alignedMaterial.polygonOffset=false;
+      alignedMaterial.side=THREE.FrontSide;
+    }
     alignedMaterial.onBeforeCompile=decorated.onBeforeCompile;
     const groundKey=decorated.customProgramCacheKey();
     alignedMaterial.customProgramCacheKey=()=>`${groundKey}|COLSURF6R1-GROUND`;
@@ -576,6 +625,8 @@ export function attachColvis3NativeTerrainT7i(
     return aquaIndexHF1R4?.profile??null;
   };
   const remoteContactRay39=new THREE.Raycaster();
+  let aerialEnvelopeHF1:AerialEnvelope39|undefined;
+  let infrastructureExterior39:AerialEnvelope39|undefined;
   const context:Colvis3NativeTerrainT7i={
     sampleContactHF3:(origin,up)=>{
       if(disposed||!planetPatch||up.lengthSq()<1e-12)return null;
@@ -616,6 +667,35 @@ export function attachColvis3NativeTerrainT7i(
       }
       platform?.update(sources);
     }},
+    aerialEnvelope39:()=>{
+      if(!aerialEnvelopeHF1){
+        const envelope=aerialEnvelopeFromMeshes39(colonySite,[surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh],nativeCut39,bodyRadiusScene);
+        // Decks are static and small; their full top is a conservative safety
+        // bound even at the edge of a platform tile.
+        const deck=platform?.descriptor39.deckTop??-Infinity;
+        aerialEnvelopeHF1={maximumY:Math.max(envelope.maximumY,deck),upperAt:(x,z,p)=>Math.max(envelope.upperAt(x,z,p),deck)};
+      }
+      return aerialEnvelopeHF1;
+    },
+    sampleInfrastructureContact39:(x,z)=>{
+      if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
+      const ground=planetPatch?.sampleSurfaceAt(x,z)?.height??null;
+      const water=planetPatch?.sampleWaterAt39?.(x,z)??null;
+      if(ground!==null&&nativeCut39&&Math.hypot(x,z)<nativeCut39.radius)return {ground,water};
+      // Outside the cut use the indexed rendered exterior. A missing triangle
+      // returns the envelope maximum; treat that conservative fallback as
+      // unsupported, never as a floating building foundation.
+      if(Math.hypot(x,z)>bodyRadiusScene*.70)return null;
+      infrastructureExterior39??=aerialEnvelopeFromMeshes39(colonySite,[surface],undefined,bodyRadiusScene);
+      const top=infrastructureExterior39.upperAt(x,z,0);
+      const native=top===infrastructureExterior39.maximumY?null:top;
+      if(native===null&&ground===null)return null;
+      const actualGround=Math.max(native??-Infinity,ground??-Infinity);
+      // Outside the rendered water patch, the same native class atlas still
+      // rejects a road on an ocean; do not create an exterior sea mesh.
+      const wetExterior=water===null&&aqua&&aqua.geography.shore(x,z)>0;
+      return {ground:actualGround,water:wetExterior?actualGround+bodyRadiusScene*1e-6:water};
+    },
     sampleGroundAt:(x:number,z:number):number|null=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
       colonySite.updateWorldMatrix(true,false);

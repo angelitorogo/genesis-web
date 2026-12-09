@@ -1,5 +1,8 @@
 import {colonyPlanetSkySourceHF14} from '../scientific-body-preview/colony-planet-sky-source';
 import {injectDysonColonySky} from '../scientific-body-preview/dyson-colony-sky-source';
+import {PlanetConfirmedBiologyDataSource38BisT4} from '../planet-detail/planet-confirmed-biology-38bis-t4';
+import {resolveConfirmedPlanetCivilizationTierV1} from '../planet-detail/planet-scientific-card';
+import {ScientificBodyPreviewKind} from '../scientific/scientific-body-preview';
 import { effect } from '@angular/core';
 import { DiscoveryState } from '../../domain/discovery/discovery-state';
 import type { Vida9BiologyRecord } from '../../domain/life/vida9-biology-exploration';
@@ -288,11 +291,24 @@ export class MoonDetailPage
     return context && result?.identityKey===context.identityKey ? result.values : null;
   });
 
+  private readonly hostBiologySource39=inject(PlanetConfirmedBiologyDataSource38BisT4);
+  private readonly hostBiology39=signal<{identityKey:string;record:Vida9BiologyRecord|null}|null>(null);
+  private readonly hostBiologyLoad39=effect(onCleanup=>{
+    const context=this.moonRecordRequest38BisA4();this.hostBiology39.set(null);
+    if(!context)return;let obsolete=false;onCleanup(()=>{obsolete=true;});
+    void this.hostBiologySource39.read(context.request).then(record=>{
+      if(!obsolete)this.hostBiology39.set({identityKey:context.identityKey,record});
+    }).catch(()=>{if(!obsolete)this.hostBiology39.set({identityKey:context.identityKey,record:null});});
+  });
   readonly moonPreview38BisA4=computed(()=>{
     const result=this.resolution();
     if(result?.kind!=='AVAILABLE')return null;
-    return moonPreviewWithVerifiedBiology38BisA4(
+    const preview=moonPreviewWithVerifiedBiology38BisA4(
       result.card.preview,this.verifiedPersistedMoonBiology38BisA4());
+    const context=this.moonRecordRequest38BisA4(),host=this.hostBiology39();
+    if(preview.kind!==ScientificBodyPreviewKind.MOON||!preview.hostPlanet||!context||host?.identityKey!==context.identityKey||!host.record)return preview;
+    return Object.freeze({...preview,hostPlanet:Object.freeze({...preview.hostPlanet,
+      nightCivilizationTier:resolveConfirmedPlanetCivilizationTierV1(host.record)})});
   });
 
   /** VIDA.6 lunar: persistencia privada, solo en fichas fisicas de sistemas confirmados V3. */

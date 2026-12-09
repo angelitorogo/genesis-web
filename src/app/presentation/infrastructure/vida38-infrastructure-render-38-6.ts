@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { genesisVisualTrace388 } from '../visual-provenance/genesis-visual-provenance-38-8';
 import type { Vida38InfrastructurePlan386 } from './vida38-infrastructure-plan-38-6';
+import type {Vida38DayUrbanPlan386a,Vida38DayUrbanRaster386a} from './vida38-day-urban-38-6a';
 import { createVida38DayUrbanSurface386a } from './vida38-day-urban-visual-38-6a';
 import { vida38ColonialComplexLayout386c, type Vida38ColonyVisualPart386c } from './vida38-colonial-complex-38-6c';
 import { vida38ColonialDirectStellarExposure386c3, vida38ColonialLampOpacity386c3 } from './vida38-colonial-night-lighting-38-6c3';
@@ -47,6 +48,8 @@ export interface Vida38InfrastructureVisual386 {
   readonly siteCount: number;
   /** 38.6a: count of day-only cities aligned to the original VISCIV light atlas. */
   readonly dayClusterCount: number;
+  /** 39.4: reuse the exact orbital reconstruction and atlas in surface mode. */
+  readonly surfaceUrban39?:Readonly<{plan:Vida38DayUrbanPlan386a|null;atlas:Vida38DayUrbanRaster386a|null;high:THREE.Group;nativeSites:readonly THREE.Group[]}>;
   /** Mutable view-space centre, used exclusively for colonial horizon masking. */
   readonly colonialBodyCenterView386c4: THREE.Vector3;
   /** Verified colonies actually present in this rendered body, not laboratory fixtures. */
@@ -538,6 +541,7 @@ export function createVida38InfrastructureSurfaceVisual386(
 
   const colvisActivitySites: Array<{vehicle:THREE.Mesh;site:THREE.Group;
     radius:number; altitude:number; phase:number; speed:number}> = [];
+  const nativeSites39:THREE.Group[]=[];
   for (let i=0;i<maxSites;i++) {
     const plan = plans[i]!;
     if (!Number.isFinite(plan.latitudeRadians) || !Number.isFinite(plan.longitudeRadians) ||
@@ -556,6 +560,7 @@ export function createVida38InfrastructureSurfaceVisual386(
       site.rotateY(fraction(plan.seedUint32,7)*Math.PI*2);
     }
     medium.add(siteMedium);high.add(siteHigh);
+    if(!colonial)nativeSites39.push(siteHigh);
     const size = base * (plan.scale === 'LARGE'||plan.scale === 'NETWORK'||plan.scale === 'CITY' ? 1.3 :
       plan.scale === 'SMALL'||plan.scale === 'OUTPOST' ? .76 : 1);
     const primitive = plan.tier === 'PRIMITIVE';
@@ -794,5 +799,7 @@ export function createVida38InfrastructureSurfaceVisual386(
     colonialSitesCOLVIS2:Object.freeze(colonialSitesCOLVIS2),
     colonialSiteAnchorsT7t:Object.freeze(colonialSiteAnchorsT7t),setColonialInspectionActiveCOLVIS2,
     dayClusterCount:dayUrban.plan?.clusters.length ?? 0,
+    surfaceUrban39:{plan:dayUrban.plan,high:dayUrban.high,nativeSites:nativeSites39,
+      atlas:canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height}:null},
     updateProjectedDiameterPixels:setLevel,updateColonialNightLighting386c3});
 }

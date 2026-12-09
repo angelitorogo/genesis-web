@@ -42,8 +42,9 @@ describe('GENESIS COLSURF.4R2 · superficie nativa sin placas ni saltos',()=>{
    expect(site.children).toHaveLength(0);
    expect(surface.material).toBe(original);
   });
- it('el shader modifica el material nativo y sus normales, no proyecta placas',()=>{
-  const {surface,context}=build(lunar);
+ it.each([{label:'luna',env:lunar},{label:'planeta',env:desert}])(
+  '$label: el shader conserva las normales y recorta solo el globo bajo el terreno local',({env})=>{
+  const {surface,site,context}=build(env);
   const shader={vertexShader:'#include <common>\n#include <begin_vertex>',
    fragmentShader:'#include <common>\n#include <map_fragment>\n#include <normal_fragment_maps>\n#include <roughnessmap_fragment>',
    uniforms:{} as Record<string,THREE.IUniform>};
@@ -53,7 +54,30 @@ describe('GENESIS COLSURF.4R2 · superficie nativa sin placas ni saltos',()=>{
   expect(shader.fragmentShader).toContain('dFdx(colsurf4HeightT7l)');
   expect(shader.fragmentShader).toContain('normal=normalize(colsurf4AbsDetT7l');
   expect(shader.fragmentShader).toContain('colsurf4GrazingT7l');
-  expect(shader.fragmentShader).not.toContain('discard');
+  // 39.2-HF3: el recorte del globo evita su superposición con la malla local.
+  // No se permiten otros descartes, ni siquiera en el material del parche.
+  const nativeCut='if(length(vSurfaceNativePoint39.xz)<uSurfaceNativeCut39&&vSurfaceNativePoint39.y>uSurfaceNativeCentreY39)discard;';
+  const compact=shader.fragmentShader.replace(/\s+/g,'');
+  expect(compact).toContain(nativeCut);
+  expect(compact.split(nativeCut)).toHaveLength(2);
+  expect(compact.replace(nativeCut,'')).not.toContain('discard');
+  expect(shader.vertexShader.replace(/\s+/g,'')).toContain('vSurfaceNativePoint39=(uSurfaceToSite39*vec4(transformed,1.0)).xyz;');
+  const cutRadius=shader.uniforms['uSurfaceNativeCut39']?.value as number;
+  const centreY=shader.uniforms['uSurfaceNativeCentreY39']?.value as number;
+  expect(Number.isFinite(cutRadius)).toBe(true);
+  expect(cutRadius).toBeGreaterThan(0);
+  expect(Number.isFinite(centreY)).toBe(true);
+  expect(shader.uniforms['uSurfaceToSite39']?.value).toBeInstanceOf(THREE.Matrix4);
+  const ground=site.children.find(o=>o.name.includes('COLSURF.6G suelo local')) as THREE.Mesh;
+  expect(ground).toBeInstanceOf(THREE.Mesh);
+  expect(ground.material).not.toBe(surface.material);
+  const groundShader={vertexShader:'#include <common>\n#include <begin_vertex>',
+    fragmentShader:'#include <common>\n#include <map_fragment>\n#include <normal_fragment_maps>\n#include <roughnessmap_fragment>',
+    uniforms:{} as Record<string,THREE.IUniform>};
+  (ground.material as THREE.MeshStandardMaterial).onBeforeCompile(groundShader as never,null as never);
+  expect(groundShader.fragmentShader).not.toContain('discard');
+  expect(groundShader.uniforms['uSurfaceNativeCut39']).toBeUndefined();
+  expect(groundShader.fragmentShader).toContain('dFdx(colsurf4HeightT7l)');
   expect(shader.uniforms['uColsurf4ContextT7l']).toBeDefined();
   context.dispose();
  });

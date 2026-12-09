@@ -4,6 +4,8 @@
  */
 import type { Vida38InfrastructurePlan386 } from './vida38-infrastructure-plan-38-6';
 
+import {surfaceLightCatalog39,type SurfaceLightAnchor39} from './surface-settlement-catalog-39';
+
 export const VIDA38_DAY_URBAN_REVISION_386A = 'VIDA.38.6a/day-night-geography/v1' as const;
 
 export interface Vida38DayUrbanRaster386a {
@@ -31,6 +33,7 @@ export interface Vida38DayUrbanPlan386a {
   readonly tier: 'ADVANCED' | 'VERY_ADVANCED';
   readonly bodyStorageKey: string;
   readonly clusters: readonly Vida38DayUrbanCluster386a[];
+  readonly lightAnchors39?:readonly SurfaceLightAnchor39[];
   readonly links: readonly Vida38DayUrbanLink386a[];
 }
 function hash32(s: string): number {
@@ -142,5 +145,5 @@ export function buildVida38DayUrbanPlan386a(
     }
   }
   return Object.freeze({revision:VIDA38_DAY_URBAN_REVISION_386A,tier,bodyStorageKey,
-    clusters:Object.freeze(clusters),links:Object.freeze(links)});
+    clusters:Object.freeze(clusters),links:Object.freeze(links),lightAnchors39:Object.freeze(surfaceLightCatalog39(bodyStorageKey,atlas))});
 }

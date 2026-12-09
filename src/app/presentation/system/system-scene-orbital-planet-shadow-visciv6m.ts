@@ -172,9 +172,9 @@ export function updateOrbitalPlanetShadowVISCIV6m(
         }
         transmission /= totalWeight;
       }
-      // Small diffuse fill keeps the metal silhouette legible inside umbra;
-      // emissive windows and architectural lights are never darkened here.
-      const light = 0.09 + 0.91 * transmission;
+      // HF1h: keep the hull readable as dark metal even in deep umbra.
+      // Lights still dominate, but the structure must not collapse to pure black.
+      const light = 0.18 + 0.82 * transmission;
       batch.mesh.setColorAt(i, multiplier.setRGB(light, light, light));
     }
     if (batch.mesh.instanceColor) batch.mesh.instanceColor.needsUpdate = true;

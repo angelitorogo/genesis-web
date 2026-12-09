@@ -38,12 +38,13 @@ describe('VISCIV.6j — iluminación arquitectónica avanzada en infraestructura
       const visual = createSystemSceneOrbitalRingVisualV1(exampleRingVISCIV6j(kind), 1);
       try {
         const layers = visual.architecturalLightsVISCIV6j!;
-        expect(layers.map(layer => layer.role)).toEqual(expected[kind]);
+        expect(layers.filter(layer => layer.role !== 'STRUCTURAL_FACES').map(layer => layer.role)).toEqual(expected[kind]);
+        expect(layers.some(layer => layer.role === 'STRUCTURAL_FACES')).toBe(true);
         expect(visual.rotationPivot.getObjectByName('VISCIV6j architectural night lighting')).toBeInstanceOf(THREE.Group);
         for (const layer of layers) {
           expect(layer.mesh).toBeInstanceOf(THREE.InstancedMesh);
           expect(layer.mesh.count).toBeGreaterThan(0);
-          expect(layer.mesh.count).toBeLessThanOrEqual(224);
+          expect(layer.mesh.count).toBeLessThanOrEqual(layer.role === 'STRUCTURAL_FACES' ? 576 : 224);
           expect(layer.mesh.material).toBeInstanceOf(THREE.MeshBasicMaterial);
           expect(layer.radialDirections).toHaveLength(layer.mesh.count);
           expect(layer.colors).toHaveLength(layer.mesh.count);

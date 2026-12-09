@@ -63,7 +63,7 @@ describe('VISCIV.6m — sombra del planeta sobre anillos orbitales', () => {
       const metal = firstMetalBandVISCIV6m(visual);
       updateOrbitalRingNightLightsVISCIV6g(visual, [{ direction: new THREE.Vector3(1, 0, 0), weight: 1 }]);
       expect(instanceRedVISCIV6m(metal, 0)).toBeCloseTo(1, 7);
-      expect(instanceRedVISCIV6m(metal, 48)).toBeCloseTo(0.09, 7);
+      expect(instanceRedVISCIV6m(metal, 48)).toBeCloseTo(0.18, 7);
       expect(instanceRedVISCIV6m(metal, 24)).toBeCloseTo(1, 7);
     });
   });
@@ -77,7 +77,7 @@ describe('VISCIV.6m — sombra del planeta sobre anillos orbitales', () => {
         );
       update([{ direction: new THREE.Vector3(1, 0, 0), weight: 1 },
         { direction: new THREE.Vector3(-1, 0, 0), weight: 3 }]);
-      expect(instanceRedVISCIV6m(metal, 48)).toBeCloseTo(0.7725, 4);
+      expect(instanceRedVISCIV6m(metal, 48)).toBeCloseTo(0.795, 4);
       update([{ direction: new THREE.Vector3(1, 0, 0), weight: 1 },
         { direction: new THREE.Vector3(-1, 0, 0), weight: 1 },
         { direction: new THREE.Vector3(0, 0, 1), weight: 1 }]);

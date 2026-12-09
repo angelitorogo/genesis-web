@@ -183,6 +183,13 @@
             {{ colonyAnimationPausedN2() ? 'REANUDAR ANIMACIÓN' : 'PAUSAR ANIMACIÓN' }}
           </button>
         </div>
+        @if (surfaceSettlementCount39()>0) {
+          <small>{{surfaceSettlementCount39()}} edificios reconstruidos (no observados)</small>
+        }
+        @if (surfaceOrbitalAvailable39()) {
+          <button type="button" class="scientific-preview__action" data-testid="surface-orbital-infrastructure-39"
+            [attr.aria-pressed]="surfaceOrbitalVisible39()" (click)="toggleSurfaceOrbital39()">{{surfaceOrbitalVisible39()?'OCULTAR INFRAESTRUCTURA ORBITAL':'MOSTRAR INFRAESTRUCTURA ORBITAL'}}</button>
+        }
         @if (colonyStarTargetsN2().length > 0) {
           <div class="scientific-preview__colony-stars" aria-label="Observación de estrellas locales">
             <button type="button" class="scientific-preview__action"
@@ -317,6 +324,16 @@
               <div><dt>Clase del atlas orbital</dt><dd>{{surfaceGeographyLabel39()}}</dd></div>
             }
             <div><dt>Generador geológico</dt><dd>{{surfaceGeologyVersionLabel39()}}</dd></div>
+            <div><dt>Hidrología local</dt><dd>{{surfaceLocalHydrologyLabel39()}}</dd></div>
+            @if (surfaceHydrologySummary39(); as hydrology) {
+              <div><dt>Agua superficial</dt><dd>{{hydrology.surface}}</dd></div>
+              <div><dt>Cobertura líquida global</dt><dd>{{hydrology.liquid===null?'No disponible':(hydrology.liquid*100).toFixed(2)+' %'}}</dd></div>
+              <div><dt>Hielo superficial global</dt><dd>{{hydrology.ice===null?'No disponible':(hydrology.ice*100).toFixed(2)+' %'}}</dd></div>
+              <div><dt>Agua subterránea</dt><dd>{{hydrology.internal}}</dd></div>
+              @if (hydrology.potential!==null) {
+                <div><dt>Índice de potencial oceánico subterráneo</dt><dd>{{hydrology.potential.toFixed(3)}} / 1</dd></div>
+              }
+            }
             @if (!colony) {
               @if (surfaceEnvironment39(); as environment) {
                 <div><dt>Temperatura media del mundo</dt><dd>{{environment.temperatureKelvin===null?'No disponible':environment.temperatureKelvin+' K'}}</dd></div>

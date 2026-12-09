@@ -29,6 +29,7 @@ function fixture(autoRotate=false){
     colonyCameraModeN2:signalDouble('ORBIT'),colonyFreeEyeLocalN2:null,colonyFreeYawN2:0,colonyFreePitchN2:0,colonyFreeZoomN2:1,
     colonyOrbitAzimuthT7n:0,colonyOrbitElevationT7n:.7,colonyInspectionZoomCOLVIS2:1,
     colonyPreviousAutoRotateHF11R3:autoRotate,infrastructureVisuals:[],
+    artificialSatelliteBindings:[],artificialSatellitesVisible:signalDouble(true),surfaceOrbitalVisible39:signalDouble(true),
     activeSurfaceMesh39:()=>mesh,activeSurfaceKey39:()=>selected.latitude.toString(),
     restoreLunarPhasesHF11R3:vi.fn(),detachColonySurfaceContextT7e:vi.fn(),
     applyPreviewMoonScaleORBVIS2:vi.fn(),unlockBackgroundScrollT7d:vi.fn(),
@@ -76,6 +77,18 @@ describe('GENESIS 39.2-HF2 — retorno a la ficha orbital',()=>{
       // Next visit captures the new framing, not the one from the first visit.
       f.camera.position.x+=.7;const next=f.camera.position.clone();f.enter();c.exitColonyInspectionCOLVIS2();
       expect(f.camera.position.toArray()).toEqual(next.toArray());
+    }finally{f.dispose();}
+  });
+  it.each([false,true])('restaura también la visibilidad orbital de la ficha: %s',visible=>{
+    const f=fixture();try{
+      const orbitalRoot=new THREE.Group(),pivot=new THREE.Group(),guide=new THREE.Object3D();
+      orbitalRoot.add(pivot,guide);f.root.add(orbitalRoot);
+      f.enter();orbitalRoot.visible=!visible;guide.visible=false;
+      Object.assign(f.component,{artificialSatelliteBindings:[{orbitPivot:pivot,orbitLine39:guide}],
+        artificialSatellitesVisible:signalDouble(visible)});
+      f.component.exitColonyInspectionCOLVIS2();
+      expect(orbitalRoot.visible).toBe(visible);expect(guide.visible).toBe(true);
+      expect(f.camera.position.toArray()).toEqual(f.initialCamera.position.toArray());
     }finally{f.dispose();}
   });
   it('no traslada la cámara guardada a una nueva escena',()=>{

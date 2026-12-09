@@ -3,12 +3,14 @@
 import * as THREE from 'three';
 import {hf16DiscVisibility,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
 import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
+import {surfaceHydrologyAt39,surfaceWaterExposure39,type SurfaceHydrologyLocation39} from './surface-hydrology-39';
 import {surfaceWaterTopology39} from './surface-water-topology-39';
 import {aqua1AtlasSampler,aqua1AtlasRegion,aqua1SeaLevel,aqua1TimePhase,type Aqua1Mask} from './colsurf-aqua1-field';
 export interface Aqua1Geography {
  readonly shore:(x:number,z:number)=>number;
  readonly level:(x:number,z:number)=>number;
  readonly centreWet:boolean;
+ readonly hydrologyAt39?:(x:number,z:number)=>SurfaceHydrologyLocation39;
  readonly colorAt:(x:number,z:number)=>string|null;
  readonly region:ReturnType<typeof aqua1AtlasRegion>;
 }
@@ -41,7 +43,8 @@ export function aqua1Geography(map:THREE.Texture|null,siteToSurface:THREE.Matrix
   return '#'+[image.data[i]!,image.data[i+1]!,image.data[i+2]!].map(c=>c.toString(16).padStart(2,'0')).join('');
  };
  const [u,v]=uvAt(0,0);
- return {shore,level,colorAt,centreWet:shore(0,0)>0,region:aqua1AtlasRegion({width,height,mask},u,v)};
+ const hydrologyAt39=(x:number,z:number)=>{const [u,v]=uvAt(x,z);return surfaceHydrologyAt39({width,height,mask},u,v);};
+ return {shore,level,colorAt,hydrologyAt39,centreWet:shore(0,0)>0,region:aqua1AtlasRegion({width,height,mask},u,v)};
 }
 export interface Aqua1Water {
  readonly mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
@@ -113,19 +116,25 @@ export function aqua1ReflectionExposure(
 export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footprint:number,
  site:THREE.Object3D,colorHex:string,foam:boolean):Aqua1Water{
  const original=terrain.getAttribute('position'),index=terrain.getIndex();
- const positions:number[]=[],depths:number[]=[],uv:number[]=[];
+ const positions:number[]=[],depths:number[]=[],uv:number[]=[],exposure39:number[]=[];
  for(let i=0;i<original.count;i++){
   const x=original.getX(i),z=original.getZ(i),level=geo.level(x,z);
   // Use the very same Float32 height the GPU will draw.
   const renderedLevel=Math.fround(level);
   positions.push(x,renderedLevel,z);depths.push((renderedLevel-original.getY(i))/footprint);
+  exposure39.push(depths[i]!>0&&geo.hydrologyAt39?surfaceWaterExposure39(geo.hydrologyAt39(x,z)):1);
  }
  const source=Array.from({length:index?.count??original.count},(_,i)=>index?index.getX(i):i);
  const clipped=surfaceWaterTopology39(positions,depths,source);
+ while(exposure39.length<depths.length){
+  const i=exposure39.length;
+  exposure39.push(geo.hydrologyAt39?surfaceWaterExposure39(geo.hydrologyAt39(positions[i*3]!,positions[i*3+2]!)):1);
+ }
  for(let i=0;i<positions.length;i+=3)uv.push(positions[i]!/footprint,positions[i+2]!/footprint);
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geometry.setAttribute('aquaExposure39',new THREE.Float32BufferAttribute(exposure39,1));
  geometry.setAttribute('aquaDepth',new THREE.Float32BufferAttribute(depths,1));
  geometry.setIndex(clipped.indices);geometry.computeVertexNormals();
  const color=new THREE.Color(colorHex).lerp(new THREE.Color('#155879'),.18);
@@ -137,15 +146,15 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
   shader.uniforms['aquaFootprint']={value:footprint};shader.uniforms['aquaTime']=time;shader.uniforms['aquaSky']=sky;shader.uniforms['aquaFoam']=foamUniform;
   shader.uniforms['aquaDirectVisibility']=directVisibility;shader.uniforms['aquaDiffuseVisibility']=diffuseVisibility;
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
-   uniform float aquaFootprint; attribute float aquaDepth; varying float vAquaDepth; varying vec2 vAquaUV;
+   uniform float aquaFootprint; attribute float aquaDepth; attribute float aquaExposure39; varying float vAquaExposure39; varying float vAquaDepth; varying vec2 vAquaUV;
    varying vec3 vAquaAxisX; varying vec3 vAquaAxisZ;`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
-   vAquaDepth=aquaDepth; vAquaUV=position.xz/aquaFootprint;
+   vAquaExposure39=aquaExposure39; vAquaDepth=aquaDepth; vAquaUV=position.xz/aquaFootprint;
    vAquaAxisX=normalize(normalMatrix*vec3(1.0,0.0,0.0));
    vAquaAxisZ=normalize(normalMatrix*vec3(0.0,0.0,1.0));`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
    uniform float aquaTime; uniform vec3 aquaSky; uniform float aquaFoam;
-   uniform float aquaDirectVisibility; uniform float aquaDiffuseVisibility;
+   uniform float aquaDirectVisibility; uniform float aquaDiffuseVisibility; varying float vAquaExposure39;
    varying float vAquaDepth; varying vec2 vAquaUV;
    varying vec3 vAquaAxisX; varying vec3 vAquaAxisZ;
    // Fade unresolved bands in screen space, before any non-uniform discard.
@@ -188,8 +197,15 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
        +.16*aquaRipple(aq,vec2(-9.1,13.7),-431.0);
     if(vAquaDepth<=0.0) discard;
     float aDepth=max(0.0,vAquaDepth);
+    // Depth and basin size affect appearance only, never HF3 topology.
+    float aquaWaveScale39=mix(.28,1.0,smoothstep(0.0,.8,aDepth))*clamp(vAquaExposure39,.42,1.0);
+    aquaSlopeHF1R1*=aquaWaveScale39;
+    aquaLostVariance*=aquaWaveScale39*aquaWaveScale39;
     diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.35,1.35,1.05),diffuseColor.rgb*.43,1.0-exp(-aDepth*.5));
-    float shoreFoam=aquaFoam*(1.0-smoothstep(.02,.18,aDepth))*smoothstep(.15,.83,aquaFoamPattern);
+    // A narrow transition follows actual bathymetry, not latitude or a blue overlay.
+    float aShallow39=(1.0-smoothstep(.03,1.2,aDepth))*smoothstep(0.0,.07,aDepth);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.13,1.08,.94),aShallow39*.26);
+    float shoreFoam=aquaFoam*clamp(vAquaExposure39,.42,1.0)*(1.0-smoothstep(.02,.18,aDepth))*smoothstep(.15,.83,aquaFoamPattern);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.67,.68),shoreFoam*.32);`)
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     roughnessFactor=aquaFilteredRoughness(max(.24,roughnessFactor),aquaLostVariance);`)
@@ -212,7 +228,7 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
     diffuseColor.a=clamp(max(aFresnel,1.0-exp(-aDepth*1.7/aCos)),.0,1.0)*smoothstep(0.0,.012,aDepth);
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'COLSURF-AQUA1-PBR-v5-HF1R2-HF1R3-HF1|WET-TOPOLOGY-39.2-HF3';
+ material.customProgramCacheKey=()=> 'COLSURF-AQUA1-PBR-v5-HF1R2-HF1R3-HF1|WET-TOPOLOGY-39.2-HF3|HYDROLOGY-39.3';
  const mesh=new THREE.Mesh(geometry,material);mesh.name='COLSURF.AQUA.1 superficie líquida';
  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.renderOrder=0;site.add(mesh);
  let disposed=false;

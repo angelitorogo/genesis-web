@@ -45,7 +45,7 @@ export function colsurf4NormalizeAtmosphereTint(value:unknown):string|null{
 }
 /** Lee únicamente campos ópticos explícitos; jamás infiere el cielo del terreno. */
 export function colsurf4AtmosphereTintFromModel(...sources:readonly unknown[]):string|null{
-  const fields=['skyColorHex','atmosphereSkyColorHex','atmosphericSkyColorHex',
+  const fields=['presentationAtmosphereColorHex','skyColorHex','atmosphereSkyColorHex','atmosphericSkyColorHex',
     'atmosphereTintHex','atmosphereColorHex','atmosphericColorHex',
     'atmosphereVisualColorHex','atmosphereOpticalColorHex','scatteringColorHex',
     'skyColor','atmosphereColor','atmosphericColor','atmosphereTint',
@@ -77,21 +77,24 @@ export function colsurf4SkyProfile(env:Colsurf3Environment):Colsurf4SkyProfile{
   const density=clamp(Math.log1p(pressurePa/400)/Math.log1p(101325/400));
   const thin=1-clamp((density-.24)/.64);
   const thick=clamp((density-.78)/.65);
-  const tint=color(colsurf4NormalizeAtmosphereTint(env.atmosphereTintHex)??DEFAULT_SKY);
+  const tint=color(colsurf4NormalizeAtmosphereTint(env.atmosphereTintHex)??(env.moon?'#a4a4a4':DEFAULT_SKY));
   // En gases muy tenues domina la oscuridad; en densos la dispersión lava el color.
-  const luminous=blend(tint,[7,13,24],thin*.88);
-  const milky=blend(luminous,[204,209,213],thick*.58);
+  const luminous=blend(tint,env.moon?[12,12,12]:[7,13,24],thin*.88);
+  const milky=blend(luminous,env.moon?[209,209,209]:[204,209,213],thick*.58);
   // El atlas local puede mostrar una capa nubosa densa: la bóveda vista
   // bajo esa capa se vuelve lechosa aunque el gas sea azul. No usar albedo.
   const localCloud=clamp(env.cloudCoverageFraction01??0);
   const overcast=smoothCloud(localCloud)*.80;
-  const skyHex=hex(blend(milky,[222,225,226],overcast));
+  const skyHex=hex(blend(milky,env.moon?[225,225,225]:[222,225,226],overcast));
   // El horizonte no debe teñir el terreno del mismo azul que el cielo.
   // Se permite una ligera mezcla con el albedo superficial SOLO en la bruma,
   // nunca en el color del cielo, para que la transición lea como superficie.
   const baseSurface=colsurf4NormalizeAtmosphereTint(env.baseColorHex) ?? '#b8ad9a';
   const horizonWarm=blend(color(baseSurface),[214,211,203],.34);
-  const horizonMix=hex(blend(color(skyHex),horizonWarm,clamp(.58+.18*density)));
+  // Lunar haze is scattered atmospheric light, not the mineral colour of
+  // the ground. Keep the same hue family, with a neutral brighter horizon.
+  const lunarHorizon=blend(color(skyHex),[205,205,205],.16+.20*density);
+  const horizonMix=hex(env.moon?lunarHorizon:blend(color(skyHex),horizonWarm,clamp(.58+.18*density)));
   // La antigua bruma terminaba a ~170 huellas y BORRABA todo el relieve
   // medio/lejos, devolviendo una llanura lisa en el horizonte. 6H mantiene
   // atenuación gradual sin teñir de beige el paisaje a corta distancia.
@@ -99,4 +102,22 @@ export function colsurf4SkyProfile(env:Colsurf3Environment):Colsurf4SkyProfile{
   const far=lerp(1850,1000,clamp((density-.2)/.9));
   return Object.freeze({hasAtmosphere:true,skyHex,horizonHex:horizonMix,
     hazeNearFootprints:near,hazeFarFootprints:far,opticalDensity01:density});
+}
+
+/** Change only the chromaticity of the existing diffuse hemisphere. Preserve
+ * its linear luminance exactly and keep the original intensity/night gate.
+ * This is a presentation approximation, not an atmospheric transfer solver. */
+export function colsurf4AmbientChroma39(profile:Colsurf4SkyProfile,original:readonly [number,number,number]):readonly [number,number,number]{
+  if(!profile.hasAtmosphere)return original;
+  const linear=(v:number)=>{const s=v/255;return s<=.04045?s/12.92:Math.pow((s+.055)/1.055,2.4);};
+  const rgb=color(profile.skyHex).map(linear);
+  const luma=(v:readonly number[])=>v[0]!*.2126+v[1]!*.7152+v[2]!*.0722;
+  const oldY=luma(original),skyY=luma(rgb);
+  if(!Number.isFinite(oldY)||oldY<0||oldY>1||skyY<=1e-8)return original;
+  const target=rgb.map(v=>v*oldY/skyY);
+  // Mix towards a neutral colour of the same luminance if a channel would
+  // exceed the display-linear gamut. This does not add a light source.
+  let t=1;
+  for(const v of target)if(v>1)t=Math.min(t,(1-oldY)/(v-oldY));
+  return [oldY+(target[0]!-oldY)*t,oldY+(target[1]!-oldY)*t,oldY+(target[2]!-oldY)*t];
 }

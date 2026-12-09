@@ -4,12 +4,14 @@
  */
 import * as THREE from 'three';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
+import {surfaceHydrologyAt39,type SurfaceHydrologyLocation39} from './surface-hydrology-39';
 import {surfaceAtlasStride39} from './surface-global-geology-39';
 
 export interface Colsurf6Geography {
   readonly source:'CANONICAL_SURFACE_ATLAS';
   readonly surfaceClass:'LIQUID'|'ICE'|'LAND'|'DESERT';
   readonly shoreProximity01:number;
+  readonly hydrology39?:SurfaceHydrologyLocation39;
   readonly localCloudCoverageFraction01:number|null;
   readonly mineralTintHex:string;
   readonly latitudeRadians:number;
@@ -85,6 +87,7 @@ export function colsurf6GeographyAtDirection(
   const surfaceClass=kind===1?'LIQUID':kind===2?'ICE':kind===4?'DESERT':'LAND';
   return Object.freeze({
     source:'CANONICAL_SURFACE_ATLAS',surfaceClass,
+    hydrology39:surfaceHydrologyAt39({width:atlas.width,height,mask:atlas.surfaceClassMask!},x/width,(y+.5)/height),
     shoreProximity01:total>0?clamp(opposite/total):0,
     localCloudCoverageFraction01:cloudOpacity,
     mineralTintHex:toHex(atlas.rgba[offset]!,atlas.rgba[offset+1]!,atlas.rgba[offset+2]!),

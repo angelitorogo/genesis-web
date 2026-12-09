@@ -4,12 +4,14 @@ import {attachColvis3NativeTerrainT7i,type Colvis3NativeTerrainT7i} from '../inf
 import {attachColsurfN1LocalNight,colsurfN1CalibrateStellarSources,type ColsurfN1Moon,type ColsurfN1NightBinding,type ColsurfN1Source} from '../infrastructure/colsurf-n1-local-night';
 import type {PlanetSkyPoint} from '../infrastructure/colsurf-hf14-planet-sky';
 import {colsurfN2CreateStellarHorizonGate,type ColsurfN2StellarHorizonGate} from '../infrastructure/colsurf-n2-stellar-horizon-occlusion';
-import {colsurf4SkyProfile} from '../infrastructure/colsurf4-colonial-atmosphere';
+import {colsurf4SkyProfile,colsurf4AmbientChroma39} from '../infrastructure/colsurf4-colonial-atmosphere';
 import {colsurf6ApplyGeography,colsurf6GeographyAtDirection,type Colsurf6Geography} from '../infrastructure/colsurf6-geography';
 import {colsurfN2ClampPitch,colsurfN2WrapYaw,colsurfN2LocalForward,colsurfN2LookAngles} from '../infrastructure/colsurf-n2-free-camera';
 import {HF12_SPEEDS,hf12SpeedIndex} from '../infrastructure/colsurf-n2-hf12-clock';
 import {surfaceDirection39} from './surface-coordinates-39';
-import {SURFACE_FOOTPRINT_39,SURFACE_FOV_39,surfaceAerialOffset39,surfaceAerialPitch39,surfacePointerDelta39} from './surface-camera-39';
+import {SURFACE_FOOTPRINT_39,SURFACE_FOV_39,surfacePointerDelta39} from './surface-camera-39';
+import {aerialPose39,aerialZoom39,aerialElevation39,aerialNear39,AERIAL_ELEVATION_DEFAULT_39,type AerialPose39} from '../infrastructure/surface-aerial-camera-39';
+import {aerialEnvelopeFromMeshes39,aerialWorldClearance39} from '../infrastructure/surface-aerial-envelope-three-39';
 import type {SurfaceSceneRequest39} from './surface-scene-model-39';
 
 /** Own canvas, camera, materials and terrain. Never reparent the fiche mesh or
@@ -54,7 +56,7 @@ export class SurfaceScene implements AfterViewInit,OnDestroy {
   private readonly initialRotation=new THREE.Quaternion();
   private readonly up=new THREE.Vector3(0,1,0);
   private ground=0;
-  private groundCache:{x:number;z:number;y:number|null}|null=null;
+  private aerialCache:{key:string;pose:AerialPose39}|null=null;
   private readonly footprint=SURFACE_FOOTPRINT_39;
   private yaw=0;
   private pitch=0;
@@ -126,6 +128,7 @@ export class SurfaceScene implements AfterViewInit,OnDestroy {
     mesh.getWorldQuaternion(this.initialRotation).normalize();root.quaternion.copy(this.initialRotation);root.updateMatrixWorld(true);
     this.sources=colsurfN1CalibrateStellarSources(this.request.sources.filter(s=>s.physicallyResolved!==false&&s.weight01>0&&Number.isFinite(s.weight01)&&Number.isFinite(Math.hypot(s.x,s.y,s.z))&&Math.hypot(s.x,s.y,s.z)>0),world.insolation);
     const ambient=new THREE.HemisphereLight(0xbcd9f3,0x111318,this.sources.length ? .28 : .65);scene.add(ambient);
+    if(environment.moon&&profile.hasAtmosphere)ambient.color.setRGB(...colsurf4AmbientChroma39(profile,[ambient.color.r,ambient.color.g,ambient.color.b]));
     const lights:THREE.Light[]=[ambient];
     for(const source of this.sources){const light=new THREE.DirectionalLight(source.sourceStarColorHex??'#ffffff',2.35*source.weight01);light.position.set(source.x*5,source.y*5,source.z*5);scene.add(light);lights.push(light);}
     this.gate=colsurfN2CreateStellarHorizonGate(lights,this.sources);
@@ -156,14 +159,20 @@ export class SurfaceScene implements AfterViewInit,OnDestroy {
       root.quaternion.copy(this.initialRotation).multiply(new THREE.Quaternion().setFromAxisAngle(this.up,spin));root.updateMatrixWorld(true);
       const target=new THREE.Vector3(0,this.ground,0);
       const forward=colsurfN2LocalForward(this.yaw,this.pitch);
-      const eye=this.view()==='FREE'
-        ?new THREE.Vector3(0,this.ground+this.footprint*1.85,0)
-        :target.clone().add(new THREE.Vector3(...surfaceAerialOffset39(this.yaw,this.pitch,this.zoom,this.footprint)));
-      // Keep the eye above the actual terrain without locking the elevation.
-      // Curvature is reduced by the local/world scale, not by the camera angle.
-      if(this.view()==='AERIAL'){
-        if(!this.groundCache||this.groundCache.x!==eye.x||this.groundCache.z!==eye.z)this.groundCache={x:eye.x,z:eye.z,y:terrain.sampleGroundAt(eye.x,eye.z)};
-        if(this.groundCache.y!==null)eye.y=Math.max(eye.y,this.groundCache.y+this.footprint*1.85);
+      let eye:THREE.Vector3;
+      if(this.view()==='FREE'){
+        eye=new THREE.Vector3(0,this.ground+this.footprint*1.85,0);
+        camera.near=this.footprint*.02;
+      }else{
+        const key=[this.yaw,this.pitch,this.zoom].join(':');
+        if(this.aerialCache?.key!==key){
+          const envelope=terrain.aerialEnvelope39?.()??aerialEnvelopeFromMeshes39(site,[this.surface],undefined,1);
+          const pose=aerialPose39(target,this.footprint,1,this.zoom,this.yaw,AERIAL_ELEVATION_DEFAULT_39+this.pitch,envelope.upperAt,envelope.maximumY);
+          this.aerialCache={key,pose};
+        }
+        const pose=this.aerialCache.pose;
+        eye=new THREE.Vector3(pose.eye.x,pose.eye.y,pose.eye.z);
+        camera.near=aerialNear39(Math.max(this.footprint*.02,pose.distance*.001),aerialWorldClearance39(site,pose.clearance),camera.fov,camera.aspect);
       }
       camera.position.copy(site.localToWorld(eye.clone()));
       camera.up.copy(this.up).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion()));
@@ -217,19 +226,20 @@ export class SurfaceScene implements AfterViewInit,OnDestroy {
     if(this.drag!==e.pointerId)return;
     const mode=this.view(),delta=surfacePointerDelta39(mode,e.clientX-this.x,e.clientY-this.y);
     this.yaw=colsurfN2WrapYaw(this.yaw+delta.yaw);
-    this.pitch=mode==='FREE'?colsurfN2ClampPitch(this.pitch+delta.pitch):surfaceAerialPitch39(this.pitch+delta.pitch);
+    this.pitch=mode==='FREE'?colsurfN2ClampPitch(this.pitch+delta.pitch):aerialElevation39(AERIAL_ELEVATION_DEFAULT_39+this.pitch+delta.pitch)-AERIAL_ELEVATION_DEFAULT_39;
     this.x=e.clientX;this.y=e.clientY;
   }
   pointerUp(e:PointerEvent):void{if(this.drag===e.pointerId)this.drag=null;}
-  wheel(e:WheelEvent):void{e.preventDefault();this.zoom=THREE.MathUtils.clamp(this.zoom*(e.deltaY<0?1.18:1/1.18),.6,5);}
+  wheel(e:WheelEvent):void{e.preventDefault();this.zoom=this.view()==='FREE'?THREE.MathUtils.clamp(this.zoom*(e.deltaY<0?1.18:1/1.18),.6,5):aerialZoom39(this.zoom*(e.deltaY<0?1/1.18:1.18));}
   key(e:KeyboardEvent):void{
     switch(e.key){case 'ArrowLeft':this.yaw=colsurfN2WrapYaw(this.yaw-.1);break;case 'ArrowRight':this.yaw=colsurfN2WrapYaw(this.yaw+.1);break;
-      case 'ArrowUp':this.pitch+=this.view()==='FREE'?.08:-.08;break;case 'ArrowDown':this.pitch+=this.view()==='FREE'?-.08:.08;break;case '+':case '=':this.zoom=Math.min(5,this.zoom*1.2);break;case '-':this.zoom=Math.max(.6,this.zoom/1.2);break;case 'Home':this.chooseView(this.view());break;default:return;}
-    this.pitch=this.view()==='FREE'?colsurfN2ClampPitch(this.pitch):surfaceAerialPitch39(this.pitch);e.preventDefault();
+      case 'ArrowUp':this.pitch+=this.view()==='FREE'?.08:-.08;break;case 'ArrowDown':this.pitch+=this.view()==='FREE'?-.08:.08;break;case '+':case '=':this.zoom=this.view()==='FREE'?Math.min(5,this.zoom*1.2):aerialZoom39(this.zoom/1.18);break;case '-':this.zoom=this.view()==='FREE'?Math.max(.6,this.zoom/1.2):aerialZoom39(this.zoom*1.18);break;case 'Home':this.chooseView(this.view());break;default:return;}
+    this.pitch=this.view()==='FREE'?colsurfN2ClampPitch(this.pitch):aerialElevation39(AERIAL_ELEVATION_DEFAULT_39+this.pitch)-AERIAL_ELEVATION_DEFAULT_39;e.preventDefault();
   }
   close():void{this.closed.emit();}
   cancel(e:Event):void{e.preventDefault();this.close();}
   private release():void{
+    this.aerialCache=null;
     cancelAnimationFrame(this.raf);this.resizeObserver?.disconnect();this.resizeObserver=null;
     this.sky?.dispose();this.sky=null;this.terrain?.dispose();this.terrain=null;
     this.surface?.geometry.dispose();this.surface=null;this.baseMaterial?.dispose();this.baseMaterial=null;

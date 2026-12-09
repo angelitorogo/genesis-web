@@ -1,3 +1,4 @@
+import type {SurfaceOrbitalObserver39} from './surface-orbital-light-39';
 import {bindColsurfDysonAtmosphereHF18,colsurfDysonAtmosphereHF18} from './colsurf-dyson-atmosphere-hf18';
 import {planetSkyOpacityHF14,EARTH_RADIUS_AU_HF14,type PlanetSkyPoint} from './colsurf-hf14-planet-sky';
 import {EMPTY_COLSURF_DYSON_SKY,projectColsurfDyson,colsurfDysonTexture,type ColsurfDysonSky,type ColsurfDysonLayer,type ColsurfDysonProjection} from './colsurf-dyson-stellar-visual';
@@ -51,8 +52,8 @@ interface HF11R1SkyVisual {
   readonly resources:readonly {dispose():void}[];
   /** Optional real host-planet layers, bounded separately from the solid globe. */
   readonly coreExtentRadius?:number;
-  readonly optionalSkyLayers?:readonly {object:THREE.Object3D;extentRadius:number}[];
-  readonly updateOptics?:(lights:readonly HF9Light[],camera:THREE.Camera)=>void;
+  readonly optionalSkyLayers?:readonly {object:THREE.Object3D;extentRadius:number;enabled?:()=>boolean}[];
+  readonly updateOptics?:(lights:readonly HF9Light[],camera:THREE.Camera,observer?:SurfaceOrbitalObserver39)=>void;
 }
 export interface ColsurfN1Moon {
   readonly id:string;
@@ -90,10 +91,11 @@ export interface ColsurfN1NightBinding {
   localSourcesHF11R4():readonly ColsurfN1Source[];
   directDiagnosticHF11R4():string;
   eclipseDiagnosticHF14?():readonly {label:string;value:string}[];
-  renderHF11R4(renderer:THREE.WebGLRenderer,camera:THREE.Camera):void;
+  renderHF11R4(renderer:THREE.WebGLRenderer,camera:THREE.Camera,localOrbitalRoots39?:readonly THREE.Object3D[]):void;
   moonRenderStateHF11R3(id:string):HF11R3MoonRenderState|undefined;
   update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky,planets?:readonly PlanetSkyPoint[],observerHorizonHF15?:HF16HorizonProfile|null):void;
   planetVisibleHF14?(id:string):boolean;
+  orbitalObserverHF1b?():SurfaceOrbitalObserver39|undefined;
   dispose():void;
 }
 const SOLAR_RADIUS_AU=0.00465046726;
@@ -441,6 +443,7 @@ export function attachColsurfN1LocalNight(
     if(!(obj.material instanceof THREE.SpriteMaterial))return;
     cloudMaterials.push({material:obj.material,opacity:obj.material.opacity,color:obj.material.color.clone()});
   });
+  let orbitalObserverHF1b:SurfaceOrbitalObserver39|undefined;
   let disposed=false;
   let previousElevation:number|undefined;
   let lastDiagnosticSignature:string|null=null;
@@ -495,6 +498,8 @@ export function attachColsurfN1LocalNight(
     const state=colsurfN1EvaluateDaylight(normal,localSources,cloudCover,pressure,previousElevation);
     previousElevation=state.solarElevationRadians;
     const darkness=state.night01;
+    orbitalObserverHF1b={night01:darkness,opticalDensity01:sky.hasAtmosphere?sky.opticalDensity01:0,
+      up:normal.clone(),sky:daySky.clone().lerp(nightSky,darkness)};
     // Stellar photospheres are composited far-to-near when their calibrated
     // distances differ. Unknown distances retain the original stable order.
     const starOrder=eclipses.filter((e):e is HF14SourceState=>e!==null)
@@ -875,18 +880,18 @@ export function attachColsurfN1LocalNight(
       instance.lighting?.update(lunarLights,sky.hasAtmosphere?hf9AtmosphericVeil(1-darkness,pressure,altitude):0,
         scene.background instanceof THREE.Color?scene.background:nightSky);
       if(moon.orientationWorldHF12)instance.object.quaternion.copy(moon.orientationWorldHF12);
-      instance.updateOptics?.(lunarLights,camera);
+      instance.updateOptics?.(lunarLights,camera,orbitalObserverHF1b);
       let extent=instance.coreExtentRadius??instance.nativeRadius;
       if(moon.createVisual||moon.visualAngularRadiusRadians!==undefined){
         const layers=instance.optionalSkyLayers??[];
         const projection=hf11r1HostSkyProjection(camera.near,skyDistance,
           moon.visualAngularRadiusRadians??moon.angularRadiusRadians,instance.nativeRadius,
-          instance.coreExtentRadius??instance.nativeRadius,layers.map(layer=>layer.extentRadius));
+          instance.coreExtentRadius??instance.nativeRadius,layers.map(layer=>layer.enabled?.()===false?0:layer.extentRadius));
         // Full-volume placement: no far-plane slices through blue shells or rings.
         if(!projection){instance.object.visible=false;
           record(false,false,'Error de proyección: volumen sólido fuera de límites near/far',illumination);continue;}
-        if(projection.included.some(included=>!included))reason='Proyección activa · capa secundaria degradada';
-        layers.forEach((layer,i)=>{layer.object.visible=projection.included[i]===true;if(layer.object.visible)extent=Math.max(extent,layer.extentRadius);});
+        if(projection.included.some((included,i)=>!included&&layers[i]?.enabled?.()!==false))reason='Proyección activa · capa secundaria degradada';
+        layers.forEach((layer,i)=>{layer.object.visible=projection.included[i]===true&&layer.enabled?.()!==false;if(layer.object.visible)extent=Math.max(extent,layer.extentRadius);});
         instance.object.position.copy(cameraPosition)
           .addScaledVector(moon.directionWorld.clone().normalize(),projection.distance);
         instance.object.scale.setScalar(projection.scale);
@@ -946,14 +951,14 @@ export function attachColsurfN1LocalNight(
     // Update no altera campos de cámara ni modifica la semilla/persistencia.
   };
   const _rotation=new THREE.Quaternion();
-  return Object.freeze({update,reflectionHF11R4:()=>reflection,localSourcesHF11R4:()=>localSources,directDiagnosticHF11R4:()=>directDiagnostic,eclipseDiagnosticHF14:()=>eclipseRows(),
-    renderHF11R4:(renderer:THREE.WebGLRenderer,camera:THREE.Camera)=>{
+  return Object.freeze({update,orbitalObserverHF1b:()=>orbitalObserverHF1b,reflectionHF11R4:()=>reflection,localSourcesHF11R4:()=>localSources,directDiagnosticHF11R4:()=>directDiagnostic,eclipseDiagnosticHF14:()=>eclipseRows(),
+    renderHF11R4:(renderer:THREE.WebGLRenderer,camera:THREE.Camera,localOrbitalRoots39:readonly THREE.Object3D[] = [])=>{
       const background:THREE.Object3D[]=[stars,...planetPointsHF14.values()];
       for(const sun of solarDiscs.values())background.push(sun.outerHalo,sun.halo,sun.glare,sun.core);
       for(const dyson of dysonDiscs.values())background.push(dyson.sprite);
       // Hidden bodies remain hidden in the terrain pass. Avoid a per-body
       // pass if its enclosing sphere is outside the camera frustum.
-      compositor.render(renderer,scene,camera,background,skyDraws);
+      compositor.render(renderer,scene,camera,background,skyDraws,localOrbitalRoots39);
     },moonRenderStateHF11R3:(id:string)=>moonRenderStatesHF11R3.get(id),planetVisibleHF14:(id:string)=>planetPointsHF14.get(id)?.visible??false,dispose:()=>{
     if(disposed)return;disposed=true;
     scene.remove(stars,lamp,colonyFill,colonyFill.target,planetshine,planetshine.target,planetshineFill);

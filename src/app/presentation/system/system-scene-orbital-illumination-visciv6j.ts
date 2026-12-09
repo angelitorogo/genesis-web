@@ -3,7 +3,7 @@ import type { SystemSceneOrbitalRingPlanV1 } from './system-scene-artificial-sat
 
 /** VISCIV.6j: purely visual, deterministic architectural illumination. No physics, CT-0 or persistence. */
 export type OrbitalLightRoleVISCIV6j = 'URBAN_WINDOWS' | 'URBAN_BOULEVARDS'
-  | 'SHIPYARD_ACTIVITY' | 'GANTRY_SIGNALS' | 'TRANSPORT_LANES' | 'TRANSPORT_TERMINALS' | 'MAJOR_NODES';
+  | 'SHIPYARD_ACTIVITY' | 'GANTRY_SIGNALS' | 'TRANSPORT_LANES' | 'TRANSPORT_TERMINALS' | 'MAJOR_NODES' | 'STRUCTURAL_FACES';
 
 export interface OrbitalLightLayerVISCIV6j {
   readonly role: OrbitalLightRoleVISCIV6j;
@@ -13,6 +13,8 @@ export interface OrbitalLightLayerVISCIV6j {
   readonly colors: readonly THREE.Color[];
   readonly brightness: readonly number[];
   readonly nighttimeIntensity: number;
+  readonly sourceHF1f?: THREE.InstancedMesh;
+  readonly facesHF1f?: number;
 }
 
 export interface OrbitalArchitecturalLightsVISCIV6j {
@@ -223,4 +225,89 @@ function noise(seed: number, salt: number, index: number): number {
   value = Math.imul(value, 0x846ca68b) >>> 0;
   value ^= value >>> 16;
   return (value >>> 0) / 4294967295;
+}
+
+/** HF1f: dimensions in the actual box's local radial (X), vertical (Y),
+ * tangential (Z) frame. Each luminaire is outside the hull, not coplanar.
+ * Six independent pieces: radial inward/outward strips, top/bottom strips,
+ * and two rows of lower-deck windows. No arbitrary lane displacement. */
+export function structuralFaceLayoutHF1f(w: number, h: number, d: number, deck: boolean): readonly {
+  readonly face: 'INWARD' | 'OUTWARD' | 'UPPER' | 'LOWER' | 'WINDOW_INWARD' | 'WINDOW_OUTWARD';
+  readonly x: number; readonly y: number; readonly z: number;
+  readonly sx: number; readonly sy: number; readonly sz: number;
+}[] {
+  if (![w,h,d].every(v => Number.isFinite(v) && v > 0)) return [];
+  const tx = w * .045, ty = h * .065;
+  const x = w * .5 + tx * .62, y = h * .5 + ty * .62;
+  const core = [
+    { face: 'INWARD' as const, x: -x, y: 0, z: 0, sx: tx, sy: h * .24, sz: d * .78 },
+    { face: 'OUTWARD' as const, x, y: 0, z: 0, sx: tx, sy: h * .24, sz: d * .78 },
+    { face: 'UPPER' as const, x: 0, y, z: 0, sx: w * .24, sy: ty, sz: d * .78 },
+    { face: 'LOWER' as const, x: 0, y: -y, z: 0, sx: w * .24, sy: ty, sz: d * .78 },
+  ];
+  if (!deck) return core;
+  return [...core,
+    { face: 'WINDOW_INWARD', x: -w * .32, y: -y, z: -d * .12, sx: w * .16, sy: ty, sz: d * .25 },
+    { face: 'WINDOW_OUTWARD', x: w * .32, y: -y, z: d * .12, sx: w * .16, sy: ty, sz: d * .25 },
+  ];
+}
+
+/** Shared by the scientific scene, fiche, and surface/colonial host renderer.
+ * Geometry is allocated once, using the existing structural instance matrices.
+ * All lights join the original VISCIV.6j stellar/observer update path. */
+export function createOrbitalStructuralFaceLightsHF1f(rotor: THREE.Group): OrbitalArchitecturalLightsVISCIV6j {
+  const group = new THREE.Group();
+  group.name = 'HF1f canonical orbital structural face lights';
+  const layers: OrbitalLightLayerVISCIV6j[] = [];
+  const resources: { dispose(): void }[] = [];
+  const targets: {mesh: THREE.InstancedMesh; geometry: THREE.BoxGeometry; deck: boolean}[] = [];
+  rotor.updateWorldMatrix(true, true);
+  const inverse = rotor.matrixWorld.clone().invert();
+  rotor.traverse(obj => {
+    if (!(obj instanceof THREE.InstancedMesh) || !(obj.geometry instanceof THREE.BoxGeometry) || obj.count < 1) return;
+    const deck = obj.name === 'VISCIV6i monumental deck band';
+    if (!deck && obj.name !== 'Segmented structural ring' && obj.name !== 'VISCIV6g orbital ring rail') return;
+    targets.push({mesh: obj, geometry: obj.geometry, deck});
+  });
+  const instance = new THREE.Matrix4(), local = new THREE.Matrix4(), placement = new THREE.Matrix4();
+  const center = new THREE.Vector3(), position = new THREE.Vector3(), scale = new THREE.Vector3();
+  const identity = new THREE.Quaternion();
+  for (const [index,target] of targets.entries()) {
+    const {width,height,depth} = target.geometry.parameters;
+    const faces = structuralFaceLayoutHF1f(width,height,depth,target.deck);
+    if (!faces.length) continue;
+    const geometry = new THREE.BoxGeometry(1,1,1);
+    const material = new THREE.MeshBasicMaterial({color:0xffffff, toneMapped:false,
+      depthTest:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2});
+    const mesh = new THREE.InstancedMesh(geometry,material,target.mesh.count * faces.length);
+    mesh.name = `HF1f ${target.mesh.name} face lights ${index}`;
+    mesh.renderOrder = 2;
+    const relative = inverse.clone().multiply(target.mesh.matrixWorld);
+    const radials: THREE.Vector3[] = [], colors: THREE.Color[] = [], brightness: number[] = [];
+    for (let i=0;i<target.mesh.count;i++) {
+      target.mesh.getMatrixAt(i,instance);
+      instance.premultiply(relative);
+      center.setFromMatrixPosition(instance); center.y=0; center.normalize();
+      for (const [j,face] of faces.entries()) {
+        position.set(face.x,face.y,face.z); scale.set(face.sx,face.sy,face.sz);
+        local.compose(position,identity,scale); placement.multiplyMatrices(instance,local);
+        const k=i*faces.length+j;
+        mesh.setMatrixAt(k,placement);
+        const window = face.face === 'WINDOW_INWARD' || face.face === 'WINDOW_OUTWARD';
+        const tint = window && (i+j)%4===0 ? '#ffe0ad' : face.face==='LOWER' ? '#b9ddff' : '#d0efff';
+        const color = new THREE.Color(tint);
+        const power = window ? .84 + (i%5)*.035 : .92;
+        radials.push(center.clone()); colors.push(color); brightness.push(power);
+        mesh.setColorAt(k,color.clone().multiplyScalar(.004*power));
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    mesh.computeBoundingSphere(); group.add(mesh);
+    resources.push(mesh,geometry,material);
+    layers.push(Object.freeze({role:'STRUCTURAL_FACES',mesh,radialDirections:Object.freeze(radials),
+      colors:Object.freeze(colors),brightness:Object.freeze(brightness),nighttimeIntensity:1.04,
+      sourceHF1f:target.mesh,facesHF1f:faces.length}));
+  }
+  return {group,layers:Object.freeze(layers),resources:Object.freeze(resources)};
 }

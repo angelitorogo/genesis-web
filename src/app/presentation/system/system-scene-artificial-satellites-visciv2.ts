@@ -16,6 +16,7 @@ import {
 } from './system-scene-orbital-detail-visciv5';
 import {
   createOrbitalArchitecturalLightsVISCIV6j,
+  createOrbitalStructuralFaceLightsHF1f,
   updateOrbitalArchitecturalNightLightsVISCIV6j,
   type OrbitalLightLayerVISCIV6j,
 } from './system-scene-orbital-illumination-visciv6j';
@@ -96,6 +97,29 @@ export interface SystemSceneArtificialSatelliteMaterialBindingV1 {
   readonly material: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
   readonly baseColor: THREE.Color;
   readonly role: 'body' | 'panel' | 'accent' | 'truss' | 'window';
+}
+
+
+/** HF1h: low-count orbital assets must remain visible under camera motion across
+ * the scientific scene, the fiche and the local surface renderer. We therefore
+ * disable frustum culling on the shared VISCIV renderables and ensure each
+ * geometry owns valid static bounds. */
+export function stabilizeOrbitalRenderabilityHF1h(root: THREE.Object3D): void {
+  root.traverse(object => {
+    if (object instanceof THREE.Mesh
+      || object instanceof THREE.Line
+      || object instanceof THREE.Points
+      || object instanceof THREE.Sprite) {
+      object.frustumCulled = false;
+    }
+    if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+      const geometry = object.geometry;
+      if (geometry instanceof THREE.BufferGeometry) {
+        if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+      }
+    }
+  });
 }
 
 export function supportsSystemSceneArtificialSatellitesV1(
@@ -325,6 +349,7 @@ export function createSystemSceneArtificialSatelliteVisualV1(
 
   addOrbitalEngineeringDetailV5(group, materials, resources, 'SATELLITE', baseScale, seedUint32);
   finishOrbitalMaterialsV5(materials, resources, seedUint32);
+  stabilizeOrbitalRenderabilityHF1h(group);
 
   return Object.freeze({
     group,
@@ -420,6 +445,7 @@ export function createSystemSceneOrbitalStationVisualV1(
 
   addOrbitalEngineeringDetailV5(group, materials, resources, 'INDUSTRIAL', baseScale, seedUint32);
   finishOrbitalMaterialsV5(materials, resources, seedUint32);
+  stabilizeOrbitalRenderabilityHF1h(group);
 
   return Object.freeze({
     group,
@@ -551,6 +577,9 @@ export function createSystemSceneOrbitalRingVisualV1(
   const architecturalLights = createOrbitalArchitecturalLightsVISCIV6j(plan, planetRadiusScene);
   rotor.add(architecturalLights.group);
   resources.push(...architecturalLights.resources);
+  const faceLightsHF1f = createOrbitalStructuralFaceLightsHF1f(rotor);
+  rotor.add(faceLightsHF1f.group);
+  resources.push(...faceLightsHF1f.resources);
 
   // VISCIV.6k: actual moving traffic follows this ring's local orbital plane.
   const orbitalTraffic = createOrbitalTrafficVisualVISCIV6k(plan, planetRadiusScene);
@@ -596,11 +625,12 @@ export function createSystemSceneOrbitalRingVisualV1(
     root, rotor, planetRadiusScene, orbitalTraffic.group,
   );
   resources.push(...planetShadow.batches.map(batch => batch.mesh));
+  stabilizeOrbitalRenderabilityHF1h(root);
 
   return Object.freeze({ group: root, rotationPivot: rotor, materials: Object.freeze(materials),
     resources: Object.freeze(resources), nightBeaconsVISCIV6g: beacons,
     beaconRadialsVISCIV6g: Object.freeze(beaconRadials), beaconColorVISCIV6g: beaconColor,
-    architecturalLightsVISCIV6j: architecturalLights.layers,
+    architecturalLightsVISCIV6j: Object.freeze([...architecturalLights.layers, ...faceLightsHF1f.layers]),
     orbitalTrafficVISCIV6k: orbitalTraffic,
     planetShadowVISCIV6m: planetShadow });
 }
@@ -1065,6 +1095,7 @@ function createSpecializedOrbitalStationVisualV1(
   root.rotation.y = (rand(assetSeed, 0x5031) - 0.5) * 0.18;
   addOrbitalEngineeringDetailV5(root, materials, resources, isPlatform ? 'PLATFORM' : 'HABITAT', size, assetSeed);
   finishOrbitalMaterialsV5(materials, resources, assetSeed);
+  stabilizeOrbitalRenderabilityHF1h(root);
   return Object.freeze({ group: root, materials: Object.freeze(materials), resources: Object.freeze(resources) });
 }
 

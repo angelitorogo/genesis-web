@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {hf11r4SkyBatches,hf11r4HorizonCutoff} from './colsurf-n2-hf11r4-optics';
+import {createLocalOrbitalDepthPass39} from './surface-orbital-depth-39';
 import {hf11r5DepthRange} from './colsurf-n2-hf11r5-optics';
 
 /** Each globe keeps its own depth buffer (solid, rings, shells). Different
@@ -8,6 +9,7 @@ import {hf11r5DepthRange} from './colsurf-n2-hf11r5-optics';
 export interface HF11R4SkyDraw {readonly id:string;readonly distancePlanetRadii:number;readonly object:THREE.Object3D;readonly direction:THREE.Vector3;readonly visualAngle:number;readonly inFrame:boolean;readonly renderDistance?:number;readonly renderRadius?:number}
 export function hf11r4SkyCompositor(){
   const sky=new THREE.Scene();
+  const orbitalDepth39=createLocalOrbitalDepthPass39();
   let depthCamera:THREE.PerspectiveCamera|undefined;
   const skyDepthCamera=(camera:THREE.Camera,batch:readonly HF11R4SkyDraw[]):THREE.Camera=>{
     // Legacy callers without enclosing volumes keep their original camera.
@@ -31,10 +33,11 @@ export function hf11r4SkyCompositor(){
     return depthCamera;
   };
   return {render(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.Camera,
-    background:readonly THREE.Object3D[],bodies:readonly HF11R4SkyDraw[]):void{
+    background:readonly THREE.Object3D[],bodies:readonly HF11R4SkyDraw[],localOrbitalRoots39:readonly THREE.Object3D[]=[]):void{
     const savedBackground=scene.background,autoClear=renderer.autoClear,clipping=renderer.localClippingEnabled;
     const autoReset=renderer.info.autoReset;
     const all=[...background,...bodies.map(b=>b.object)];
+    const localVisibility39=new Map<THREE.Object3D,boolean>();
     // Bodies not in the frustum are also removed from the terrain pass.
     try{
       if(autoReset)renderer.info.reset();
@@ -57,11 +60,17 @@ export function hf11r4SkyCompositor(){
       for(const object of all)if(object.parent===scene)scene.remove(object);
       // Do not clear the composed colour buffer. Opaque terrain and its own
       // transparency are evaluated with a fresh depth buffer.
-      renderer.clearDepth();
       renderer.localClippingEnabled=clipping;
+      // Local orbital assets are nearer than the projected celestial sky,
+      // but outside the observed body. Ground/structures occlude them last.
+      if(orbitalDepth39.render(renderer,scene,camera,localOrbitalRoots39)){
+        for(const root of localOrbitalRoots39){if(localVisibility39.has(root))continue;localVisibility39.set(root,root.visible);root.visible=false;}
+      }
+      renderer.clearDepth();
       scene.background=null;
       renderer.render(scene,camera);
     }finally{
+      for(const [object,visible] of localVisibility39)object.visible=visible;
       sky.background=null;
       for(const object of all)if(object.parent!==scene)scene.add(object);
       scene.background=savedBackground;

@@ -31,6 +31,13 @@ const geo=w.aqua1Geography(map,{y:1},new Vector3(0,-1,0),1,.001);check(geo.centr
 const terrain=new Geometry().setAttribute('position',new Attr([0,-.01,0,.01,-.02,0,0,.01,.01],3)).setIndex(new Attr([0,2,1],1));
 const site={children:[],add(m){this.children.push(m);},remove(m){this.children=this.children.filter(x=>x!==m);}};
 const water=w.aqua1Water(terrain,geo,.001,site,'#226699',true);check(site.children[0]===water.mesh);check(water.mesh.geometry!==terrain);
+const inland=w.aqua1Water(terrain,{...geo,hydrologyAt39:()=>({kind:'INLAND_WATER',waterAreaFraction01:.001})},.001,site,'#226699',true);
+const ia=inland.mesh.geometry,oa=water.mesh.geometry;
+check(Array.from(ia.getIndex().array).join(',')===Array.from(oa.getIndex().array).join(','),'39.3: identical indices');
+check(Array.from(ia.getAttribute('position').array).join(',')===Array.from(oa.getAttribute('position').array).join(','),'39.3: identical positions');
+check(Array.from(ia.getAttribute('aquaDepth').array).join(',')===Array.from(oa.getAttribute('aquaDepth').array).join(','),'39.3: identical depths');
+for(const i of ia.getIndex().array)near(ia.getAttribute('aquaExposure39').getX(i),.42,1e-6);
+inland.dispose();check(site.children.length===1,'39.3: inland mesh disposed');
 const p=water.mesh.geometry.getAttribute('position'),depth=water.mesh.geometry.getAttribute('aquaDepth');for(let i=0;i<3;i++)near(p.getY(i),geo.level(p.getX(i),p.getZ(i)),1e-8);check(depth.getX(0)>0&&depth.getX(1)>0&&depth.getX(2)<0);check(p.count===5,"two shared shore intersections");check(water.mesh.geometry.getIndex().array.every(i=>depth.getX(i)>=0),"no dry vertex in the rendered indices");
 const shader={uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',fragmentShader:'#include <common>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <opaque_fragment>'};water.mesh.material.onBeforeCompile(shader);check(shader.fragmentShader.includes('discard'));check(shader.fragmentShader.includes('outgoingLight'));check(shader.vertexShader.includes('position.xz/aquaFootprint'));
 const before=Array.from(p.array);water.update(12,new Color('#123456'));const time=shader.uniforms.aquaTime.value;water.update(86412,new Color('#123456'));near(time,shader.uniforms.aquaTime.value);water.update(-12,null);check(shader.uniforms.aquaTime.value>time);check(shader.uniforms.aquaSky.value.value===0);check(before.every((v,i)=>v===p.array[i]));water.dispose();water.dispose();check(site.children.length===0&&water.mesh.geometry.disposed&&water.mesh.material.disposed);

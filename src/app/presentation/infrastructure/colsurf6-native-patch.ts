@@ -3,7 +3,8 @@
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
-import {sampleSurfaceGeology39,geologyHeightScene39,surfaceGeologyVisualGain39,createSurfaceMineralSampler39,surfaceGeologySettlementBlend39,type SurfaceMineralAtlas39} from './surface-global-geology-39';
+import {surfaceLunarNormals39} from './surface-lunar-normal-39';
+import {sampleSurfaceGeology39,geologyHeightScene39,surfaceGeologyVisualGain39,createSurfaceMineralSampler39,surfaceGeologySettlementBlend39,lunarSphereTop39,lunarUnwrapLongitude39,lunarDryDatumEnabled39,lunarBodyDatum39,lunarLocalDatum39,lunarSignedHeightScene39,type LunarSettlementDatum39,type SurfaceMineralAtlas39} from './surface-global-geology-39';
 import {aqua1Geography,aqua1Water,type Aqua1Geography,type Aqua1Water} from './colsurf-aqua1-water';
 import {aqua1BedHeight,aqua1Classify} from './colsurf-aqua1-field';
 import {colsurf6SampleTerrain,type Colsurf6TerrainFieldInput,type Colsurf6TerrainFieldSample} from './colsurf6-heightfield';
@@ -154,7 +155,7 @@ export function attachColsurf6NativePatch(
    });
    return null;
  }
- const baseAt=(x:number,z:number,exact=false):number=>{
+ const nativeBaseAt39=(x:number,z:number,exact=false):number=>{
    if(exact){const direct=probeHeight(x*footprint,z*footprint);if(direct!==null)return direct;}
    const gx=clamp((x/outer+1)*.5*(GRID-1),0,GRID-1);
    const gz=clamp((z/outer+1)*.5*(GRID-1),0,GRID-1);
@@ -165,6 +166,36 @@ export function attachColsurf6NativePatch(
    if(p!==null&&q!==null&&r!==null&&s!==null)
      return ((p*(1-tx)+q*tx)*(1-tz)+(r*(1-tx)+s*tx)*tz);
    return probeHeight(x*footprint,z*footprint)??nativeGrid[Math.floor(GRID/2)]![Math.floor(GRID/2)]??0;
+ };
+ // In a regular moon the native globe is a coarse inscribed sphere. Its
+ // triangle edges must not be inherited as artificial ridges. Reconstruct the
+ // analytic base only if ALL native vertices lie on a common sphere. Fade
+ // back to the real geometry at the patch boundary and built footprints.
+ const dryLunarDatum39=!aqua&&environment.moon&&lunarDryDatumEnabled39(environment.globalGeology39);
+ let lunarSphereRadius39:number|null=null;
+ if(environment.moon&&environment.globalGeology39?.lunar39&&!aqua){
+   const pos=surface.geometry.getAttribute('position');
+   if(pos&&pos.count>0){
+     let min=Infinity,max=0;
+     for(let i=0;i<pos.count;i++){
+       const rr=Math.hypot(pos.getX(i),pos.getY(i),pos.getZ(i));
+       min=Math.min(min,rr);max=Math.max(max,rr);
+     }
+     if(max>0&&Number.isFinite(max)&&max-min<=max*1e-6)lunarSphereRadius39=(min+max)*.5;
+   }
+ }
+ const baseDirectionHF2=new THREE.Vector3();
+ const baseAt=(x:number,z:number,exact=false):number=>{
+   const native=nativeBaseAt39(x,z,exact);
+   if(lunarSphereRadius39===null)return native;
+   const r=Math.hypot(x,z),boundary=1-smooth(outer*.80,outer*.96,r);
+   if(boundary===0)return native;
+   baseDirectionHF2.set(x*footprint,native,z*footprint).applyMatrix4(siteToSurface);
+   const clearing=surfaceGeologySettlementBlend39(baseDirectionHF2.x,baseDirectionHF2.y,baseDirectionHF2.z,environment.globalGeologySettlements39??[]);
+   const blend=dryLunarDatum39?boundary:boundary*Math.min(clearing,naturalRegion39?1:smooth(20,54,r));
+   if(blend===0)return native;
+   const spherical=lunarSphereTop39(siteToSurface.elements,lunarSphereRadius39,x*footprint,z*footprint);
+   return spherical===null?native:native+Math.max(0,spherical-native)*blend;
  };
  const locality=colsurf3LocalityProfile(environment);
  const landform=locality.kind;
@@ -199,17 +230,33 @@ export function attachColsurf6NativePatch(
  const iceTint39=new THREE.Color('#e3eaf0');
  const volcanicTint39=new THREE.Color('#6e6764');
  const rockTint=new THREE.Color('#b1a89d');
- const sedimentTint=new THREE.Color('#e4c5a0');
- const ice=environment.localGeographyClassCOLSURF6==='ICE'||environment.iceCoverage01>.65;
+ const sedimentTint=new THREE.Color(environment.moon&&environment.globalGeology39?.lunar39?'#b5afa4':'#e4c5a0');
+ // A high global ice fraction must never paint a locally ice-free atlas cell.
+ const ice=environment.localGeographyClassCOLSURF6!==undefined?environment.localGeographyClassCOLSURF6==='ICE':environment.iceCoverage01>.65;
  const isDesert=environment.localGeographyClassCOLSURF6==='DESERT';
  const local=new THREE.Vector3(),onBody=new THREE.Vector3();
  let maxRelief=0;
  const worldGeology=environment.globalGeology39;
+ const naturalLunar39=environment.moon&&!!worldGeology?.lunar39;
+ const lunarUnwrap39=naturalLunar39&&!aqua&&originalMaterial.map?.wrapS===THREE.RepeatWrapping;
+ const lunarReferenceU39=lunarUnwrap39?UV(new THREE.Vector3(0,nativeBaseAt39(0,0),0).applyMatrix4(siteToSurface))[0]:0;
  const visualReliefGain39=worldGeology?surfaceGeologyVisualGain39(worldGeology):1;
  const geologyDirection=new THREE.Vector3();
  const rawAtlas39=originalMaterial.map?.userData?.['genesisSolidSurfaceSourceVISSURF1'] as Partial<SurfaceMineralAtlas39>|undefined;
  const mineralSampler39=worldGeology&&rawAtlas39&&typeof rawAtlas39.width==='number'&&typeof rawAtlas39.height==='number'&&rawAtlas39.surfaceClassMask instanceof Uint8Array
    ?createSurfaceMineralSampler39({width:rawAtlas39.width,height:rawAtlas39.height,surfaceClassMask:rawAtlas39.surfaceClassMask,reliefRgba:rawAtlas39.reliefRgba}):null;
+ // Same body-fixed datum for colonial, natural and support-only patches.
+ // Precompute natural elevation at the real confirmed anchors once, rather
+ // than re-evaluating the geological catalogue for each site per vertex.
+ const lunarDatums39:LunarSettlementDatum39[]=[];
+ if(dryLunarDatum39&&worldGeology){
+   for(const anchor of environment.globalGeologySettlements39??[]){
+     const mineral=mineralSampler39?.(anchor.x,anchor.y,anchor.z);
+     const sample=sampleSurfaceGeology39(worldGeology,anchor.x,anchor.y,anchor.z,mineral);
+     if(sample)lunarDatums39.push({...anchor,elevationMeters:sample.elevationMeters});
+   }
+ }
+ const lunarDatum39=dryLunarDatum39&&worldGeology?lunarBodyDatum39(worldGeology,lunarDatums39):0;
  type TerrainSample39=Colsurf6TerrainFieldSample&{worldBlend?:number;iceWeight?:number;desertWeight?:number;volcanicWeight?:number};
  // The canonical field uses the body-space direction of the native surface,
  // not the tangent patch's x/z coordinates or its settlement seed.
@@ -217,9 +264,15 @@ export function attachColsurf6NativePatch(
    if(!worldGeology)return colsurf6SampleTerrain(x,z,field);
    const r=Math.hypot(x,z);
    const colonyBlend=naturalRegion39?1:smooth(20,54,r);
-   if(colonyBlend===0)return colsurf6SampleTerrain(x,z,field);
+   if(colonyBlend===0){
+     const legacy=colsurf6SampleTerrain(x,z,field);
+     // Legacy colony-local craters are not authoritative lunar geography.
+     // Keep the access tracks/materials, but never add their independent
+     // terrain shape to a dry moon that already has the body-fixed field.
+     return dryLunarDatum39?{...legacy,height:0}:legacy;
+   }
    const nativeY=baseAt(x,z);
-   geologyDirection.set(x*footprint,nativeY,z*footprint).applyMatrix4(siteToSurface);
+   geologyDirection.set(x*footprint,naturalLunar39?nativeBaseAt39(x,z):nativeY,z*footprint).applyMatrix4(siteToSurface);
    const atlas=mineralSampler39?.(geologyDirection.x,geologyDirection.y,geologyDirection.z);
    const global=sampleSurfaceGeology39(worldGeology,geologyDirection.x,geologyDirection.y,geologyDirection.z,atlas);
    if(!global)return colsurf6SampleTerrain(x,z,field);
@@ -227,13 +280,15 @@ export function attachColsurf6NativePatch(
    // A radial geological height projects onto the tangent patch's vertical
    // direction. The correction avoids compressing relief near the far rim.
    const radialCos=clamp((nativeY-centre.y)/Math.max(1e-12,Math.hypot(x*footprint-centre.x,nativeY-centre.y,z*footprint-centre.z)),.55,1);
-   const canonicalHeight=geologyHeightScene39(global.elevationMeters,worldGeology,radius)*visualReliefGain39/(footprint*radialCos);
+   const datum=dryLunarDatum39?lunarLocalDatum39(geologyDirection.x,geologyDirection.y,geologyDirection.z,lunarDatum39,lunarDatums39):0;
+   const canonicalHeight=(dryLunarDatum39?lunarSignedHeightScene39(global.elevationMeters,datum,worldGeology,radius):
+     geologyHeightScene39(global.elevationMeters,worldGeology,radius))*visualReliefGain39/(footprint*radialCos);
    const clearance=Math.min(colonyBlend,surfaceGeologySettlementBlend39(geologyDirection.x,geologyDirection.y,geologyDirection.z,environment.globalGeologySettlements39??[]));
    // Versioned compatibility: retain the built enclave and its local access
    // roads, blend out before the regional landscape. Outside the settlement
    // all elevations and geological weights come from the same world field.
    const legacy=colonyBlend<1?colsurf6SampleTerrain(x,z,field):null;
-   return {height:(legacy?legacy.height*(1-colonyBlend):0)+canonicalHeight*boundary*clearance,
+   return {height:(legacy&&!dryLunarDatum39?legacy.height*(1-colonyBlend):0)+canonicalHeight*boundary*clearance,
      rock:legacy?legacy.rock*(1-colonyBlend)+global.rock*colonyBlend:global.rock,
      sediment:legacy?legacy.sediment*(1-colonyBlend)+global.sediment*colonyBlend:global.sediment,
      road:(legacy?.road??0)*(1-colonyBlend),
@@ -245,8 +300,9 @@ export function attachColsurf6NativePatch(
  };
  const heightAt=(x:number,z:number,edge=false,sample?:Colsurf6TerrainFieldSample):number=>{
    const terrain=sample??terrainAt(x,z);
-   // Always positive relative to the original mesh: no intersections that
-   // reveal the underlying globe as giant regular-colored polygons.
+   // HF3 cuts the hidden native globe. Dry lunar relief can be signed
+   // around the common datum; the outer fade restores native overlap.
+   // Wet surfaces and planetary elevations keep the existing policy.
    // En regiones bajas y perímetro usamos la intersección exacta contra el
    // globo (sin errores de interpolación). En crestas se conserva la rejilla.
    const r=Math.hypot(x,z);
@@ -267,8 +323,9 @@ export function attachColsurf6NativePatch(
    // AQUA classification and albedo must use the same radial reference.
    // A high ridge must not pull the blue atlas texels uphill.
    local.set(x*footprint,aqua?aqua.level(x*footprint,z*footprint):y,z*footprint);
+   if(naturalLunar39&&!aqua)local.y=nativeBaseAt39(x,z);
    onBody.copy(local).applyMatrix4(siteToSurface);
-   const [u,v]=UV(onBody);uvs.push(u,v);
+   const [u,v]=UV(onBody);uvs.push(lunarUnwrap39?lunarUnwrapLongitude39(u,lunarReferenceU39):u,v);
    // Vertex color is a bounded *MULTIPLIER* on the real orbital map, not a
    // brown replacement texture. Transition is mathematically white at rim.
    const r=Math.hypot(x,z);
@@ -282,7 +339,9 @@ export function attachColsurf6NativePatch(
      .lerp(sedimentTint,sediment*(h.worldBlend?(.10+.12*materialDesert):(isDesert?.22:.10)))
      .multiplyScalar(clamp(1+(h.ridge-.3)*.11-h.road*.18,.87,1.12));
    if(h.worldBlend){
-     layer.lerp(iceTint39,materialIce*.16*h.worldBlend);
+     // Existing ice atlas supplies the base colour. Keep frozen relief solid,
+     // with bounded mineral/snow variation rather than a second ice shell.
+     layer.lerp(iceTint39,materialIce*(.18+.16*(1-h.rock))*h.worldBlend);
      layer.lerp(volcanicTint39,(h.volcanicWeight??0)*.20);
    }
    layer.lerp(white,1-influence);
@@ -307,7 +366,13 @@ export function attachColsurf6NativePatch(
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- geometry.computeVertexNormals();
+ // HF2R3: only the dry reconstructed lunar lighting basis changes.
+ // Positions, UVs, colors, index topology and contact triangles stay exact.
+ // Do not touch the normals of an aquatic bed or planetary mesh.
+ if(naturalLunar39&&!aqua){
+   const pos=geometry.getAttribute('position');
+   geometry.setAttribute('normal',new THREE.BufferAttribute(surfaceLunarNormals39(pos.array,indices),3));
+ }else geometry.computeVertexNormals();
  const material=new THREE.MeshStandardMaterial({map:originalMaterial.map,color:0xffffff,
    roughness:.96,metalness:0,side:THREE.DoubleSide,vertexColors:true});
  const terrain=new THREE.Mesh(geometry,material);
@@ -383,7 +448,7 @@ export function attachColsurf6NativePatch(
        const salt=group*101+variant*31;
        // El 70 % de las rocas pertenece a acumulaciones geológicas; el resto
        // ocupa zonas abiertas. La semilla global modifica ambos patrones.
-       const cluster=colsurf6iRockHash(seed,index+salt,211)<.70;
+       const cluster=colsurf6iRockHash(seed,index+salt,211)<(naturalLunar39 ? .45 : .70);
        const clusterIndex=Math.floor(colsurf6iRockHash(seed,index+salt,251)*13);
        const ca=colsurf6iRockHash(seed,clusterIndex,271)*Math.PI*2;
        const near=batch.lod==='NEAR';
@@ -400,13 +465,15 @@ export function attachColsurf6NativePatch(
        if(distance>=outer*.72||distance<minDistance||
            (near&&distance>45)||(!near&&distance<23*distributionScale))continue;
        const f=terrainAt(x,z);
-       const geologyChance=clamp(.34+f.rock*.56+f.slope*.16-f.sediment*.22,0,1);
+       const geologyChance=naturalLunar39
+         ?clamp((batch.family==='GRAVEL' ? .52 : batch.family==='COBBLE' ? .24 : .08)+f.rock*.52+f.slope*.15-f.sediment*.13,0,1)
+         :clamp(.34+f.rock*.56+f.slope*.16-f.sediment*.22,0,1);
        if(f.road>.24||colsurf6iRockHash(seed,index+salt,361)>geologyChance)continue;
        const contact=sampleSurfaceAt(x*footprint,z*footprint);
        if(!contact)continue; // Jamás inventar una altura cuando falla el apoyo.
        if(aqua&&aqua.level(x*footprint,z*footprint)-contact.height>footprint*2.5)continue;
-       const sizeValue=batch.min+(batch.max-batch.min)*
-         Math.pow(colsurf6iRockHash(seed,index+salt,391),1.5);
+       const sizeValue=(batch.min+(batch.max-batch.min)*
+         Math.pow(colsurf6iRockHash(seed,index+salt,391),naturalLunar39?2.3:1.5))*(naturalLunar39?(batch.family==='OUTCROP' ? .60 : .73):1);
        scale.set(footprint*sizeValue*(.82+colsurf6iRockHash(seed,index+salt,401)*.32),
          footprint*sizeValue*(.76+colsurf6iRockHash(seed,index+salt,411)*.26),
          footprint*sizeValue*(.85+colsurf6iRockHash(seed,index+salt,421)*.32));
@@ -449,6 +516,7 @@ export function attachColsurf6NativePatch(
    for(let i=0;i<16;i++){const a=i*Math.PI/8;shoreSamples.push(aqua.shore(footprint*Math.cos(a),footprint*Math.sin(a)));}
    site.userData['colsurfAqua1Diagnostics']=Object.freeze({source:'ORBITAL_CLASS_ATLAS',
      classification:aqua1Classify(shoreSamples[0]!,shoreSamples),region:aqua.region,
+     hydrology39:aqua.hydrologyAt39?.(0,0)??null,
      scientificStatus:'RECONSTRUCTION_NOT_OBSERVED',waterTint:waterTint??'#236f93'});
  }
  return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),...(supportOnly39&&aqua?{supportGeography39:aqua}:{}),sampleSurfaceAt,sampleWaterAt39,radiusFootprints:supportOnly39?nearLimit:outer,outerSectors39:layout39.rings[layout39.rings.length-1]!.sectors,
