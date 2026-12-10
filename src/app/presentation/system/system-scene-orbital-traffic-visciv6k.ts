@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { SystemSceneOrbitalRingPlanV1 } from './system-scene-artificial-satellites-visciv2';
 
 /** VISCIV.6k: procedural VISUAL traffic, not additional VIDA/CT-0 spacecraft. */
+export const ORBITAL_RING_TRAFFIC_VISUAL_SCALE = 0.15;
+
 export type OrbitalTrafficRoleVISCIV6k = 'CONVOY' | 'SHUTTLE' | 'TERMINAL';
 
 export interface OrbitalTrafficVehiclePlanVISCIV6k {
@@ -22,6 +24,9 @@ export interface OrbitalTrafficBatchVISCIV6k {
   readonly role: OrbitalTrafficRoleVISCIV6k;
   readonly mesh: THREE.InstancedMesh;
   readonly vehicles: readonly OrbitalTrafficVehiclePlanVISCIV6k[];
+  /** One shared light batch for all vehicles in this family. */
+  readonly lightsHF2?: THREE.InstancedMesh;
+  readonly lightLocalMatricesHF2?: readonly THREE.Matrix4[];
 }
 
 export interface OrbitalTrafficVisualVISCIV6k {
@@ -31,6 +36,7 @@ export interface OrbitalTrafficVisualVISCIV6k {
   readonly planetRadiusScene: number;
   readonly radiusPlanetRadii: number;
   readonly scratch: THREE.Object3D;
+  readonly lightMatrixScratchHF2?: THREE.Matrix4;
 }
 
 function hash32(value: number): number {
@@ -135,6 +141,7 @@ export function createOrbitalTrafficVisualVISCIV6k(
       : new THREE.BoxGeometry(width * planetRadiusScene,
         height * planetRadiusScene, depth * planetRadiusScene);
     if (role === 'SHUTTLE') geometry.rotateX(Math.PI / 2);
+    geometry.scale(ORBITAL_RING_TRAFFIC_VISUAL_SCALE, ORBITAL_RING_TRAFFIC_VISUAL_SCALE, ORBITAL_RING_TRAFFIC_VISUAL_SCALE);
     const material = new THREE.MeshStandardMaterial({
       color: palette[family]!, metalness: 0.48, roughness: 0.35,
       emissive: new THREE.Color(palette[family]!), emissiveIntensity: 0.065,
@@ -146,11 +153,63 @@ export function createOrbitalTrafficVisualVISCIV6k(
     mesh.frustumCulled = false;
     group.add(mesh);
     resources.push(geometry, material);
-    batches.push(Object.freeze({ role, mesh, vehicles: familyPlans }));
+    // Four attached lights per craft, batched by family. Local matrices are
+    // immutable and share the hull's exact pose, including reverse travel.
+    const scale = planetRadiusScene * ORBITAL_RING_TRAFFIC_VISUAL_SCALE;
+    const w = width * scale, h = height * scale, d = depth * scale;
+    const lamps = new THREE.Object3D();
+    const lightLocalMatricesHF2: THREE.Matrix4[] = [];
+    const localLamp = (x: number, y: number, z: number, lx: number, ly: number, lz: number, roll = 0, pitch = 0) => {
+      lamps.position.set(x, y, z);
+      lamps.rotation.set(0, pitch, roll, 'ZYX');
+      lamps.scale.set(lx, ly, lz);
+      lamps.updateMatrix();
+      lightLocalMatricesHF2.push(lamps.matrix.clone());
+    };
+    if (role === 'SHUTTLE') {
+      // Rotated hexagonal cone: flat rear cap at -d/2, opposite side faces
+      // at x = +/- sqrt(3)/4 * base radius at its midpoint.
+      const r = w * 0.60;
+      localLamp(0, 0, -d * 0.507, r * 0.58, r * 0.24, d * 0.012);
+      const faceRadius = r * (Math.sqrt(3) / 4 + 0.025);
+      const slope = Math.atan((Math.sqrt(3) / 2) * r / d);
+      for (let side = 0; side < 3; side++) {
+        const roll = side * Math.PI * 2 / 3;
+        localLamp(faceRadius * Math.cos(roll), faceRadius * Math.sin(roll), 0,
+          r * 0.045, r * 0.22, d * 0.065, roll, -slope);
+      }
+    } else {
+      localLamp(0, 0, d * 0.507, w * 0.52, h * 0.32, d * 0.012);
+      localLamp(0, 0, -d * 0.507, w * 0.44, h * 0.28, d * 0.012);
+      localLamp(0, h * 0.507, 0, w * 0.30, h * 0.012, d * 0.34);
+      localLamp(0, -h * 0.507, 0, w * 0.30, h * 0.012, d * 0.34);
+    }
+    const lightGeometry = new THREE.BoxGeometry(1, 1, 1);
+    const lightMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const lightsHF2 = new THREE.InstancedMesh(lightGeometry, lightMaterial,
+      familyPlans.length * lightLocalMatricesHF2.length);
+    lightsHF2.name = `HF2 traffic navigation lights ${role}`;
+    lightsHF2.frustumCulled = false;
+    const lightColor = new THREE.Color();
+    for (let i = 0; i < familyPlans.length; i++) {
+      const craft = familyPlans[i]!;
+      const colors = role === 'SHUTTLE'
+        ? ['#ffc98d', '#a8e7ff', '#e2f5ff', '#c4e8ff']
+        : ['#d9f4ff', '#ffc98d', (craft.id + family) % 2 ? '#a8e7ff' : '#fff1cb', '#d2efff'];
+      for (let j = 0; j < lightLocalMatricesHF2.length; j++) {
+        lightsHF2.setColorAt(i * lightLocalMatricesHF2.length + j, lightColor.set(colors[j]!));
+      }
+    }
+    if (lightsHF2.instanceColor) lightsHF2.instanceColor.needsUpdate = true;
+    group.add(lightsHF2);
+    resources.push(lightGeometry, lightMaterial, lightsHF2);
+    batches.push(Object.freeze({ role, mesh, vehicles: familyPlans, lightsHF2,
+      lightLocalMatricesHF2: Object.freeze(lightLocalMatricesHF2) }));
   }
   const visual = Object.freeze({ group, batches: Object.freeze(batches),
     resources: Object.freeze(resources), planetRadiusScene,
-    radiusPlanetRadii: plan.orbitRadiusPlanetRadii, scratch: new THREE.Object3D() });
+    radiusPlanetRadii: plan.orbitRadiusPlanetRadii, scratch: new THREE.Object3D(),
+    lightMatrixScratchHF2: new THREE.Matrix4() });
   updateOrbitalTrafficVISCIV6k(visual, 0);
   return visual;
 }
@@ -194,7 +253,16 @@ export function updateOrbitalTrafficVISCIV6k(
       transform.scale.setScalar(1);
       transform.updateMatrix();
       batch.mesh.setMatrixAt(i, transform.matrix);
+      const lightScratch = visual.lightMatrixScratchHF2;
+      const localLights = batch.lightLocalMatricesHF2;
+      if (batch.lightsHF2 && localLights && lightScratch) {
+        for (let j = 0; j < localLights.length; j++) {
+          lightScratch.multiplyMatrices(transform.matrix, localLights[j]!);
+          batch.lightsHF2.setMatrixAt(i * localLights.length + j, lightScratch);
+        }
+      }
     }
     batch.mesh.instanceMatrix.needsUpdate = true;
+    if (batch.lightsHF2) batch.lightsHF2.instanceMatrix.needsUpdate = true;
   }
 }

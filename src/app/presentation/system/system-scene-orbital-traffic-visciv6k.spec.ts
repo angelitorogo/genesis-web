@@ -50,11 +50,13 @@ describe('VISCIV.6k — convoyes, lanzaderas y tráfico entre terminales', () =>
     const plan = findRingVISCIV6k('TRANSPORT');
     const visual = createOrbitalTrafficVisualVISCIV6k(plan, 1);
     try {
-      expect(visual.group.children).toHaveLength(3);
+      expect(visual.group.children).toHaveLength(6); // 3 hull batches + 3 HF2 light batches
       expect(visual.batches).toHaveLength(3);
-      expect(visual.resources).toHaveLength(6);
+      expect(visual.resources).toHaveLength(15); // 6 hull resources + 3 × (geometry, material, lights)
       expect(visual.group.children.every(child => child instanceof THREE.InstancedMesh)).toBe(true);
       expect(visual.batches.every(batch => !batch.mesh.frustumCulled)).toBe(true);
+      expect(visual.batches.every(batch => batch.lightsHF2 instanceof THREE.InstancedMesh
+        && !batch.lightsHF2.frustumCulled && batch.lightsHF2.count === batch.mesh.count * 4)).toBe(true);
       expect(visual.batches.find(batch => batch.role === 'SHUTTLE')!.mesh.geometry)
         .toBeInstanceOf(THREE.ConeGeometry);
       const resources = [...visual.resources];

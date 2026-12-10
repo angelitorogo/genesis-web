@@ -21,6 +21,59 @@ import {
   type OrbitalLightLayerVISCIV6j,
 } from './system-scene-orbital-illumination-visciv6j';
 
+/** HF2: scale the renderable only, not the orbital plan or selection radius. */
+export const ORBITAL_SECONDARY_VISUAL_SCALE = 0.15;
+
+/** Attach opaque, self-lit strips to selected exposed hull faces. All dimensions
+ * are in the original model's local frame; the whole model is scaled once. */
+function addSecondaryHullLightsHF2(
+  root: THREE.Group, resources: { dispose(): void }[], seed: number,
+  anchors: readonly { x: number; y: number; z: number; w: number; h: number; d: number }[],
+  kind: 'SATELLITE' | SystemSceneOrbitalInstallationKindV1,
+): void {
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const material = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const count = anchors.length * 6;
+  const lights = new THREE.InstancedMesh(geometry, material, count);
+  lights.name = `HF2 secondary service lights ${kind}`;
+  const transform = new THREE.Object3D();
+  const palette = ['#d3efff', '#fff0d0', '#9cdbef', '#e9f4ff'];
+  const color = new THREE.Color();
+  let index = 0;
+  for (const a of anchors) {
+    // Two short strips on each broad face, clear of the central equipment.
+    for (const side of [-1, 1]) for (const flank of [-1, 1]) {
+      const thickness = Math.min(a.w, a.h, a.d) * 0.035;
+      transform.position.set(a.x + flank * a.w * 0.28, a.y - a.h * 0.24,
+        a.z + side * (a.d * 0.5 + thickness * 0.60));
+      transform.scale.set(a.w * (kind === 'SATELLITE' ? 0.12 : 0.23),
+        a.h * (kind === 'PLATFORM' ? 0.27 : 0.16), thickness);
+      transform.updateMatrix();
+      lights.setMatrixAt(index, transform.matrix);
+      color.set(palette[Math.floor(rand(seed, 0x7f30 + index) * palette.length) % palette.length]!);
+      lights.setColorAt(index++, color);
+    }
+    // Underside and upper service lamps stay readable from either side of the
+    // orbital plane. Off-centre anchors avoid the satellite's central mast.
+    for (const side of [-1, 1]) {
+      const thickness = Math.min(a.w, a.h, a.d) * 0.035;
+      transform.position.set(a.x + side * a.w * 0.30,
+        a.y + side * (a.h * 0.5 + thickness * 0.60), a.z);
+      transform.scale.set(a.w * 0.16, thickness, a.d * 0.24);
+      transform.updateMatrix();
+      lights.setMatrixAt(index, transform.matrix);
+      color.set(palette[Math.floor(rand(seed, 0x7f30 + index) * palette.length) % palette.length]!);
+      lights.setColorAt(index++, color);
+    }
+  }
+  lights.instanceMatrix.needsUpdate = true;
+  if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
+  // BasicMaterial bypasses the stellar hull modulation. HF1m still applies
+  // the existing optical transfer to it via the shared mesh traversal.
+  root.add(lights);
+  resources.push(geometry, material, lights);
+}
+
 export type SystemSceneArtificialSatelliteTierV1 =
   | 'ADVANCED'
   | 'VERY_ADVANCED';
@@ -349,6 +402,10 @@ export function createSystemSceneArtificialSatelliteVisualV1(
 
   addOrbitalEngineeringDetailV5(group, materials, resources, 'SATELLITE', baseScale, seedUint32);
   finishOrbitalMaterialsV5(materials, resources, seedUint32);
+  addSecondaryHullLightsHF2(group, resources, seedUint32, [
+    { x: 0, y: 0, z: 0, w: busWidth, h: busHeight, d: busDepth },
+  ], 'SATELLITE');
+  group.scale.setScalar(ORBITAL_SECONDARY_VISUAL_SCALE);
   stabilizeOrbitalRenderabilityHF1h(group);
 
   return Object.freeze({
@@ -445,6 +502,12 @@ export function createSystemSceneOrbitalStationVisualV1(
 
   addOrbitalEngineeringDetailV5(group, materials, resources, 'INDUSTRIAL', baseScale, seedUint32);
   finishOrbitalMaterialsV5(materials, resources, seedUint32);
+  addSecondaryHullLightsHF2(group, resources, seedUint32, [
+    { x: 0, y: 0, z: 0, w: hubWidth, h: hubHeight, d: hubDepth },
+    { x: dockTop.position.x, y: dockTop.position.y, z: 0, w: dockWidth, h: dockHeight, d: dockDepth },
+    { x: dockBottom.position.x, y: dockBottom.position.y, z: 0, w: dockWidth, h: dockHeight, d: dockDepth },
+  ], 'INDUSTRIAL');
+  group.scale.setScalar(ORBITAL_SECONDARY_VISUAL_SCALE);
   stabilizeOrbitalRenderabilityHF1h(group);
 
   return Object.freeze({
@@ -1052,6 +1115,7 @@ function createSpecializedOrbitalStationVisualV1(
   const panel = new THREE.Color(isPlatform ? '#354b60' : '#456b8b');
   const windows = new THREE.Color(isPlatform ? '#a99173' : '#9bc9e5');
   const assetSeed = seedUint32;
+  const lightAnchors: { x: number; y: number; z: number; w: number; h: number; d: number }[] = [];
 
   const addBox = (
     width: number, height: number, depth: number,
@@ -1064,6 +1128,7 @@ function createSpecializedOrbitalStationVisualV1(
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(pos[0], pos[1], pos[2]);
     root.add(mesh);
+    if (role === 'body') lightAnchors.push({ x: pos[0], y: pos[1], z: pos[2], w: width, h: height, d: depth });
     resources.push(geometry, material);
     materials.push(Object.freeze({ material, baseColor: color.clone(), role }));
   };
@@ -1095,6 +1160,8 @@ function createSpecializedOrbitalStationVisualV1(
   root.rotation.y = (rand(assetSeed, 0x5031) - 0.5) * 0.18;
   addOrbitalEngineeringDetailV5(root, materials, resources, isPlatform ? 'PLATFORM' : 'HABITAT', size, assetSeed);
   finishOrbitalMaterialsV5(materials, resources, assetSeed);
+  addSecondaryHullLightsHF2(root, resources, assetSeed, lightAnchors, plan.installationKind);
+  root.scale.setScalar(ORBITAL_SECONDARY_VISUAL_SCALE);
   stabilizeOrbitalRenderabilityHF1h(root);
   return Object.freeze({ group: root, materials: Object.freeze(materials), resources: Object.freeze(resources) });
 }

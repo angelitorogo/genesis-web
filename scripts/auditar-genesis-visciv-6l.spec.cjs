@@ -24,6 +24,7 @@ const evaluate = (source, name, mocks = {}) => {
       if (id === 'three') return {}; // Only pure procedural plan builders called.
       if (id.endsWith('system-scene-orbital-detail-visciv5')) return {};
       if (id.endsWith('system-scene-orbital-illumination-visciv6j')) return {};
+      if (id.endsWith('system-scene-orbital-planet-shadow-visciv6m')) return {}; // VISCIV.6m import; pure plans never invoke it.
       if (Object.prototype.hasOwnProperty.call(mocks, id)) return mocks[id];
       throw new Error(`VISCIV.6l: dependencia inesperada: ${id}`);
     },
