@@ -42,14 +42,31 @@ export function orbitalOpticalBlendsHF1j(observerNight:number):Readonly<{orbital
  const n=clamp39(observerNight),m=clamp39(n/.68);
  return {orbitalMaterialNightBlend:m*m*(3-2*m),atmosphericHazeBlend:n*n*(3-2*n),metalContrastInput:m};
 }
-const HF1J_HAZE_NIGHT=.35,HF1J_AIRLIGHT_NIGHT=.012,HF1J_HULL_KNEE=.065,HF1J_HULL_SHOULDER=.075;
+// HF1m: more perceptible atmospheric contrast loss. Airlight decays more
+// slowly at twilight; the very dark sky still contributes only its own hue.
+// The metal radiance and intrinsic lamp emission are unchanged.
+const HF1J_HAZE_NIGHT=.84,HF1J_AIRLIGHT_NIGHT=.020,HF1L_AIRLIGHT_MAX_SCALE=.85,HF1J_HULL_KNEE=.065,HF1J_HULL_SHOULDER=.075;
+const HF1M_TWILIGHT_AIRLIGHT=.80,HF1M_HULL_AIRLIGHT=.30,HF1M_DISPLAY_VEIL=.80;
 /** CPU reference for the GLSL transfer, before display tone mapping. */
 export function orbitalAtmosphereHF1j(density:number,elevationSin:number,observerNight:number,skyPeak:number,hull:boolean):Readonly<{transmission:number;airlightScale:number}>{
  const h=orbitalOpticalBlendsHF1j(observerNight).atmosphericHazeBlend;
  const t=orbitalTransmissionHF1b(clamp39(density)*(1-(1-HF1J_HAZE_NIGHT)*h),elevationSin);
  const peak=Math.max(0,Number.isFinite(skyPeak)?skyPeak:0);
- const nightScale=Math.min(.20,HF1J_AIRLIGHT_NIGHT/Math.max(1e-6,peak));
- return {transmission:t,airlightScale:(1-t)*(1+(nightScale-1)*h)*(hull?1-.58*h:1)};
+ const nightScale=Math.min(HF1L_AIRLIGHT_MAX_SCALE,HF1J_AIRLIGHT_NIGHT/Math.max(1e-6,peak));
+ const airlightBlend=h-HF1M_TWILIGHT_AIRLIGHT*h*(1-h);
+ const hullScale=hull?1-(.58-HF1M_HULL_AIRLIGHT)*h:1;
+ return {transmission:t,airlightScale:(1-t)*(1+(nightScale-1)*airlightBlend)*hullScale};
+}
+/** HF1m: a bounded perceptual veil for luminous details after tone mapping.
+ * HDR compression can hide extinction on bright windows. Use only a fraction
+ * of the remaining daytime optical-depth budget, without changing emission.
+ * This is contrast adaptation, not spatial blur or a second light source. */
+export function orbitalDisplayVeilHF1m(density:number,elevationSin:number,observerNight:number,hull:boolean):number{
+ if(hull)return 0;
+ const h=orbitalOpticalBlendsHF1j(observerNight).atmosphericHazeBlend;
+ const day=orbitalTransmissionHF1b(density,elevationSin);
+ const t=orbitalTransmissionHF1b(clamp39(density)*(1-(1-HF1J_HAZE_NIGHT)*h),elevationSin);
+ return HF1M_DISPLAY_VEIL*h*clamp39(1-day/t);
 }
 /** Hue-preserving soft shoulder, not a flat replacement colour or an emission floor. */
 export function orbitalHullPeakHF1j(peak:number,observerNight:number):number{
@@ -139,16 +156,27 @@ function bindOptics39(material:OpticalMaterial39,profile:SurfaceOrbitalProfile39
     vec3 hf1bUpView=normalize((viewMatrix*vec4(hf1bUp,0.0)).xyz);
     float hf1bSin=max(0.13,clamp(dot(normalize(vHF1bOrbitalRay),hf1bUpView),0.0,1.0));
     // HF1j: atmospheric contrast reduction only, after material shading.
-    // Night optical depth is 35% of daytime; clear air is exactly neutral.
+    // HF1m: night optical depth is 84% of daytime; clear air is exactly neutral.
     float hf1jDensity=hf1bDensity*mix(1.0,${HF1J_HAZE_NIGHT.toFixed(3)},hf1jHazeBlend);
     float hf1bTransmission=exp(-0.32*hf1jDensity/(hf1bSin+0.18));
     float hf1jSkyPeak=max(0.000001,max(hf1bSky.r,max(hf1bSky.g,hf1bSky.b)));
-    float hf1jNightAirlight=min(0.20,${HF1J_AIRLIGHT_NIGHT.toFixed(3)}/hf1jSkyPeak);
+    float hf1jNightAirlight=min(${HF1L_AIRLIGHT_MAX_SCALE.toFixed(3)},${HF1J_AIRLIGHT_NIGHT.toFixed(3)}/hf1jSkyPeak);
     float hf1jAirlight=mix(1.0,hf1jNightAirlight,hf1jHazeBlend);
-    gl_FragColor.rgb=gl_FragColor.rgb*hf1bTransmission+hf1bSky*(1.0-hf1bTransmission)*hf1jAirlight*mix(1.0,hf1gSky,hf1gHull);
-    #include <tonemapping_fragment>`);
+    // Retain more of the existing sky airlight during twilight, without
+    // increasing the sky itself or replacing the intrinsic metal colour.
+    hf1jAirlight+=(1.0-hf1jNightAirlight)*${HF1M_TWILIGHT_AIRLIGHT.toFixed(3)}*hf1jHazeBlend*(1.0-hf1jHazeBlend);
+    float hf1mHullAirlight=mix(1.0,hf1gSky,hf1gHull)+hf1gHull*${HF1M_HULL_AIRLIGHT.toFixed(3)}*hf1jHazeBlend;
+    gl_FragColor.rgb=gl_FragColor.rgb*hf1bTransmission+hf1bSky*(1.0-hf1bTransmission)*hf1jAirlight*hf1mHullAirlight;
+    #include <tonemapping_fragment>
+    // HDR tone mapping compresses bright lamps and can make linear extinction
+    // almost invisible. A small display-linear contrast veil spends part of
+    // the remaining daytime extinction budget, on luminous details only.
+    // No silhouette expansion, extra geometry, depth or alpha changes.
+    float hf1mDayTransmission=exp(-0.32*hf1bDensity/(hf1bSin+0.18));
+    float hf1mVeil=${HF1M_DISPLAY_VEIL.toFixed(3)}*hf1jHazeBlend*(1.0-hf1gHull)*clamp(1.0-hf1mDayTransmission/hf1bTransmission,0.0,1.0);
+    if(hf1mVeil>0.0)gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(hf1bSky,0.0,1.0),hf1mVeil);`);
  };
- material.customProgramCacheKey=()=>`${key}|GENESIS.39.4.HF1b.orbitalOptics.HF1i.HF1j`;
+ material.customProgramCacheKey=()=>`${key}|GENESIS.39.4.HF1b.orbitalOptics.HF1i.HF1j.HF1l.HF1m`;
  invalidateOrbitalProgramHF1k(material);
 }
 export function enhanceSurfaceOrbitalLights39(materials:readonly SystemSceneArtificialSatelliteMaterialBindingV1[],ring:SystemSceneOrbitalRingVisualV1|undefined,
