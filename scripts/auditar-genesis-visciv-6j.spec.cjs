@@ -18,7 +18,7 @@ for (const name of [
   assert.ok((lighting + common).includes(name), `VISCIV.6j: falta ${name}`);
 }
 assert.match(common, /createOrbitalArchitecturalLightsVISCIV6j\(plan, planetRadiusScene\)/);
-assert.match(common, /updateOrbitalArchitecturalNightLightsVISCIV6j\(\s*visual\.architecturalLightsVISCIV6j, quaternion, stellarSources/);
+assert.match(common, /setOrbitalRingLuminairesHF2R4\(visual\)/);
 assert.match(common, /nightBeaconsVISCIV6g/);
 assert.match(common, /addMonumentalOrbitalArchitectureVISCIV6i/);
 assert.match(lighting, /new THREE\.InstancedMesh\(/);

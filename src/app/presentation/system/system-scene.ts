@@ -1,3 +1,4 @@
+import { hasOrbitalHullLightingHF2R2, installOrbitalHullLightingHF2R2 } from './system-scene-orbital-hull-light-hf2r2';
 import { SystemSceneDysonShipPreview } from './system-scene-dyson-ship-preview';
 import { createSystemSceneDysonTrafficVisual, type SystemSceneDysonTrafficVisual, type DysonShipInspection } from './system-scene-dyson-traffic-visual';
 import { createSystemSceneDysonVisual, type SystemSceneDysonVisual } from './system-scene-dyson-visual';
@@ -2633,7 +2634,7 @@ class ThreeSystemSceneRuntime
   /** The actual presentation day applied to every animated body this frame. */
   private lightingSimulationDay = 0;
   private readonly eclipseRingBindingsR8 = new Map<string,{binding:EclipseBindingR8;extent:number;root:THREE.Group;bands:readonly {inner:number;outer:number;opacity:number}[]}>();
-  private readonly eclipseArtificialBindingsR8 = new Map<string,{binding:EclipseBindingR8;extent:number;includeHost:boolean}[]>();
+  private readonly eclipseArtificialBindingsR8 = new Map<string,{binding:EclipseBindingR8;extent:number;includeHost:boolean;extentHostRadiiHF2R2?:number;irradianceHF2R3?:THREE.Vector3}[]>();
   private orbvis1r7PhysicalDay = Number.NaN;
   private orbvis1r7PhysicalSources: readonly Orbvis1r7Source[] = [];
   private readonly orbvis1r7PhysicalByBody = new Map<string, readonly Orbvis1r7Contribution[]>();
@@ -2676,6 +2677,10 @@ class ThreeSystemSceneRuntime
 
   private readonly planetLightTopFluxes =
     [0, 0, 0];
+
+  // HF2R5: R8 ring receivers must use the exact same ranked source slots as
+  // their BRDF. Keep the existing planet/traffic eclipse contracts untouched.
+  private readonly ringSourceSlotsHF2R5 = new Map<string, string[]>();
 
   private readonly planetLightTopColors = [
     new THREE.Color(1,1,1), new THREE.Color(1,1,1), new THREE.Color(1,1,1),
@@ -5733,16 +5738,25 @@ class ThreeSystemSceneRuntime
         null
     ) {
       if (appearance.lightBinding.eclipseORBVIS1R8) {
-        const entries:{binding:EclipseBindingR8;extent:number;includeHost:boolean}[]=[];
-        // Static artificial rings already receive the host shadow via VISCIV6m.
-        // Ordinary satellites/stations instead receive the new host eclipse.
+        const entries:{binding:EclipseBindingR8;extent:number;includeHost:boolean;extentHostRadiiHF2R2?:number;irradianceHF2R3?:THREE.Vector3}[]=[];
         for(const asset of artificialSatellites.bindings){
-          const root=asset.ringVisualVISCIV6g?.group??asset.orbitPivot;
+          const ring=asset.ringVisualVISCIV6g;
+          const root=ring?.group??asset.orbitPivot;
           const box=new THREE.Box3().setFromObject(root);
           const extent=Math.max(planet.radiusScene,box.min.length(),box.max.length());
           const eclipse=createEclipseBindingR8();
-          entries.push({binding:eclipse,extent,includeHost:!asset.ringVisualVISCIV6g});
-          installV2BodyLightingOnSurfaces(root,{...appearance.lightBinding,eclipseORBVIS1R8:eclipse});
+          entries.push({binding:eclipse,extent,includeHost:!ring});
+          if(ring){
+            // Preserve the original traffic shader and eclipse policy. Static
+            // metal gets an independent R8 receiver with the real host included.
+            if(ring.orbitalTrafficVISCIV6k)installV2BodyLightingOnSurfaces(ring.orbitalTrafficVISCIV6k.group,{...appearance.lightBinding,eclipseORBVIS1R8:eclipse});
+            const hullEclipse=createEclipseBindingR8();
+            const hullExtent=Math.max(extent,Math.hypot(Math.max(Math.abs(box.min.x),Math.abs(box.max.x)),
+              Math.max(Math.abs(box.min.y),Math.abs(box.max.y)),Math.max(Math.abs(box.min.z),Math.abs(box.max.z))));
+            const irradianceHF2R3=new THREE.Vector3();
+            entries.push({binding:hullEclipse,extent:hullExtent,includeHost:true,extentHostRadiiHF2R2:hullExtent/planet.radiusScene,irradianceHF2R3});
+            installOrbitalHullLightingHF2R2(ring,{...appearance.lightBinding,eclipseORBVIS1R8:hullEclipse},irradianceHF2R3);
+          }else installV2BodyLightingOnSurfaces(root,{...appearance.lightBinding,eclipseORBVIS1R8:eclipse});
         }
         this.eclipseArtificialBindingsR8.set(planet.id,entries);
       } else if (appearance.lightBinding.physicalDirectORBVIS1R7) {
@@ -7592,6 +7606,7 @@ class ThreeSystemSceneRuntime
     this.orbvis1r7PhysicalDay = Number.NaN;
     this.orbvis1r7PhysicalSources = [];
     this.orbvis1r7PhysicalByBody.clear();
+    this.ringSourceSlotsHF2R5.clear();
     this.starsById389.clear();
     this.stellarIlluminators389.clear();
     this.orbitalHomeStars389.clear();
@@ -7803,7 +7818,50 @@ class ThreeSystemSceneRuntime
       const ring=this.eclipseRingBindingsR8.get(id);
       if(ring)updateEclipseBindingR8(ring.binding,{...receiver,radius:Math.max(receiver.radius,ring.extent)},sources,index,this.camera.matrixWorldInverse,homes,true,rings,id);
       for(const artificial of this.eclipseArtificialBindingsR8.get(id)??[]){
-        updateEclipseBindingR8(artificial.binding,{...receiver,radius:Math.max(receiver.radius,artificial.extent)},sources,index,this.camera.matrixWorldInverse,homes,artificial.includeHost,rings);
+        const extent=artificial.extentHostRadiiHF2R2===undefined?artificial.extent:receiver.radius*artificial.extentHostRadiiHF2R2;
+        if(artificial.irradianceHF2R3){
+          // Ring only: native star angular sizes and lunar ephemerides in host
+          // radii. Presentation magnification must not enlarge an eclipse.
+          const snapshot=this.currentSnapshot;
+          const host=snapshot.planets.find(p=>p.id===id);
+          const hostAU=(host?.physicalRadiusEarthCOLVIS1??0)*6371/149597870.7;
+          const rows=this.orbvis1r7PhysicalByBody.get(id);
+          const origin=host&&hostAU>0?v2PhysicalPositionAu(host.motionContributions,snapshot.motions,this.lightingSimulationDay):undefined;
+          const ringIds=rows?.map(row=>row.starId)??this.ringSourceSlotsHF2R5.get(id)??ids;
+          const nativeSources=ringIds.map(starId=>{
+            const source=byId.get(starId);
+            const star=snapshot.stars.find(s=>s.id===starId);
+            if(!source||!star||!origin)return source;
+            const native=v2PhysicalPositionAu(star.motionContributions,snapshot.motions,this.lightingSimulationDay);
+            const distance=Math.hypot(native[0]-origin[0],native[1]-origin[1],native[2]-origin[2]);
+            const ray=new THREE.Vector3(source.center[0]-receiver.center[0],source.center[1]-receiver.center[1],source.center[2]-receiver.center[2]);
+            if(!(distance>0)||!(ray.lengthSq()>0))return source;
+            ray.normalize().multiplyScalar(distance/hostAU*receiver.radius);
+            const radiusAU=(star.sourceRadiusSolar??0)*695700/149597870.7;
+            return {id:source.id,center:[receiver.center[0]+ray.x,receiver.center[1]+ray.y,receiver.center[2]+ray.z] as [number,number,number],radius:(radiusAU>0?radiusAU:distance*1e-5)/hostAU*receiver.radius};
+          });
+          const fluxes=ringIds.slice(0,3).map((starId,slot)=>{
+            if(!starId)return 0;
+            const row=rows?.find(r=>r.starId===starId);
+            if(row)return row.fluxEarth;
+            const star=snapshot.stars.find(s=>s.id===starId);
+            const source=nativeSources[slot];
+            const distance=source&&origin?Math.hypot(source.center[0]-receiver.center[0],source.center[1]-receiver.center[1],source.center[2]-receiver.center[2])/receiver.radius*hostAU:0;
+            return star&&star.sourceLuminositySolar!=null&&distance>0?Math.max(0,star.sourceLuminositySolar)/distance**2:undefined;
+          });
+          const physicalFlux=fluxes.length>0&&fluxes.every(f=>f!==undefined&&Number.isFinite(f));
+          for(let slot=0;slot<3;slot++)artificial.irradianceHF2R3.setComponent(slot,physicalFlux?(fluxes[slot]??0):light.lightWeightsView.getComponent(slot));
+          const nativeOccultors:EclipseSphereR8[]=[receiver];
+          if(origin&&hostAU>0)for(const moon of snapshot.moons){
+            if(moon.hostPlanetId!==id||!(moon.visualPresentation.sourceRadiusEarth>0))continue;
+            const native=v2PhysicalPositionAu(moon.motionContributions,snapshot.motions,this.lightingSimulationDay);
+            const delta=new THREE.Vector3(native[0]-origin[0],native[1]-origin[1],native[2]-origin[2]);
+            const length=delta.length();if(!(length>0))continue;
+            delta.transformDirection(this.presentationRoot.matrixWorld).multiplyScalar(length/hostAU*receiver.radius);
+            nativeOccultors.push({id:moon.id,center:[receiver.center[0]+delta.x,receiver.center[1]+delta.y,receiver.center[2]+delta.z],radius:moon.visualPresentation.sourceRadiusEarth*6371/149597870.7/hostAU*receiver.radius});
+          }
+          updateEclipseBindingR8(artificial.binding,{...receiver,radius:Math.max(receiver.radius,extent)},nativeSources,origin?nativeOccultors:index,this.camera.matrixWorldInverse,homes,true,rings.filter(r=>r.id===id));
+        }else updateEclipseBindingR8(artificial.binding,{...receiver,radius:Math.max(receiver.radius,extent)},sources,index,this.camera.matrixWorldInverse,homes,artificial.includeHost,rings);
       }
     }
   }
@@ -7934,6 +7992,9 @@ class ThreeSystemSceneRuntime
           compressedWeightSum += weight;
         }
       } else {
+        const rankedIdsHF2R5 = this.eclipseArtificialBindingsR8.get(body.id)?.some(entry=>entry.irradianceHF2R3)
+          ? this.ringSourceSlotsHF2R5.get(body.id)??['','',''] : undefined;
+        rankedIdsHF2R5?.fill('');
         const tripleFluxes = tripleSources === null ? null : v2TripleBodyLightFluxes(
           body.motionContributions, snapshot.motions, tripleSources, this.lightingSimulationDay,
         );
@@ -7979,10 +8040,11 @@ class ThreeSystemSceneRuntime
             insertTopPlanetLightContribution(
               this.planetLightTopFluxes, this.planetLightTopDirections,
               rankedFlux, this.planetLightDirectionScratch,
-              this.planetLightTopColors, visualIlluminator?.color);
+              this.planetLightTopColors, visualIlluminator?.color, rankedIdsHF2R5, star.id);
           }
         }
 
+        if(rankedIdsHF2R5)this.ringSourceSlotsHF2R5.set(body.id,rankedIdsHF2R5);
         compressedWeightSum =
           assignPlanetLightBindingView(
             binding,
@@ -9217,7 +9279,7 @@ class ThreeSystemSceneRuntime
       ) {
         // R7: albedo and intrinsic lamps must not change when the viewer turns.
         // Reflected metals use the per-host PBR directional binding instead.
-        if (physicalHost) continue;
+        if (physicalHost || (binding.ringVisualVISCIV6g && hasOrbitalHullLightingHF2R2(binding.ringVisualVISCIV6g))) continue;
         const roleGain = materialBinding.role === 'panel'
           ? 0.78
           : materialBinding.role === 'accent'
@@ -9240,6 +9302,7 @@ class ThreeSystemSceneRuntime
       if (binding.ringVisualVISCIV6g) {
         updateOrbitalRingNightLightsVISCIV6g(
           binding.ringVisualVISCIV6g, ringStellarSourcesVISCIV6g,
+          hasOrbitalHullLightingHF2R2(binding.ringVisualVISCIV6g),
         );
       }
     }
@@ -10580,6 +10643,8 @@ function insertTopPlanetLightContribution(
     THREE.Vector3,
   topColors?: readonly [THREE.Color,THREE.Color,THREE.Color],
   color?: THREE.Color,
+  topIdsHF2R5?: string[],
+  sourceIdHF2R5?: string,
 ): void {
 
   if (
@@ -10618,6 +10683,7 @@ function insertTopPlanetLightContribution(
         ],
       );
       if (topColors) topColors[shift].copy(topColors[shift-1]);
+      if(topIdsHF2R5)topIdsHF2R5[shift]=topIdsHF2R5[shift-1]??'';
     }
 
     topFluxes[index] =
@@ -10626,6 +10692,7 @@ function insertTopPlanetLightContribution(
       direction,
     );
     if (topColors && color) topColors[index].copy(color);
+    if(topIdsHF2R5)topIdsHF2R5[index]=sourceIdHF2R5??'';
     return;
   }
 }

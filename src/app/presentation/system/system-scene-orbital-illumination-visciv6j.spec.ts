@@ -60,7 +60,7 @@ describe('VISCIV.6j — iluminación arquitectónica avanzada en infraestructura
     }
   });
 
-  it('atenúa las ventanas urbanas en el lado diurno y las enciende al invertir la estrella', () => {
+  it('ilumina permanentemente las ventanas urbanas al invertir la estrella', () => {
     const visual = createSystemSceneOrbitalRingVisualV1(exampleRingVISCIV6j('HABITAT'), 1);
     try {
       visual.group.rotation.set(0, 0, 0);
@@ -77,14 +77,15 @@ describe('VISCIV.6j — iluminación arquitectónica avanzada en infraestructura
         { direction: new THREE.Vector3(-1, 0, 0), weight: 1 },
       ]);
       windows.mesh.getColorAt(0, night);
-      expect(night.r).toBeGreaterThan(day.r * 40);
+      expect(day.r).toBeGreaterThan(0);
+      expect(night.toArray()).toEqual(day.toArray());
       updateOrbitalRingNightLightsVISCIV6g(visual, [
         { direction: new THREE.Vector3(1, 0, 0), weight: 1 },
         { direction: new THREE.Vector3(-1, 0, 0), weight: 1 },
       ]);
       windows.mesh.getColorAt(0, twoStars);
-      expect(twoStars.r).toBeGreaterThan(day.r);
-      expect(twoStars.r).toBeLessThan(night.r);
+      expect(twoStars.toArray()).toEqual(day.toArray());
+      expect(twoStars.toArray()).toEqual(night.toArray());
     } finally {
       visual.resources.forEach(resource => resource.dispose());
     }

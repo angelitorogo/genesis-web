@@ -30,6 +30,9 @@ vec3 hf9Contrast(vec3 value,vec3 illumination){
     if(!(obj instanceof THREE.Mesh))return;
     for(const material of (Array.isArray(obj.material)?obj.material:[obj.material])){
       if(material instanceof THREE.MeshStandardMaterial){
+        // Artificial ring hulls have their own per-star PBR eclipse binding.
+        // HF9's globe colour approximation must not replace their reflected light.
+        if(material.userData['genesisOrbitalHullLightHF2R2']===true)continue;
         material.fog=false;
         const previous=material.onBeforeCompile;
         const previousKey=material.customProgramCacheKey();

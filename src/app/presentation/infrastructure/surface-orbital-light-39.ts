@@ -256,8 +256,12 @@ export function enhanceSurfaceOrbitalLights39(materials:readonly SystemSceneArti
   u.hf1jHazeBlend.value=blends.atmosphericHazeBlend;
   material.color.copy(state.color);
   const hull=material instanceof THREE.MeshStandardMaterial&&!asset.windowMaterials.has(material);
+  const physicalHull=material.userData?.['genesisOrbitalHullLightHF2R2']===true;
   u.hf1gHull.value=hull?1:0;u.hf1iNight.value=hull?night*night*(3-2*night):0;u.hf1gDiffuse.value=contrast.diffuse;u.hf1gSpecular.value=contrast.specular;u.hf1gSky.value=1-.58*blends.atmosphericHazeBlend;u.hf1jMetalBlend.value=hull?blends.orbitalMaterialNightBlend:0;
-  if(material instanceof THREE.MeshStandardMaterial){
+  // HF2R3: local R8 field already resolves metal and reflected lamp light.
+  // Only the atmosphere/airlight uniforms above apply to these hulls.
+  if(physicalHull){u.hf1iNight.value=0;u.hf1gDiffuse.value=1;u.hf1gSpecular.value=1;u.hf1jMetalBlend.value=0;}
+  if(material instanceof THREE.MeshStandardMaterial&&!physicalHull){
    material.metalness=Math.max(state.metalness??0,.74+.10*night);
    material.roughness=Math.min(state.roughness??1,.36-.06*night);
    material.envMapIntensity=Math.max(state.envMapIntensity??1,1.00+0.55*night);
@@ -268,7 +272,7 @@ export function enhanceSurfaceOrbitalLights39(materials:readonly SystemSceneArti
    }
   }
  }
- const radial=new THREE.Vector3(),color=new THREE.Color();
+ const radial=new THREE.Vector3();
  const valid=sources.filter(s=>Number.isFinite(s.weight)&&s.weight>0&&Number.isFinite(s.direction.lengthSq())&&s.direction.lengthSq()>1e-12)
   .map(s=>({weight:s.weight,direction:s.direction.clone().normalize()}));
  const segmentNight=(r:THREE.Vector3)=>{let weighted=0,total=0;for(const s of valid){
@@ -286,30 +290,12 @@ export function enhanceSurfaceOrbitalLights39(materials:readonly SystemSceneArti
    material.emissiveIntensity=gain*1.55;
   }
   // Keep the approved HF1c metallic response, without whitening the alloy.
+  if(material.userData?.['genesisOrbitalHullLightHF2R2']===true)continue;
   if(role==='panel'){material.metalness=Math.max(material.metalness,.82);material.roughness=Math.min(material.roughness,.28);}
   if(role==='accent'){material.metalness=Math.max(material.metalness,.78);material.roughness=Math.min(material.roughness,.30);}
  }
- if(!ring)return;
- const quaternion=pivot.getWorldQuaternion(new THREE.Quaternion());
- const apply=(mesh:THREE.InstancedMesh,radials:readonly THREE.Vector3[],colors:readonly THREE.Color[],strengths:readonly number[],factor:number)=>{
-  for(let i=0;i<mesh.count;i++){
-   const r=radials[i],c=colors[i];if(!r||!c)continue;
-   radial.copy(r).applyQuaternion(quaternion).normalize();
-   const power=Math.min(1.9,orbitalArtificialGainHF1b(segmentNight(radial),night)*factor*(strengths[i]??1));
-   mesh.setColorAt(i,color.copy(c).multiplyScalar(power));
-  }
-  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
- };
- if(ring.nightBeaconsVISCIV6g&&ring.beaconRadialsVISCIV6g&&ring.beaconColorVISCIV6g){
-  const mesh=ring.nightBeaconsVISCIV6g;
-  for(let i=0;i<mesh.count;i++){
-   const r=ring.beaconRadialsVISCIV6g[i];if(!r)continue;
-   radial.copy(r).applyQuaternion(quaternion).normalize();
-   mesh.setColorAt(i,color.copy(ring.beaconColorVISCIV6g).multiplyScalar(Math.min(1.9,orbitalArtificialGainHF1b(segmentNight(radial),night))));
-  }
-  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
- }
- for(const layer of ring.architecturalLightsVISCIV6j??[])apply(layer.mesh,layer.radialDirections,layer.colors,layer.brightness,.55+layer.nighttimeIntensity*.65);
+ // HF2R4: all canonical ring instances already have permanent lamp colours.
+ // Observer optics apply via uniforms only; never repaint architectural lamps.
 }
 export function restoreSurfaceOrbitalLights39(profile:SurfaceOrbitalProfile39):void{
  for(const [material,value] of profile.materials){

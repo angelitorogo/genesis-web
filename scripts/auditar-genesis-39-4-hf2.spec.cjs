@@ -65,7 +65,10 @@ for(let i=0;i<64;i++){const seed=i*7919;const visuals=[...['ADVANCED','VERY_ADVA
 for(const kind of ['HABITAT','TRANSPORT','INDUSTRIAL']){const v=current.traffic.createOrbitalTrafficVisualVISCIV6k(example(current,kind),1.7);eq(v.group.children.length,6);eq(v.resources.length,15);const dims={CONVOY:[.045,.024,.100],SHUTTLE:[.047,.022,.070],TERMINAL:[.030,.018,.050]};for(const b of v.batches){const [w,h,d]=dims[b.role];const before=b.role==='SHUTTLE'?new ConeGeometry(w*1.7*.60,d*1.7).rotateX():new BoxGeometry(w*1.7,h*1.7,d*1.7);b.mesh.geometry.size.forEach((value,i)=>near(value/before.size[i],.15));eq(b.lightsHF2.count,b.vehicles.length*4);eq(b.lightsHF2.frustumCulled,false);eq(b.lightsHF2.material instanceof MeshBasicMaterial,true);eq(v.resources.includes(b.lightsHF2),true);}
  for(const day of [0,1,-1,12.5,2880,-2880,12.5]){current.traffic.updateOrbitalTrafficVISCIV6k(v,day);for(const b of v.batches){for(let i=0;i<b.vehicles.length;i++){const m=new Matrix();m.elements=Array.from(b.mesh.matrices[i]);for(let j=0;j<4;j++){const expected=new Matrix().multiplyMatrices(m,b.lightLocalMatricesHF2[j]);b.lightsHF2.matrices[i*4+j].forEach((value,k)=>near(value,expected.elements[k],2e-6));}}}}
 }
-const ringSource=source(satFile).split('export function createSystemSceneOrbitalRingVisualV1(')[1].split('/** VISCIV.6k shared animation clock')[0];eq(digest(ringSource),'2e5ce523c91690347dc8ef1d686565304a6e35814a22f1feb4fd3d09d76146bd');
+const ringSource=source(satFile).split('export function createSystemSceneOrbitalRingVisualV1(')[1].split('/** VISCIV.6k shared animation clock')[0];// HF2R4 may initialize architectural colours, but no geometry may change.
+assert.ok(ringSource.includes('setOrbitalRingLuminairesHF2R4(visual);'));
+const ringGeometrySource=ringSource.replace('  const visual = Object.freeze({ group: root, rotationPivot: rotor, materials: Object.freeze(materials),','  return Object.freeze({ group: root, rotationPivot: rotor, materials: Object.freeze(materials),').replace('  setOrbitalRingLuminairesHF2R4(visual);\n  return visual;\n','');
+eq(digest(ringGeometrySource),'2e5ce523c91690347dc8ef1d686565304a6e35814a22f1feb4fd3d09d76146bd');
 // Optional direct comparison against the delivered HF2 sources (not required in the installed app).
 if(process.argv[2]==='--reference'){
  const dir=process.argv[3];

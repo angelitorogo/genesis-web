@@ -84,7 +84,7 @@ describe('VISCIV.6g — megastructuras orbitales diferenciadas y luces del hemis
     }
   });
 
-  it('ilumina solamente las balizas opuestas a la estrella y se adapta cuando cambia el foco', () => {
+  it('ilumina las balizas de todo el anillo sin depender del foco estelar', () => {
     const plan = buildSystemSceneOrbitalRingPlansV1(7919, 'VERY_ADVANCED')[0]!;
     const visual = createSystemSceneOrbitalRingVisualV1(plan, 1);
     try {
@@ -96,19 +96,20 @@ describe('VISCIV.6g — megastructuras orbitales diferenciadas y luces del hemis
       updateOrbitalRingNightLightsVISCIV6g(visual, [{ direction: new THREE.Vector3(1, 0, 0), weight: 1 }]);
       beacons.getColorAt(0, daytime);
       beacons.getColorAt(beacons.count / 2, nighttime);
-      expect(nighttime.r).toBeGreaterThan(daytime.r * 8);
+      expect(daytime.r).toBeGreaterThan(0);
+      expect(nighttime.toArray()).toEqual(daytime.toArray());
       const opposite = new THREE.Color();
       updateOrbitalRingNightLightsVISCIV6g(visual, [{ direction: new THREE.Vector3(-1, 0, 0), weight: 1 }]);
       beacons.getColorAt(0, opposite);
-      expect(opposite.r).toBeGreaterThan(daytime.r * 8);
+      expect(opposite.toArray()).toEqual(daytime.toArray());
       const doubleLit = new THREE.Color();
       updateOrbitalRingNightLightsVISCIV6g(visual, [
         { direction: new THREE.Vector3(1, 0, 0), weight: 1 },
         { direction: new THREE.Vector3(-1, 0, 0), weight: 1 },
       ]);
       beacons.getColorAt(0, doubleLit);
-      expect(doubleLit.r).toBeLessThan(opposite.r);
-      expect(doubleLit.r).toBeGreaterThan(daytime.r);
+      expect(doubleLit.toArray()).toEqual(opposite.toArray());
+      expect(doubleLit.toArray()).toEqual(daytime.toArray());
     } finally {
       visual.resources.forEach(resource => resource.dispose());
     }

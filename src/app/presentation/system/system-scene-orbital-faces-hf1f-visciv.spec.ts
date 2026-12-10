@@ -56,7 +56,7 @@ describe('GENESIS 39.4-HF1f — shared structural face illumination',()=>{
    const base=layers.map(l=>new Float32Array(l.mesh.instanceColor!.array));
    const matrices=layers.map(l=>new Float32Array(l.mesh.instanceMatrix.array));
    updateOrbitalRingNightLightsVISCIV6g(v,night);
-   layers.forEach((l,i)=>expect(l.mesh.instanceColor!.array[0]!).toBeGreaterThan(base[i]![0]!*30));
+   layers.forEach((l,i)=>expect(l.mesh.instanceColor!.array).toEqual(base[i]));
    const colors=layers.map(l=>new Float32Array(l.mesh.instanceColor!.array));
    const profile=createSurfaceOrbitalProfile39(),root=new THREE.Group();root.add(v.group);
    const obs={night01:1,opticalDensity01:.2,up:new THREE.Vector3(0,1,0),sky:new THREE.Color(0)};

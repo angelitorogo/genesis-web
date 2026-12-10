@@ -17,7 +17,6 @@ import {
 import {
   createOrbitalArchitecturalLightsVISCIV6j,
   createOrbitalStructuralFaceLightsHF1f,
-  updateOrbitalArchitecturalNightLightsVISCIV6j,
   type OrbitalLightLayerVISCIV6j,
 } from './system-scene-orbital-illumination-visciv6j';
 
@@ -690,12 +689,14 @@ export function createSystemSceneOrbitalRingVisualV1(
   resources.push(...planetShadow.batches.map(batch => batch.mesh));
   stabilizeOrbitalRenderabilityHF1h(root);
 
-  return Object.freeze({ group: root, rotationPivot: rotor, materials: Object.freeze(materials),
+  const visual = Object.freeze({ group: root, rotationPivot: rotor, materials: Object.freeze(materials),
     resources: Object.freeze(resources), nightBeaconsVISCIV6g: beacons,
     beaconRadialsVISCIV6g: Object.freeze(beaconRadials), beaconColorVISCIV6g: beaconColor,
     architecturalLightsVISCIV6j: Object.freeze([...architecturalLights.layers, ...faceLightsHF1f.layers]),
     orbitalTrafficVISCIV6k: orbitalTraffic,
     planetShadowVISCIV6m: planetShadow });
+  setOrbitalRingLuminairesHF2R4(visual);
+  return visual;
 }
 
 /** VISCIV.6k shared animation clock for both system scene and body fiche. */
@@ -708,53 +709,34 @@ export function updateOrbitalRingTrafficVISCIV6k(
   }
 }
 
-/**
- * VISCIV.6g: light only the orbital segments facing away from the stars.
- * This updates instance colors, not planetary biology, research or orbital positions.
- * Geometry and materials are shared; no new GPU objects are allocated per frame.
- */
+/** HF2R4: same canonical peak as HF2R3, independent of star or observer.
+ * Only architectural lights, never traffic or standalone satellites. */
+export function setOrbitalRingLuminairesHF2R4(visual: SystemSceneOrbitalRingVisualV1): void {
+  const color = new THREE.Color();
+  const beacons = visual.nightBeaconsVISCIV6g;
+  if (beacons && visual.beaconColorVISCIV6g) {
+    for (let i=0;i<beacons.count;i++) beacons.setColorAt(i,color.copy(visual.beaconColorVISCIV6g).multiplyScalar(0.392));
+    if (beacons.instanceColor) beacons.instanceColor.needsUpdate=true;
+  }
+  for (const layer of visual.architecturalLightsVISCIV6j??[]) {
+    for (let i=0;i<layer.mesh.count;i++) layer.mesh.setColorAt(i,color.copy(layer.colors[i]!).multiplyScalar(layer.brightness[i]!*(0.004+layer.nighttimeIntensity)));
+    if (layer.mesh.instanceColor) layer.mesh.instanceColor.needsUpdate=true;
+  }
+}
+
+/** Historical callers retain their contract for metal shadow updates. */
 export function updateOrbitalRingNightLightsVISCIV6g(
   visual: SystemSceneOrbitalRingVisualV1,
   stellarSources: readonly Readonly<{ direction: THREE.Vector3; weight: number }>[],
+  physicalHullHF2R2 = false,
 ): void {
-  // Physical occlusion of opaque orbital structures is independent of the
-  // city's artificial lights and uses the same simulated stellar directions.
-  if (visual.planetShadowVISCIV6m) {
+  if (visual.planetShadowVISCIV6m && !physicalHullHF2R2) {
     updateOrbitalPlanetShadowVISCIV6m(
       visual.planetShadowVISCIV6m, visual.group, visual.rotationPivot, stellarSources,
     );
   }
-  const beacons = visual.nightBeaconsVISCIV6g;
-  const radials = visual.beaconRadialsVISCIV6g;
-  const baseColor = visual.beaconColorVISCIV6g;
-  if (!beacons || !radials || !baseColor) return;
-  visual.rotationPivot.updateWorldMatrix(true, false);
-  const quaternion = new THREE.Quaternion();
-  visual.rotationPivot.getWorldQuaternion(quaternion);
-  const worldRadial = new THREE.Vector3();
-  const color = new THREE.Color();
-  for (let i = 0; i < radials.length; i++) {
-    worldRadial.copy(radials[i]!).applyQuaternion(quaternion);
-    let nightWeight = 0;
-    let totalWeight = 0;
-    for (const source of stellarSources) {
-      if (!(source.weight > 0) || source.direction.lengthSq() < 1e-9) continue;
-      const dot = worldRadial.dot(source.direction) / Math.sqrt(source.direction.lengthSq());
-      const night = THREE.MathUtils.clamp((0.12 - dot) / 0.50, 0, 1);
-      nightWeight += source.weight * night;
-      totalWeight += source.weight;
-    }
-    const illumination = totalWeight > 0 ? nightWeight / totalWeight : 0;
-    // A slight dusk glow is intentional, but daytime structures remain metallic.
-    const intensity = 0.012 + 0.38 * illumination;
-    beacons.setColorAt(i, color.copy(baseColor).multiplyScalar(intensity));
-  }
-  if (beacons.instanceColor) beacons.instanceColor.needsUpdate = true;
-  if (visual.architecturalLightsVISCIV6j) {
-    updateOrbitalArchitecturalNightLightsVISCIV6j(
-      visual.architecturalLightsVISCIV6j, quaternion, stellarSources,
-    );
-  }
+  // HF2R4: the constructor already sets fixed lamp colours. Neither the R8
+  // path nor the legacy metal-shadow path is allowed to repaint them.
 }
 
 function addMonumentalOrbitalArchitectureVISCIV6i(

@@ -1,3 +1,4 @@
+import { createPreviewRingHullHF2R2, updatePreviewRingHullHF2R2, hasOrbitalHullLightingHF2R2, type OrbitalPreviewMoonHF2R2 } from '../system/system-scene-orbital-hull-light-hf2r2';
 import {attachSurfaceSettlements39,type SurfaceSettlementBinding39} from '../infrastructure/surface-settlement-render-39';
 import {enhanceSurfaceOrbitalLights39,restoreSurfaceOrbitalLights39,createSurfaceOrbitalProfile39,type SurfaceOrbitalObserver39} from '../infrastructure/surface-orbital-light-39';
 import {createLunarOrbitalSampler39} from './surface-lunar-orbital-39';
@@ -370,6 +371,7 @@ interface LocalScientificMoonBinding {
 
   readonly orbitalDaysPerRealSecond: number;
   readonly visualScaleORBVIS2?: number;
+  readonly radiusSceneHF2R2?: number;
 
   readonly motion:
     SystemOrbitalMotionDefinition;
@@ -2748,6 +2750,7 @@ export class ScientificBodyPreview
             motion,
             // HF3: both fiche types share this orbital context and the same host scale.
             visualScaleORBVIS2:orbvis2MoonScale(planet.giantAtmosphere?.regime),
+            radiusSceneHF2R2:moonRadius,
             orbitalDaysPerRealSecond: scientificMoonDaysPerRealSecondV3(
               moon.orbit.orbitalPeriodDays,
               moon.orbit.semiMajorAxisPlanetRadii,
@@ -3110,6 +3113,7 @@ export class ScientificBodyPreview
 
     for (const plan of ringPlans) {
       const ringVisual = createSystemSceneOrbitalRingVisualV1(plan, radius);
+      createPreviewRingHullHF2R2(ringVisual,radius);
       ringVisual.rotationPivot.rotation.y = plan.phaseRadians;
       group.add(ringVisual.group);
       ringShadowRingsVISCIV6n.push({
@@ -4110,7 +4114,11 @@ export class ScientificBodyPreview
         const stellar=lights.map(light=>({direction:new THREE.Vector3(light.direction.x,light.direction.y,light.direction.z),weight:light.gain}));
         for(const asset of orbital39.bindings){
           asset.orbitPivot.rotation.y=asset.basePhaseRadians+asset.angularSpeedRadiansPerDay*this.localSpinSimulationDay;
-          if(asset.ringVisualVISCIV6g){updateOrbitalRingTrafficVISCIV6k(asset.ringVisualVISCIV6g,this.localSpinSimulationDay);updateOrbitalRingNightLightsVISCIV6g(asset.ringVisualVISCIV6g,stellar);}
+          if(asset.ringVisualVISCIV6g){
+            updateOrbitalRingTrafficVISCIV6k(asset.ringVisualVISCIV6g,this.localSpinSimulationDay);
+            this.updatePreviewRingHullSourcesHF2R2(asset.ringVisualVISCIV6g,planet,true);
+            updateOrbitalRingNightLightsVISCIV6g(asset.ringVisualVISCIV6g,stellar,hasOrbitalHullLightingHF2R2(asset.ringVisualVISCIV6g));
+          }
           enhanceSurfaceOrbitalLights39(asset.materials,asset.ringVisualVISCIV6g,hostEmission39,asset.orbitPivot,asset.infrastructureRoot39,stellar,observer);
         }
       }
@@ -4426,16 +4434,43 @@ export class ScientificBodyPreview
     }
   }
 
+  /** Use host-centred lunar geometry, never the projected sky replica or the
+   * observer's eclipsed illumination. All preview modes use the native lunar
+   * ephemeris in host radii, including the moon the observer stands on. */
+  private updatePreviewRingHullSourcesHF2R2(ring:SystemSceneOrbitalRingVisualV1,
+    planet:ScientificPlanetPreviewVisual, _nativeGeometry:boolean):void {
+    if(!this.root || !hasOrbitalHullLightingHF2R2(ring))return;
+    const orientation=this.root.getWorldQuaternion(new THREE.Quaternion());
+    if(!(planet.radiusEarth>0))return;
+    const moons:OrbitalPreviewMoonHF2R2[]=[];
+    for(const moon of this.lunarModelsHF11R3()){
+      if(!(moon.radiusEarth>0)||!(moon.orbit.orbitalPeriodDays>0)||!(moon.orbit.semiMajorAxisPlanetRadii>0))continue;
+      const pos=SystemOrbitalMotionEngine.positionAtSimulationDay(localScientificMoonMotion(moon,1),this.lunarDayHF11R3(moon));
+      const point=new THREE.Vector3(pos.xAu,pos.yAu,pos.zAu).applyQuaternion(orientation);
+      const radius=moon.radiusEarth/planet.radiusEarth;
+      moons.push({id:`moon:${moon.moonOrdinal}`,center:[point.x,point.y,point.z],radius});
+    }
+    updatePreviewRingHullHF2R2(ring,colsurfN1CalibrateStellarSources(this.previewStellarSources()??[],planet.opticalReferenceInsolationEarth),moons,planet.radiusEarth);
+  }
+
   private updateArtificialSatelliteBinding(): void {
     if (
       (!this.artificialSatellitesVisible() && this.colonyInspectionIndexCOLVIS2()===null) ||
       this.camera === null ||
-      this.root === null ||
-      (this.model.kind !== ScientificBodyPreviewKind.PLANET&&this.colonyInspectionIndexCOLVIS2()===null)
+      this.root === null
     ) {
       return;
     }
     this.root.updateMatrixWorld(true);
+    // The historical moon fiche does not animate the host traffic here.
+    // Its newly installed hull uniforms still need the host's stellar field.
+    if(this.model.kind!==ScientificBodyPreviewKind.PLANET&&this.colonyInspectionIndexCOLVIS2()===null){
+      const planet=this.colonyHostPlanetHF11R1();
+      if(planet)for(const binding of this.artificialSatelliteBindings){
+        if(binding.ringVisualVISCIV6g)this.updatePreviewRingHullSourcesHF2R2(binding.ringVisualVISCIV6g,planet,false);
+      }
+      return;
+    }
     this.camera.updateMatrixWorld(true);
     this.camera.getWorldPosition(this.cameraWorldPositionScratch());
     this.artificialSatellitePlanetWorldPosition.setFromMatrixPosition(this.root.matrixWorld);
@@ -4462,9 +4497,14 @@ export class ScientificBodyPreview
       binding.orbitPivot.rotation.y = binding.basePhaseRadians + binding.angularSpeedRadiansPerDay * this.localSpinSimulationDay;
       if (binding.ringVisualVISCIV6g) {
         updateOrbitalRingTrafficVISCIV6k(binding.ringVisualVISCIV6g, this.localSpinSimulationDay);
+        const planet=this.colonyHostPlanetHF11R1();
+        if(planet)this.updatePreviewRingHullSourcesHF2R2(binding.ringVisualVISCIV6g,planet,this.colonyInspectionIndexCOLVIS2()!==null);
       }
       const brightness = 0.24 + 0.76 * visibility;
       for (const materialBinding of binding.materials) {
+        // Static ring metal now receives explicit stellar BRDF contributions;
+        // rotating the inspection camera must never repaint its base colour.
+        if(binding.ringVisualVISCIV6g)continue;
         const roleGain = materialBinding.role === 'panel'
           ? 0.78
           : materialBinding.role === 'accent'
@@ -4480,6 +4520,7 @@ export class ScientificBodyPreview
       if (binding.ringVisualVISCIV6g) {
         updateOrbitalRingNightLightsVISCIV6g(
           binding.ringVisualVISCIV6g, ringStellarSourcesVISCIV6g,
+          hasOrbitalHullLightingHF2R2(binding.ringVisualVISCIV6g),
         );
       }
     }

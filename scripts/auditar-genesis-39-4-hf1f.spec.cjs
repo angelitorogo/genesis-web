@@ -33,8 +33,8 @@ for(let r=1;r<=100;r++)for(let q=1;q<=40;q++){
 }
 const common=read(files[1]),illum=read(files[0]),preview=read(files[2]),surface=read(files[3]);
 for(const s of ['Segmented structural ring','VISCIV6g orbital ring rail','VISCIV6i monumental deck band','instance.premultiply(relative)','placement.multiplyMatrices(instance,local)','sourceHF1f:target.mesh','depthTest:true','depthWrite:false','polygonOffset:true','resources.push(mesh,geometry,material)'])ok(illum.includes(s),s);
-for(const s of ['createOrbitalStructuralFaceLightsHF1f(rotor)','rotor.add(faceLightsHF1f.group)','resources.push(...faceLightsHF1f.resources)','...architecturalLights.layers, ...faceLightsHF1f.layers','updateOrbitalArchitecturalNightLightsVISCIV6j('])ok(common.includes(s),s);
+for(const s of ['createOrbitalStructuralFaceLightsHF1f(rotor)','rotor.add(faceLightsHF1f.group)','resources.push(...faceLightsHF1f.resources)','...architecturalLights.layers, ...faceLightsHF1f.layers','setOrbitalRingLuminairesHF2R4('])ok(common.includes(s),s);
 for(const p of ['system/system-scene.ts',files[2]]){const s=read(p);ok(s.includes('createSystemSceneOrbitalRingVisualV1('));ok(s.includes('updateOrbitalRingNightLightsVISCIV6g('));}
 ok(!preview.includes('augmentOrbitalRingNightCoverageHF1e'));ok(!surface.includes('createInwardRingLights39'));ok(!surface.includes('new THREE.InstancedMesh('));
-ok(surface.includes('for(const layer of ring.architecturalLightsVISCIV6j??[])apply('));ok(surface.includes('material.metalness=Math.max'));ok(preview.includes('this.colonyNightN1.renderHF11R4(this.renderer,this.camera,roots39)'));
+ok(!surface.includes('.setColorAt('),'HF2R4: surface never repaints ring luminaires');ok(surface.includes('material.metalness=Math.max'));ok(preview.includes('this.colonyNightN1.renderHF11R4(this.renderer,this.camera,roots39)'));
 console.log(`39.4-HF1f: ${checks} comprobaciones CPU/estáticas; ${files.length} TS transpilados. No equivale a Vitest/Three.js/WebGL.`);
