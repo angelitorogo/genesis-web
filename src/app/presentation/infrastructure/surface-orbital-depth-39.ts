@@ -15,6 +15,17 @@ export function orbitalDepthRange39(near:number,far:number,envelopes:readonly Or
   const n=Math.max(near,first*.85),f=Math.min(far,last*1.10);
   return f>n?{near:n,far:f}:null;
 }
+/** HF1i: camera-angle-independent bounds of the local orbital pass.
+ * Ground near/far are not orbital visibility limits. Every visible point
+ * satisfies z >= distance * minCos and z <= distance. Include full volumes
+ * even when off screen, so rotating a stationary eye cannot change clipping. */
+export function orbitalIndependentDepthRangeHF1i(groundNear:number, minCos:number,
+  closest:number, farthest:number):{near:number;far:number}|null{
+  if(![groundNear,minCos,closest,farthest].every(Number.isFinite)||groundNear<=0||minCos<=0||minCos>1||closest<0||farthest<=0||closest>farthest)return null;
+  const far=farthest*1.10;
+  const near=closest>0?closest*minCos*.85:Math.min(groundNear,far*1e-6);
+  return Number.isFinite(far)&&near>0&&far>near?{near,far}:null;
+}
 function effectivelyVisible39(o:THREE.Object3D):boolean{
   for(let p:THREE.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;
   return true;
@@ -26,38 +37,51 @@ function renderable39(o:THREE.Object3D):boolean{
  * changing their geometry, lights, materials, transforms or camera framing. */
 export function createLocalOrbitalDepthPass39(){
   const depthCamera=new THREE.PerspectiveCamera();
-  const frustum=new THREE.Frustum(),projectionView=new THREE.Matrix4();
+  const eye=new THREE.Vector3(),ray=new THREE.Vector3();
   const world=new THREE.Matrix4(),instanceMatrix=new THREE.Matrix4();
-  const sphere=new THREE.Sphere(),viewPoint=new THREE.Vector3();
+  const sphere=new THREE.Sphere(),spriteSphere=new THREE.Sphere(new THREE.Vector3(),Math.SQRT2);
   return {render(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.Camera,roots:readonly THREE.Object3D[]):boolean{
     if(!(camera instanceof THREE.PerspectiveCamera)||!roots.length)return false;
     scene.updateMatrixWorld(true);camera.updateWorldMatrix(true,false);
     const active=roots.filter(effectivelyVisible39);if(!active.length)return false;
-    const included=new Set<THREE.Object3D>(),envelopes:OrbitalDepthEnvelope39[]=[];
-    projectionView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-    frustum.setFromProjectionMatrix(projectionView);
-    let invalid=false;
+    const included=new Set<THREE.Object3D>();
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    // Projection corner rays include zoom, aspect, film offset and view offset.
+    let minCos=1;
+    for(const x of [-1,1])for(const y of [-1,1]){
+      ray.set(x,y,0).applyMatrix4(camera.projectionMatrixInverse).normalize();
+      minCos=Math.min(minCos,-ray.z);
+    }
+    let invalid=false,closest=Infinity,farthest=0;
     const sample=(local:THREE.Sphere,matrix:THREE.Matrix4)=>{
-      sphere.copy(local).applyMatrix4(matrix);
-      if(!Number.isFinite(sphere.radius)||!Number.isFinite(sphere.center.lengthSq())){invalid=true;return;}
-      if(!frustum.intersectsSphere(sphere))return;
-      viewPoint.copy(sphere.center).applyMatrix4(camera.matrixWorldInverse);
-      envelopes.push({z:-viewPoint.z,radius:sphere.radius});
+      // A conservative sphere under nested non-uniform transforms (including
+      // shear): max column length alone is not always an enclosing scale.
+      const e=matrix.elements;
+      const a=e[0]!**2+e[1]!**2+e[2]!**2,b=e[4]!**2+e[5]!**2+e[6]!**2,c=e[8]!**2+e[9]!**2+e[10]!**2;
+      const ab=Math.abs(e[0]!*e[4]!+e[1]!*e[5]!+e[2]!*e[6]!);
+      const ac=Math.abs(e[0]!*e[8]!+e[1]!*e[9]!+e[2]!*e[10]!);
+      const bc=Math.abs(e[4]!*e[8]!+e[5]!*e[9]!+e[6]!*e[10]!);
+      sphere.center.copy(local.center).applyMatrix4(matrix);
+      sphere.radius=local.radius*Math.sqrt(Math.max(a+ab+ac,b+ab+bc,c+ac+bc));
+      const distance=sphere.center.distanceTo(eye);
+      if(!Number.isFinite(sphere.radius)||!Number.isFinite(distance)){invalid=true;return;}
+      closest=Math.min(closest,Math.max(0,distance-sphere.radius));farthest=Math.max(farthest,distance+sphere.radius);
     };
     for(const root of active)root.traverseVisible(o=>{
       if(!renderable39(o)||included.has(o))return;
       included.add(o);if(!o.layers.test(camera.layers))return;
-      if(!(o instanceof THREE.Mesh)){invalid=true;return;}
+      if(o instanceof THREE.Sprite){sample(spriteSphere,o.matrixWorld);return;}
+      if(!(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points)){invalid=true;return;}
       const geometry=o.geometry;if(!geometry.boundingSphere)geometry.computeBoundingSphere();
       const local=geometry.boundingSphere;if(!local){invalid=true;return;}
-      // A whole ring can enclose the eye. Bound its actual individual boxes,
-      // not the sphere enclosing all the empty space inside the ring.
+      // Scan actual instance transforms, not the empty central volume of a ring
+      // or a stale aggregate bound. No camera frustum/ground far-plane filter.
       if(o instanceof THREE.InstancedMesh){for(let i=0;i<o.count;i++){
         o.getMatrixAt(i,instanceMatrix);world.multiplyMatrices(o.matrixWorld,instanceMatrix);sample(local,world);
       }}else sample(local,o.matrixWorld);
     });
     if(!included.size)return false;
-    const range=invalid?null:orbitalDepthRange39(camera.near,camera.far,envelopes);
+    const range=invalid?null:orbitalIndependentDepthRangeHF1i(camera.near,minCos,closest,farthest);
     // Invalid/empty bounds fall back to the original camera, without clipping.
     let opticalCamera:THREE.Camera=camera;
     if(range){

@@ -25,7 +25,10 @@ describe('GENESIS 39.4-HF1d — isolated orbital depth',()=>{
  it('renders only the orbital geometry with scene lights and restores all masks',()=>{
   const f=fixture();let calls=0,clears=0;const before=f.camera.projectionMatrix.clone();
   const renderer={clearDepth(){clears++;},render(s:THREE.Scene,c:THREE.PerspectiveCamera){calls++;
-   expect(s).toBe(f.scene);expect(c.near).toBeGreaterThan(.8);expect(c.far).toBeLessThan(3);
+   expect(s).toBe(f.scene);
+   // HF1i bounds the entire perspective cone, not only the current forward
+   // direction. The fixture still gets a >500,000x near-plane improvement.
+   expect(c.near).toBeGreaterThan(.5);expect(c.near).toBeLessThan(.8);expect(c.far).toBeLessThan(3);
    expect(f.terrain.layers.test(c.layers)).toBe(false);expect(f.orbital.layers.test(c.layers)).toBe(true);
    expect(f.light.layers.test(c.layers)).toBe(true);expect(f.hidden.visible).toBe(false);
    expect(f.orbital.parent).toBe(f.root);
