@@ -11,6 +11,7 @@ export function updatePreviewStellarLightBindingVISSURF6(
   binding: SystemScenePlanetLightBindingV1,
   sources: readonly ScientificPlanetStarLightSourceV1[],
   cameraMatrixWorldInverse: THREE.Matrix4,
+  nightPreviewHF4hR4 = false,
 ): void {
   const homeDirections = binding.orbitalHomeDirectionsView;
   const homeFlags = binding.orbitalHomeFlagsView;
@@ -52,4 +53,46 @@ export function updatePreviewStellarLightBindingVISSURF6(
   } else {
     binding.lightWeightsView.set(w0, w1, w2);
   }
+  if(nightPreviewHF4hR4) suppressPreviewStellarLightHF4hR4(binding);
+}
+
+/** A display-only override: both masks must be zero, including the home-star
+ * gate of the existing city atlas. Never mutate the model's stellar sources. */
+export function suppressPreviewStellarLightHF4hR4(binding:SystemScenePlanetLightBindingV1):void {
+  binding.lightWeightsView.set(0,0,0);
+  binding.orbitalHomeFlagsView?.set(0,0);
+}
+
+/** Moons in the fiche historically use standard reflected materials rather
+ * than the planet's day/night shader. Suppress their reflected component only;
+ * retain volcanic emission and all other objects' real stellar illumination. */
+export function installPreviewMoonNightHF4hR4(root:THREE.Object3D,mode:{value:number}):void {
+  const installed=new Set<THREE.Material>();
+  root.traverse(object=>{
+    if(!(object instanceof THREE.Mesh))return;
+    const materials=Array.isArray(object.material)?object.material:[object.material];
+    for(const material of materials){
+      if(installed.has(material))continue;
+      installed.add(material);
+      if(material instanceof THREE.MeshStandardMaterial){
+        const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
+        material.onBeforeCompile=(shader,renderer)=>{
+          previous.call(material,shader,renderer);
+          shader.uniforms['uFicheNightHF4hR4']=mode;
+          shader.fragmentShader=shader.fragmentShader
+            .replace('#include <common>','#include <common>\nuniform float uFicheNightHF4hR4;')
+            .replace('#include <opaque_fragment>',
+              'outgoingLight = mix(outgoingLight, totalEmissiveRadiance + (outgoingLight - totalEmissiveRadiance) * 0.008, uFicheNightHF4hR4);\n#include <opaque_fragment>');
+        };
+        material.customProgramCacheKey=()=>`${key}|fiche-moon-night-HF4hR4`;
+        material.needsUpdate=true;
+      }else if(material instanceof THREE.ShaderMaterial&&material.uniforms['uGenesisMoonAtmosphereStrength']){
+        material.uniforms['uFicheNightHF4hR4']=mode;
+        material.fragmentShader='uniform float uFicheNightHF4hR4;\n'+material.fragmentShader.replace(
+          'gl_FragColor = vec4(uGenesisMoonAtmosphereColor, genesisAlpha);',
+          'gl_FragColor = vec4(uGenesisMoonAtmosphereColor, genesisAlpha * mix(1.0, 0.08, uFicheNightHF4hR4));');
+        material.needsUpdate=true;
+      }
+    }
+  });
 }

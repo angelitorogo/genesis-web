@@ -22,7 +22,10 @@ import {colsurfN2SafeEyeHeight} from './colsurf-n2-free-camera';
 import {aquaHorizonHF1R4,type AquaHorizonHF1R4,type AquaHorizonMeshHF1R4} from './colsurf-aqua1-hf1r4-horizon';
 import {attachAqua1Platform} from './colsurf-aqua1-platform';
 import type {Colvis3ColonyDetailsT7c} from './colvis3-colony-visibility-t7c';
-import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
+import type {ColsurfN2IlluminatingSource,AerialStellarSourceHF4d,AerialAmbientHF4e} from './colsurf-n2-stellar-horizon-occlusion';
+import type {SurfaceOrbitalObserver39} from './surface-orbital-light-39';
+import {patchTerrainOrbitalBounceHF4b} from './orbital-night-fill-hf4-39';
+import {patchAerialStellarFrontHF4d,AERIAL_STELLAR_MIN_DISC_HF4d,AERIAL_STELLAR_MAX_DISC_HF4d} from './surface-aerial-stellar-front-hf4d-39';
 
 export interface SurfaceContactHF3 {readonly ground:THREE.Vector3;readonly water:THREE.Vector3|null}
 
@@ -40,6 +43,9 @@ export interface Colvis3NativeTerrainT7i {
   /** Perfil del enclave o del ojo libre, medido sobre las mallas naturales reales. */
   horizonHF16(eye?:HF16Vector):HF16HorizonProfile|null;
   updateFrame(camera:THREE.Camera):void;
+  /** Independent, local radiance after the inherited planetary night masks. */
+  updateOrbitalNightHF4b?(observer:SurfaceOrbitalObserver39|undefined,camera:THREE.Camera):void;
+  updateAerialStellarHF4d?(sources:readonly AerialStellarSourceHF4d[],camera:THREE.Camera,ambient?:AerialAmbientHF4e):void;
   readonly aquaTargetOffset:number;
   updateAqua(seconds:number,sky:THREE.Color|null,sources:readonly ColsurfN2IlluminatingSource[]):void;
   dispose():void;
@@ -177,8 +183,36 @@ export function attachColvis3NativeTerrainT7i(
   const bodyCentreView=new THREE.Vector3();
   const siteNormalView=new THREE.Vector3(0,1,0);
   const viewToBody39=new THREE.Matrix4();
+  const orbitalDirectionViewHF4b=new THREE.Vector3(0,1,0);
+  const orbitalColorHF4b=new THREE.Color(0xffffff);
+  const orbitalGainsHF4b=new THREE.Vector2();
+  const aerialEnabledHF4d={value:0};
+  const aerialDirectionsHF4d=Array.from({length:3},()=>new THREE.Vector4());
+  const aerialFullHF4d=Array.from({length:3},()=>new THREE.Vector3());
+  const aerialAppliedHF4d=Array.from({length:3},()=>new THREE.Vector3());
+  const aerialDirectionHF4d=new THREE.Vector3();
+  const aerialDiffuseHF4e=Array.from({length:3},()=>new THREE.Vector3());
+  const aerialAmbientDirectionHF4e=new THREE.Vector3(0,1,0);
+  const aerialAmbientEnabledHF4e={value:0};
+  const aerialAmbientFullSkyHF4e=new THREE.Vector3(),aerialAmbientFullGroundHF4e=new THREE.Vector3();
+  const aerialAmbientAppliedSkyHF4e=new THREE.Vector3(),aerialAmbientAppliedGroundHF4e=new THREE.Vector3();
   const uniforms:{[key:string]:THREE.IUniform}={
+    uAerialStellarEnabledHF4d:aerialEnabledHF4d,
+    uAerialStellarDirectionsHF4d:{value:aerialDirectionsHF4d},
+    uAerialStellarFullHF4d:{value:aerialFullHF4d},
+    uAerialStellarAppliedHF4d:{value:aerialAppliedHF4d},
+    uAerialStellarDiffuseHF4e:{value:aerialDiffuseHF4e},
+    uAerialAmbientEnabledHF4e:aerialAmbientEnabledHF4e,
+    uAerialAtmosphereHF4e:{value:geology?.atmospherePresent?1:0},
+    uAerialAmbientDirectionHF4e:{value:aerialAmbientDirectionHF4e},
+    uAerialAmbientFullSkyHF4e:{value:aerialAmbientFullSkyHF4e},
+    uAerialAmbientFullGroundHF4e:{value:aerialAmbientFullGroundHF4e},
+    uAerialAmbientAppliedSkyHF4e:{value:aerialAmbientAppliedSkyHF4e},
+    uAerialAmbientAppliedGroundHF4e:{value:aerialAmbientAppliedGroundHF4e},
     uColvisTerrainTextureT7l:{value:texture},
+    uOrbitalBounceDirectionHF4b:{value:orbitalDirectionViewHF4b},
+    uOrbitalBounceColorHF4b:{value:orbitalColorHF4b},
+    uOrbitalBounceGainsHF4b:{value:orbitalGainsHF4b},
     uGeologyViewToBody39:{value:viewToBody39},
     uGeologyWorldFootprint39:{value:bodyRadiusScene*.00015},
     uColsurf4MineralTextureR6:{value:mineralTexture},
@@ -445,8 +479,10 @@ export function attachColvis3NativeTerrainT7i(
       shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*(1.0+colsurf4SurfaceDetailT7l*.44)+colsurf4MineralRoughnessR6*.24,mix(.54,.84,uColsurf4MoonT7l),1.0),.18,colsurf4WetnessT7l);');
     }
+    shader.fragmentShader=patchAerialStellarFrontHF4d(shader.fragmentShader);
+    shader.fragmentShader=patchTerrainOrbitalBounceHF4b(shader.fragmentShader);
   };
-  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}`;
+  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}`;
   surface.material=decorated;
   decorated.needsUpdate=true;
   // Nunca volver a dibujar la malla beige de R6: usar exactamente el mismo
@@ -629,6 +665,8 @@ export function attachColvis3NativeTerrainT7i(
   let aerialEnvelopeHF1:AerialEnvelope39|undefined;
   let infrastructureExterior39:AerialEnvelope39|undefined;
   let infrastructureClearanceHF3:AerialEnvelope39|undefined;
+  const sharedSurfaceEnvelopeHF4f=()=>infrastructureClearanceHF3??=aerialEnvelopeFromMeshes39(colonySite,
+    [surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh],nativeCut39,bodyRadiusScene);
   const context:Colvis3NativeTerrainT7i={
     sampleContactHF3:(origin,up)=>{
       if(disposed||!planetPatch||up.lengthSq()<1e-12)return null;
@@ -671,7 +709,7 @@ export function attachColvis3NativeTerrainT7i(
     }},
     aerialEnvelope39:()=>{
       if(!aerialEnvelopeHF1){
-        const envelope=aerialEnvelopeFromMeshes39(colonySite,[surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh],nativeCut39,bodyRadiusScene);
+        const envelope=sharedSurfaceEnvelopeHF4f();
         // Decks are static and small; their full top is a conservative safety
         // bound even at the edge of a platform tile.
         const deck=platform?.descriptor39.deckTop??-Infinity;
@@ -681,8 +719,7 @@ export function attachColvis3NativeTerrainT7i(
     },
     roadClearanceHF3:(a,b,c)=>{
       if(disposed)return 0;
-      infrastructureClearanceHF3??=aerialEnvelopeFromMeshes39(colonySite,[surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh],nativeCut39,bodyRadiusScene);
-      return infrastructureClearanceHF3.roadClearance?.(a,b,c)??0;
+      return sharedSurfaceEnvelopeHF4f().roadClearance?.(a,b,c)??0;
     },
     sampleInfrastructureContact39:(x,z)=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
@@ -752,6 +789,43 @@ export function attachColvis3NativeTerrainT7i(
       // exactly one site footprint at every camera distance/angle.
       if(!Number.isFinite(zoom))return;
       uniforms['uColvisTerrainStrengthT7l']!.value=(legacyMoonDetail ? .82 : 1.06);
+    },
+    updateAerialStellarHF4d:(sources,camera,ambient)=>{
+      aerialEnabledHF4d.value=0;aerialAmbientEnabledHF4e.value=0;
+      for(let i=0;i<3;i++){
+        aerialDirectionsHF4d[i]!.set(0,0,0,0);aerialFullHF4d[i]!.set(0,0,0);aerialAppliedHF4d[i]!.set(0,0,0);aerialDiffuseHF4e[i]!.set(0,0,0);
+      }
+      if(disposed||!sources.length)return;
+      camera.updateWorldMatrix(true,false);
+      for(let i=0;i<Math.min(3,sources.length);i++){
+        const source=sources[i]!;
+        aerialDirectionHF4d.copy(source.direction).transformDirection(camera.matrixWorldInverse);
+        const radius=Math.max(AERIAL_STELLAR_MIN_DISC_HF4d,Math.min(AERIAL_STELLAR_MAX_DISC_HF4d,Number.isFinite(source.discRadius)?source.discRadius:0));
+        aerialDirectionsHF4d[i]!.set(aerialDirectionHF4d.x,aerialDirectionHF4d.y,aerialDirectionHF4d.z,radius);
+        aerialFullHF4d[i]!.set(source.full.r,source.full.g,source.full.b);
+        aerialAppliedHF4d[i]!.set(source.applied.r,source.applied.g,source.applied.b);
+        if(source.diffuseHF4e)aerialDiffuseHF4e[i]!.set(source.diffuseHF4e.r,source.diffuseHF4e.g,source.diffuseHF4e.b);
+      }
+      if(ambient&&ambient.direction.lengthSq()>1e-12&&sources.some(source=>source.diffuseHF4e!==undefined)){
+        aerialAmbientDirectionHF4e.copy(ambient.direction).transformDirection(camera.matrixWorldInverse);
+        const rgb=(vector:THREE.Vector3,color:THREE.Color)=>vector.set(color.r,color.g,color.b);
+        rgb(aerialAmbientFullSkyHF4e,ambient.fullSky);rgb(aerialAmbientFullGroundHF4e,ambient.fullGround);
+        rgb(aerialAmbientAppliedSkyHF4e,ambient.appliedSky);rgb(aerialAmbientAppliedGroundHF4e,ambient.appliedGround);
+        aerialAmbientEnabledHF4e.value=1;
+      }
+      aerialEnabledHF4d.value=1;
+    },
+    updateOrbitalNightHF4b:(observer,camera)=>{
+      orbitalGainsHF4b.set(0,0);
+      if(disposed||!observer||!observer.orbitalNightFillDirection||!observer.orbitalNightFillColor)return;
+      const direction=observer.orbitalNightFillDirection;
+      if(!Number.isFinite(direction.lengthSq())||direction.lengthSq()<1e-12)return;
+      const direct=observer.orbitalNightFill01??0,hemi=observer.orbitalNightFillHemisphere01??0;
+      if(!Number.isFinite(direct)||!Number.isFinite(hemi)||!Number.isFinite(observer.night01)||observer.night01<=.34)return;
+      camera.updateWorldMatrix(true,false);
+      orbitalDirectionViewHF4b.copy(direction).transformDirection(camera.matrixWorldInverse);
+      orbitalColorHF4b.copy(observer.orbitalNightFillColor);
+      orbitalGainsHF4b.set(Math.max(0,Math.min(.26,direct)),Math.max(0,Math.min(.14,hemi)));
     },
     updateFrame:(camera:THREE.Camera)=>{
       if(disposed)return;

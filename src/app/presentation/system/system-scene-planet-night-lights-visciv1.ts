@@ -11,6 +11,7 @@ export interface SystemSceneNightLightsInputV1 {
   readonly height: number;
   readonly seedUint32: number;
   readonly tier: Vida7CivilizationTier;
+  readonly separateUrbanRoadsHF4g?:boolean;
 }
 
 export interface SystemSceneNightLightsAtlasV1 {
@@ -19,6 +20,8 @@ export interface SystemSceneNightLightsAtlasV1 {
   readonly rgba: Uint8Array;
   readonly cityCount: number;
   readonly connectionCount: number;
+  /** Optional optical layer without the superseded legacy road strokes. */
+  readonly cityRgbaHF4g?:Uint8Array;
 }
 
 interface NightCity {
@@ -48,6 +51,8 @@ export function buildSystemScenePlanetNightLightsV1(
   const output = new Uint8Array(width * height * 4);
   // All pixels are opaque *black*: interpolation does not invent bright fringes.
   for (let p = 3; p < output.length; p += 4) output[p] = 255;
+  const cityRgbaHF4g=input.separateUrbanRoadsHF4g&&tier==='VERY_ADVANCED'?output.slice():undefined;
+  let paintingCities=false;
   const tierTag = tier === 'PRIMITIVE' ? 11 : tier === 'ADVANCED' ? 29 : 47;
   const cityGoal = tier === 'PRIMITIVE' ? 32 : tier === 'ADVANCED' ? 115 : 205;
   const minSeparation = tier === 'PRIMITIVE' ? 15 : tier === 'ADVANCED' ? 9 : 7;
@@ -86,6 +91,7 @@ export function buildSystemScenePlanetNightLightsV1(
     output[o] = Math.min(255, Math.round(output[o]! + rgb[0] * gain));
     output[o + 1] = Math.min(255, Math.round(output[o + 1]! + rgb[1] * gain));
     output[o + 2] = Math.min(255, Math.round(output[o + 2]! + rgb[2] * gain));
+    if(paintingCities&&cityRgbaHF4g)for(let k=0;k<3;k++)cityRgbaHF4g[o+k]=Math.min(255,Math.round(cityRgbaHF4g[o+k]!+rgb[k]!*gain));
   };
   const primitive: readonly [number, number, number] = [255, 135, 36];
   const urban: readonly [number, number, number] = [198, 226, 255];
@@ -123,6 +129,7 @@ export function buildSystemScenePlanetNightLightsV1(
     });
   }
 
+  paintingCities=true;
   cities.forEach((city, i) => {
     const color = tier === 'PRIMITIVE' ? primitive :
       tier === 'ADVANCED' ? (noise(seed, i, 17) < 0.42 ? [255, 236, 189] as const : urban) : megacity;
@@ -156,9 +163,10 @@ export function buildSystemScenePlanetNightLightsV1(
     const first = (y * width) * 4;
     const last = (y * width + width - 1) * 4;
     output.set(output.subarray(first, first + 4), last);
+    cityRgbaHF4g?.set(cityRgbaHF4g.subarray(first,first+4),last);
   }
 
-  return Object.freeze({ width, height, rgba: output, cityCount: cities.length, connectionCount });
+  return Object.freeze({ width, height, rgba: output, cityCount: cities.length, connectionCount, ...(cityRgbaHF4g?{cityRgbaHF4g}:{}) });
 }
 
 function noise(seed: number, x: number, salt: number): number {

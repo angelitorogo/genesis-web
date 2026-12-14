@@ -49,6 +49,17 @@
         </button>
       }
 
+      @if (ficheNightAvailableHF4hR4()) {
+        <button type="button" class="scientific-preview__action"
+          data-testid="scientific-body-preview-night-toggle"
+          [attr.aria-pressed]="ficheNightModeHF4hR4()"
+          [disabled]="colonyInspectionIndexCOLVIS2() !== null || surfaceExplorationActive39()"
+          title="Vista nocturna simulada, sin modificar la orientación ni el tiempo astronómico"
+          (click)="toggleFicheNightHF4hR4()">
+          {{ ficheNightModeHF4hR4() ? 'DESACTIVAR MODO NOCTURNO' : 'ACTIVAR MODO NOCTURNO' }}
+        </button>
+      }
+
       @if (colonyInspectionChoicesCOLVIS2().length > 0) {
         <div class="scientific-preview__colony-inspector" data-testid="colvis2-colony-inspection">
           <select aria-label="Inspeccionar colonia confirmada" [value]="colonyInspectionIndexCOLVIS2() ?? -1"

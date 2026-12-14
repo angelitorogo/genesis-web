@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { SystemScenePlanetLightBindingV1 } from '../system/system-scene-atmosphere-material';
 import { buildPreviewStellarLightSourcesVISSURF6 } from '../scientific/scientific-body-preview';
-import { updatePreviewStellarLightBindingVISSURF6 } from './scientific-body-preview-stellar-binding-vissurf6';
+import { updatePreviewStellarLightBindingVISSURF6,installPreviewMoonNightHF4hR4 } from './scientific-body-preview-stellar-binding-vissurf6';
 
 function binding(): SystemScenePlanetLightBindingV1 {
   return {
@@ -86,5 +86,53 @@ describe('VISSURF.6 · physical stellar light in scientific previews', () => {
     expect(b.lightDirectionsView[0]!.distanceTo(
       new THREE.Vector3(4.5,3,5).normalize(),
     )).toBeLessThan(1e-12);
+  });
+});
+
+
+describe('HF4h-R4 · reversible optical night inspection',()=>{
+  it('switches every stellar weight and home-star mask off, restoring single, binary, triple and legacy sources',()=>{
+    const view=new THREE.Matrix4().makeRotationY(.8);
+    for(const count of [0,1,2,3]){
+      const sources=count?buildPreviewStellarLightSourcesVISSURF6(stars.slice(0,count),position,new Set(['S0','S1'])):[];
+      const before=JSON.stringify(sources);
+      const b=binding();
+      updatePreviewStellarLightBindingVISSURF6(b,sources,view);
+      const original=b.lightWeightsView.clone();
+      const flags=b.orbitalHomeFlagsView!.clone();
+      const directions=b.lightDirectionsView.map(direction=>direction.toArray());
+      updatePreviewStellarLightBindingVISSURF6(b,sources,view,true);
+      expect(b.lightWeightsView.toArray()).toEqual([0,0,0]);
+      expect(b.orbitalHomeFlagsView!.toArray()).toEqual([0,0]);
+      expect(b.lightDirectionsView.map(direction=>direction.toArray())).toEqual(directions);
+      expect(JSON.stringify(sources)).toBe(before);
+      updatePreviewStellarLightBindingVISSURF6(b,sources,view,false);
+      expect(b.lightWeightsView.toArray()).toEqual(original.toArray());
+      expect(b.orbitalHomeFlagsView!.toArray()).toEqual(flags.toArray());
+    }
+  });
+
+  it('binds lunar reflection and atmosphere to one reversible uniform without affecting emissive radiance',()=>{
+    const root=new THREE.Group(),geometry=new THREE.SphereGeometry(1,8,8);
+    const surface=new THREE.MeshPhysicalMaterial();
+    const atmosphere=new THREE.ShaderMaterial({uniforms:{uGenesisMoonAtmosphereStrength:{value:.7}},fragmentShader:
+      'void main(){ gl_FragColor = vec4(uGenesisMoonAtmosphereColor, genesisAlpha); }'});
+    root.add(new THREE.Mesh(geometry,surface),new THREE.Mesh(geometry,atmosphere));
+    const mode={value:0};
+    try{
+      installPreviewMoonNightHF4hR4(root,mode);
+      const shader={uniforms:{} as Record<string,{value:unknown}>,fragmentShader:'#include <common>\n#include <opaque_fragment>'};
+      surface.onBeforeCompile(shader as Parameters<typeof surface.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+      expect(shader.uniforms['uFicheNightHF4hR4']).toBe(mode);
+      expect(shader.fragmentShader).toContain('outgoingLight - totalEmissiveRadiance');
+      expect(shader.fragmentShader).toContain('uniform float uFicheNightHF4hR4');
+      expect(atmosphere.uniforms['uFicheNightHF4hR4']).toBe(mode);
+      expect(atmosphere.fragmentShader).toContain('genesisAlpha * mix(1.0, 0.08, uFicheNightHF4hR4)');
+      mode.value=1;
+      expect(shader.uniforms['uFicheNightHF4hR4']!.value).toBe(1);
+      mode.value=0;
+      expect(atmosphere.uniforms['uFicheNightHF4hR4']!.value).toBe(0);
+      expect(atmosphere.uniforms['uGenesisMoonAtmosphereStrength']!.value).toBe(.7);
+    }finally{geometry.dispose();surface.dispose();atmosphere.dispose();}
   });
 });

@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from 'vitest';
 import * as THREE from 'three';
 import {ScientificBodyPreview} from './scientific-body-preview';
-import {createAerialEnvelope39,AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39} from '../infrastructure/surface-aerial-camera-39';
+import {createAerialEnvelope39,aerialOpticalZoomHF4e,AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39} from '../infrastructure/surface-aerial-camera-39';
 
 describe('39.3-HF1 — shared surface/colonial camera production controller',()=>{
  it.each([-2,0])('safe physical zoom, mouse and keyboard; inspection index %i',index=>{
@@ -19,11 +19,14 @@ describe('39.3-HF1 — shared surface/colonial camera production controller',()=
   const assertSafe=()=>{
    const p=site.worldToLocal(camera.position.clone());
    expect(p.y).toBeGreaterThan(envelope.upperAt(p.x,p.z,footprint*.12));
-   expect(camera.zoom).toBe(1);return p;
+   expect(camera.zoom).toBeCloseTo(aerialOpticalZoomHF4e(c['colonyInspectionZoomCOLVIS2']));return p;
   };
   c['updateColonyInspectionCameraCOLVIS2']();const far=assertSafe();
+  const angularWidth=()=>camera.projectionMatrix.elements[5]!*.01;
+  const skyBefore=angularWidth();
   for(let i=0;i<60;i++)c.onWheel({deltaY:-1,preventDefault:()=>{}} as WheelEvent);
   expect(assertSafe().distanceTo(new THREE.Vector3(anchor.x,terrain.sampleGroundAt(),anchor.z))).toBeLessThan(far.distanceTo(new THREE.Vector3(anchor.x,terrain.sampleGroundAt(),anchor.z)));
+  expect(angularWidth()/skyBefore).toBeCloseTo(3);
   c.onPointerMove({pointerId:1,clientX:800,clientY:-100000} as PointerEvent);assertSafe();
   expect(c['colonyOrbitElevationT7n']).toBe(AERIAL_ELEVATION_MIN_39);
   c.onPointerMove({pointerId:1,clientX:-800,clientY:100000} as PointerEvent);assertSafe();

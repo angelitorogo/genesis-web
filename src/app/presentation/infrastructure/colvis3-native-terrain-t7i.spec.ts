@@ -49,7 +49,7 @@ describe('GENESIS 38.bis-T7l · frame local colonia/superficie bloqueado al zoom
     expect(shader.fragmentShader).toContain('dot(colvisDeltaT7l,uColvisTerrainDualXViewT7l)');
     expect(shader.fragmentShader).not.toContain('uColvisTerrainFootprintT7k');
     const programKey=(surface.material as THREE.MeshStandardMaterial).customProgramCacheKey();
-    expect(programKey).toBe(`${original.customProgramCacheKey()}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1`);
+    expect(programKey).toBe(`${original.customProgramCacheKey()}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE`);
     expect(shader.uniforms['uColvisTerrainExtentT7l']!.value).toBe(175);
     const camera=new THREE.PerspectiveCamera(55,1.6,.000001,50);
     for(const zoom of [.32,1,2,4,8]){
@@ -82,6 +82,60 @@ describe('GENESIS 38.bis-T7l · frame local colonia/superficie bloqueado al zoom
       .toBeCloseTo(-.45,6);
     expect(shader.uniforms['uColvisTerrainExtentT7l']!.value).toBe(175);
     ctx.dispose();surface.geometry.dispose();original.dispose();
+  });
+  it('HF4b applies only local orbital bounce after the inherited night mask and clears it without a source',()=>{
+    const {surface,site,original}=setup(1);
+    const mask='outgoingLight *= genesisNightVisibility;';
+    original.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`${mask}\n#include <opaque_fragment>`);};
+    const context=attachColvis3NativeTerrainT7i(surface,site,7,true,.0002,1)!;
+    const camera=new THREE.PerspectiveCamera();camera.position.set(1,2,3);camera.lookAt(site.getWorldPosition(new THREE.Vector3()));
+    const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader,uniforms:{} as Record<string,THREE.IUniform>};
+    try{
+      (surface.material as THREE.MeshStandardMaterial).onBeforeCompile(shader as never,null as never);
+      const fragment=shader.fragmentShader;
+      expect(fragment.indexOf(mask)).toBeGreaterThan(-1);
+      expect(fragment.indexOf('outgoingLight+=diffuseColor.rgb*uOrbitalBounceColorHF4b')).toBeGreaterThan(fragment.indexOf(mask));
+      expect(fragment.indexOf('#include <opaque_fragment>')).toBeGreaterThan(fragment.indexOf('outgoingLight+=diffuseColor.rgb*uOrbitalBounceColorHF4b'));
+      const gains=shader.uniforms['uOrbitalBounceGainsHF4b']!.value as THREE.Vector2;
+      expect(gains.toArray()).toEqual([0,0]);
+      const direction=new THREE.Vector3(.2,.8,.4).normalize();
+      const observer={night01:1,opticalDensity01:0,up:new THREE.Vector3(0,1,0),sky:new THREE.Color(0),orbitalNightFill01:.2,orbitalNightFillHemisphere01:.1,orbitalNightFillDirection:direction,orbitalNightFillColor:new THREE.Color(0xb7cfff)};
+      context.updateFrame(camera);context.updateOrbitalNightHF4b?.(observer,camera);
+      expect(gains.toArray()).toEqual([.2,.1]);
+      const viewDirection=shader.uniforms['uOrbitalBounceDirectionHF4b']!.value as THREE.Vector3;
+      expect(viewDirection.distanceTo(direction.clone().transformDirection(camera.matrixWorldInverse))).toBeLessThan(1e-9);
+      context.updateOrbitalNightHF4b?.({...observer,night01:0},camera);
+      expect(gains.toArray()).toEqual([0,0]);
+      context.updateOrbitalNightHF4b?.(observer,camera);context.updateOrbitalNightHF4b?.(undefined,camera);
+      expect(gains.toArray()).toEqual([0,0]);
+    }finally{context.dispose();surface.geometry.dispose();original.dispose();}
+    expect(surface.material).toBe(original);
+  });
+  it('HF4d activa solo el terreno aéreo y restablece los uniformes al volver al ojo libre',()=>{
+    const {surface,site,original}=setup(1);
+    const ctx=attachColvis3NativeTerrainT7i(surface,site,7,true,.0002,1)!;
+    const camera=new THREE.PerspectiveCamera();camera.position.set(1,2,3);camera.lookAt(site.getWorldPosition(new THREE.Vector3()));
+    const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader,uniforms:{} as Record<string,THREE.IUniform>};
+    try{
+      (surface.material as THREE.MeshStandardMaterial).onBeforeCompile(shader as never,null as never);
+      expect(shader.uniforms['uAerialStellarEnabledHF4d']!.value).toBe(0);
+      const direction=new THREE.Vector3(1,.02,0).normalize();
+      ctx.updateFrame(camera);
+      ctx.updateAerialStellarHF4d?.([{direction,full:new THREE.Color(1,1,1),applied:new THREE.Color(0,0,0),discRadius:.004,diffuseHF4e:new THREE.Color(1,1,1)}],camera,
+        {direction:new THREE.Vector3(0,1,0),fullSky:new THREE.Color(.2,.2,.2),fullGround:new THREE.Color(.05,.05,.05),appliedSky:new THREE.Color(0,0,0),appliedGround:new THREE.Color(0,0,0)});
+      expect(shader.uniforms['uAerialAmbientEnabledHF4e']!.value).toBe(1);
+      expect(shader.fragmentShader).toContain('irradiance+(desiredHF4e-appliedHF4e)*blendHF4e');
+      expect(shader.uniforms['uAerialStellarEnabledHF4d']!.value).toBe(1);
+      const directions=shader.uniforms['uAerialStellarDirectionsHF4d']!.value as THREE.Vector4[];
+      expect(new THREE.Vector3(directions[0]!.x,directions[0]!.y,directions[0]!.z).distanceTo(direction.clone().transformDirection(camera.matrixWorldInverse))).toBeLessThan(1e-9);
+      expect(directions[0]!.w).toBeCloseTo(.004);
+      expect(shader.fragmentShader).toContain('RE_Direct(aerialIncidentHF4d');
+      expect(shader.fragmentShader).toContain('float orbitalEnergyHF4b=0.30*');
+      ctx.updateAerialStellarHF4d?.([],camera);
+      expect(shader.uniforms['uAerialStellarEnabledHF4d']!.value).toBe(0);
+      expect(shader.uniforms['uAerialAmbientEnabledHF4e']!.value).toBe(0);
+      expect(directions.every(d=>d.w===0)).toBe(true);
+    }finally{ctx.dispose();surface.geometry.dispose();original.dispose();}
   });
   it('rechaza contratos y materiales inválidos sin tocar la superficie',()=>{
     const {surface,site,original}=setup(1);

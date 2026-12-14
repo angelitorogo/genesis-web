@@ -26,6 +26,13 @@ export function aerialDistance39(footprint:number,radius:number,zoom:number):num
  if(factor<=1)return nominal*Math.pow(nearest/nominal,Math.log(factor)/Math.log(AERIAL_ZOOM_MIN_39));
  return nominal*Math.pow(farthest/nominal,Math.log(factor)/Math.log(AERIAL_ZOOM_MAX_39));
 }
+/** HF4e: keep the safe physical orbit and add a monotone optical component.
+ * The sky uses the same camera projection as the ground, never a fake radius. */
+export function aerialOpticalZoomHF4e(zoom:number):number{
+ const factor=aerialZoom39(zoom);
+ return factor<=1?Math.pow(3,Math.log(factor)/Math.log(AERIAL_ZOOM_MIN_39)):
+  Math.pow(.6,Math.log(factor)/Math.log(AERIAL_ZOOM_MAX_39));
+}
 type Point=[number,number,number];
 /** Exact linear clipping to a vertical square, no reliance on a finite set of ray probes. */
 function clip(poly:Point[],axis:0|1|2,edge:number,sign:number):Point[]{

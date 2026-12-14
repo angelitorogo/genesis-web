@@ -584,3 +584,42 @@ describe('GENESIS COLSURF.AQUA.1-HF1R5 · modos coloniales',()=>{
     }finally{getContext.mockRestore();}
   });
 });
+
+
+describe('HF4h-R4 · botón de inspección nocturna en ficha',()=>{
+  it('toggles planet and moon views, suspends in surface inspection and resets when the model changes',async()=>{
+    const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+    try{
+      await TestBed.configureTestingModule({imports:[ScientificBodyPreview]}).compileComponents();
+      const fixture=TestBed.createComponent(ScientificBodyPreview);
+      const component=fixture.componentInstance;
+      fixture.componentRef.setInput('model',planetPreviewModel());
+      fixture.detectChanges();
+      const root=fixture.nativeElement as HTMLElement;
+      const button=()=>root.querySelector<HTMLButtonElement>('[data-testid="scientific-body-preview-night-toggle"]');
+      expect(button()?.getAttribute('aria-pressed')).toBe('false');
+      const rotation=component.autoRotate();
+      button()!.click();fixture.detectChanges();
+      expect(button()?.getAttribute('aria-pressed')).toBe('true');
+      expect(button()?.textContent).toContain('DESACTIVAR MODO NOCTURNO');
+      expect(component.autoRotate()).toBe(rotation);
+      expect(component.ficheNightActiveHF4hR4()).toBe(true);
+      component.surfaceExplorationActive39.set(true);
+      expect(component.ficheNightActiveHF4hR4()).toBe(false);
+      component.toggleFicheNightHF4hR4();
+      expect(component.ficheNightModeHF4hR4()).toBe(true);
+      component.surfaceExplorationActive39.set(false);
+      expect(component.ficheNightActiveHF4hR4()).toBe(true);
+      button()!.click();fixture.detectChanges();
+      expect(component.ficheNightActiveHF4hR4()).toBe(false);
+      button()!.click();fixture.detectChanges();
+      fixture.componentRef.setInput('model',moonPreviewModel());fixture.detectChanges();
+      expect(button()?.getAttribute('aria-pressed')).toBe('false');
+      button()!.click();fixture.detectChanges();
+      expect(component.ficheNightActiveHF4hR4()).toBe(true);
+      fixture.componentRef.setInput('model',asteroidPreviewModel());fixture.detectChanges();
+      expect(button()).toBeNull();
+      expect(component.ficheNightModeHF4hR4()).toBe(false);
+    }finally{getContext.mockRestore();}
+  });
+});

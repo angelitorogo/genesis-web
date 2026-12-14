@@ -3,6 +3,7 @@
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
+import {surfaceNativeRayIndexHF4f} from './surface-native-ray-index-hf4f-39';
 import {urbanReliefHeightHF4R2} from './surface-urban-relief-hf4r2-39';
 import {surfaceLunarNormals39} from './surface-lunar-normal-39';
 import {sampleSurfaceGeology39,geologyHeightScene39,surfaceGeologyVisualGain39,createSurfaceMineralSampler39,surfaceGeologySettlementBlend39,lunarSphereTop39,lunarUnwrapLongitude39,lunarDryDatumEnabled39,lunarBodyDatum39,lunarLocalDatum39,lunarSignedHeightScene39,type LunarSettlementDatum39,type SurfaceMineralAtlas39} from './surface-global-geology-39';
@@ -57,6 +58,31 @@ export function attachColsurf6NativePatch(
  const proxyMaterial=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
  const proxy=new THREE.Mesh(surface.geometry,proxyMaterial);
  proxy.matrixAutoUpdate=false;proxy.matrix.copy(surface.matrixWorld);proxy.matrixWorld.copy(surface.matrixWorld);
+ // The 45x45 support grid used to traverse the whole native globe for
+ // every ray. Index its projected triangles once, without changing the exact
+ // Three.js raycast, the original geometry or any sampling coordinates.
+ const nativeGeometry=surface.geometry;
+ const nativePosition=nativeGeometry.getAttribute('position'),nativeIndex=nativeGeometry.getIndex();
+ const nativeCount=nativeIndex?.count??nativePosition?.count??0;
+ let rayIndex:ReturnType<typeof surfaceNativeRayIndexHF4f>=null;
+ let candidateGeometry:THREE.BufferGeometry|null=null;
+ let lastCandidates:Uint32Array|null=null;
+ if(nativePosition&&nativeGeometry.drawRange.start===0&&nativeGeometry.drawRange.count>=nativeCount&&
+    Object.keys(nativeGeometry.morphAttributes).length===0){
+   const transform=site.matrixWorld.clone().invert().multiply(surface.matrixWorld),point=new THREE.Vector3();
+   const positions=new Float64Array(nativePosition.count*3);
+   for(let i=0;i<nativePosition.count;i++){point.set(nativePosition.getX(i),nativePosition.getY(i),nativePosition.getZ(i)).applyMatrix4(transform);positions[i*3]=point.x;positions[i*3+1]=point.y;positions[i*3+2]=point.z;}
+   const indices=nativeIndex?Uint32Array.from({length:nativeIndex.count},(_,i)=>nativeIndex.getX(i)):null;
+   rayIndex=surfaceNativeRayIndexHF4f(positions,indices);
+   if(rayIndex){
+     candidateGeometry=new THREE.BufferGeometry();
+     for(const [name,attribute] of Object.entries(nativeGeometry.attributes))candidateGeometry.setAttribute(name,attribute);
+     if(!nativeGeometry.boundingSphere)nativeGeometry.computeBoundingSphere();
+     candidateGeometry.boundingSphere=nativeGeometry.boundingSphere?.clone()??null;
+     candidateGeometry.boundingBox=nativeGeometry.boundingBox?.clone()??null;
+   }
+ }
+ const disposeProxy=()=>{proxy.geometry=nativeGeometry;candidateGeometry?.dispose();candidateGeometry=null;rayIndex=null;lastCandidates=null;proxyMaterial.dispose();};
  const raycaster=new THREE.Raycaster();
  const down=new THREE.Vector3(0,-1,0).transformDirection(site.matrixWorld);
  const originY=radius*.45;
@@ -68,7 +94,15 @@ export function attachColsurf6NativePatch(
    for(const [ox,oz] of [[0,0],[epsilon,0],[0,epsilon]] as const){
      worldOrigin.copy(site.localToWorld(new THREE.Vector3(x+ox,originY,z+oz)));
      raycaster.set(worldOrigin,down);raycaster.near=0;raycaster.far=radius*2;
-     const hit=raycaster.intersectObject(proxy,false)[0];
+     const candidates=rayIndex?.query(x+ox,z+oz);
+     let hit:THREE.Intersection|undefined;
+     if(candidateGeometry&&candidates?.length){
+       if(lastCandidates!==candidates){candidateGeometry.setIndex(new THREE.BufferAttribute(candidates,1));lastCandidates=candidates;}
+       proxy.geometry=candidateGeometry;
+       hit=raycaster.intersectObject(proxy,false)[0];
+     }
+     // Exact fallback for unusual/degenerate geometry and numerical misses.
+     if(!hit){proxy.geometry=nativeGeometry;hit=raycaster.intersectObject(proxy,false)[0];}
      if(!hit)continue;
      const y=site.worldToLocal(hit.point.clone()).y;
      if(Number.isFinite(y))return y;
@@ -126,7 +160,7 @@ export function attachColsurf6NativePatch(
    outer*=.70;
  }
  if(!valid){
-   proxyMaterial.dispose();
+   disposeProxy();
    site.userData['colsurf6TerrainDiagnostics']=Object.freeze({
      status:'SKIPPED' as const,reason:'NO_NATIVE_SURFACE_INTERSECTIONS',
      requestedFootprints:outer,
@@ -150,7 +184,7 @@ export function attachColsurf6NativePatch(
  // unsupported lunar triangles instead of filling those holes with a plane.
  if(environment.moon&&nativeGrid.some((row,iz)=>row.some((height,ix)=>
    height===null&&Math.hypot(-1+2*ix/(GRID-1),-1+2*iz/(GRID-1))<=1.08))){
-   proxyMaterial.dispose();
+   disposeProxy();
    site.userData['colsurf6TerrainDiagnostics']=Object.freeze({
      status:'SKIPPED' as const,reason:'INCOMPLETE_LUNAR_NATIVE_SUPPORT',requestedFootprints:outer,
    });
@@ -518,7 +552,7 @@ export function attachColsurf6NativePatch(
      site.add(mesh);rocks.push(mesh);totalRocks+=placed;
    }
  }
- proxyMaterial.dispose();
+ disposeProxy();
  let disposed=false;
  const diagnostics=Object.freeze({status:'ACTIVE' as const,maxReliefFootprints:maxRelief,
    rockCount:totalRocks,supportSamples,foundationLiftFootprints:foundationLift/footprint,rockFamilies:rocks.length});

@@ -48,6 +48,21 @@ describe('GENESIS 39.4-HF6d · luces nocturnas viales en superficie',()=>{
       binding.dispose();surface.geometry.dispose();surface.material.dispose();
     }
   });
+  it('usa la red exterior suministrada, sin reconstruir otras conexiones al abrir la superficie',()=>{
+    const radius=.8;
+    const plan:Vida38DayUrbanPlan386a={revision:'VIDA.38.6a/day-night-geography/v1',tier:'ADVANCED',bodyStorageKey:'0:1:2:3:PLANET:-',
+      clusters:[0,.015,.03].map((longitudeRadians,i)=>({id:`city${i}`,kind:'SECONDARY' as const,latitudeRadians:0,longitudeRadians,sourcePixelX:i+1,sourcePixelY:1,brightness:300,seedUint32:8+i})),links:[{from:0,to:1},{from:1,to:2}]};
+    const directions=plan.clusters.map(c=>[Math.cos(c.longitudeRadians),0,Math.sin(c.longitudeRadians)] as const);
+    // Deliberately different fixture: only the supplied principal route must be rendered.
+    const shared={nodes:directions,edges:[{from:0,to:2,kind:'MAIN' as const,original:true}]};
+    const root=new THREE.Group(),site=new THREE.Group(),surface=new THREE.Mesh(new THREE.SphereGeometry(radius,16,12),new THREE.MeshStandardMaterial());
+    root.add(site,surface);site.position.set(radius,0,0);site.rotation.z=-Math.PI/2;root.updateMatrixWorld(true);
+    const binding=attachSurfaceSettlements39(site,surface,radius,.0001*radius,plan,null,null,[],[],()=>({ground:0,water:null}),{tier:'ADVANCED',lineage:'HUMANOID'},undefined,shared);
+    try{
+      const coverage=site.children[0]!.userData['hf3RoadCoverage'];
+      expect(coverage.mainRoutes).toBe(1);expect(coverage.requestedMainAngle).toBeCloseTo(.03,9);expect(coverage.coverage).toBeCloseTo(1,9);
+    }finally{binding.dispose();surface.geometry.dispose();surface.material.dispose();}
+  });
   it('ilumina las torres nativas reales después de HF6c y restaura sus transformaciones',()=>{
     const plan:Vida38InfrastructurePlan386={revision:'VIDA.38.6/physical-infrastructure/v1',id:'native-HF3',provenance:'VIDA7_NATIVE_SETTLEMENT',bodyStorageKey:'0:1:2:3:MOON:0',seedUint32:17,locationStatus:'RECONSTRUCTED_NOT_OBSERVED',latitudeRadians:0,longitudeRadians:0,form:'INTEGRATED_HABITAT',scale:'LARGE',tier:'VERY_ADVANCED',lineage:'INSECTOID',habitat:'SURFACE_OPEN_TERRAIN',purpose:'HABITATION',habitatTechnology:null};
     const radius=.08,visual=createVida38InfrastructureSurfaceVisual386([plan],radius);

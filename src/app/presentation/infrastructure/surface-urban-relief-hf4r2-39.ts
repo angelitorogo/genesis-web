@@ -2,11 +2,11 @@
  * orbital urban plan. No new cities, road endpoints, science or persistence. */
 import type {Vida38DayUrbanPlan386a,Vida38DayUrbanRaster386a} from './vida38-day-urban-38-6a';
 import {surfaceLightCatalog39,surfaceLightDirection39} from './surface-settlement-catalog-39';
-import {buildUrbanNetworkHF5,urbanArcHF5,urbanAngleHF5,type UrbanDirectionHF5} from './surface-urban-network-hf5-39';
+import {buildUrbanNetworkHF5,urbanArcHF5,urbanAngleHF5,type UrbanDirectionHF5,type UrbanRoadNetworkHF5} from './surface-urban-network-hf5-39';
 export interface UrbanReliefAnchorHF4R2 {readonly direction:readonly [number,number,number];readonly inner:number;readonly outer:number}
 const CELL=.025;
 const key=(x:number,y:number,z:number)=>`${x}/${y}/${z}`;
-export function buildUrbanReliefHF4R2(plan:Vida38DayUrbanPlan386a|null,atlas:Vida38DayUrbanRaster386a|null,native:readonly UrbanReliefAnchorHF4R2[]=[],colonies:readonly UrbanDirectionHF5[]=[]):(x:number,y:number,z:number)=>number{
+export function buildUrbanReliefHF4R2(plan:Vida38DayUrbanPlan386a|null,atlas:Vida38DayUrbanRaster386a|null,native:readonly UrbanReliefAnchorHF4R2[]=[],colonies:readonly UrbanDirectionHF5[]=[],networkHF4g?:UrbanRoadNetworkHF5):(x:number,y:number,z:number)=>number{
  const bins=new Map<string,UrbanReliefAnchorHF4R2[]>();
  const add=(a:UrbanReliefAnchorHF4R2)=>{
   const [x,y,z]=a.direction;
@@ -43,7 +43,7 @@ export function buildUrbanReliefHF4R2(plan:Vida38DayUrbanPlan386a|null,atlas:Vid
  }
  // Keep the approved HF4R2 plateau mask and its existing road corridors.
  // Only new links add narrow, smoothly faded dry-ground access corridors.
- const network=buildUrbanNetworkHF5(plan,atlas,[...native.map(a=>a.direction),...colonies]);
+ const network=networkHF4g??buildUrbanNetworkHF5(plan,atlas,[...native.map(a=>a.direction),...colonies]);
  const pixelStart=network.nodes.length-(plan&&atlas?(plan.lightAnchors39??surfaceLightCatalog39(plan.bodyStorageKey,atlas)).length:0);
  for(const road of network.edges){
   if(road.original||road.kind==='LOCAL'&&road.from>=pixelStart&&road.to>=pixelStart)continue;

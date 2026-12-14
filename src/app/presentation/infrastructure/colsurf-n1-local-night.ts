@@ -22,6 +22,7 @@ import type {Colsurf3Environment} from './colsurf3-colonial-geology';
 import {colsurfN2HF5OpticalFloorPixels} from './colsurf-n2-hf5-star-targets';
 import {colsurfN2DirectStarTransmission,colsurfN2TwilightDiffuseTransmission,colsurfN2HF7Exposure} from './colsurf-n2-stellar-horizon-occlusion';
 import {colsurfN2HF6CloudLightRGB} from './colsurf-n2-hf6-cloud-light';
+import {orbitalNightFillHF4,type OrbitalNightFillSource39} from './orbital-night-fill-hf4-39';
 import {colsurf4SkyProfile} from './colsurf4-colonial-atmosphere';
 import {createSystemSceneMoonRenderableV1} from '../system/system-scene-moon-renderable';
 import type {SystemSceneMoonPresentationV1} from '../system/system-scene-moon-presentation';
@@ -93,7 +94,7 @@ export interface ColsurfN1NightBinding {
   eclipseDiagnosticHF14?():readonly {label:string;value:string}[];
   renderHF11R4(renderer:THREE.WebGLRenderer,camera:THREE.Camera,localOrbitalRoots39?:readonly THREE.Object3D[]):void;
   moonRenderStateHF11R3(id:string):HF11R3MoonRenderState|undefined;
-  update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky,planets?:readonly PlanetSkyPoint[],observerHorizonHF15?:HF16HorizonProfile|null):void;
+  update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky,planets?:readonly PlanetSkyPoint[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4?:readonly OrbitalNightFillSource39[]):void;
   planetVisibleHF14?(id:string):boolean;
   orbitalObserverHF1b?():SurfaceOrbitalObserver39|undefined;
   dispose():void;
@@ -404,6 +405,12 @@ export function attachColsurfN1LocalNight(
   const colonyFill=new THREE.DirectionalLight(0xffe4b8,0);
   colonyFill.name='COLSURF.N1 iluminación de apoyo colonial';
   scene.add(colonyFill);
+  const orbitalNightFill=new THREE.DirectionalLight(0xb7cffd,0);
+  orbitalNightFill.name='COLSURF.HF4 relleno nocturno orbital';
+  scene.add(orbitalNightFill,orbitalNightFill.target);
+  const orbitalNightHemi=new THREE.HemisphereLight(0xb7cffd,0x080b10,0);
+  orbitalNightHemi.name='COLSURF.HF4 relleno hemisférico orbital';
+  scene.add(orbitalNightHemi);
   const planetshine=new THREE.DirectionalLight(0xffffff,0);
   planetshine.name='COLSURF.N2.HF11R4 luz reflejada del anfitrión';
   planetshine.castShadow=false;
@@ -448,7 +455,7 @@ export function attachColsurfN1LocalNight(
   let previousElevation:number|undefined;
   let lastDiagnosticSignature:string|null=null;
   const update=(viewCamera:THREE.Camera,sources:readonly ColsurfN1Source[],
-    moonList:readonly ColsurfN1Moon[],viewportHeightPx=720,dysonSky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY,planetList:readonly PlanetSkyPoint[]=[],observerHorizonHF15?:HF16HorizonProfile|null)=>{
+    moonList:readonly ColsurfN1Moon[],viewportHeightPx=720,dysonSky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY,planetList:readonly PlanetSkyPoint[]=[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4:readonly OrbitalNightFillSource39[]=[] )=>{
     if(!(viewCamera instanceof THREE.PerspectiveCamera))return;
     const camera=viewCamera;
     const skyDistance=colsurfN1SkyDistance(camera);
@@ -498,8 +505,21 @@ export function attachColsurfN1LocalNight(
     const state=colsurfN1EvaluateDaylight(normal,localSources,cloudCover,pressure,previousElevation);
     previousElevation=state.solarElevationRadians;
     const darkness=state.night01;
+    // Respect the same topographic horizon as the real local stars. The
+    // reflected contribution never feeds back into the astronomical night state.
+    const visibleOrbitalHF4a=orbitalFillSourcesHF4.map(source=>{
+      if(!activeHorizonHF15)return source;
+      const local=source.direction.clone().normalize().applyQuaternion(inverseSiteHF16);
+      const elevation=Math.asin(clamp(local.y,-1,1));
+      const horizon=activeHorizonHF15.elevationAt(Math.atan2(local.x,local.z));
+      const visible=smooth(horizon,horizon+.04,elevation);
+      return {...source,visibility01:(source.visibility01??1)*visible};
+    });
+    const orbitalFillHF4=orbitalNightFillHF4(normal,darkness,visibleOrbitalHF4a);
     orbitalObserverHF1b={night01:darkness,opticalDensity01:sky.hasAtmosphere?sky.opticalDensity01:0,
-      up:normal.clone(),sky:daySky.clone().lerp(nightSky,darkness)};
+      up:normal.clone(),sky:daySky.clone().lerp(nightSky,darkness),
+      orbitalNightFill01:orbitalFillHF4.intensity,orbitalNightFillHemisphere01:orbitalFillHF4.hemisphereIntensity,
+      orbitalNightFillDirection:orbitalFillHF4.direction.clone(),orbitalNightFillColor:orbitalFillHF4.color.clone()};
     // Stellar photospheres are composited far-to-near when their calibrated
     // distances differ. Unknown distances retain the original stable order.
     const starOrder=eclipses.filter((e):e is HF14SourceState=>e!==null)
@@ -545,6 +565,7 @@ export function attachColsurfN1LocalNight(
         {label:'Reducción por eclipse',value:baseline>0?pct(1-remaining/baseline):'Sin luz directa sobre el horizonte'},
         {label:'Color directo combinado',value:remaining>0?'#'+chroma.getHexString():'Sin contribución'},
         {label:'Luz reflejada visual',value:pct(reflection?.visual01??0)},
+        {label:'Relleno orbital HF4a (ganancia visual)',value:pct(orbitalFillHF4.intensity)},
         {label:'Exposición difusa / directa HF7',value:pct(1-darkness)},
         {label:'Estrellas con luz directa',value:String(localSources.filter(s=>directGain(s)*(s.directTransmissionHF14??s.transmission01??1)>1e-8).length)},
         {label:'Estrellas eclipsadas (óptica)',value:String(eclipses.filter(e=>e&&e.transmission<1-1e-8).length)},
@@ -572,6 +593,15 @@ export function attachColsurfN1LocalNight(
     colonyFill.position.copy(sitePosition).addScaledVector(normal,footprint*60);
     colonyFill.target.position.copy(sitePosition);
     if(colonyFill.target.parent!==scene)scene.add(colonyFill.target);
+    orbitalNightFill.intensity=orbitalFillHF4.intensity;
+    orbitalNightFill.color.copy(orbitalFillHF4.color);
+    orbitalNightFill.position.copy(sitePosition).addScaledVector(orbitalFillHF4.direction,footprint*96);
+    orbitalNightFill.target.position.copy(sitePosition);
+    if(orbitalNightFill.target.parent!==scene)scene.add(orbitalNightFill.target);
+    orbitalNightHemi.intensity=orbitalFillHF4.hemisphereIntensity;
+    orbitalNightHemi.position.copy(normal);
+    orbitalNightHemi.color.copy(orbitalFillHF4.color);
+    orbitalNightHemi.groundColor.copy(orbitalFillHF4.color).multiplyScalar(.08);
 
     // La estrella local está fija en el marco astronómico, mientras la
     // normal de la colonia rota con el planeta. La salida y la puesta quedan
@@ -961,7 +991,7 @@ export function attachColsurfN1LocalNight(
       compositor.render(renderer,scene,camera,background,skyDraws,localOrbitalRoots39);
     },moonRenderStateHF11R3:(id:string)=>moonRenderStatesHF11R3.get(id),planetVisibleHF14:(id:string)=>planetPointsHF14.get(id)?.visible??false,dispose:()=>{
     if(disposed)return;disposed=true;
-    scene.remove(stars,lamp,colonyFill,colonyFill.target,planetshine,planetshine.target,planetshineFill);
+    scene.remove(stars,lamp,colonyFill,colonyFill.target,orbitalNightFill,orbitalNightFill.target,orbitalNightHemi,planetshine,planetshine.target,planetshineFill);
     for(const beacon of beacons)site.remove(beacon);
     starGeometry.dispose();starMaterial.dispose();
     for(const sun of solarDiscs.values()){
@@ -980,7 +1010,7 @@ export function attachColsurfN1LocalNight(
     moons.clear();
     skyDraws.length=0;
     reflection=null;localSources=[];eclipseRows=()=>[];
-    planetshine.dispose();planetshineFill.dispose();
+    orbitalNightFill.dispose();orbitalNightHemi.dispose();planetshine.dispose();planetshineFill.dispose();
     moonRenderStatesHF11R3.clear();
     for(const c of cloudMaterials){c.material.opacity=c.opacity;c.material.color.copy(c.color);}
     // La ficha restaura por separado cielo/bruma originales de COLSURF.4.

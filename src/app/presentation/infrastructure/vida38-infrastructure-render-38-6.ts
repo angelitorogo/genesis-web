@@ -2,9 +2,11 @@
  * Shared by fiche previews and SystemScene. No edits to scientific geometry.
  */
 import * as THREE from 'three';
+import {orbitalRoadWaterHF4hR2,orbitalWetRoadIntervalsHF4hR2} from './orbital-road-water-hf4h-r2';
+import type {Aqua1Mask} from './colsurf-aqua1-field';
 import {surfaceArtificialNightXYZ39} from './surface-settlement-catalog-39';
 import {createUrbanFacadeSamplerHF3} from './urban-facade-lights-hf3-39';
-import {buildUrbanNetworkHF5,urbanArcHF5,urbanAngleHF5,type UrbanDirectionHF5} from './surface-urban-network-hf5-39';
+import {buildUrbanNetworkHF5,urbanArcHF5,urbanAngleHF5,type UrbanDirectionHF5,type UrbanRoadNetworkHF5} from './surface-urban-network-hf5-39';
 import { genesisVisualTrace388 } from '../visual-provenance/genesis-visual-provenance-38-8';
 import type { Vida38InfrastructurePlan386 } from './vida38-infrastructure-plan-38-6';
 import type {Vida38DayUrbanPlan386a,Vida38DayUrbanRaster386a} from './vida38-day-urban-38-6a';
@@ -52,7 +54,7 @@ export interface Vida38InfrastructureVisual386 {
   /** 38.6a: count of day-only cities aligned to the original VISCIV light atlas. */
   readonly dayClusterCount: number;
   /** 39.4: reuse the exact orbital reconstruction and atlas in surface mode. */
-  readonly surfaceUrban39?:Readonly<{plan:Vida38DayUrbanPlan386a|null;atlas:Vida38DayUrbanRaster386a|null;high:THREE.Group;nativeSites:readonly THREE.Group[]}>;
+  readonly surfaceUrban39?:Readonly<{plan:Vida38DayUrbanPlan386a|null;atlas:Vida38DayUrbanRaster386a|null;high:THREE.Group;nativeSites:readonly THREE.Group[];networkHF4g?:UrbanRoadNetworkHF5}>;
   /** Mutable view-space centre, used exclusively for colonial horizon masking. */
   readonly colonialBodyCenterView386c4: THREE.Vector3;
   /** Verified colonies actually present in this rendered body, not laboratory fixtures. */
@@ -62,8 +64,10 @@ export interface Vida38InfrastructureVisual386 {
   readonly colonialSiteAnchorsT7t?: readonly Readonly<{id:string;site:THREE.Group;markerHex:number}>[];
   /** Conceal optical location markers in physically scaled close-up views. */
   setColonialInspectionActiveCOLVIS2(active:boolean):void;
-  updateProjectedDiameterPixels(diameter: number): void;
-  /** SystemScene-only: update artificial equipment indicators with its REAL
+  updateProjectedDiameterPixels(diameter: number, viewportHeightPixels?:number): void;
+  /** Orbital GPU emission. Switchable fiche surface inspection retains the original CPU path. */
+  enableUrbanNightGpuHF4g?(install:(material:THREE.MeshBasicMaterial,kind:'ROAD'|'FACADE',radius:number)=>void):void;
+  /** Update artificial equipment indicators with the supplied
    * multistellar light binding; never modify surface emission or star flux. */
   updateColonialNightLighting386c3(
     directionsView: readonly THREE.Vector3[], weights: THREE.Vector3,
@@ -108,6 +112,12 @@ export function createVida38InfrastructureSurfaceVisual386(
   colonyMarkerEnhancementT7c = false,
   /** T7n: ocultar marcadores de emplazamiento SOLO en SystemScene. */
   showColonyLocationRingsT7n = true,
+  /** Explicit SystemScene opt-in. Local surface views retain their physical geometry. */
+  orbitalCivilPresentationHF4h = false,
+  /** Optional canonical/refined wet class atlas, only for orbital bridge decks. */
+  orbitalSurfaceMapHF4hR2:THREE.Texture|null = null,
+  /** Fiche: reuse physical local geometry, but display R2 emission outside inspection. */
+  switchableOrbitalPresentationHF4hR3 = false,
 ): Vida38InfrastructureVisual386 {
   const group = new THREE.Group();
   group.name = 'VIDA.38.6 reconstructed surface infrastructure (not observed coordinates)';
@@ -122,8 +132,8 @@ export function createVida38InfrastructureSurfaceVisual386(
   const resources: {dispose():void}[] = [];
   const medium = new THREE.Group();
   const high = new THREE.Group();
-  // 38.6c1: only authorized colonial sites receive a distant geometric LOD.
-  // Native buildings and 38.6a day-urbanization retain their approved LOD.
+  // 38.6c1: only authorized colonial buildings receive distant geometric LOD.
+  // HF4g additionally reuses the main road strip at distant readable sizes.
   const distantColonies = new THREE.Group();
   distantColonies.name = 'VIDA.38.6c1 distant colonial infrastructure';
   const distantColonySites: THREE.Group[] = [];
@@ -132,12 +142,19 @@ export function createVida38InfrastructureSurfaceVisual386(
   const colonialLocationMarkersCOLVIS2:THREE.Mesh[]=[];
   const distantLocationMarkersT7c=new Set<THREE.Mesh>();
   let colonialInspectionActiveT7p=false;
+  const orbitalAvailableHF4hR3=orbitalCivilPresentationHF4h||switchableOrbitalPresentationHF4hR3;
+  const orbitalActiveHF4hR3=()=>orbitalCivilPresentationHF4h||
+    (switchableOrbitalPresentationHF4hR3&&!colonialInspectionActiveT7p);
+  let lastOrbitalDiameterHF4hR3=0;
+  let orbitalRoadHF4hR3:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>|null=null;
+  let nativeGlowHF4hR2:THREE.InstancedMesh|null=null;
   const setColonialInspectionActiveCOLVIS2=(active:boolean):void=>{
     colonialInspectionActiveT7p=active;
     for(const marker of colonialLocationMarkersCOLVIS2)marker.visible=!active;
     // Un modal siempre muestra el LOD alto real, sin mezclar copias de
     // distancia/media a consecuencia del zoom óptico o de la cámara orbital.
     if(active)updateProjectedDiameterPixelsT7p(1200);
+    else if(switchableOrbitalPresentationHF4hR3)updateProjectedDiameterPixelsT7p(lastOrbitalDiameterHF4hR3);
   };
   let updateProjectedDiameterPixelsT7p:(diameter:number)=>void=()=>{};
   const colonialLampBindings: Array<{site:THREE.Group;material:THREE.MeshBasicMaterial}> = [];
@@ -148,6 +165,7 @@ export function createVida38InfrastructureSurfaceVisual386(
   const roadNightRibbonBindingsHF6d:Array<{mesh:THREE.Mesh;positions:THREE.BufferAttribute;colors:THREE.BufferAttribute;strength:Float32Array}> = [];
   const facadeNightBindingsHF3:Array<{mesh:THREE.InstancedMesh;normals:THREE.Vector3[];palette:THREE.Color[]}> = [];
   const roadNightColor=new THREE.Color();
+  let urbanNightGpuHF4g=false;
   let colonialNightGlowTextureT7r:THREE.DataTexture|null=null;
   function nightGlowTextureT7r():THREE.DataTexture{
     if(colonialNightGlowTextureT7r)return colonialNightGlowTextureT7r;
@@ -191,20 +209,26 @@ export function createVida38InfrastructureSurfaceVisual386(
     // origin is the settlement, NOT the lunar centre; use the parent group.
     group.getWorldPosition(colonialBodyCenterWorld386c4);
     colonialBodyCenterView386c4.copy(colonialBodyCenterWorld386c4).applyMatrix4(cameraMatrixWorldInverse);
-    for(const {site,material} of colonialLampBindings) {
+    if(!switchableOrbitalPresentationHF4hR3||!orbitalActiveHF4hR3())for(const {site,material} of colonialLampBindings) {
       site.getWorldQuaternion(lampWorldQuaternion);
       lampNormalView.copy(UP).applyQuaternion(lampWorldQuaternion)
         .transformDirection(cameraMatrixWorldInverse);
       const localWeights=localWeightsAtViewPoint?localWeightsAtViewPoint(site.getWorldPosition(lampViewPositionR8).applyMatrix4(cameraMatrixWorldInverse)):weights;
       const availability=localWeightsAtViewPoint?Math.min(1,(localWeights.x+localWeights.y+localWeights.z)/Math.max(1e-12,weights.x+weights.y+weights.z)):1;
-      material.opacity = vida38ColonialLampOpacity386c3(
+      const opacity = vida38ColonialLampOpacity386c3(
         vida38ColonialDirectStellarExposure386c3(lampNormalView,directionsView,localWeights)*availability);
+      // Remove only the legacy daylight floor in the scientific scene.
+      // Full night remains 1; the shared surface/fiche path is unchanged.
+      material.opacity=orbitalCivilPresentationHF4h?Math.max(0,Math.min(1,(opacity-.18)/.82)):opacity;
     }
     // T7r: el volumen físico de una luz colonial puede proyectar < 1 píxel.
     // Solo SystemScene aporta cámara para esta ayuda óptica, siempre por detrás
     // de la superficie al estar en el hemisferio oculto (depthTest=true).
     for(const beacon of colonialNightBeaconsT7r){
       const {site,material,sprite}=beacon;
+      if(switchableOrbitalPresentationHF4hR3&&!orbitalActiveHF4hR3()){
+        material.opacity=0;sprite.visible=false;continue;
+      }
       site.getWorldQuaternion(beaconWorldQuaternionT7r);
       beaconNormalViewT7r.copy(UP).applyQuaternion(beaconWorldQuaternionT7r)
         .transformDirection(cameraMatrixWorldInverse);
@@ -223,8 +247,9 @@ export function createVida38InfrastructureSurfaceVisual386(
       const bodyPixels=bodyRadiusScene*heightPixelsT7r/
         Math.max(distance,1e-8)/Math.tan(camera.fov*Math.PI/360);
       const visibility=colonialNightVisibilityT7r(exposure,facing,bodyPixels);
-      material.opacity=visibility.opacity;
-      sprite.visible=visibility.opacity>.015;
+      const opacity=orbitalActiveHF4hR3()?visibility.opacity*Math.max(0,Math.min(1,(1-exposure)*20)):visibility.opacity;
+      material.opacity=opacity;
+      sprite.visible=opacity>.015;
       if(sprite.visible){
         const size=colonialNightGlowSceneSizeT7r(
           visibility.diameterPixels,distance,camera.fov,heightPixelsT7r);
@@ -232,6 +257,8 @@ export function createVida38InfrastructureSurfaceVisual386(
       }
     }
 
+    if(urbanNightGpuHF4g&&(!switchableOrbitalPresentationHF4hR3||orbitalActiveHF4hR3()))return;
+    if(switchableOrbitalPresentationHF4hR3&&orbitalActiveHF4hR3())return; // Never update hidden local buffers.
     const roadSources=directionsView.slice(0,3).map((d,i)=>({x:d.x,y:d.y,z:d.z,weight01:weights.getComponent(i)}));
     const nightAt=(normal:THREE.Vector3,point:THREE.Vector3):number=>{
       beaconNormalViewT7r.copy(normal).transformDirection(group.matrixWorld).transformDirection(cameraMatrixWorldInverse);
@@ -243,7 +270,7 @@ export function createVida38InfrastructureSurfaceVisual386(
     const point=new THREE.Vector3(),normal=new THREE.Vector3();
     const dayRoad=new THREE.Color(0x51585e),nightRoad=new THREE.Color(0x94b5cc);
     for(const ribbon of roadNightRibbonBindingsHF6d){
-      if(!ribbon.mesh.parent?.visible||!ribbon.mesh.parent.parent?.visible)continue;
+      if(!ribbon.mesh.visible||!ribbon.mesh.parent?.visible||!ribbon.mesh.parent.parent?.visible)continue;
       const {positions,colors,strength}=ribbon;
       for(let i=0;i<positions.count;i++){
         point.fromBufferAttribute(positions,i);normal.copy(point).normalize();
@@ -254,6 +281,7 @@ export function createVida38InfrastructureSurfaceVisual386(
       colors.needsUpdate=true;
     }
     for(const binding of facadeNightBindingsHF3){
+      if(switchableOrbitalPresentationHF4hR3&&binding.mesh===nativeGlowHF4hR2)continue;
       if(!binding.mesh.parent?.visible||!binding.mesh.parent.parent?.visible)continue;
       const {mesh,normals,palette}=binding;
       for(let i=0;i<normals.length;i++){
@@ -674,14 +702,16 @@ export function createVida38InfrastructureSurfaceVisual386(
           });
           resources.push(lampMaterial);
           const lampBudget=verifiedDetailsT7c?.lampBudget??5;
-          addColonialLamps386c3(siteMedium,layout.medium,visualSize,siteSurfaceRadius,normal,siteMedium.quaternion,lampMaterial,verifiedDetailsT7c?Math.min(7,lampBudget):2,false,verticalSize);
-          addColonialLamps386c3(siteHigh,layout.high,visualSize,siteSurfaceRadius,normal,siteHigh.quaternion,lampMaterial,lampBudget,false,verticalSize);
-          addColonialLamps386c3(siteDistant,layout.medium,visualSize,siteSurfaceRadius,normal,siteDistant.quaternion,lampMaterial,Math.min(5,lampBudget),true,verticalSize);
-          colonialLampBindings.push({site:siteHigh,material:lampMaterial});
+          if(!orbitalCivilPresentationHF4h){
+            addColonialLamps386c3(siteMedium,layout.medium,visualSize,siteSurfaceRadius,normal,siteMedium.quaternion,lampMaterial,verifiedDetailsT7c?Math.min(7,lampBudget):2,false,verticalSize);
+            addColonialLamps386c3(siteHigh,layout.high,visualSize,siteSurfaceRadius,normal,siteHigh.quaternion,lampMaterial,lampBudget,false,verticalSize);
+            addColonialLamps386c3(siteDistant,layout.medium,visualSize,siteSurfaceRadius,normal,siteDistant.quaternion,lampMaterial,Math.min(5,lampBudget),true,verticalSize);
+            colonialLampBindings.push({site:siteHigh,material:lampMaterial});
+          }
           // T7r: pequeños puntos luminosos realmente perceptibles en la cara
           // oscura de SystemScene, sin marcador circular ni falsos PointLight.
           // No dependen del LOD de los edificios ni del botón COLONIAS.
-          if(!showColonyLocationRingsT7n){
+          if(!showColonyLocationRingsT7n||switchableOrbitalPresentationHF4hR3){
             const beaconSite=new THREE.Group();
             beaconSite.name='T7r night emission anchors (confirmed colony only)';
             beaconSite.position.copy(siteHigh.position);
@@ -790,55 +820,93 @@ export function createVida38InfrastructureSurfaceVisual386(
   // Preserve the canonical VISCIV texture, and light the actual geometry
   // separately. These meshes live outside native sites so HF6c never measures
   // them as building volumes; the local renderer replaces them when inspecting.
-  const facadeSampler=createUrbanFacadeSamplerHF3();
-  const facadeGeometry=new THREE.BoxGeometry(1,1,1);
-  const facadeMaterial=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
-  let hasFacades=false;
-  for(const [target,native] of [[dayUrban.high,nativeSites39],[dayUrban.medium,nativeMediumHF3]] as const){
-    const matrices:THREE.Matrix4[]=[],normals:THREE.Vector3[]=[],palette:THREE.Color[]=[];
-    group.updateMatrixWorld(true);
-    const inverse=group.matrixWorld.clone().invert();
-    const collect=(root:THREE.Group,lineage:string,tier:string)=>{
-      if(tier==='PRIMITIVE')return;
-      root.traverse(o=>{
-        if(!(o instanceof THREE.Mesh))return;
-        const frame=inverse.clone().multiply(o.matrixWorld);
-        for(let i=0;i<(o instanceof THREE.InstancedMesh?o.count:1);i++){
-          const instance=new THREE.Matrix4();if(o instanceof THREE.InstancedMesh)o.getMatrixAt(i,instance);
-          const panels=facadeSampler.sample(o.geometry,frame.clone().multiply(instance),bodyRadiusScene,lineage,tier==='VERY_ADVANCED',false,true);
-          for(const [j,panel] of panels.entries()){
-            matrices.push(panel);normals.push(new THREE.Vector3().setFromMatrixPosition(panel).normalize());
-            palette.push(new THREE.Color(lineage==='INSECTOID'?(j%3?0xcff5b1:0xffd96f):lineage==='REPTILIAN'?(j%3?0xe3d18a:0xa8ffc5):(j%4?0xbfe8ff:0xffdfab)));
+  if(!orbitalCivilPresentationHF4h){
+    const facadeSampler=createUrbanFacadeSamplerHF3();
+    const facadeGeometry=new THREE.BoxGeometry(1,1,1);
+    const facadeMaterial=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+    let hasFacades=false;
+    for(const [target,native] of [[dayUrban.high,nativeSites39],[dayUrban.medium,nativeMediumHF3]] as const){
+      const matrices:THREE.Matrix4[]=[],normals:THREE.Vector3[]=[],palette:THREE.Color[]=[];
+      group.updateMatrixWorld(true);
+      const inverse=group.matrixWorld.clone().invert();
+      const collect=(root:THREE.Group,lineage:string,tier:string)=>{
+        if(tier==='PRIMITIVE')return;
+        root.traverse(o=>{
+          if(!(o instanceof THREE.Mesh))return;
+          const frame=inverse.clone().multiply(o.matrixWorld);
+          for(let i=0;i<(o instanceof THREE.InstancedMesh?o.count:1);i++){
+            const instance=new THREE.Matrix4();if(o instanceof THREE.InstancedMesh)o.getMatrixAt(i,instance);
+            const panels=facadeSampler.sample(o.geometry,frame.clone().multiply(instance),bodyRadiusScene,lineage,tier==='VERY_ADVANCED',false,true);
+            for(const [j,panel] of panels.entries()){
+              matrices.push(panel);normals.push(new THREE.Vector3().setFromMatrixPosition(panel).normalize());
+              palette.push(new THREE.Color(lineage==='INSECTOID'?(j%3?0xcff5b1:0xffd96f):lineage==='REPTILIAN'?(j%3?0xe3d18a:0xa8ffc5):(j%4?0xbfe8ff:0xffdfab)));
+            }
           }
-        }
-      });
-    };
-    const nativePlan=plans.find(p=>p.provenance==='VIDA7_NATIVE_SETTLEMENT'&&p.tier!=='PRIMITIVE');
-    if(dayUrban.plan&&nativePlan)collect(target,nativePlan.lineage,dayUrban.plan.tier);
-    for(const site of native)collect(site,String(site.userData['nativeLineageHF3']??'HUMANOID'),String(site.userData['nativeTierHF3']??'PRIMITIVE'));
-    if(matrices.length){
-      hasFacades=true;const mesh=new THREE.InstancedMesh(facadeGeometry,facadeMaterial,matrices.length);
-      mesh.name='HF3 exterior native facade lights';
-      matrices.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,palette[i]!.clone().multiplyScalar(.035));});
-      mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();target.add(mesh);resources.push(mesh);
-      facadeNightBindingsHF3.push({mesh,normals,palette});
+        });
+      };
+      const nativePlan=plans.find(p=>p.provenance==='VIDA7_NATIVE_SETTLEMENT'&&p.tier!=='PRIMITIVE');
+      if(dayUrban.plan&&nativePlan)collect(target,nativePlan.lineage,dayUrban.plan.tier);
+      for(const site of native)collect(site,String(site.userData['nativeLineageHF3']??'HUMANOID'),String(site.userData['nativeTierHF3']??'PRIMITIVE'));
+      if(matrices.length){
+        hasFacades=true;const mesh=new THREE.InstancedMesh(facadeGeometry,facadeMaterial,matrices.length);
+        mesh.name='HF3 exterior native facade lights';
+        matrices.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,palette[i]!.clone().multiplyScalar(.035));});
+        mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();target.add(mesh);resources.push(mesh);
+        facadeNightBindingsHF3.push({mesh,normals,palette});
+      }
+    }
+    facadeSampler.dispose();if(hasFacades)resources.push(facadeGeometry,facadeMaterial);else{facadeGeometry.dispose();facadeMaterial.dispose();}
+  }
+  // Scientific view: one soft ground-level emission per native plan. The
+  // original atlas still represents its own clusters; no facade outlines,
+  // extra cities, window reconstruction or per-frame CPU loops.
+  if(orbitalAvailableHF4hR3){
+    const sites=nativeSites39.filter(site=>site.userData['nativeTierHF3']!=='PRIMITIVE');
+    if(sites.length){
+      const geometry=new THREE.PlaneGeometry(1,1);
+      const material=new THREE.MeshBasicMaterial({color:0xffffff,map:nightGlowTextureT7r(),transparent:true,toneMapped:false,depthTest:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.FrontSide});
+      const glow=new THREE.InstancedMesh(geometry,material,sites.length);
+      glow.name='HF4h-R2 native city emission only';glow.renderOrder=4;glow.visible=false;
+      const normals:THREE.Vector3[]=[],palette:THREE.Color[]=[];
+      for(const [i,site] of sites.entries()){
+        const n=site.position.clone().normalize();const tier=site.userData['nativeTierHF3'];
+        const lineage=site.userData['nativeLineageHF3'];
+        const size=bodyRadiusScene*(tier==='VERY_ADVANCED'?.017:.012);
+        const position=n.clone().multiplyScalar(surfaceRadiusAt(n)+bodyRadiusScene*.0009);
+        const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n);
+        glow.setMatrixAt(i,new THREE.Matrix4().compose(position,q,new THREE.Vector3(size,size,1)));
+        normals.push(n);palette.push(new THREE.Color(lineage==='INSECTOID'?0xcff5b1:lineage==='REPTILIAN'?0xe3d18a:0xbfe8ff));
+        glow.setColorAt(i,palette[i]!);
+      }
+      glow.instanceMatrix.needsUpdate=true;glow.computeBoundingSphere();
+      facadeNightBindingsHF3.push({mesh:glow,normals,palette});resources.push(glow,geometry,material);nativeGlowHF4hR2=glow;
     }
   }
-  facadeSampler.dispose();if(hasFacades)resources.push(facadeGeometry,facadeMaterial);else{facadeGeometry.dispose();facadeMaterial.dispose();}
   // One common route graph. Indexed strips share endpoints, rather than
   // overlapping boxes or isolated beacons. Sample irregular hosts as well.
+  let networkHF4g:UrbanRoadNetworkHF5|undefined;
+  let distantRoadHF4g:THREE.Mesh|null=null;
+  let bridgeHF4hR2:THREE.Mesh|null=null;
+  const detail=orbitalSurfaceMapHF4hR2?.userData['genesisAqua1ClassAtlas'] as Aqua1Mask|undefined;
+  const source=orbitalSurfaceMapHF4hR2?.userData['genesisSolidSurfaceSourceVISSURF1'] as {width:number;height:number;surfaceClassMask?:Uint8Array|null}|undefined;
+  const waterAtlas=detail??(source?.surfaceClassMask?{width:source.width,height:source.height,mask:source.surfaceClassMask}:null);
+  const water=orbitalAvailableHF4hR3&&waterAtlas?orbitalRoadWaterHF4hR2(waterAtlas,orbitalSurfaceMapHF4hR2?.flipY??false):null;
   if(dayUrban.plan || colonialSitesCOLVIS2.length || (nativeSites39.length && plans.some(p=>p.tier==='ADVANCED'||p.tier==='VERY_ADVANCED'))){
     const atlas=canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height}:null;
     const extra:UrbanDirectionHF5[]=[...nativeSites39,...colonialSitesCOLVIS2.map(c=>c.site)].map(site=>site.position.clone().normalize().toArray());
     const network=buildUrbanNetworkHF5(dayUrban.plan,atlas,extra);
+    networkHF4g=network;
     const vertices:number[]=[],indices:number[]=[],strength:number[]=[];
+    const orbitalVerticesHF4hR3:number[]=[];
+    const bridgeVertices:number[]=[],bridgeIndices:number[]=[];
+    let wetSpans=0;
     let renderedRoutes=0;
     for(const edge of network.edges){
       if(edge.kind!=='MAIN')continue;
       const a=network.nodes[edge.from]!,b=network.nodes[edge.to]!,angle=urbanAngleHF5(a,b);
       if(angle<1e-8)continue;
       const steps=Math.max(2,Math.ceil(angle/(validIrregularSurface?.008:.018)));
-      const start=vertices.length/3,halfWidth=edge.kind==='MAIN'?.00115:.00030;
+      const start=vertices.length/3,halfWidth=orbitalCivilPresentationHF4h?.0007:.00115;
       for(let i=0;i<=steps;i++){
         const n=new THREE.Vector3(...urbanArcHF5(a,b,i/steps));
         const before=new THREE.Vector3(...urbanArcHF5(a,b,Math.max(0,(i-.5)/steps)));
@@ -847,9 +915,34 @@ export function createVida38InfrastructureSurfaceVisual386(
         for(const sign of [-1,1]){
           const direction=n.clone().addScaledVector(side,sign*halfWidth).normalize();
           const radial=surfaceRadiusAt(direction)+bodyRadiusScene*.0015;
-          vertices.push(...direction.multiplyScalar(radial).toArray());strength.push(edge.kind==='MAIN'?1:.58);
+          vertices.push(...direction.multiplyScalar(radial).toArray());strength.push(1);
+          if(switchableOrbitalPresentationHF4hR3){
+            // Exactly the R2 orbital width; same centreline and indices as the local strip.
+            const d=n.clone().addScaledVector(side,sign*.0007).normalize();
+            orbitalVerticesHF4hR3.push(...d.multiplyScalar(surfaceRadiusAt(d)+bodyRadiusScene*.0015).toArray());
+          }
         }
         if(i>0){const k=start+2*i;indices.push(k-2,k-1,k,k,k-1,k+1);}
+      }
+      if(water)for(const [lo,hi] of orbitalWetRoadIntervalsHF4hR2(a,b,water)){
+        // A separate physical deck, never an emissive road on dry land.
+        // Follow the very same arc and keep the light strip above its deck.
+        const segments=Math.max(1,Math.ceil((hi-lo)*angle/water.maxStepRadians));
+        const first=bridgeVertices.length/3;
+        for(let i=0;i<=segments;i++){
+          const t=lo+(hi-lo)*i/segments,n=new THREE.Vector3(...urbanArcHF5(a,b,t));
+          const before=new THREE.Vector3(...urbanArcHF5(a,b,Math.max(0,t-1e-5)));
+          const after=new THREE.Vector3(...urbanArcHF5(a,b,Math.min(1,t+1e-5)));
+          const side=new THREE.Vector3().crossVectors(n,after.sub(before)).normalize();
+          // Four vertices per cross-section: top left/right, lower left/right.
+          for(const lift of [.0012,.00065])for(const sign of [-1,1]){
+            const d=n.clone().addScaledVector(side,sign*.00085).normalize();
+            bridgeVertices.push(...d.multiplyScalar(surfaceRadiusAt(d)+bodyRadiusScene*lift).toArray());
+          }
+          if(i>0){const k=first+4*i,p=k-4;
+            bridgeIndices.push(p,k,p+1,k,k+1,p+1,p,p+2,k,k,p+2,k+2,p+1,k+1,p+3,p+3,k+1,k+3);}
+        }
+        wetSpans++;
       }
       renderedRoutes++;
     }
@@ -863,24 +956,56 @@ export function createVida38InfrastructureSurfaceVisual386(
       resources.push(geometry,material);
       // Shared geometry and colors; both LODs have the exact same road path.
       const sharedStrength=Float32Array.from(strength);
-      for(const target of [dayUrban.high,dayUrban.medium]){
+      for(const target of [dayUrban.high,dayUrban.medium,...((dayUrban.plan||orbitalCivilPresentationHF4h)?[distantColonies]:[])]){
         const mesh=new THREE.Mesh(geometry,material);mesh.name='HF6d inter-settlement illuminated roads';
         mesh.userData['routeCountHF3']=renderedRoutes;target.add(mesh);
+        if(target===distantColonies)distantRoadHF4g=mesh;
         roadNightRibbonBindingsHF6d.push({mesh,positions,colors,strength:sharedStrength});
       }
     }
+    if(orbitalVerticesHF4hR3.length){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(orbitalVerticesHF4hR3,3));
+      geometry.setIndex(indices);geometry.computeBoundingSphere();
+      const colors=new THREE.BufferAttribute(new Float32Array(orbitalVerticesHF4hR3.length).fill(1),3);
+      geometry.setAttribute('color',colors);
+      const material=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,toneMapped:false,side:THREE.DoubleSide,depthTest:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+      orbitalRoadHF4hR3=new THREE.Mesh(geometry,material);
+      orbitalRoadHF4hR3.name='HF4h-R3 fiche orbital road emission only';
+      orbitalRoadHF4hR3.userData['routeCountHF3']=renderedRoutes;
+      orbitalRoadHF4hR3.visible=false;resources.push(geometry,material);
+    }
+    if(bridgeVertices.length){
+      const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(bridgeVertices,3));
+      geometry.setIndex(bridgeIndices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
+      const material=new THREE.MeshStandardMaterial({color:0x858c91,roughness:.82,metalness:.1,side:THREE.DoubleSide});
+      bridgeHF4hR2=new THREE.Mesh(geometry,material);bridgeHF4hR2.name='HF4h-R2 physical bridges over water only';
+      bridgeHF4hR2.userData['wetSpanCountHF4hR2']=wetSpans;bridgeHF4hR2.visible=false;
+      resources.push(geometry,material);
+    }
   }
   // Preserve the first two children [medium, high] for the existing 38.6
-  // contracts; append the distant representation only if a real colonial
-  // plan was authorized and accepted by the 38.6c layout.
-  if(distantColonySites.length>0)group.add(distantColonies);
+  // contracts; append distant representation for verified colonies or an
+  // authorized native city plan with a shared main road strip.
+  if(distantColonySites.length>0||distantRoadHF4g)group.add(distantColonies);
+  // The scientific scene is observational: no solid city shapes at ANY
+  // zoom. The surface/fiche uses its original, untouched physical meshes.
+  if(orbitalCivilPresentationHF4h)for(const level of [medium,high,distantColonies]){
+    level.traverse(object=>{if(object instanceof THREE.Mesh)object.visible=false;});
+  }
+  if(orbitalRoadHF4hR3)group.add(orbitalRoadHF4hR3);
+  if(nativeGlowHF4hR2)group.add(nativeGlowHF4hR2);
+  if(bridgeHF4hR2)group.add(bridgeHF4hR2);
   let selected = -2;
+  let selectedOrbitalHF4hR3=false;
   // Bound slow motion to actual elapsed seconds; independent of simulation
   // speed and planetary spin. No allocation, new orbit or physics mutation.
   const initialColvisSeconds=typeof performance!=='undefined'?performance.now()/1000:0;
-  const setLevel = (diameter:number):void=>{
+  const setLevel = (diameter:number,_viewportHeightPixels=0):void=>{
     if(colonialInspectionActiveT7p)diameter=1200;
-    if(colvisActivitySites.length>0){
+    else if(switchableOrbitalPresentationHF4hR3)lastOrbitalDiameterHF4hR3=diameter;
+    const orbital=orbitalActiveHF4hR3();
+    if(!orbital&&colvisActivitySites.length>0){
       const elapsed=typeof performance!=='undefined' ? Math.max(0,performance.now()/1000-initialColvisSeconds) : 0;
       for(const activity of colvisActivitySites){
         const angle=activity.phase+elapsed*activity.speed;
@@ -891,13 +1016,19 @@ export function createVida38InfrastructureSurfaceVisual386(
     }
     const valid = Number.isFinite(diameter) && diameter > 0;
     const next = !valid ? -1 : diameter<200 ? 0 : diameter<380 ? 1 : 2;
-    if (next!==selected){
-      selected=next;
-      medium.visible=next===1;
-      high.visible=next===2;
-      distantColonies.visible=next===0;
+    if (next!==selected||orbital!==selectedOrbitalHF4hR3){
+      selected=next;selectedOrbitalHF4hR3=orbital;
+      const physical=!switchableOrbitalPresentationHF4hR3||!orbital;
+      medium.visible=physical&&next===1;
+      high.visible=physical&&next===2;
+      distantColonies.visible=physical&&next===0;
     }
-    if (next===0) {
+    if(distantRoadHF4g)distantRoadHF4g.visible=next===0&&diameter>=60&&(!orbitalCivilPresentationHF4h||urbanNightGpuHF4g);
+    if(orbitalRoadHF4hR3)orbitalRoadHF4hR3.visible=orbital&&valid&&diameter>=60&&urbanNightGpuHF4g;
+    if(bridgeHF4hR2)bridgeHF4hR2.visible=orbital&&valid&&diameter>=60;
+    if(nativeGlowHF4hR2)nativeGlowHF4hR2.visible=orbital&&valid&&urbanNightGpuHF4g;
+    if(switchableOrbitalPresentationHF4hR3&&!orbital)for(const {sprite} of colonialNightBeaconsT7r)sprite.visible=false;
+    if (!orbital&&next===0) {
       // Geometry remains visible on the exposed hemisphere at distant zoom.
       // A bounded sublinear optical gain prevents it collapsing to a pixel;
       // its apparent size STILL increases monotonically when zooming in.
@@ -919,13 +1050,34 @@ export function createVida38InfrastructureSurfaceVisual386(
       marker.scale.setScalar(uiRadius/gain);
     }
   };
+  const enableUrbanNightGpuHF4g=(install:(material:THREE.MeshBasicMaterial,kind:'ROAD'|'FACADE',radius:number)=>void):void=>{
+    if(urbanNightGpuHF4g)return;
+    const installed=new Set<THREE.MeshBasicMaterial>();
+    const bind=(material:THREE.Material|THREE.Material[],kind:'ROAD'|'FACADE')=>{
+      if(!(material instanceof THREE.MeshBasicMaterial)||installed.has(material))return;
+      install(material,kind,bodyRadiusScene);installed.add(material);
+    };
+    if(switchableOrbitalPresentationHF4hR3){
+      if(orbitalRoadHF4hR3)bind(orbitalRoadHF4hR3.material,'ROAD');
+    }else for(const road of roadNightRibbonBindingsHF6d)bind(road.mesh.material,'ROAD');
+    for(const {mesh,palette} of facadeNightBindingsHF3){
+      if(switchableOrbitalPresentationHF4hR3&&mesh!==nativeGlowHF4hR2)continue;
+      bind(mesh.material,'FACADE');
+      // Upload the immutable intrinsic panel palette exactly once; the GPU
+      // computes night gain without changing the instance buffer on zoom.
+      for(let i=0;i<palette.length;i++)mesh.setColorAt(i,palette[i]!);
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    }
+    urbanNightGpuHF4g=true;
+    if(orbitalCivilPresentationHF4h)for(const road of roadNightRibbonBindingsHF6d)road.mesh.visible=road.mesh!==distantRoadHF4g;
+  };
   updateProjectedDiameterPixelsT7p=setLevel;
   setLevel(0);
   return Object.freeze({group,resources:Object.freeze(resources),siteCount:maxSites,colonialBodyCenterView386c4,
     colonialSitesCOLVIS2:Object.freeze(colonialSitesCOLVIS2),
     colonialSiteAnchorsT7t:Object.freeze(colonialSiteAnchorsT7t),setColonialInspectionActiveCOLVIS2,
     dayClusterCount:dayUrban.plan?.clusters.length ?? 0,
-    surfaceUrban39:{plan:dayUrban.plan,high:dayUrban.high,nativeSites:nativeSites39,
+    surfaceUrban39:{plan:dayUrban.plan,high:dayUrban.high,nativeSites:nativeSites39,networkHF4g,
       atlas:canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height}:null},
-    updateProjectedDiameterPixels:setLevel,updateColonialNightLighting386c3});
+    updateProjectedDiameterPixels:setLevel,updateColonialNightLighting386c3,enableUrbanNightGpuHF4g});
 }

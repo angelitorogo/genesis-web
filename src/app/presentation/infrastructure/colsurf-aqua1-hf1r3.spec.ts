@@ -23,10 +23,19 @@ describe('COLSURF.AQUA.1-HF1R3 reflejo hídrico topográfico',()=>{
  it('admite fuentes sin radio angular conocido sin errores de tipo ni NaN',()=>{
   const profile={elevations:new Float64Array(64).fill(.2),minimum:.2,maximum:.2,elevationAt:()=>.2};
   const star={x:0,y:Math.sin(.05),z:Math.cos(.05),weight01:1};
-  for(const angularRadiusRadians of [undefined,null,NaN,0,-1,Infinity]){
+  for(const angularRadiusRadians of [undefined,NaN,0,-1,Infinity]){
    const source={...star,angularRadiusRadians};
    expect(aqua1ReflectionExposure(profile,[source]).direct).toBe(0);
   }
+ });
+
+ it('tolera un radio angular null recibido de datos no tipados',()=>{
+  const profile={elevations:new Float64Array(64).fill(.2),minimum:.2,maximum:.2,elevationAt:()=>.2};
+  const source={x:0,y:Math.sin(.05),z:Math.cos(.05),weight01:1,angularRadiusRadians:null};
+  // @ts-expect-error: entrada externa invalida deliberada; el contrato tipado no admite null.
+  const exposure=aqua1ReflectionExposure(profile,[source]);
+  expect(exposure.direct).toBe(0);
+  expect(exposure.diffuse).toBe(0);
  });
 
  it('normaliza varias estrellas por su peso y conserva el legado sin perfil del observador',()=>{

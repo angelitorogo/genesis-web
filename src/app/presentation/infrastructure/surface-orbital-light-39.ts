@@ -7,6 +7,10 @@ type OpticalMaterial39=THREE.MeshStandardMaterial|THREE.MeshBasicMaterial;
 export interface SurfaceOrbitalObserver39 {
  readonly night01:number; readonly opticalDensity01:number;
  readonly up:THREE.Vector3; readonly sky:THREE.Color;
+ readonly orbitalNightFill01?:number;
+ readonly orbitalNightFillHemisphere01?:number;
+ readonly orbitalNightFillDirection?:THREE.Vector3;
+ readonly orbitalNightFillColor?:THREE.Color;
 }
 interface MaterialState39 {
  readonly fog:boolean; readonly hook:OpticalMaterial39['onBeforeCompile'];

@@ -5,7 +5,7 @@ import {createUrbanFacadeSamplerHF3} from './urban-facade-lights-hf3-39';
 import {nativeSurfaceScaleHF6c} from './surface-native-scale-hf6c-39';
 import type {Vida38DayUrbanPlan386a,Vida38DayUrbanRaster386a} from './vida38-day-urban-38-6a';
 import {surfaceLightCatalog39,surfaceLightDirection39,surfaceArtificialNightXYZ39,surfaceSettlementHash39} from './surface-settlement-catalog-39';
-import {buildUrbanNetworkHF5,urbanRoadsHF5,urbanAngleHF5,urbanArcHF5,urbanVisibleArcsHF5,urbanDetailsHF5,urbanDetailRoadsHF5,urbanBuildingsHF5,urbanDirectionKeyHF5,urbanRoadHalfWidthHF5,resolveUrbanCivilizationProfileHF6,type UrbanApproachHF5,type UrbanRoadHF5,type UrbanDirectionHF5,type UrbanCivilizationProfileHF6,type UrbanCivilizationLineageHF6,type UrbanBuildingHF5} from './surface-urban-network-hf5-39';
+import {buildUrbanNetworkHF5,urbanRoadsHF5,urbanAngleHF5,urbanArcHF5,urbanVisibleArcsHF5,urbanDetailsHF5,urbanDetailRoadsHF5,urbanBuildingsHF5,urbanDirectionKeyHF5,urbanRoadHalfWidthHF5,resolveUrbanCivilizationProfileHF6,type UrbanApproachHF5,type UrbanRoadHF5,type UrbanDirectionHF5,type UrbanCivilizationProfileHF6,type UrbanCivilizationLineageHF6,type UrbanBuildingHF5,type UrbanRoadNetworkHF5} from './surface-urban-network-hf5-39';
 import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
 export interface SurfaceSettlementContact39 {ground:number;water:number|null}
 export interface SurfaceSettlementBinding39 {readonly count:number;update(sources:readonly ColsurfN2IlluminatingSource[],camera:THREE.Camera):void;dispose():void}
@@ -25,7 +25,7 @@ function profilePaletteHF6(profile:UrbanCivilizationProfileHF6){
 export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,radius:number,footprint:number,
  plan:Vida38DayUrbanPlan386a|null,atlas:Vida38DayUrbanRaster386a|null,
  originalUrban:THREE.Group|null,nativeSites:readonly THREE.Group[],colonies:readonly THREE.Group[],
- contact:(x:number,z:number)=>SurfaceSettlementContact39|null,styleHint:SurfaceSettlementStyleHint39|null=null,roadClearance?:(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3)=>number):SurfaceSettlementBinding39 {
+ contact:(x:number,z:number)=>SurfaceSettlementContact39|null,styleHint:SurfaceSettlementStyleHint39|null=null,roadClearance?:(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3)=>number,networkHF4g?:UrbanRoadNetworkHF5):SurfaceSettlementBinding39 {
  const layer=new THREE.Group();layer.name='39.4 reconstructed settlements and roads (not observed)';site.add(layer);
  const resources:{dispose():void}[]=[],restore:(()=>void)[]=[];
  const beforeUrban=originalUrban?.visible;if(originalUrban){originalUrban.visible=false;restore.push(()=>{originalUrban.visible=beforeUrban!;});}
@@ -39,7 +39,6 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  const bodyPoint=(d:THREE.Vector3)=>d.clone().multiplyScalar(nativeRadius).applyMatrix4(bodyToSite);
  const wet=(v:SurfaceSettlementContact39)=>v.water!==null&&v.water>v.ground+radius*1e-8;
  const windows:THREE.Matrix4[]=[],windowUp:THREE.Vector3[]=[],lampPoints:THREE.Vector3[]=[];
- const roadLights:THREE.Matrix4[]=[],roadLightUp:THREE.Vector3[]=[],roadLightPalette:THREE.Color[]=[];
  const routeBindings:{gain:THREE.BufferAttribute;normals:Float32Array;enabled:number[]}[]=[];
  let buildingCount=0;
  const palette:THREE.Color[]=[];
@@ -52,13 +51,12 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  const portMat=new THREE.MeshStandardMaterial({color:colors.port,roughness:.78,metalness:profile.startsWith('VERY_')?.40:.26});
  const baseMat=new THREE.MeshStandardMaterial({color:colors.base,roughness:.96});
  const windowMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
- const roadLightMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:true});
- resources.push(box,hexPrism,octPrism,hive,mainMat,accentMat,portMat,baseMat,windowMat,roadLightMat);
+ resources.push(box,hexPrism,octPrism,hive,mainMat,accentMat,portMat,baseMat,windowMat);
  const colonyPoints=colonies.map(c=>site.worldToLocal(c.getWorldPosition(new THREE.Vector3())));
  const nearColony=(p:THREE.Vector3)=>colonyPoints.some(c=>Math.hypot(c.x-p.x,c.z-p.z)<footprint*4);
  const visibleDirection=(d:THREE.Vector3)=>observer.dot(d)>.78;
  const directionOf=(g:THREE.Group):UrbanDirectionHF5=>surface.worldToLocal(g.getWorldPosition(new THREE.Vector3())).normalize().toArray();
- const network=buildUrbanNetworkHF5(plan,atlas,[...nativeSites.map(directionOf),...colonies.map(directionOf)]);
+ const network=networkHF4g??buildUrbanNetworkHF5(plan,atlas,[...nativeSites.map(directionOf),...colonies.map(directionOf)]);
  const routes:UrbanRoadHF5[]=urbanRoadsHF5(network);
  type SurfaceRoadHF3=UrbanRoadHF5 & {readonly continuousAccessHF3?:boolean};
  const streets:SurfaceRoadHF3[]=[],approaches=new Map<string,UrbanApproachHF5[]>();
@@ -227,9 +225,6 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  // greatest required lift wins, preserving continuity along the whole route.
  const roadCorrections=new Map<string,number>();
  const vertexKey=(x:number,y:number,z:number)=>`${Math.fround(x)}/${Math.fround(y)}/${Math.fround(z)}`;
- function addRoadLight(_row:RoadRow,_tangent:THREE.Vector3,_road:UrbanRoadHF5):void{
-  return;
- }
  function renderRoad(road:SurfaceRoadHF3):void{
   if(road.kind==='LOCAL')return;
   const angle=urbanAngleHF5(road.a,road.b);if(angle<1e-9)return;
@@ -238,13 +233,20 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   const main=road.kind==='MAIN';if(main){mainRoutes++;for(const [lo,hi] of visibleArcs)requestedMainAngle+=angle*(hi-lo);}
   const width=radius*urbanRoadHalfWidthHF5(road.kind);
   const path=(t:number)=>bodyPoint(new THREE.Vector3(...urbanArcHF5(road.a,road.b,t)));
+  // Exact coordinates only, scoped to this route and discarded immediately.
+  // No quantization or cross-region cache: the rendered relief stays authoritative.
+  const contactsHF4f=new Map<string,SurfaceSettlementContact39|null>();
+  const roadContact=(x:number,z:number):SurfaceSettlementContact39|null=>{
+   const key=`${x}:${z}`;const cached=contactsHF4f.get(key);if(cached!==undefined)return cached;
+   const value=contact(x,z);if(contactsHF4f.size>=8192)contactsHF4f.clear();contactsHF4f.set(key,value);return value;
+  };
   let lastPier:THREE.Vector3|null=null;
   const rowAt=(t:number):RoadRow|null=>{
    const d=new THREE.Vector3(...urbanArcHF5(road.a,road.b,t));if(observer.dot(d)<.78-1e-10)return null;
    const p=bodyPoint(d),epsilon=Math.min(.01,.00001/angle),tangent=path(Math.min(1,t+epsilon)).sub(path(Math.max(0,t-epsilon)));tangent.y=0;
    if(tangent.lengthSq()<1e-22)return null;
    const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize().multiplyScalar(width),row:THREE.Vector3[]=[],contacts:SurfaceSettlementContact39[]=[];
-   for(const k of [-1,0,1]){const v=p.clone().addScaledVector(side,k),c=contact(v.x,v.z);if(!c||!Number.isFinite(c.ground)||c.water!==null&&!Number.isFinite(c.water))return null;row.push(v);contacts.push(c);}
+   for(const k of [-1,0,1]){const v=p.clone().addScaledVector(side,k),c=roadContact(v.x,v.z);if(!c||!Number.isFinite(c.ground)||c.water!==null&&!Number.isFinite(c.water))return null;row.push(v);contacts.push(c);}
    const crossing=contacts.some(wet),lift=radius*3e-6;
    if(crossing){const deck=Math.max(...contacts.map(c=>Math.max(c.ground,c.water??c.ground)))+Math.max(lift,width*.15);for(const v of row)v.y=deck;}
    else row.forEach((v,i)=>{v.y=contacts[i]!.ground+lift;});
@@ -261,7 +263,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    const bridge=a.wet||b.wet;
    const target=bridge?bridgePositions:road.continuousAccessHF3?accessPositions:road.kind==='STREET'?streetPositions:roadPositions;
    const supported=(u:THREE.Vector3,v:THREE.Vector3):THREE.Vector3=>{
-    const m=u.clone().lerp(v,.5),c=contact(m.x,m.z);
+    const m=u.clone().lerp(v,.5),c=roadContact(m.x,m.z);
     if(c)m.y=Math.max(m.y,c.ground+radius*3e-6,(c.water??-Infinity)+radius*3e-6);
     return m;
    };
@@ -294,16 +296,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   const step=road.kind==='STREET'?.00009:road.kind==='MAIN'?.00035:.00045;
   for(const [lo,hi] of visibleArcs){const steps=Math.max(1,Math.ceil(angle*(hi-lo)/step));let previous=rowAt(lo),previousT=lo;
    for(let n=1;n<=steps;n++){const t=lo+(hi-lo)*n/steps,next=rowAt(t);span(previousT,t,previous,next,3);previous=next;previousT=t;}
-   if(continuous)continue;
-   const lightStep=.00018;
-   const lightCount=Math.max(1,Math.ceil(angle*(hi-lo)/lightStep));
-   for(let n=0;n<lightCount;n++){
-    const t=lo+(hi-lo)*(n+.5)/lightCount,row=rowAt(t);if(!row)continue;
-    const epsilon=Math.min(.01,.00001/angle);
-    const tangent=path(Math.min(1,t+epsilon)).sub(path(Math.max(0,t-epsilon)));tangent.y=0;
-    if(tangent.lengthSq()<1e-22)continue;
-    addRoadLight(row,tangent.normalize(),road);
-   }
+
   }
  }
  for(const route of routes)renderRoad(route);
@@ -317,7 +310,6 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  instances(box,foundations,baseMat,'HF6 building foundations');
  const lights=instances(box,windows,windowMat,'HF6 windows');
  if(lights){palette.forEach((c,i)=>lights.setColorAt(i,c.clone().multiplyScalar(.035)));if(lights.instanceColor)lights.instanceColor.needsUpdate=true;}
- const roadNightLights=instances(box,roadLights,roadLightMat,'HF6 local street night lights');
  const addRoadMesh=(positions:number[],name:string,hex:number,emission?:true|number[])=>{
   if(!positions.length)return;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();
@@ -346,10 +338,6 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  return {count:buildingCount,update(sources,camera){if(disposed)return;site.updateWorldMatrix(true,false);
   const gains=windowUp.map((up,i)=>{worldUp.copy(up).transformDirection(site.matrixWorld);const night=surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources);const style=buildingStyles[i]??'MIDRISE';const boost=style==='PORT'||style==='PLATFORM'?1.2:style==='SPIRE'?1.08:1;lights?.setColorAt(i,color.copy(palette[i]!).multiplyScalar((.035+.965*night)*boost));return night;});
   if(lights?.instanceColor)lights.instanceColor.needsUpdate=true;
-  if(roadNightLights){
-   roadLightUp.forEach((up,i)=>{worldUp.copy(up).transformDirection(site.matrixWorld);const night=surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources);roadNightLights.setColorAt(i,color.copy(roadLightPalette[i]!).multiplyScalar(.015+.985*night));});
-   if(roadNightLights.instanceColor)roadNightLights.instanceColor.needsUpdate=true;
-  }
   for(const {gain,normals,enabled} of routeBindings){
    for(let i=0;i<gain.count;i++){worldUp.fromArray(normals,i*3).transformDirection(site.matrixWorld);gain.setX(i,enabled[i]?surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources):0);}
    gain.needsUpdate=true;

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {aerialDistance39,aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,createAerialEnvelope39,AERIAL_ZOOM_MIN_39,AERIAL_ZOOM_MAX_39,AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39} from './surface-aerial-camera-39';
+import {aerialOpticalZoomHF4e,aerialDistance39,aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,createAerialEnvelope39,AERIAL_ZOOM_MIN_39,AERIAL_ZOOM_MAX_39,AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39} from './surface-aerial-camera-39';
 const plane=(y:number)=>({positions:[-2,y,-2,2,y,-2,2,y,2,-2,y,2],indices:[0,1,2,0,2,3]});
 describe('GENESIS 39.3-HF1 — aerial distance and surface collision',()=>{
  it('starts at 120 footprints on natural surfaces and reaches the safe near endpoint without dead zoom steps',()=>{
@@ -12,6 +12,13 @@ describe('GENESIS 39.3-HF1 — aerial distance and surface collision',()=>{
    while(z>AERIAL_ZOOM_MIN_39){z=aerialZoom39(z/1.18);const d=aerialDistance39(ratio,1,z);expect(d).toBeLessThan(last);last=d;}
    expect(last).toBeCloseTo(.25*ratio,12);
   }
+ });
+ it('HF4e couples optical magnification to every physical zoom step without changing the safe orbit',()=>{
+  expect(aerialOpticalZoomHF4e(1)).toBe(1);
+  expect(aerialOpticalZoomHF4e(AERIAL_ZOOM_MIN_39)).toBeCloseTo(3);
+  expect(aerialOpticalZoomHF4e(AERIAL_ZOOM_MAX_39)).toBeCloseTo(.6);
+  let z=AERIAL_ZOOM_MAX_39,last=aerialOpticalZoomHF4e(z);
+  while(z>AERIAL_ZOOM_MIN_39){z=aerialZoom39(z/1.18);const optical=aerialOpticalZoomHF4e(z);expect(optical).toBeGreaterThan(last);last=optical;}
  });
  it('takes the highest point of all rendered triangles in the clearance square, not merely a ray at the eye',()=>{
   const peak={positions:[0,0,0,1,10,0,0,0,1],indices:[0,1,2]};

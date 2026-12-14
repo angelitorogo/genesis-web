@@ -191,6 +191,7 @@ import {
   type SystemScenePlanetSurfaceTextureData,
 } from './system-scene-planet-surface-texture';
 import { buildSystemScenePlanetNightLightsV1 } from './system-scene-planet-night-lights-visciv1';
+import {installSystemSceneUrbanNightHF4g} from './system-scene-urban-night-hf4g';
 import { systemScenePlanetTextureCacheKeyVISCIV1b } from './system-scene-planet-civilization-cache-visciv1b';
 import type { Vida7CivilizationTier } from '../../domain/life/vida7-intelligence-civilizations';
 
@@ -5647,7 +5648,7 @@ class ThreeSystemSceneRuntime
       const infra = createVida38InfrastructureSurfaceVisual386(planet.visualInfrastructurePlans,planet.radiusScene,appearance.nightLightsTexture,null,true,planet.physicalRadiusEarthCOLVIS1??null,{
         temperatureKelvin:planet.surfaceEnvironment?.meanSurfaceTemperatureKelvin??null,
         pressurePascal:planet.surfaceEnvironment?.retainedSurfacePressurePascal??null,
-        iceCoverage01:planet.surfaceEnvironment?.surfaceIceCoverageFraction01??null},false,false);
+        iceCoverage01:planet.surfaceEnvironment?.surfaceIceCoverageFraction01??null},false,false,true,appearance.material.map);
       this.installColonialNaturalShading386c3(infra,appearance.lightBinding);
       spinPivot.add(infra.group);
       this.addColonySiteMarkersT7t(spinPivot,infra,planet.radiusScene,'planet');
@@ -6357,7 +6358,8 @@ class ThreeSystemSceneRuntime
         : null;
       const infra = createVida38InfrastructureSurfaceVisual386(moonInfrastructure,radius,null,irregularSurface,true,moon.visualPresentation.sourceRadiusEarth,{
         temperatureKelvin:moon.visualPresentation.sourceEstimatedSurfaceTemperatureKelvin,
-        pressurePascal:null,iceCoverage01:moon.visualPresentation.presentationIceCoverage01},false,false);
+        pressurePascal:null,iceCoverage01:moon.visualPresentation.presentationIceCoverage01},false,false,true,
+        renderable.surfaceMesh.material instanceof THREE.MeshStandardMaterial?renderable.surfaceMesh.material.map:null);
       if (moonLight) this.installColonialNaturalShading386c3(infra,moonLight);
       spinPivot.add(infra.group);
       this.addColonySiteMarkersT7t(spinPivot,infra,radius,'moon');
@@ -8824,8 +8826,13 @@ class ThreeSystemSceneRuntime
     visual: Vida38InfrastructureVisual386,
     light: SystemScenePlanetLightBindingV1,
   ): void {
+    visual.enableUrbanNightGpuHF4g?.((material,kind,radius)=>installSystemSceneUrbanNightHF4g(material,kind,radius,light));
     const installed=new Set<THREE.MeshStandardMaterial>();
     visual.group.traverse(object=>{
+      if(object instanceof THREE.Mesh&&object.name==='HF4h-R2 physical bridges over water only'&&object.material instanceof THREE.MeshStandardMaterial){
+        installSystemSceneDayNightMaterialV1(object.material,{...v2SmallBodyDayNightProfile(false),nightFloor01:0},light);
+        return;
+      }
       if (!(object instanceof THREE.InstancedMesh) ||
           object.userData['colonialVisual386c']!==true ||
           !(object.material instanceof THREE.MeshStandardMaterial)) return;
@@ -8955,7 +8962,7 @@ class ThreeSystemSceneRuntime
       const distance = Math.max(radius*1.05,
         this.lodWorldPosition.distanceTo(this.cameraWorldPosition));
       visual.updateProjectedDiameterPixels(systemSceneProjectedDiameterPixelsV1(
-        radius,distance,this.camera.fov,this.viewportHeightPixels));
+        radius,distance,this.camera.fov,this.viewportHeightPixels),this.viewportHeightPixels);
     }
   }
 
@@ -9484,6 +9491,7 @@ export interface SystemScenePlanetTextureResourceV1 {
     THREE.DataTexture | null;
   readonly nightLightsTexture:
     THREE.DataTexture | null;
+  readonly urbanNightDisplayTextureHF4g?:THREE.DataTexture|null;
   readonly cloudTexture:
     THREE.DataTexture | null;
   readonly roughnessTexture:
@@ -9528,6 +9536,14 @@ export interface PlanetAppearance {
 
   readonly lightBinding:
     SystemScenePlanetLightBindingV1;
+}
+
+/** Do not remove legacy optical roads when no confirmed reconstruction will
+ * replace them. The canonical raster stays byte-identical in either case. */
+function useSeparateUrbanRoadsHF4g(planet:SystemSceneBodySnapshot):boolean{
+  if(planet.visualCivilizationTier!=='VERY_ADVANCED'||planet.surfaceStyle==='gaseous'||planet.surfaceEnvironment?.solidSurfaceAvailable!==true)return false;
+  const native=(planet.visualInfrastructurePlans??[]).filter(p=>p.revision==='VIDA.38.6/physical-infrastructure/v1'&&p.provenance==='VIDA7_NATIVE_SETTLEMENT'&&p.locationStatus==='RECONSTRUCTED_NOT_OBSERVED'&&p.bodyStorageKey.endsWith(':PLANET:-')&&(p.tier==='ADVANCED'||p.tier==='VERY_ADVANCED'));
+  return native.length>0&&native.every(p=>p.tier==='VERY_ADVANCED'&&p.bodyStorageKey===native[0]!.bodyStorageKey);
 }
 
 export function createSystemScenePlanetAppearanceV1(
@@ -9596,11 +9612,12 @@ export function createSystemScenePlanetAppearanceV1(
       : textureCache.acquire(
           systemScenePlanetTextureCacheKeyVISCIV1b(systemIdentity, planet.id, textureWidth,
             planet.visualCivilizationTier, planet.visualVegetationProfile) +
-            (planet.giantAtmosphere === null ? '' : `|VISCATM.${GIANT_ATMOSPHERE_DETAIL_VERSION_VISCATM1}`),
+            (planet.giantAtmosphere === null ? '' : `|VISCATM.${GIANT_ATMOSPHERE_DETAIL_VERSION_VISCATM1}`) +
+            (useSeparateUrbanRoadsHF4g(planet)?'|HF4g-city-only':''),
           planet.giantAtmosphere === null
             ? (planet.visualCivilizationTier === null || planet.visualCivilizationTier === undefined
                 ? 1280 * 1024
-                : 3584 * 1024)
+                : 3584 * 1024+(useSeparateUrbanRoadsHF4g(planet)?2048*1024:0))
             : 512 * 1024,
           () => createSystemScenePlanetTextureResourceV1(
             planet,
@@ -9928,7 +9945,7 @@ export function createSystemScenePlanetAppearanceV1(
           nightFloor01: 0,
         },
     lightBinding,
-    textureResource.nightLightsTexture,
+    textureResource.urbanNightDisplayTextureHF4g??textureResource.nightLightsTexture,
   );
 
   // Diagnostic mode is opt-in only, never persisted. The default scene is unchanged.
@@ -10125,7 +10142,7 @@ function createSystemScenePlanetTextureResourceV1(
   }
   if (semanticSurface?.surfaceClassMask) {
     surfaceTexture.userData['genesisSolidSurfaceSourceVISSURF1'] = semanticSurface;
-    if (retainColsurfAquaAtlas && detailedSolidSurface) {
+    if (detailedSolidSurface && (retainColsurfAquaAtlas || planet.visualInfrastructurePlans?.length)) {
       surfaceTexture.userData['genesisAqua1ClassAtlas'] = {
         width: detailedSolidSurface.width, height: detailedSolidSurface.height,
         mask: detailedSolidSurface.classMask,
@@ -10159,6 +10176,7 @@ function createSystemScenePlanetTextureResourceV1(
         seedUint32: visualSeeds?.surfaceTextureSeedUint32 ??
           systemScenePlanetSurfaceTextureSeedV1(systemIdentity, planet.id),
         tier: planet.visualCivilizationTier,
+        separateUrbanRoadsHF4g:useSeparateUrbanRoadsHF4g(planet),
       })
     : null;
 
@@ -10173,6 +10191,10 @@ function createSystemScenePlanetTextureResourceV1(
         canonicalNightLightsAtlas.rgba,
         'GENESIS VISCIV.1c canonical civilization night lights',
       );
+
+  const urbanNightDisplayTextureHF4g=canonicalNightLightsAtlas?.cityRgbaHF4g
+    ?createRgbaDataTexture(canonicalNightLightsAtlas.width,canonicalNightLightsAtlas.height,canonicalNightLightsAtlas.cityRgbaHF4g,'GENESIS HF4g city lights without obsolete roads')
+    :null;
 
   // VISSURF.1: explicit cloud budget independent from new solid-surface detail.
   const cloudWidth = Math.min(textureWidth, PLANET_TEXTURE_DETAIL_SIZES_V1.scientificPreview.width);
@@ -10244,6 +10266,7 @@ function createSystemScenePlanetTextureResourceV1(
     surfaceTexture,
     emissiveTexture,
     nightLightsTexture,
+    urbanNightDisplayTextureHF4g,
     cloudTexture,
     roughnessTexture,
     reliefTexture,
@@ -10257,6 +10280,7 @@ function createSystemScenePlanetTextureResourceV1(
       surfaceTexture.dispose();
       emissiveTexture?.dispose();
       nightLightsTexture?.dispose();
+      urbanNightDisplayTextureHF4g?.dispose();
       cloudTexture?.dispose();
       roughnessTexture?.dispose();
       reliefTexture?.dispose();

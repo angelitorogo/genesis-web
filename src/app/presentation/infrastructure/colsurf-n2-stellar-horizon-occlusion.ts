@@ -12,6 +12,7 @@ export interface ColsurfN2IlluminatingSource {
   readonly z:number;
   readonly weight01?:number;
   readonly physicallyResolved?:boolean;
+  readonly angularRadiusRadians?:number;
   readonly sourceStarColorHex?:string;
   readonly transmission01?:number;
   readonly directTransmissionHF14?:number;
@@ -22,9 +23,25 @@ export interface ColsurfN2IlluminatingSource {
   readonly diffuseTransmissionHF16?:number;
 }
 
+export interface AerialStellarSourceHF4d {
+  readonly direction:THREE.Vector3;
+  readonly full:THREE.Color;
+  readonly applied:THREE.Color;
+  readonly discRadius:number;
+  /** Full eclipsed stellar contribution to regional ambient exposure, RGB linear. */
+  readonly diffuseHF4e?:THREE.Color;
+}
+export interface AerialAmbientHF4e {
+  readonly direction:THREE.Vector3;
+  readonly fullSky:THREE.Color;readonly fullGround:THREE.Color;
+  readonly appliedSky:THREE.Color;readonly appliedGround:THREE.Color;
+}
+
 export interface ColsurfN2StellarHorizonGate {
   /** Una normal nula restaura exactamente la iluminación orbital original. */
   update(localUp:THREE.Vector3|null,localSources?:readonly ColsurfN2IlluminatingSource[]):void;
+  aerialTerrainSourcesHF4d?(localSources:readonly ColsurfN2IlluminatingSource[]):readonly AerialStellarSourceHF4d[];
+  aerialTerrainAmbientHF4e?():AerialAmbientHF4e|undefined;
 }
 
 const clamp01=(value:number)=>Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
@@ -131,6 +148,32 @@ export function colsurfN2CreateStellarHorizonGate(
   const originalSky=ambient.map(light=>light.color.clone());
   const originalGround=ambient.map(light=>light.groundColor.clone());
   return {
+    aerialTerrainAmbientHF4e(){
+      // The preview has one controlled hemisphere; do not touch planetshine,
+      // orbital reflection or colonial lamps. The instrumental floor stays.
+      const light=ambient[0];if(!light)return undefined;
+      const full=Math.max(0,originalAmbient[0]!-COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX);
+      const applied=Math.max(0,light.intensity-COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX);
+      return {direction:light.getWorldPosition(new THREE.Vector3()).normalize(),
+        fullSky:originalSky[0]!.clone().multiplyScalar(full),fullGround:originalGround[0]!.clone().multiplyScalar(full),
+        appliedSky:light.color.clone().multiplyScalar(applied),appliedGround:light.groundColor.clone().multiplyScalar(applied)};
+    },
+    aerialTerrainSourcesHF4d(localSources){
+      // Full optical eclipse coverage, not the conditional visibility at the
+      // enclave horizon. The aerial fragment owns its geometric horizon.
+      const result:AerialStellarSourceHF4d[]=[];
+      directions.slice(0,3).forEach((light,index)=>{
+        const source=localSources[index];
+        if(!source||source.physicallyResolved===false)return;
+        const direction=new THREE.Vector3(source.x,source.y,source.z);
+        if(!Number.isFinite(direction.lengthSq())||direction.lengthSq()<1e-12)return;
+        const transmission=clamp01(source.transmission01??1);
+        result.push({direction:direction.normalize(),full:light.color.clone().multiplyScalar(original[index]!*transmission),
+          applied:light.color.clone().multiplyScalar(light.intensity),discRadius:source.angularRadiusRadians??0,
+          diffuseHF4e:light.color.clone().multiplyScalar(clamp01(source.weight01??0)*transmission)});
+      });
+      return result;
+    },
     update(localUp:THREE.Vector3|null,localSources?:readonly ColsurfN2IlluminatingSource[]):void{
       const active=localSources??sources;
       directions.forEach((light,index)=>{
