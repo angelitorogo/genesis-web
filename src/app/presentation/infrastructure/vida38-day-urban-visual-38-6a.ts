@@ -61,14 +61,15 @@ export function createVida38DayUrbanSurface386a(
   if(!plan || plan.clusters.length===0) {
     return Object.freeze({medium,high,resources:Object.freeze(resources),plan});
   }
-  const base=radius*.0048;
+  // HF6d: slightly reduce the exterior readability gain so the orbital/fiche
+  // silhouette stays visible without oversizing settlements over the globe.
+  const base=radius*.00415;
   const blockGeometry=new THREE.BoxGeometry(1,1,1);
   const domeGeometry=new THREE.CylinderGeometry(.52,.66,1,9);
   const mediumMaterial=new THREE.MeshStandardMaterial({color:'#87959e',roughness:.82,metalness:.13});
   const highMaterial=new THREE.MeshStandardMaterial({color:'#a1a9aa',roughness:.73,metalness:.22});
   const towerMaterial=new THREE.MeshStandardMaterial({color:'#8b9aa4',roughness:.62,metalness:.34});
-  const roadMaterial=new THREE.MeshStandardMaterial({color:'#777f88',roughness:.88,metalness:.08});
-  resources.push(blockGeometry,domeGeometry,mediumMaterial,highMaterial,towerMaterial,roadMaterial);
+  resources.push(blockGeometry,domeGeometry,mediumMaterial,highMaterial,towerMaterial);
 
   const mediumMatrices:THREE.Matrix4[]=[];
   const highMatrices:THREE.Matrix4[]=[];
@@ -112,27 +113,5 @@ export function createVida38DayUrbanSurface386a(
   addInstances(high,blockGeometry,highMaterial,highMatrices);
   addInstances(high,domeGeometry,towerMaterial,towerMatrices);
 
-  if(plan.tier==='VERY_ADVANCED' && plan.links.length){
-    const roadGeometry=new THREE.BoxGeometry(1,1,1);
-    resources.push(roadGeometry);
-    const roadMatrices:THREE.Matrix4[]=[];
-    for(const link of plan.links){
-      const a=centerOf(plan.clusters[link.from]!);
-      const b=centerOf(plan.clusters[link.to]!);
-      const steps=Math.min(12,Math.max(2,Math.ceil(a.angleTo(b)/.018)));
-      for(let i=0;i<steps;i++){
-        const n0=a.clone().lerp(b,i/steps).normalize();
-        const n1=a.clone().lerp(b,(i+1)/steps).normalize();
-        const p0=n0.multiplyScalar(radius*1.0011);
-        const p1=n1.multiplyScalar(radius*1.0011);
-        const dir=p1.clone().sub(p0);
-        const middle=p0.add(p1).multiplyScalar(.5);
-        const orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),dir.clone().normalize());
-        roadMatrices.push(new THREE.Matrix4().compose(middle,orientation,
-          new THREE.Vector3(base*.14,base*.10,dir.length())));
-      }
-    }
-    addInstances(high,roadGeometry,roadMaterial,roadMatrices);
-  }
   return Object.freeze({medium,high,resources:Object.freeze(resources),plan});
 }

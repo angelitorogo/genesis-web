@@ -3,6 +3,7 @@
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
+import {urbanReliefHeightHF4R2} from './surface-urban-relief-hf4r2-39';
 import {surfaceLunarNormals39} from './surface-lunar-normal-39';
 import {sampleSurfaceGeology39,geologyHeightScene39,surfaceGeologyVisualGain39,createSurfaceMineralSampler39,surfaceGeologySettlementBlend39,lunarSphereTop39,lunarUnwrapLongitude39,lunarDryDatumEnabled39,lunarBodyDatum39,lunarLocalDatum39,lunarSignedHeightScene39,type LunarSettlementDatum39,type SurfaceMineralAtlas39} from './surface-global-geology-39';
 import {aqua1Geography,aqua1Water,type Aqua1Geography,type Aqua1Water} from './colsurf-aqua1-water';
@@ -314,11 +315,21 @@ export function attachColsurf6NativePatch(
    return baseAt(x,z,exact)+foundationLift*foundationFade+
      footprint*terrain.height+lift;
  };
+ const urbanDirectionHF4R2=new THREE.Vector3();
+ const urbanKeepHF4R2=(x:number,z:number):number=>{
+   if(!environment.urbanReliefHF4R2)return 1;
+   urbanDirectionHF4R2.set(x*footprint,nativeBaseAt39(x,z),z*footprint).applyMatrix4(siteToSurface);
+   return environment.urbanReliefHF4R2(urbanDirectionHF4R2.x,urbanDirectionHF4R2.y,urbanDirectionHF4R2.z);
+ };
  const put=(x:number,z:number,edge=false):void=>{
    const h=terrainAt(x,z);
-   maxRelief=Math.max(maxRelief,h.height);
    const shore=aqua?.shore(x*footprint,z*footprint);
-   const y=aqua&&shore!==undefined?aqua1BedHeight(aqua.level(x*footprint,z*footprint),shore,h.height,footprint):heightAt(x,z,edge,h);
+   // Preserve wet beds and shoreline classification. On dry land suppress
+   // only procedural relief, not the native globe or the colonial foundation datum.
+   const keep=shore!==undefined&&shore>=0?1:urbanKeepHF4R2(x,z);
+   const shaped=keep===1?h:{...h,height:urbanReliefHeightHF4R2(h.height,keep,shore)};
+   maxRelief=Math.max(maxRelief,shaped.height);
+   const y=aqua&&shore!==undefined?aqua1BedHeight(aqua.level(x*footprint,z*footprint),shore,shaped.height,footprint):heightAt(x,z,edge,shaped);
    vertices.push(x*footprint,y,z*footprint);
    // AQUA classification and albedo must use the same radial reference.
    // A high ridge must not pull the blue atlas texels uphill.
@@ -414,12 +425,12 @@ export function attachColsurf6NativePatch(
  // Familias de grava/cantos/afloramientos: diversas siluetas SUAVES, LOD
  // fijo por distancia (sin cambio de LOD mientras se orbita la cámara).
  const batches:readonly Readonly<{family:Colsurf6IRockFamily;lod:Colsurf6IRockLod;count:number;min:number;max:number}>[]=[
-   {family:'GRAVEL',lod:'NEAR',count:190,min:.085,max:.34},
-   {family:'GRAVEL',lod:'FAR',count:330,min:.09,max:.48},
-   {family:'COBBLE',lod:'NEAR',count:115,min:.36,max:.98},
-   {family:'COBBLE',lod:'FAR',count:85,min:.46,max:1.24},
-   {family:'OUTCROP',lod:'NEAR',count:16,min:1.0,max:1.82},
-   {family:'OUTCROP',lod:'FAR',count:13,min:1.1,max:2.25},
+   {family:'GRAVEL',lod:'NEAR',count:190,min:.05,max:.18},
+   {family:'GRAVEL',lod:'FAR',count:330,min:.06,max:.22},
+   {family:'COBBLE',lod:'NEAR',count:115,min:.18,max:.46},
+   {family:'COBBLE',lod:'FAR',count:85,min:.22,max:.58},
+   {family:'OUTCROP',lod:'NEAR',count:16,min:.42,max:.88},
+   {family:'OUTCROP',lod:'FAR',count:13,min:.48,max:1.05},
  ];
  // Los cuerpos pequeños disponen de menos huellas hasta el horizonte.
  const distributionScale=environment.moon?Math.min(1,outer/110):1;
@@ -464,6 +475,7 @@ export function attachColsurf6NativePatch(
        const distance=Math.hypot(x,z);
        if(distance>=outer*.72||distance<minDistance||
            (near&&distance>45)||(!near&&distance<23*distributionScale))continue;
+       if(urbanKeepHF4R2(x,z)<.5)continue;
        const f=terrainAt(x,z);
        const geologyChance=naturalLunar39
          ?clamp((batch.family==='GRAVEL' ? .52 : batch.family==='COBBLE' ? .24 : .08)+f.rock*.52+f.slope*.15-f.sediment*.13,0,1)
@@ -474,9 +486,9 @@ export function attachColsurf6NativePatch(
        if(aqua&&aqua.level(x*footprint,z*footprint)-contact.height>footprint*2.5)continue;
        const sizeValue=(batch.min+(batch.max-batch.min)*
          Math.pow(colsurf6iRockHash(seed,index+salt,391),naturalLunar39?2.3:1.5))*(naturalLunar39?(batch.family==='OUTCROP' ? .60 : .73):1);
-       scale.set(footprint*sizeValue*(.82+colsurf6iRockHash(seed,index+salt,401)*.32),
-         footprint*sizeValue*(.76+colsurf6iRockHash(seed,index+salt,411)*.26),
-         footprint*sizeValue*(.85+colsurf6iRockHash(seed,index+salt,421)*.32));
+       scale.set(footprint*sizeValue*(.86+colsurf6iRockHash(seed,index+salt,401)*.24),
+         footprint*sizeValue*(.62+colsurf6iRockHash(seed,index+salt,411)*.20),
+         footprint*sizeValue*(.88+colsurf6iRockHash(seed,index+salt,421)*.24));
        // Adaptación ligera a la pendiente: nunca poner piedras de canto.
        const normal=contact.normal.clone().lerp(up,.35).normalize();
        slopeRotation.setFromUnitVectors(up,normal);

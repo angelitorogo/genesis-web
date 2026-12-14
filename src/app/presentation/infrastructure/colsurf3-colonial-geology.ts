@@ -9,6 +9,8 @@ export interface Colsurf3Environment {
   /** 39.2: world-only, independent of the selected locality. */
   readonly globalGeology39?:SurfaceGeologyProfile39;
   readonly globalGeologySettlements39?:readonly SurfaceGeologySettlement39[];
+  /** Presentation-only body-fixed urban relief mask (cities and roads). */
+  readonly urbanReliefHF4R2?:(x:number,y:number,z:number)=>number;
   readonly surfaceStyle:string;
   readonly iceCoverage01:number;
   readonly baseColorHex:string;

@@ -20,6 +20,15 @@ describe('GENESIS 39.3-HF1 — aerial distance and surface collision',()=>{
   expect(e.upperAt(.2,.2,0)).toBeCloseTo(2,12);
   expect(e.upperAt(-1,-1,.1)).toBeCloseTo(-2,12);
   expect(e.upperAt(99,99,0)).toBe(10); // no coverage: safe known bound
+  expect(e.sampleAt?.(99,99)).toBeNull();
+  expect(e.sampleAt?.(1,0)).toBeCloseTo(10,12); // real summit, not missing coverage
+ });
+ it('HF3 finds a ridge inside the pavement even when all road corners are dry and clear',()=>{
+  const ridge={positions:[.2,0,.2,.4,2,.2,.2,0,.4],indices:[0,1,2]};
+  const e=createAerialEnvelope39([plane(0),ridge],0);
+  const a={x:0,y:.1,z:0},b={x:1,y:.1,z:0},c={x:0,y:.1,z:1};
+  expect(e.roadClearance?.(a,b,c)).toBeCloseTo(1.9,12);
+  expect(e.roadClearance?.({...a,y:2.1},{...b,y:2.1},{...c,y:2.1})).toBe(0);
  });
  it('ignores orphan water vertices and the masked original globe inside HF3',()=>{
   const native={...plane(20),nativeCut:{radius:4,centreY:-1}};

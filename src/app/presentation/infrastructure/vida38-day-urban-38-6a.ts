@@ -117,31 +117,50 @@ export function buildVida38DayUrbanPlan386a(
       sourcePixelX:c.x,sourcePixelY:c.y,brightness:c.light,seedUint32:hash32(id)});
   });
   const links: Vida38DayUrbanLink386a[]=[];
-  if(tier==='VERY_ADVANCED'){
-    // A corridor is suggested only where the existing light raster already
-    // contains a luminous path. Never create a road over a dark ocean.
-    for(let i=0;i<Math.min(clusters.length,90) && links.length<18;i++){
-      const a=clusters[i]!;
-      let best:{j:number;distance:number}|null=null;
-      for(let j=0;j<Math.min(clusters.length,90);j++){
-        if(i===j)continue;
-        const b=clusters[j]!;
-        const dx=b.sourcePixelX-a.sourcePixelX;
-        const dy=b.sourcePixelY-a.sourcePixelY;
-        const dist=Math.hypot(dx,dy);
-        if(dist<11 || dist>70 || (best!==null && dist>=best.distance))continue;
-        let lit=0;
-        const steps=Math.ceil(dist);
-        for(let s=1;s<steps;s++){
-          const x=Math.round(a.sourcePixelX+dx*s/steps);
-          const y=Math.round(a.sourcePixelY+dy*s/steps);
-          if(luminance(rgba,width,x,y)>10)lit++;
-        }
-        if(lit/Math.max(1,steps-1)>0.65)best={j,distance:dist};
-      }
-      if(best && !links.some(l=>(l.from===best!.j && l.to===i)||(l.from===i && l.to===best!.j))){
-        links.push(Object.freeze({from:i,to:best.j}));
-      }
+  const corridorBrightness=(a:Vida38DayUrbanCluster386a,b:Vida38DayUrbanCluster386a):number=>{
+    const dx=b.sourcePixelX-a.sourcePixelX;
+    const dy=b.sourcePixelY-a.sourcePixelY;
+    const steps=Math.max(2,Math.ceil(Math.hypot(dx,dy)));
+    let lit=0;
+    for(let s=1;s<steps;s++){
+      const x=Math.round(a.sourcePixelX+dx*s/steps);
+      const y=Math.round(a.sourcePixelY+dy*s/steps);
+      if(luminance(rgba,width,x,y)>10)lit++;
+    }
+    return lit/Math.max(1,steps-1);
+  };
+  // Reconstruct only likely links already suggested by the approved night atlas.
+  // ADVANCED receives a sparse network; VERY_ADVANCED receives a denser one.
+  const candidateCount=tier==='VERY_ADVANCED'?90:48;
+  const maxLinks=tier==='VERY_ADVANCED'?22:10;
+  const minDistance=tier==='VERY_ADVANCED'?11:9;
+  const maxDistance=tier==='VERY_ADVANCED'?70:46;
+  const minLitRatio=tier==='VERY_ADVANCED'?.65:.58;
+  const perCluster=tier==='VERY_ADVANCED'?2:1;
+  const degreeLimit=tier==='VERY_ADVANCED'?3:2;
+  const degree=new Array(clusters.length).fill(0);
+  for(let i=0;i<Math.min(clusters.length,candidateCount) && links.length<maxLinks;i++){
+    const a=clusters[i]!;
+    const choices:{j:number;distance:number;lit:number;score:number}[]=[];
+    for(let j=0;j<Math.min(clusters.length,candidateCount);j++){
+      if(i===j||degree[i]>=degreeLimit||degree[j]>=degreeLimit)continue;
+      if(links.some(l=>(l.from===j&&l.to===i)||(l.from===i&&l.to===j)))continue;
+      const b=clusters[j]!;
+      const dx=b.sourcePixelX-a.sourcePixelX;
+      const dy=b.sourcePixelY-a.sourcePixelY;
+      const distance=Math.hypot(dx,dy);
+      if(distance<minDistance||distance>maxDistance)continue;
+      const lit=corridorBrightness(a,b);
+      if(lit<minLitRatio)continue;
+      const coreBias=(a.kind==='CORE'?0.92:1)*(b.kind==='CORE'?.94:1);
+      choices.push({j,distance,lit,score:distance*coreBias-lit*8});
+    }
+    choices.sort((u,v)=>u.score-v.score||v.lit-u.lit||u.distance-v.distance);
+    let added=0;
+    for(const choice of choices){
+      if(links.length>=maxLinks||added>=perCluster||degree[i]>=degreeLimit||degree[choice.j]>=degreeLimit)break;
+      links.push(Object.freeze({from:i,to:choice.j}));
+      degree[i]++;degree[choice.j]++;added++;
     }
   }
   return Object.freeze({revision:VIDA38_DAY_URBAN_REVISION_386A,tier,bodyStorageKey,

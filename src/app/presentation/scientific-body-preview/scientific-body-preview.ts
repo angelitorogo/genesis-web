@@ -1,3 +1,5 @@
+import {nativeSurfaceReliefAnchorHF6c} from '../infrastructure/surface-native-scale-hf6c-39';
+import {buildUrbanReliefHF4R2,type UrbanReliefAnchorHF4R2} from '../infrastructure/surface-urban-relief-hf4r2-39';
 import { createPreviewRingHullHF2R2, updatePreviewRingHullHF2R2, hasOrbitalHullLightingHF2R2, type OrbitalPreviewMoonHF2R2 } from '../system/system-scene-orbital-hull-light-hf2r2';
 import {attachSurfaceSettlements39,type SurfaceSettlementBinding39} from '../infrastructure/surface-settlement-render-39';
 import {enhanceSurfaceOrbitalLights39,restoreSurfaceOrbitalLights39,createSurfaceOrbitalProfile39,type SurfaceOrbitalObserver39} from '../infrastructure/surface-orbital-light-39';
@@ -1003,8 +1005,23 @@ export class ScientificBodyPreview
         }
       }
     }
+    // HF4R2: the urban plan used by the orbital renderer is authoritative.
+    // Native sites (including moons without a day-city raster) retain their
+    // exact body-fixed location and their existing architecture.
+    const urbanHF4R2=(entry.visual??this.infrastructureVisuals.find(b=>b.surfaceMesh===entry.surfaceMesh)?.visual)?.surfaceUrban39;
+    const nativeUrbanHF4R2:UrbanReliefAnchorHF4R2[]=[];
+    if(urbanHF4R2){
+      for(const native of urbanHF4R2.nativeSites){
+        const anchor=nativeSurfaceReliefAnchorHF6c(native,entry.surfaceMesh);
+        if(anchor)nativeUrbanHF4R2.push(anchor);
+      }
+    }
+    const colonialDirectionsHF5=this.infrastructureVisuals.filter(b=>b.surfaceMesh===entry.surfaceMesh).flatMap(b=>
+      b.visual.colonialSitesCOLVIS2.map(c=>entry.surfaceMesh.worldToLocal(c.site.getWorldPosition(new THREE.Vector3())).normalize().toArray() as [number,number,number]));
+    const urbanReliefHF4R2=urbanHF4R2?buildUrbanReliefHF4R2(urbanHF4R2.plan,urbanHF4R2.atlas,nativeUrbanHF4R2,colonialDirectionsHF5):undefined;
     const environment=entry.geology
       ?colsurf6ApplyGeography({...entry.geology,...localityContext,...localCloudContext,
+        ...(urbanReliefHF4R2?{urbanReliefHF4R2}:{}),
         ...(globalGeology39?{globalGeology39,globalGeologySettlements39:Object.freeze(globalGeologySettlements39)}:{}),
         function:colony?.details.purpose??'RECONSTRUCTION'},orbitalGeography):undefined;
     return {seed,environment,orbitalGeography};
@@ -1477,7 +1494,7 @@ export class ScientificBodyPreview
       const urban=urbanEntry.visual.surfaceUrban39;
       this.surfaceSettlements39=attachSurfaceSettlements39(activeSite.site,urbanEntry.surfaceMesh,urbanEntry.radius,activeSite.footprintScene,
         urban.plan,urban.atlas,urban.high,urban.nativeSites,urbanEntry.visual.colonialSitesCOLVIS2.map(c=>c.site),
-        (x,z)=>terrain.sampleInfrastructureContact39!(x,z));
+        (x,z)=>terrain.sampleInfrastructureContact39!(x,z),this.surfaceUrbanStyleHint39(urban.plan?.tier??null),terrain.roadClearanceHF3);
       this.surfaceSettlementCount39.set(this.surfaceSettlements39.count);
     }
     this.applyArtificialSatelliteVisibility();
@@ -1485,6 +1502,56 @@ export class ScientificBodyPreview
     this.updateColonyInspectionCameraCOLVIS2();
     // El mismo WebGL y la misma geometría se amplían: no se crea otro visor.
     if(isPlatformBrowser(this.platformId))this.canvasRef.nativeElement.focus({preventScroll:true});
+  }
+
+
+  private surfaceUrbanLineage39():string|null{
+    const primary=this.model.primary as unknown as Record<string,unknown>;
+    const from=(value:unknown):string|null=>{
+      if(typeof value!=='string')return null;
+      const raw=value.toUpperCase();
+      if(raw.includes('REPT'))return 'REPTILIAN';
+      if(raw.includes('INSECT'))return 'INSECTOID';
+      if(raw.includes('HUMAN')||raw.includes('HUMANO')||raw.includes('HUMANOID'))return 'HUMANOID';
+      return null;
+    };
+    const nested=(base:unknown,...path:string[]):unknown=>path.reduce<unknown>((value,key)=>value&&typeof value==='object'?(value as Record<string,unknown>)[key]:null,base);
+    const candidates=[
+      nested(primary,'nativeCivilization','lineage'),
+      nested(primary,'nativeCivilization','lineageCode'),
+      nested(primary,'life','nativeCivilization','lineage'),
+      nested(primary,'biosphere','nativeCivilization','lineage'),
+      nested(primary,'confirmedLife','nativeCivilization','lineage'),
+      nested(primary,'vida7NativeCivilization','lineage'),
+      nested(primary,'vida8Colonization','nativeCivilization','lineage'),
+      (primary as Record<string,unknown>)['nativeCivilizationLineage'],
+      (primary as Record<string,unknown>)['civilizationLineage'],
+      (primary as Record<string,unknown>)['lineage'],
+    ];
+    for(const candidate of candidates){
+      const resolved=from(candidate);
+      if(resolved)return resolved;
+    }
+    return null;
+  }
+
+  private surfaceUrbanTier39(fallback:string|null):string|null{
+    if(fallback)return fallback;
+    const primary=this.model.primary as unknown as Record<string,unknown>;
+    const nested=(base:unknown,...path:string[]):unknown=>path.reduce<unknown>((value,key)=>value&&typeof value==='object'?(value as Record<string,unknown>)[key]:null,base);
+    const candidates=[
+      (primary as Record<string,unknown>)['nightCivilizationTier'],
+      nested(primary,'nativeCivilization','tier'),
+      nested(primary,'life','nativeCivilization','tier'),
+      nested(primary,'biosphere','nativeCivilization','tier'),
+      nested(primary,'confirmedLife','nativeCivilization','tier'),
+    ];
+    for(const candidate of candidates)if(typeof candidate==='string')return candidate;
+    return null;
+  }
+
+  private surfaceUrbanStyleHint39(fallbackTier:string|null):{tier:string|null;lineage:string|null}{
+    return {tier:this.surfaceUrbanTier39(fallbackTier),lineage:this.surfaceUrbanLineage39()};
   }
 
   private captureSurfaceOrbitalReturn39():void{

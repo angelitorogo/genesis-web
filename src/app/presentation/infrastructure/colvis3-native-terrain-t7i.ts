@@ -34,6 +34,7 @@ export interface Colvis3NativeTerrainT7i {
   sampleGroundAt(x:number,z:number):number|null;
   /** 39.4: dry support and water kept separate, unlike camera clearance. */
   sampleInfrastructureContact39?(x:number,z:number):SurfaceSettlementContact39|null;
+  roadClearanceHF3?(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3):number;
   /** HF1: conservative top of rendered terrain/water in the camera clearance square. */
   aerialEnvelope39?():AerialEnvelope39;
   /** Perfil del enclave o del ojo libre, medido sobre las mallas naturales reales. */
@@ -627,6 +628,7 @@ export function attachColvis3NativeTerrainT7i(
   const remoteContactRay39=new THREE.Raycaster();
   let aerialEnvelopeHF1:AerialEnvelope39|undefined;
   let infrastructureExterior39:AerialEnvelope39|undefined;
+  let infrastructureClearanceHF3:AerialEnvelope39|undefined;
   const context:Colvis3NativeTerrainT7i={
     sampleContactHF3:(origin,up)=>{
       if(disposed||!planetPatch||up.lengthSq()<1e-12)return null;
@@ -677,6 +679,11 @@ export function attachColvis3NativeTerrainT7i(
       }
       return aerialEnvelopeHF1;
     },
+    roadClearanceHF3:(a,b,c)=>{
+      if(disposed)return 0;
+      infrastructureClearanceHF3??=aerialEnvelopeFromMeshes39(colonySite,[surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh],nativeCut39,bodyRadiusScene);
+      return infrastructureClearanceHF3.roadClearance?.(a,b,c)??0;
+    },
     sampleInfrastructureContact39:(x,z)=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
       const ground=planetPatch?.sampleSurfaceAt(x,z)?.height??null;
@@ -687,8 +694,7 @@ export function attachColvis3NativeTerrainT7i(
       // unsupported, never as a floating building foundation.
       if(Math.hypot(x,z)>bodyRadiusScene*.70)return null;
       infrastructureExterior39??=aerialEnvelopeFromMeshes39(colonySite,[surface],undefined,bodyRadiusScene);
-      const top=infrastructureExterior39.upperAt(x,z,0);
-      const native=top===infrastructureExterior39.maximumY?null:top;
+      const native=infrastructureExterior39.sampleAt?.(x,z)??null;
       if(native===null&&ground===null)return null;
       const actualGround=Math.max(native??-Infinity,ground??-Infinity);
       // Outside the rendered water patch, the same native class atlas still

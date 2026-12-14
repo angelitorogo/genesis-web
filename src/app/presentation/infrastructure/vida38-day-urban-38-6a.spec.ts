@@ -76,7 +76,9 @@ describe('38.6a · luz nocturna y construcción diurna sobre la misma geografía
     expect(v.clusters.length).toBeLessThanOrEqual(126);
     expect(v.clusters.filter(c=>c.kind==='CORE').length)
       .toBeGreaterThan(a.clusters.filter(c=>c.kind==='CORE').length);
-    expect(v.links.length).toBeLessThanOrEqual(18);
+    expect(a.links.length).toBeGreaterThan(0);
+    expect(v.links.length).toBeGreaterThan(0);
+    expect(v.links.length).toBeLessThanOrEqual(22);
   });
   it('no genera la capa en PRIMITIVE, colonias, lunas ni planetas sin atlas',()=>{
     const night=atlas('ADVANCED');
@@ -115,9 +117,9 @@ describe('38.6a · luz nocturna y construcción diurna sobre la misma geografía
     expect(high?.visible).toBe(false);
     visual.updateProjectedDiameterPixels(700);
     expect(high?.visible).toBe(true);
-    const urbanHigh=high?.children[high.children.length-1]!;
+    const urbanHigh=visual.surfaceUrban39!.high;
     const meshes:THREE.InstancedMesh[]=[];
-    urbanHigh.traverse(o=>{if(o instanceof THREE.InstancedMesh)meshes.push(o);});
+    urbanHigh.traverse(o=>{if(o instanceof THREE.InstancedMesh && o.name!=='HF3 exterior native facade lights')meshes.push(o);});
     expect(meshes.length).toBeLessThanOrEqual(3);
     expect(meshes.reduce((sum,m)=>sum+m.count,0)).toBeGreaterThan(80);
     const matrix=new THREE.Matrix4();
@@ -129,6 +131,40 @@ describe('38.6a · luz nocturna y construcción diurna sobre la misma geografía
     visual.resources.forEach(r=>r.dispose());
     atlasTexture.dispose();
   });
+
+  it('mantiene corredores indexados continuos y la iluminación de fachadas durante rotación, día y eclipse',()=>{
+    const atlasTexture=texture(atlas('VERY_ADVANCED'));
+    const visual=createVida38InfrastructureSurfaceVisual386(native('VERY_ADVANCED'),1,atlasTexture,null,true);
+    try{
+      visual.updateProjectedDiameterPixels(700);
+      const high=visual.surfaceUrban39!.high;
+      const road=high.getObjectByName('HF6d inter-settlement illuminated roads');
+      const windows=high.getObjectByName('HF3 exterior native facade lights');
+      if(!(road instanceof THREE.Mesh)||!(windows instanceof THREE.InstancedMesh))throw new Error('Missing HF3 roads or facade lights');
+      const medium=visual.group.children[0]!.getObjectByName(road.name);
+      if(!(medium instanceof THREE.Mesh))throw new Error('Missing medium LOD road');
+      expect(medium.geometry).toBe(road.geometry);
+      const positions=road.geometry.getAttribute('position'),colors=road.geometry.getAttribute('color'),index=road.geometry.getIndex();
+      expect(index).not.toBeNull();expect(positions.count).toBeGreaterThan(0);expect(colors.count).toBe(positions.count);
+      // Each quad uses its two neighbouring rows; there is no isolated
+      // billboard, and the next quad reuses its preceding end vertices.
+      for(let i=0;i<index!.count;i+=6){
+        const k=index!.getX(i);expect(Array.from({length:6},(_,j)=>index!.getX(i+j))).toEqual([k,k+1,k+2,k+2,k+1,k+3]);
+      }
+      expect(windows.count).toBeGreaterThan(visual.dayClusterCount);
+      visual.group.rotateY(.7);visual.group.updateMatrixWorld(true);
+      const normal=new THREE.Vector3().fromBufferAttribute(positions,0).transformDirection(visual.group.matrixWorld);
+      const colorAt=(i:number)=>colors.getX(i)+colors.getY(i)+colors.getZ(i);
+      visual.updateColonialNightLighting386c3([normal.clone().negate()],new THREE.Vector3(1,0,0),new THREE.Matrix4());
+      const night=colorAt(0);
+      visual.updateColonialNightLighting386c3([normal],new THREE.Vector3(1,0,0),new THREE.Matrix4());
+      expect(night).toBeGreaterThan(colorAt(0));expect(night).toBeGreaterThan(1);
+      visual.updateColonialNightLighting386c3([normal],new THREE.Vector3(1,0,0),new THREE.Matrix4(),undefined,undefined,()=>new THREE.Vector3());
+      expect(colorAt(0)).toBeCloseTo(night,6);
+      const windowColor=new THREE.Color();windows.getColorAt(0,windowColor);expect(windowColor.r+windowColor.g+windowColor.b).toBeGreaterThan(1);
+    }finally{visual.resources.forEach(r=>r.dispose());atlasTexture.dispose();}
+  });
+
   it('un planeta primitivo no obtiene edificios diurnos aunque tenga su luz nocturna',()=>{
     const light=texture(atlas('PRIMITIVE'));
     const visual=createVida38InfrastructureSurfaceVisual386(native('PRIMITIVE'),1,light);

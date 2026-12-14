@@ -11,7 +11,7 @@ export interface AerialTriangleMesh39 {
  /** Same local cylinder as the HF3 native globe mask. */
  readonly nativeCut?:Readonly<{radius:number;centreY:number}>;
 }
-export interface AerialEnvelope39 {upperAt(x:number,z:number,padding:number):number;readonly maximumY:number}
+export interface AerialEnvelope39 {upperAt(x:number,z:number,padding:number):number;sampleAt?(x:number,z:number):number|null;roadClearance?(a:AerialPoint39,b:AerialPoint39,c:AerialPoint39):number;readonly maximumY:number}
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 const finite=(v:number,fallback:number)=>Number.isFinite(v)?v:fallback;
 export function aerialElevation39(v:number):number{return clamp(finite(v,AERIAL_ELEVATION_DEFAULT_39),AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39);}
@@ -28,7 +28,7 @@ export function aerialDistance39(footprint:number,radius:number,zoom:number):num
 }
 type Point=[number,number,number];
 /** Exact linear clipping to a vertical square, no reliance on a finite set of ray probes. */
-function clip(poly:Point[],axis:0|2,edge:number,sign:number):Point[]{
+function clip(poly:Point[],axis:0|1|2,edge:number,sign:number):Point[]{
  const out:Point[]=[];
  for(let i=0;i<poly.length;i++){
   const a=poly[i]!,b=poly[(i+1)%poly.length]!;
@@ -39,6 +39,29 @@ function clip(poly:Point[],axis:0|2,edge:number,sign:number):Point[]{
   }
  }
  return out;
+}
+/** Intersect two projected triangles. Their height difference is affine,
+ * so its maximum is attained at a vertex of the clipped polygon. This tests
+ * the entire pavement triangle, not merely its centre or corners. */
+export function roadTriangleClearanceHF3(ground:readonly [Point,Point,Point],road:readonly [Point,Point,Point]):number{
+ const [a,b,c]=road,dx=b[0]-a[0],dz=b[2]-a[2],ex=c[0]-a[0],ez=c[2]-a[2],det=dx*ez-dz*ex;
+ if(!Number.isFinite(det)||Math.abs(det)<1e-28)return 0;
+ let poly:Point[]=[...ground];
+ const sign=Math.sign(det);
+ for(let i=0;i<3;i++){
+  const u=road[i]!,v=road[(i+1)%3]!,out:Point[]=[];
+  const side=(q:Point)=>sign*((v[0]-u[0])*(q[2]-u[2])-(v[2]-u[2])*(q[0]-u[0]));
+  for(let j=0;j<poly.length;j++){
+   const q=poly[j]!,r=poly[(j+1)%poly.length]!,dq=side(q),dr=side(r);
+   if(dq>=0)out.push(q);
+   if((dq<0&&dr>0)||(dq>0&&dr<0)){const t=dq/(dq-dr);out.push([q[0]+(r[0]-q[0])*t,q[1]+(r[1]-q[1])*t,q[2]+(r[2]-q[2])*t]);}
+  }
+  poly=out;if(!poly.length)return 0;
+ }
+ let lift=0;
+ for(const q of poly){const x=q[0]-a[0],z=q[2]-a[2],u=(x*ez-z*ex)/det,v=(dx*z-dz*x)/det;
+  lift=Math.max(lift,q[1]-(a[1]+u*(b[1]-a[1])+v*(c[1]-a[1])));}
+ return lift;
 }
 /** Compact spatial grid per mesh. Triangles remain in the original indexed
  * buffers; a local drag does not allocate or scan the entire world again. */
@@ -91,6 +114,23 @@ function indexAerialMesh39(mesh:AerialTriangleMesh39){
   const lx=gx(x0),hx=gx(x1),lz=gz(z0),hz=gz(z1);
   for(let row=lz;row<=hz;row++)for(let col=lx;col<=hx;col++)for(const i of cells[row*size+col]!)visit(i);
   return high;
+ },roadClearance(road:readonly [Point,Point,Point]):number{
+  const x0=Math.min(...road.map(v=>v[0])),x1=Math.max(...road.map(v=>v[0])),z0=Math.min(...road.map(v=>v[2])),z1=Math.max(...road.map(v=>v[2]));
+  const y0=Math.min(...road.map(v=>v[1]));
+  if(maxX<x0||minX>x1||maxZ<z0||minZ>z1||maximumY<=y0)return 0;
+  const insideCut=cut&&road.every(v=>Math.hypot(v[0],v[2])<cut.radius);
+  stamp=(stamp+1)>>>0;if(!stamp){seen.fill(0);stamp=1;}
+  let lift=0;
+  const visit=(i:number)=>{
+   if(seen[i]===stamp)return;seen[i]=stamp;const k=5*i;
+   if(bounds[k+1]!<x0||bounds[k]!>x1||bounds[k+3]!<z0||bounds[k+2]!>z1||bounds[k+4]!<=y0)return;
+   const ground=corners(i) as [Point,Point,Point];
+   const visible=insideCut&&cut?clip(ground,1,cut.centreY,-1):ground;
+   for(let j=1;j+1<visible.length;j++)lift=Math.max(lift,roadTriangleClearanceHF3([visible[0]!,visible[j]!,visible[j+1]!],road));
+  };
+  for(const i of large)visit(i);
+  for(let row=gz(z0);row<=gz(z1);row++)for(let col=gx(x0);col<=gx(x1);col++)for(const i of cells[row*size+col]!)visit(i);
+  return lift;
  }};
 }
 /** Build once per local parcel. Only INDEXED rendered triangles participate;
@@ -98,12 +138,17 @@ function indexAerialMesh39(mesh:AerialTriangleMesh39){
 export function createAerialEnvelope39(meshes:readonly AerialTriangleMesh39[],fallbackY:number):AerialEnvelope39{
  const indices=meshes.map(indexAerialMesh39);let maximumY=indices.reduce((v,i)=>Math.max(v,i.maximumY),-Infinity);
  if(!Number.isFinite(maximumY))maximumY=finite(fallbackY,0);
- return {maximumY,upperAt(x,z,padding){
-  if(![x,z,padding].every(Number.isFinite))return maximumY;
+ const sample=(x:number,z:number,padding:number):number|null=>{
+  if(![x,z,padding].every(Number.isFinite))return null;
   const r=Math.max(0,padding);let high=-Infinity;
   for(const index of indices)high=index.upperAt(x,z,r,high);
-  // Outside the sampled patch or at a degeneracy, never assume ground=0.
-  return Number.isFinite(high)?high:maximumY;
+  return Number.isFinite(high)?high:null;
+ };
+ // Camera retains its conservative fallback; infrastructure needs to
+ // distinguish a real summit from an unsampled point at exactly that height.
+ return {maximumY,upperAt(x,z,padding){return sample(x,z,padding)??maximumY;},sampleAt(x,z){return sample(x,z,0);},roadClearance(a,b,c){
+  const road:[Point,Point,Point]=[[a.x,a.y,a.z],[b.x,b.y,b.z],[c.x,c.y,c.z]];
+  let lift=0;for(const index of indices)lift=Math.max(lift,index.roadClearance(road));return lift;
  }};
 }
 export interface AerialPose39 {readonly eye:AerialPoint39;readonly target:AerialPoint39;readonly clearance:number;readonly distance:number}
