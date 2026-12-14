@@ -5,6 +5,7 @@ import {createEclipseBindingR8} from './system-scene-eclipse-binding-orbvis1r8';
 import {createVida38InfrastructureSurfaceVisual386} from '../infrastructure/vida38-infrastructure-render-38-6';
 import type {Vida38InfrastructurePlan386} from '../infrastructure/vida38-infrastructure-plan-38-6';
 import {buildSystemScenePlanetNightLightsV1} from './system-scene-planet-night-lights-visciv1';
+import {secondaryRoadsHF6h} from '../infrastructure/surface-secondary-roads-hf6h-39';
 import {buildUrbanNetworkHF5,urbanRoadsHF5,urbanAngleHF5} from '../infrastructure/surface-urban-network-hf5-39';
 
 const input={width:256,height:128,landMask:new Uint8Array(129*65).fill(1),maskWidth:129,maskHeight:65,seedUint32:837,tier:'VERY_ADVANCED' as const};
@@ -36,7 +37,9 @@ describe('HF4g: orbital urban lighting and geography',()=>{
   const view=createVida38InfrastructureSurfaceVisual386([native],1,texture);
   try{
    const urban=view.surfaceUrban39!,graph=urban.networkHF4g!;
-   expect(graph).toEqual(buildUrbanNetworkHF5(urban.plan,urban.atlas,urban.nativeSites.map(s=>s.position.clone().normalize().toArray())));
+   const primary=buildUrbanNetworkHF5(urban.plan,urban.atlas,urban.nativeSites.map(s=>s.position.clone().normalize().toArray()));
+   expect({nodes:graph.nodes,edges:graph.edges}).toEqual(primary);
+   expect(graph.secondaryHF6h).toEqual(secondaryRoadsHF6h(urban.plan,urban.atlas,primary));
    const roads=urbanRoadsHF5(graph).filter(r=>r.kind==='MAIN'&&urbanAngleHF5(r.a,r.b)>=1e-8);
    expect(roads.length).toBeGreaterThan(0);
    const high=urban.high,road=high.getObjectByName('HF6d inter-settlement illuminated roads'),windows=high.getObjectByName('HF3 exterior native facade lights');
@@ -162,7 +165,13 @@ describe('HF4h-R3: ficha orbital reversible, con la misma red vial y superficie 
    expect(localWindows.instanceMatrix.array).toEqual(originalWindows.instanceMatrix.array);
    const installed:THREE.Material[]=[];
    fiche.enableUrbanNightGpuHF4g!((m,k,r)=>{installed.push(m);installSystemSceneUrbanNightHF4g(m,k,r,light);});
-   expect(installed).toEqual([road.material,glow.material]);
+   const secondary=fiche.group.getObjectByName('HF6h orbital secondary road emission only');
+   if(urban.networkHF4g?.secondaryHF6h?.length){
+    const scienceSecondary=scientific.group.getObjectByName('HF6h orbital secondary road emission only');
+    if(!(secondary instanceof THREE.Mesh)||!(scienceSecondary instanceof THREE.Mesh))throw new Error('Missing HF6h orbital secondary emission');
+    expect(secondary.geometry.getAttribute('position').array).toEqual(scienceSecondary.geometry.getAttribute('position').array);
+    expect(installed).toEqual([road.material,secondary.material,glow.material]);
+   }else{expect(secondary).toBeUndefined();expect(installed).toEqual([road.material,glow.material]);}
    expect(installed).not.toContain(localRoad.material);expect(installed).not.toContain(localWindows.material);
    const buffers=[road.geometry.getAttribute('color'),localRoad.geometry.getAttribute('color'),glow.instanceColor!,localWindows.instanceColor!];
    const version=(attribute:THREE.BufferAttribute|THREE.InterleavedBufferAttribute)=>attribute instanceof THREE.BufferAttribute?attribute.version:attribute.data.version;

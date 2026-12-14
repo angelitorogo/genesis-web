@@ -2,6 +2,8 @@
  * Shared by fiche previews and SystemScene. No edits to scientific geometry.
  */
 import * as THREE from 'three';
+import {secondaryRoadsHF6h} from './surface-secondary-roads-hf6h-39';
+import {orbitalSecondaryRoadsHF6h,type OrbitalSecondaryRoadsHF6h} from './orbital-secondary-roads-hf6h-39';
 import {orbitalRoadWaterHF4hR2,orbitalWetRoadIntervalsHF4hR2} from './orbital-road-water-hf4h-r2';
 import type {Aqua1Mask} from './colsurf-aqua1-field';
 import {surfaceArtificialNightXYZ39} from './surface-settlement-catalog-39';
@@ -887,15 +889,25 @@ export function createVida38InfrastructureSurfaceVisual386(
   let networkHF4g:UrbanRoadNetworkHF5|undefined;
   let distantRoadHF4g:THREE.Mesh|null=null;
   let bridgeHF4hR2:THREE.Mesh|null=null;
+  let secondaryHF6h:OrbitalSecondaryRoadsHF6h|null=null;
   const detail=orbitalSurfaceMapHF4hR2?.userData['genesisAqua1ClassAtlas'] as Aqua1Mask|undefined;
   const source=orbitalSurfaceMapHF4hR2?.userData['genesisSolidSurfaceSourceVISSURF1'] as {width:number;height:number;surfaceClassMask?:Uint8Array|null}|undefined;
   const waterAtlas=detail??(source?.surfaceClassMask?{width:source.width,height:source.height,mask:source.surfaceClassMask}:null);
   const water=orbitalAvailableHF4hR3&&waterAtlas?orbitalRoadWaterHF4hR2(waterAtlas,orbitalSurfaceMapHF4hR2?.flipY??false):null;
   if(dayUrban.plan || colonialSitesCOLVIS2.length || (nativeSites39.length && plans.some(p=>p.tier==='ADVANCED'||p.tier==='VERY_ADVANCED'))){
-    const atlas=canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height}:null;
+    const atlas=canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height,
+      ...(canonicalNightLights.userData['cityRgbaHF4g'] instanceof Uint8Array?{cityRgbaHF4g:canonicalNightLights.userData['cityRgbaHF4g'] as Uint8Array}:{})}:null;
     const extra:UrbanDirectionHF5[]=[...nativeSites39,...colonialSitesCOLVIS2.map(c=>c.site)].map(site=>site.position.clone().normalize().toArray());
     const network=buildUrbanNetworkHF5(dayUrban.plan,atlas,extra);
-    networkHF4g=network;
+    // Secondary geography is cached with the same body-fixed network and
+    // handed to the surface renderer. Keep historical MAIN edges verbatim.
+    const localExtras:UrbanDirectionHF5[]=!dayUrban.plan?[...nativeSites39.filter(site=>['ADVANCED','VERY_ADVANCED'].includes(String(site.userData['nativeTierHF3']))),...colonialSitesCOLVIS2.map(c=>c.site)].map(site=>site.position.clone().normalize().toArray()):[];
+    const secondary=secondaryRoadsHF6h(dayUrban.plan,atlas,network,localExtras);
+    networkHF4g={...network,secondaryHF6h:secondary};
+    if(orbitalAvailableHF4hR3&&secondary.length){
+      secondaryHF6h=orbitalSecondaryRoadsHF6h(secondary,bodyRadiusScene,surfaceRadiusAt,water,validIrregularSurface);
+      resources.push(...secondaryHF6h.resources);
+    }
     const vertices:number[]=[],indices:number[]=[],strength:number[]=[];
     const orbitalVerticesHF4hR3:number[]=[];
     const bridgeVertices:number[]=[],bridgeIndices:number[]=[];
@@ -996,6 +1008,8 @@ export function createVida38InfrastructureSurfaceVisual386(
   if(orbitalRoadHF4hR3)group.add(orbitalRoadHF4hR3);
   if(nativeGlowHF4hR2)group.add(nativeGlowHF4hR2);
   if(bridgeHF4hR2)group.add(bridgeHF4hR2);
+  if(secondaryHF6h?.emission)group.add(secondaryHF6h.emission);
+  if(secondaryHF6h?.bridges)group.add(secondaryHF6h.bridges);
   let selected = -2;
   let selectedOrbitalHF4hR3=false;
   // Bound slow motion to actual elapsed seconds; independent of simulation
@@ -1026,6 +1040,8 @@ export function createVida38InfrastructureSurfaceVisual386(
     if(distantRoadHF4g)distantRoadHF4g.visible=next===0&&diameter>=60&&(!orbitalCivilPresentationHF4h||urbanNightGpuHF4g);
     if(orbitalRoadHF4hR3)orbitalRoadHF4hR3.visible=orbital&&valid&&diameter>=60&&urbanNightGpuHF4g;
     if(bridgeHF4hR2)bridgeHF4hR2.visible=orbital&&valid&&diameter>=60;
+    if(secondaryHF6h?.emission)secondaryHF6h.emission.visible=orbital&&valid&&diameter>=60&&urbanNightGpuHF4g;
+    if(secondaryHF6h?.bridges)secondaryHF6h.bridges.visible=orbital&&valid&&diameter>=60;
     if(nativeGlowHF4hR2)nativeGlowHF4hR2.visible=orbital&&valid&&urbanNightGpuHF4g;
     if(switchableOrbitalPresentationHF4hR3&&!orbital)for(const {sprite} of colonialNightBeaconsT7r)sprite.visible=false;
     if (!orbital&&next===0) {
@@ -1060,6 +1076,7 @@ export function createVida38InfrastructureSurfaceVisual386(
     if(switchableOrbitalPresentationHF4hR3){
       if(orbitalRoadHF4hR3)bind(orbitalRoadHF4hR3.material,'ROAD');
     }else for(const road of roadNightRibbonBindingsHF6d)bind(road.mesh.material,'ROAD');
+    if(secondaryHF6h?.emission)bind(secondaryHF6h.emission.material,'ROAD');
     for(const {mesh,palette} of facadeNightBindingsHF3){
       if(switchableOrbitalPresentationHF4hR3&&mesh!==nativeGlowHF4hR2)continue;
       bind(mesh.material,'FACADE');
@@ -1078,6 +1095,7 @@ export function createVida38InfrastructureSurfaceVisual386(
     colonialSiteAnchorsT7t:Object.freeze(colonialSiteAnchorsT7t),setColonialInspectionActiveCOLVIS2,
     dayClusterCount:dayUrban.plan?.clusters.length ?? 0,
     surfaceUrban39:{plan:dayUrban.plan,high:dayUrban.high,nativeSites:nativeSites39,networkHF4g,
-      atlas:canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height}:null},
+      atlas:canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height,
+        ...(canonicalNightLights.userData['cityRgbaHF4g'] instanceof Uint8Array?{cityRgbaHF4g:canonicalNightLights.userData['cityRgbaHF4g'] as Uint8Array}:{})}:null},
     updateProjectedDiameterPixels:setLevel,updateColonialNightLighting386c3,enableUrbanNightGpuHF4g});
 }

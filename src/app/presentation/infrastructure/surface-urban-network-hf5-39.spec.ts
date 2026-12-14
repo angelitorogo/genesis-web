@@ -65,8 +65,8 @@ describe('39.4-HF6 · civilización-específica y red conectada',()=>{
   const root=new THREE.Group(),site=new THREE.Group(),old=new THREE.Group(),surface=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshStandardMaterial());
   root.add(site,old,surface);site.position.set(1,0,0);site.rotation.z=-Math.PI/2;root.updateMatrixWorld(true);
   const binding=attachSurfaceSettlements39(site,surface,1,.0001,plan,null,old,[],[],(_x,z)=>({ground:0,water:z>.006&&z<.010?.0001:null}),{tier:'VERY_ADVANCED',lineage:'INSECTOID'});
-  expect(binding.count).toBe(19);const layer=site.children[0]!;
-  for(const name of ['HF6 transport/spaceport structures','HF6 hive domes','HF5 inter-settlement roads','HF5 local streets','HF5 supported bridge decks','HF5 bridge supports'])expect(layer.getObjectByName(name)).toBeDefined();
+  expect(binding.count).toBeGreaterThanOrEqual(360);expect(binding.count).toBeLessThanOrEqual(392);const layer=site.children[0]!;
+  for(const name of ['HF6f-R1 metropolis PORT','HF6f-R1 metropolis HIVE','HF5 inter-settlement roads','HF6f-R8 metropolitan streets and blocks','HF5 supported bridge decks','HF5 bridge supports'])expect(layer.getObjectByName(name)).toBeDefined();
   const mesh=layer.getObjectByName('HF5 supported bridge decks') as THREE.Mesh;
   const pos=mesh.geometry.getAttribute('position');for(let i=0;i<pos.count;i++)if(pos.getZ(i)>.00601&&pos.getZ(i)<.00999)expect(pos.getY(i)).toBeGreaterThan(.0001);
   binding.dispose();expect(old.visible).toBe(true);expect(site.children).toHaveLength(0);surface.geometry.dispose();surface.material.dispose();

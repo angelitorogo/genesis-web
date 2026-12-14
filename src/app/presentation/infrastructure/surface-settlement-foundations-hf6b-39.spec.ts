@@ -16,7 +16,8 @@ describe('39.4-HF6b · foundations cannot cover the landscape',()=>{
     root.add(site,old,surface);site.position.set(radius,0,0);site.rotation.z=-Math.PI/2;root.updateMatrixWorld(true);
     const binding=attachSurfaceSettlements39(site,surface,radius,.0001*radius,plan,null,old,[],[],(x,z)=>({ground:.04*x+.07*z,water:null}),{tier,lineage});
     try{
-     expect(binding.count).toBe(9);
+     const expected=tier==='VERY_ADVANCED'?240:144;
+     expect(binding.count).toBe(expected);
      const layer=site.children[0]!;
      const foundation=layer.getObjectByName('HF6 building foundations');
      expect(foundation).toBeInstanceOf(THREE.InstancedMesh);
@@ -24,10 +25,9 @@ describe('39.4-HF6b · foundations cannot cover the landscape',()=>{
       const matrix=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3();
       return Array.from({length:mesh.count},(_,i)=>{mesh.getMatrixAt(i,matrix);matrix.decompose(p,q,s);return [s.x,s.z] as const;});
      };
-     const names=['HF6 humanoid/reptilian main volumes','HF6 civic/accent volumes','HF6 transport/spaceport structures','HF6 spires','HF6 hive domes'];
-     const buildings=names.flatMap(name=>{const mesh=layer.getObjectByName(name);return mesh instanceof THREE.InstancedMesh?dimensions(mesh):[];});
+     const buildings=layer.children.flatMap(mesh=>mesh instanceof THREE.InstancedMesh&&mesh.name.startsWith('HF6f-R1 metropolis ')?dimensions(mesh):[]);
      const foundations=dimensions(foundation as THREE.InstancedMesh);
-     expect(buildings).toHaveLength(9);expect(foundations).toHaveLength(9);
+     expect(buildings).toHaveLength(expected);expect(foundations).toHaveLength(expected);
      for(const [w,d] of foundations){
       expect(w).toBeGreaterThan(0);expect(d).toBeGreaterThan(0);
       expect(Math.max(w,d)).toBeLessThan(radius*.002);

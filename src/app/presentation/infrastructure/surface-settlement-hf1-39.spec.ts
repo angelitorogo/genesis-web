@@ -37,8 +37,13 @@ describe('39.4-HF1 · settlement and rendered ground parity',()=>{
   const contact=(x:number,z:number)=>({ground:.0002*x+.0001*z,water:null});
   const binding=attachSurfaceSettlements39(site,sphere,1,.0001,p,null,old,[],[],contact);
   expect(binding.count).toBeGreaterThan(0);expect(old.visible).toBe(false);
-  const layer=site.children[0]!,blocks=layer.children[0] as THREE.InstancedMesh;
-  for(let i=0;i<blocks.count;i++){const m=new THREE.Matrix4();blocks.getMatrixAt(i,m);for(const x of [-.5,.5])for(const z of [-.5,.5]){const v=new THREE.Vector3(x,-.5,z).applyMatrix4(m);expect(v.y+1e-8).toBeGreaterThanOrEqual(contact(v.x,v.z).ground);}}
+  const layer=site.children[0]!;
+  // R8 adds ordinary pavement meshes before the instanced building buckets.
+  // Select all actual metropolitan buildings, not the first scene child.
+  const buildings=layer.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh&&o.name.startsWith('HF6f-R1 metropolis '));
+  expect(buildings.length).toBeGreaterThan(0);
+  expect(buildings.reduce((n,b)=>n+b.count,0)).toBe(binding.count);
+  for(const blocks of buildings)for(let i=0;i<blocks.count;i++){const m=new THREE.Matrix4();blocks.getMatrixAt(i,m);for(const x of [-.5,.5])for(const z of [-.5,.5]){const v=new THREE.Vector3(x,-.5,z).applyMatrix4(m);expect(v.y+1e-8).toBeGreaterThanOrEqual(contact(v.x,v.z).ground);}}
   binding.update([{x:1,y:0,z:0,weight01:1}],new THREE.PerspectiveCamera());
   binding.dispose();expect(old.visible).toBe(true);expect(site.children).toHaveLength(0);
   const wet=attachSurfaceSettlements39(site,sphere,1,.0001,p,null,old,[],[],()=>({ground:0,water:.001}));

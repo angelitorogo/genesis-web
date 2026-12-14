@@ -2,10 +2,21 @@
  * scientific records, heightfield, or orbital atlas are mutated. */
 import * as THREE from 'three';
 import {createUrbanFacadeSamplerHF3} from './urban-facade-lights-hf3-39';
+import {settlementShapeHF6g,settlementTemplateHF6g,settlementSeedHF6g,patchSettlementVertexHF6g,patchSettlementFragmentHF6g,type SettlementShapeHF6g} from './surface-settlement-style-hf6g-39';
+import {secondaryRoadsHF6h,HF6H_SECONDARY_GAIN} from './surface-secondary-roads-hf6h-39';
 import {nativeSurfaceScaleHF6c} from './surface-native-scale-hf6c-39';
 import type {Vida38DayUrbanPlan386a,Vida38DayUrbanRaster386a} from './vida38-day-urban-38-6a';
-import {surfaceLightCatalog39,surfaceLightDirection39,surfaceArtificialNightXYZ39,surfaceSettlementHash39} from './surface-settlement-catalog-39';
-import {buildUrbanNetworkHF5,urbanRoadsHF5,urbanAngleHF5,urbanArcHF5,urbanVisibleArcsHF5,urbanDetailsHF5,urbanDetailRoadsHF5,urbanBuildingsHF5,urbanDirectionKeyHF5,urbanRoadHalfWidthHF5,resolveUrbanCivilizationProfileHF6,type UrbanApproachHF5,type UrbanRoadHF5,type UrbanDirectionHF5,type UrbanCivilizationProfileHF6,type UrbanCivilizationLineageHF6,type UrbanBuildingHF5,type UrbanRoadNetworkHF5} from './surface-urban-network-hf5-39';
+import {surfaceLightDirection39,surfaceArtificialNightXYZ39,surfaceSettlementHash39} from './surface-settlement-catalog-39';
+import {buildUrbanNetworkHF5,urbanAngleHF5,urbanArcHF5,urbanVisibleArcsHF5,urbanDetailsHF5,urbanDetailRoadsHF5,urbanBuildingsHF5,urbanDirectionKeyHF5,urbanRoadHalfWidthHF5,resolveUrbanCivilizationProfileHF6,type UrbanApproachHF5,type UrbanRoadHF5,type UrbanDirectionHF5,type UrbanCivilizationProfileHF6,type UrbanCivilizationLineageHF6,type UrbanBuildingHF5,type UrbanRoadNetworkHF5} from './surface-urban-network-hf5-39';
+import {urbanCityAnchorsHF6e,urbanMicroAnchorsHF6e,urbanMicroMetricsHF6e,urbanEffectiveMainRoadsHF6e,urbanOccupiedDetailRoadsHF6e,HF6E_DETAIL_LIMIT,HF6E_VISIBLE_DOT} from './surface-urban-micro-hf6e-39';
+import {HF6F_METRO_PARCEL_BUDGET,metroLayoutHF6f,metroBudgetHF6f,metroStreetsHF6f,metroTemplateHF6f,type MetroShapeHF6f,type MetroBuildingHF6f} from './surface-metropolis-hf6f-r1-39';
+import {metroEligibleR8,metroBuildingR8,metroFabricR8} from './surface-metropolis-urban-hf6f-r8-39';
+import {attachMetroSkywaysR8,metroSkywaysR8,METRO_R8_SKYWAY_BUDGET,type MetroSkywayEndpointR8,type MetroSkywayR8} from './surface-metropolis-skyway-hf6f-r8-39';
+import {attachMetroPavementR8} from './surface-metropolis-pavement-hf6f-r8-39';
+import {METRO_R8_HAZE_CITY_LIMIT} from './surface-metropolis-street-haze-hf6f-r8-39';
+import type {SurfaceLightAnchor39} from './surface-settlement-catalog-39';
+import {metroEmissionSeedHF6fR5,metroRoleHF6fR7,metroCityPaletteHF6fR7,metroAccentColorHF6fR7,HF6F_R7_PALETTES,patchMetroEmissionVertexHF6fR2,patchMetroEmissionFragmentHF6fR2,patchMetroEmissionFragmentHF6fR8} from './surface-metropolis-emission-hf6f-r2-39';
+import {attachMetroGlowHF6fR7,HF6F_R7_GLOW_LIMIT,HF6F_R7_HAZE_LIMIT,type MetroGlowHF6fR7} from './surface-metropolis-glow-hf6f-r7-39';
 import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
 export interface SurfaceSettlementContact39 {ground:number;water:number|null}
 export interface SurfaceSettlementBinding39 {readonly count:number;update(sources:readonly ColsurfN2IlluminatingSource[],camera:THREE.Camera):void;dispose():void}
@@ -25,7 +36,7 @@ function profilePaletteHF6(profile:UrbanCivilizationProfileHF6){
 export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,radius:number,footprint:number,
  plan:Vida38DayUrbanPlan386a|null,atlas:Vida38DayUrbanRaster386a|null,
  originalUrban:THREE.Group|null,nativeSites:readonly THREE.Group[],colonies:readonly THREE.Group[],
- contact:(x:number,z:number)=>SurfaceSettlementContact39|null,styleHint:SurfaceSettlementStyleHint39|null=null,roadClearance?:(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3)=>number,networkHF4g?:UrbanRoadNetworkHF5):SurfaceSettlementBinding39 {
+ contact:(x:number,z:number)=>SurfaceSettlementContact39|null,styleHint:SurfaceSettlementStyleHint39|null=null,roadClearance?:(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3)=>number,networkHF4g?:UrbanRoadNetworkHF5,metroAtmosphereHF6fR7=false):SurfaceSettlementBinding39 {
  const layer=new THREE.Group();layer.name='39.4 reconstructed settlements and roads (not observed)';site.add(layer);
  const resources:{dispose():void}[]=[],restore:(()=>void)[]=[];
  const beforeUrban=originalUrban?.visible;if(originalUrban){originalUrban.visible=false;restore.push(()=>{originalUrban.visible=beforeUrban!;});}
@@ -38,8 +49,8 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  surface.geometry.computeBoundingSphere();const nativeRadius=surface.geometry.boundingSphere?.radius??radius;
  const bodyPoint=(d:THREE.Vector3)=>d.clone().multiplyScalar(nativeRadius).applyMatrix4(bodyToSite);
  const wet=(v:SurfaceSettlementContact39)=>v.water!==null&&v.water>v.ground+radius*1e-8;
- const windows:THREE.Matrix4[]=[],windowUp:THREE.Vector3[]=[],lampPoints:THREE.Vector3[]=[];
- const routeBindings:{gain:THREE.BufferAttribute;normals:Float32Array;enabled:number[]}[]=[];
+ const windows:THREE.Matrix4[]=[],windowUp:THREE.Vector3[]=[],lampPoints:{position:THREE.Vector3;windowIndex?:number;up?:THREE.Vector3;tint?:THREE.Color}[]=[];
+ const routeBindings:{gain:THREE.BufferAttribute;normals:Float32Array;enabled:number[];secondary:boolean}[]=[];
  let buildingCount=0;
  const palette:THREE.Color[]=[];
  const buildingStyles:UrbanBuildingHF5['style'][]=[];
@@ -54,10 +65,11 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  resources.push(box,hexPrism,octPrism,hive,mainMat,accentMat,portMat,baseMat,windowMat);
  const colonyPoints=colonies.map(c=>site.worldToLocal(c.getWorldPosition(new THREE.Vector3())));
  const nearColony=(p:THREE.Vector3)=>colonyPoints.some(c=>Math.hypot(c.x-p.x,c.z-p.z)<footprint*4);
- const visibleDirection=(d:THREE.Vector3)=>observer.dot(d)>.78;
+ const visibleDirection=(d:THREE.Vector3)=>observer.dot(d)>HF6E_VISIBLE_DOT;
  const directionOf=(g:THREE.Group):UrbanDirectionHF5=>surface.worldToLocal(g.getWorldPosition(new THREE.Vector3())).normalize().toArray();
  const network=networkHF4g??buildUrbanNetworkHF5(plan,atlas,[...nativeSites.map(directionOf),...colonies.map(directionOf)]);
- const routes:UrbanRoadHF5[]=urbanRoadsHF5(network);
+ const routes=urbanEffectiveMainRoadsHF6e(network);
+ const secondaryRoutes=network.secondaryHF6h??secondaryRoadsHF6h(plan,atlas,network);
  type SurfaceRoadHF3=UrbanRoadHF5 & {readonly continuousAccessHF3?:boolean};
  const streets:SurfaceRoadHF3[]=[],approaches=new Map<string,UrbanApproachHF5[]>();
  const register=(road:UrbanRoadHF5)=>{for(const [a,b] of [[road.a,road.b],[road.b,road.a]] as const){const key=urbanDirectionKeyHF5(a),list=approaches.get(key)??[];list.push({direction:b,halfWidth:urbanRoadHalfWidthHF5(road.kind)});approaches.set(key,list);}};
@@ -70,6 +82,72 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   {name:'HF6 spires',geometry:octPrism,material:accentMat,matrices:[]},
   {name:'HF6 hive domes',geometry:colors.lineage==='INSECTOID'?hive:hexPrism,material:accentMat,matrices:[]},
  ];
+ // Only metropolitan cities use these templates. Shared geometry and a single
+ // material, never one draw call or one facade raycaster per building.
+ const metroVery=profile.startsWith('VERY_');
+ const metroMaterials=new Map<boolean,THREE.MeshStandardMaterial>();
+ function metroMaterial(r8:boolean):THREE.MeshStandardMaterial{
+  const existing=metroMaterials.get(r8);if(existing)return existing;
+  const material=new THREE.MeshStandardMaterial(r8?{color:0x727d90,vertexColors:true,metalness:.32,roughness:.38}:{color:colors.accent,vertexColors:true,metalness:.48,roughness:.48});
+  material.onBeforeCompile=shader=>{
+   shader.uniforms['uHfMetroCool']={value:new THREE.Color(colors.windows[0]!)};
+   shader.uniforms['uHfMetroWarm']={value:new THREE.Color(colors.windows[1]!)};
+   shader.vertexShader=patchMetroEmissionVertexHF6fR2(shader.vertexShader);
+   shader.fragmentShader=(r8?patchMetroEmissionFragmentHF6fR8:patchMetroEmissionFragmentHF6fR2)(shader.fragmentShader,metroVery);
+  };
+  material.customProgramCacheKey=()=>`HF6f-${r8?'R8':'R7'} metropolitan emission ${metroVery?'VERY':'ADVANCED'}`;
+  metroMaterials.set(r8,material);resources.push(material);return material;
+ }
+ const metros=new Map<string,{name:string;geometry:THREE.BufferGeometry;material:THREE.Material;matrices:THREE.Matrix4[];ups:THREE.Vector3[];seeds:number[];cities:number[];night?:THREE.InstancedBufferAttribute}>();
+ function metroBucket(shape:MetroShapeHF6f,r8:boolean){
+  const key=`${shape}/${r8}`;let bucket=metros.get(key);if(bucket)return bucket;
+  const template=metroTemplateHF6f(shape,profile,r8),geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(template.positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(template.colors,3));
+  geometry.setAttribute('hfMetroEmissionUV',new THREE.Float32BufferAttribute(template.emissionUV,3));geometry.computeVertexNormals();
+  bucket={name:`HF6f-R1 metropolis ${shape}`,geometry,material:metroMaterial(r8),matrices:[],ups:[],seeds:[],cities:[]};metros.set(key,bucket);resources.push(geometry);return bucket;
+ }
+ let streetHazeCities=0;
+ const metroPavements:NonNullable<ReturnType<typeof attachMetroPavementR8>>[]=[];
+ const glowEntries:MetroGlowHF6fR7[]=[];
+ const cityGlowEntries:MetroGlowHF6fR7[]=[];
+ const extraGlowEntries:MetroGlowHF6fR7[]=[],extraCityGlowEntries:MetroGlowHF6fR7[]=[];
+ let metroCity=0;
+ const skyways:MetroSkywayR8[]=[];
+ let currentCityGlow:{centres:THREE.Vector3[];night:(()=>number)[]}|null=null;
+ const metroNightBindings:{gain:THREE.InstancedBufferAttribute;ups:readonly THREE.Vector3[]}[]=[];
+ const metroFootprints=new Map<string,{x:number;z:number;r:number}[]>(),metroCell=radius*.0005;
+ const metroKey=(x:number,z:number)=>`${x}/${z}`;
+ function overlapsMetro(p:THREE.Vector3,r:number){
+  if(!metroFootprints.size)return false;
+  const x=Math.floor(p.x/metroCell),z=Math.floor(p.z/metroCell),span=Math.ceil((r+radius*.0004)/metroCell);
+  for(let i=x-span;i<=x+span;i++)for(let j=z-span;j<=z+span;j++)for(const b of metroFootprints.get(metroKey(i,j))??[]){if(Math.hypot(p.x-b.x,p.z-b.z)<r+b.r)return true;}
+  return false;
+ }
+ function registerMetro(p:THREE.Vector3,r:number){const k=metroKey(Math.floor(p.x/metroCell),Math.floor(p.z/metroCell)),a=metroFootprints.get(k)??[];a.push({x:p.x,z:p.z,r});metroFootprints.set(k,a);}
+ // HF6g is confined to the existing non-metropolitan LOCAL/detail shells.
+ // Each bucket is shared by all such buildings of the same style. No changes
+ // to R8 geometry, micro-anchor realization or native/colonial infrastructure.
+ const settlementBuckets=new Map<SettlementShapeHF6g,{name:string;geometry:THREE.BufferGeometry;material:THREE.MeshStandardMaterial;matrices:THREE.Matrix4[];ups:THREE.Vector3[];seeds:number[]}>();
+ function settlementBucket(shape:SettlementShapeHF6g){
+  const existing=settlementBuckets.get(shape);if(existing)return existing;
+  const template=settlementTemplateHF6g(shape,profile),geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(template.positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(template.colors,3));
+  geometry.setAttribute('hfSettlementUV',new THREE.Float32BufferAttribute(template.emissionUV,3));geometry.computeVertexNormals();
+  const material=new THREE.MeshStandardMaterial({color:0x9aa9b9,vertexColors:true,metalness:metroVery?.33:.20,roughness:.48});
+  material.onBeforeCompile=shader=>{
+   shader.uniforms['uHfSettlementCool']={value:new THREE.Color(colors.windows[0]!)};
+   shader.uniforms['uHfSettlementWarm']={value:new THREE.Color(colors.windows[1]!)};
+   shader.uniforms['uHfSettlementAccent']={value:new THREE.Color(colors.lineage==='HUMANOID'?0x22dff5:colors.lineage==='REPTILIAN'?0xfba34c:0x52e6ab)};
+   shader.uniforms['uHfSettlementAccent2']={value:new THREE.Color(colors.lineage==='HUMANOID'?0xa755ff:colors.lineage==='REPTILIAN'?0x36d5db:0xffc15e)};
+   shader.vertexShader=patchSettlementVertexHF6g(shader.vertexShader);
+   shader.fragmentShader=patchSettlementFragmentHF6g(shader.fragmentShader,shape,metroVery);
+  };
+  material.customProgramCacheKey=()=>`HF6g settlement ${shape} ${profile}`;
+  const bucket={name:`HF6g settlement ${shape}`,geometry,material,matrices:[] as THREE.Matrix4[],ups:[] as THREE.Vector3[],seeds:[] as number[]};
+  settlementBuckets.set(shape,bucket);resources.push(geometry,material);return bucket;
+ }
  const foundations:THREE.Matrix4[]=[];
  const bucketIndex=(style:UrbanBuildingHF5['style'])=>style==='PORT'||style==='PLATFORM'?2:style==='SPIRE'?3:style==='HIVE'?4:style==='CIVIC'?1:0;
  const facadeSampler=createUrbanFacadeSamplerHF3();resources.push(facadeSampler);
@@ -81,47 +159,163 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    const ground=contact(pos.x,pos.z);if(!ground||pos.y<=ground.ground)continue;
    windows.push(panel);windowUp.push(pos.clone().sub(centre).normalize());
    const [cool,warm]=buildingColors.windows;palette.push(new THREE.Color(unit(seed,i)<.25?warm:cool));
-   lampPoints.push(pos);buildingStyles.push(style);
+   lampPoints.push({position:pos,windowIndex:windows.length-1});buildingStyles.push(style);
   }
  }
- function block(p:THREE.Vector3,w:number,h:number,d:number,seed:number,style:UrbanBuildingHF5['style'],yaw:number):boolean{
-  if(nearColony(p))return false;
+ function block(p:THREE.Vector3,w:number,h:number,d:number,seed:number,style:UrbanBuildingHF5['style'],yaw:number,micro=false,metroShape?:MetroShapeHF6f,r8=false,originalPad?:number,onMetroPlaced?:(base:THREE.Vector3,top:THREE.Vector3)=>void):boolean{
+  const pad=originalPad??Math.hypot(w,d)*.5;
+  if(nearColony(p)||overlapsMetro(p,pad))return false;
   const q=new THREE.Quaternion().setFromUnitVectors(UP,p.clone().sub(centre).normalize());
   q.multiply(new THREE.Quaternion().setFromAxisAngle(UP,yaw));
   let hi=-Infinity,lo=Infinity;
   for(const a of [-.5,0,.5])for(const b of [-.5,0,.5]){
    const delta=new THREE.Vector3(a*w,0,b*d).applyQuaternion(q);
-   const t=contact(p.x+delta.x,p.z+delta.z);if(!t||wet(t))return false;
+   const t=contact(p.x+delta.x,p.z+delta.z);if(!t||!Number.isFinite(t.ground)||t.water!==null&&!Number.isFinite(t.water)||wet(t))return false;
    hi=Math.max(hi,t.ground-delta.y);lo=Math.min(lo,t.ground-delta.y);
   }
   // HF4R2: never discard a dry, supported canonical building for relief.
   if(!Number.isFinite(hi)||!Number.isFinite(lo))return false;
   const origin=new THREE.Vector3(p.x,hi,p.z),up=UP.clone().applyQuaternion(q);
-  buildingBuckets[bucketIndex(style)]!.matrices.push(new THREE.Matrix4().compose(origin.clone().addScaledVector(up,h/2),q,new THREE.Vector3(w,h,d)));
+  const settlementShape=!micro&&!metroShape?settlementShapeHF6g(style,seed):null;
+  const settlement=settlementShape?settlementBucket(settlementShape):null;
+  const bucket=metroShape?metroBucket(metroShape,r8):settlement??buildingBuckets[bucketIndex(style)]!;
+  const frame=new THREE.Matrix4().compose(origin.clone().addScaledVector(up,h/2),q,new THREE.Vector3(w,h,d));
+  bucket.matrices.push(frame);
+  if(metroShape){
+   if(r8&&onMetroPlaced)onMetroPlaced(origin.clone(),origin.clone().addScaledVector(up,h));
+   registerMetro(p,pad);const radial=p.clone().sub(centre).normalize();const metro=metroBucket(metroShape,r8),index=metro.ups.length,lightSeed=metroEmissionSeedHF6fR5(seed);
+   metro.ups.push(radial);metro.seeds.push(lightSeed);metro.cities.push(metroCity);
+   const night=()=>metro.night?.getX(index)??0;
+   const role=metroRoleHF6fR7(lightSeed);
+   if(role>=2&&glowEntries.length<HF6F_R7_GLOW_LIMIT){
+    const top=origin.clone().addScaledVector(up,h*1.012),size=Math.max(w*.65,h*.15);
+    glowEntries.push({centre:top,width:size*2.2,height:size*2.2,color:metroAccentColorHF6fR7(metroCity,lightSeed),strength:r8?(role===3?.95:.48):(role===3?.70:.33),haze:false,night});
+   }
+   if(r8&&role>=2&&extraGlowEntries.length<HF6F_R7_GLOW_LIMIT){
+    const accent=metroAccentColorHF6fR7(metroCity,lightSeed);
+    // Glow extends beyond the facade; opaque depth still masks its core.
+    extraGlowEntries.push({centre:origin.clone().addScaledVector(up,h*.67),width:w*2.7,height:h*.88,color:accent,strength:role===3?.52:.22,haze:false,night});
+   }
+   if(currentCityGlow){currentCityGlow.centres.push(origin.clone().addScaledVector(up,h*.46));currentCityGlow.night.push(night);}
+   // One representative emitter per building for the existing four local
+   // point lights, instead of scanning every facade panel.
+   lampPoints.push({position:origin.clone().addScaledVector(up,h*.28),up:radial,tint:role>=2?new THREE.Color().setRGB(...metroAccentColorHF6fR7(metroCity,lightSeed)):undefined});
+  }
   if(hi-lo>radius*1e-8){
    // Cimentación vertical de sección rectangular, se entierra levemente.
    const depth=(hi-lo+radius*2e-8)/Math.max(.1,up.y);
    foundations.push(new THREE.Matrix4().compose(origin.clone().addScaledVector(up,-depth/2),q,new THREE.Vector3(w,depth,d)));
   }
-  facadeLights(buildingBuckets[bucketIndex(style)]!.geometry,buildingBuckets[bucketIndex(style)]!.matrices.at(-1)!,seed,style);
+  if(micro){
+   // One small panel on a real face (or the top of a dome). No Raycaster,
+   // new mesh, material or point light per site; all detailed lamps precede it.
+   const dome=style==='HIVE';
+   const pos=origin.clone().addScaledVector(up,dome?h+radius*2e-7:h*.62);
+   if(!dome)pos.add(new THREE.Vector3(0,0,d*.5+radius*2e-7).applyQuaternion(q));
+   windows.push(new THREE.Matrix4().compose(pos,q,dome
+    ?new THREE.Vector3(w*.20,radius*4e-7,d*.20):new THREE.Vector3(w*.34,h*.25,radius*4e-7)));
+   windowUp.push(pos.clone().sub(centre).normalize());
+   palette.push(new THREE.Color(colors.windows[seed%colors.windows.length]!));buildingStyles.push(style);
+  }else if(settlement){
+   const radial=p.clone().sub(centre).normalize();
+   settlement.ups.push(radial);settlement.seeds.push(settlementSeedHF6g(seed));
+   // Reuse the existing maximum of four nearby fill lights. No per-window
+   // raycasts or new PointLights for the restyled settlements.
+   lampPoints.push({position:origin.clone().addScaledVector(up,h*.40),up:radial});
+  }else if(!metroShape)facadeLights(bucket.geometry,frame,seed,style);
   buildingCount++;return true;
  }
+ const occupiedHF6e=new Set<string>();
+ let cityAnchorsHF6e:readonly SurfaceLightAnchor39[]=[];
+ const detailRoadsHF6e:UrbanRoadHF5[]=[];
  function cluster(d:THREE.Vector3,seed:number,size:number,count:number):void{
   if(!visibleDirection(d))return;
-  const direction=asDirection(d);
+  const direction=asDirection(d);let built=false;
   for(const [i,b] of urbanBuildingsHF5(direction,seed,size/radius,count,profile,approaches.get(urbanDirectionKeyHF5(direction))??[]).entries()){
    const pt=bodyPoint(new THREE.Vector3(...b.direction));
-   if(block(pt,radius*b.width,size*b.heightFactor,radius*b.depth,seed^i,b.style,b.yaw))
-    streets.push({a:direction,b:b.access,kind:'STREET',continuousAccessHF3:b.style==='PORT'||b.style==='PLATFORM'});
+   if(block(pt,radius*b.width,size*b.heightFactor,radius*b.depth,seed^i,b.style,b.yaw)){
+    built=true;streets.push({a:direction,b:b.access,kind:'STREET',continuousAccessHF3:b.style==='PORT'||b.style==='PLATFORM'});
+   }
   }
+  if(built)occupiedHF6e.add(urbanDirectionKeyHF5(direction));
  }
  if(plan){
-  for(const c of plan.clusters){const d=new THREE.Vector3(...surfaceLightDirection39(c.latitudeRadians,c.longitudeRadians));
-   cluster(d,c.seedUint32,radius*(c.kind==='CORE'?.0011:c.kind==='SECONDARY'?.0008:.00055),c.kind==='CORE'?9:5);
+  // Build cities first; their actual pads may already cover some atlas
+  // micro-sites. LOCAL and the 120 detailed subdistricts keep HF6e geometry.
+  const visibleCities=plan.clusters.filter(c=>c.kind!=='LOCAL').map(c=>({c,d:new THREE.Vector3(...surfaceLightDirection39(c.latitudeRadians,c.longitudeRadians))})).filter(v=>visibleDirection(v.d));
+  visibleCities.sort((a,b)=>observer.dot(b.d)-observer.dot(a.d)||a.c.seedUint32-b.c.seedUint32);
+  const diagnostics:{id:string;kind:string;planned:number;built:number;near:boolean;r8:boolean}[]=[];
+  const strongestCore=plan.clusters.reduce((m,c)=>c.kind==='CORE'?Math.max(m,c.brightness):m,0);
+  let remainingMetroBudget=HF6F_METRO_PARCEL_BUDGET;
+  const reserve=visibleCities.map(v=>v.c.kind==='CORE'?24:16);let reserved=reserve.reduce((sum,n)=>sum+n,0);
+  for(const [cityIndex,{c,d}] of visibleCities.entries()){
+   const direction=asDirection(d),incoming=approaches.get(urbanDirectionKeyHF5(direction))??[];
+   // At most two full-detail cities per parcel. All other cities retain a
+   // deterministic spatial subset, even with aerial zoom at maximum.
+   const near=observer.dot(d)>Math.cos(.055)&&diagnostics.filter(v=>v.near).length<2;
+   reserved-=reserve[cityIndex]!;
+   const allowance=Math.max(0,Math.min(metroBudgetHF6f(c.kind,profile,near),remainingMetroBudget-reserved));
+   const layout=metroLayoutHF6f(direction,c.seedUint32,c.kind,profile,incoming,near,allowance),built:MetroBuildingHF6f[]=[];
+   remainingMetroBudget-=layout.buildings.length;
+   const r8=metroEligibleR8(c,strongestCore);
+   // Plan all blocks and their shared boundary streets before creating any
+   // geometry. Only genuinely placed buildings authorize final pavement.
+   const plannedFabric=r8?metroFabricR8(layout.buildings,layout.spacing):[];
+   metroCity=metroCityPaletteHF6fR7(c.seedUint32);
+   currentCityGlow=metroAtmosphereHF6fR7&&cityGlowEntries.length<HF6F_R7_HAZE_LIMIT?{centres:[],night:[]}:null;
+   const endpoints:MetroSkywayEndpointR8[]=[];
+   for(const original of layout.buildings){
+    const b=r8?metroBuildingR8(original,layout.spacing,c.kind==='CORE'?.00505:.00355,metroVery):original;
+    const pt=bodyPoint(new THREE.Vector3(...b.direction));
+    if(block(pt,radius*b.width,radius*b.height,radius*b.depth,c.seedUint32^b.id,b.style,b.yaw,false,b.shape,r8,r8?radius*Math.hypot(original.width,original.depth)*.5:undefined,
+     r8&&metroVery&&near?(base,top)=>endpoints.push({building:b,base,top}):undefined))built.push(b);
+   }
+   if(currentCityGlow&&currentCityGlow.centres.length>=12){
+    const sample=currentCityGlow,mid=new THREE.Vector3();sample.centres.forEach(p=>mid.add(p));mid.multiplyScalar(1/sample.centres.length);
+    let spread=0;sample.centres.forEach(p=>{spread=Math.max(spread,p.distanceTo(mid));});
+    const cityTint=HF6F_R7_PALETTES[metroCity===1?1:metroCity===2?2:0][1];
+    cityGlowEntries.push({centre:mid,width:Math.max(radius*.0003,spread*2.9),height:Math.max(radius*.00018,spread*.85),color:cityTint,strength:r8?.24:.10,haze:true,
+     night:()=>sample.night.reduce((total,f)=>total+f(),0)/sample.night.length});
+    if(r8&&extraCityGlowEntries.length<HF6F_R7_HAZE_LIMIT){
+     const p=bodyPoint(d),ground=contact(p.x,p.z);
+     if(ground&&!wet(ground)){p.y=ground.ground+spread*.12;
+      extraCityGlowEntries.push({centre:p,width:Math.max(radius*.0003,spread*2.5),height:Math.max(radius*.00015,spread*.38),color:[1,.11,.015],strength:.32,haze:true,
+       night:()=>sample.night.reduce((total,f)=>total+f(),0)/sample.night.length});}
+    }
+   }
+   currentCityGlow=null;
+   if(built.length){occupiedHF6e.add(urbanDirectionKeyHF5(direction));
+    if(r8){
+     const pavement=attachMetroPavementR8(layer,layout,built,radius,
+      direction=>bodyPoint(new THREE.Vector3(...direction)),(x,z)=>colonyPoints.some(c=>Math.hypot(c.x-x,c.z-z)<footprint*4)?null:contact(x,z),
+      direction=>bodyPoint(new THREE.Vector3(...direction)).sub(centre).normalize(),plannedFabric,near,roadClearance,metroAtmosphereHF6fR7&&streetHazeCities<METRO_R8_HAZE_CITY_LIMIT);
+     if(pavement){metroPavements.push(pavement);resources.push(pavement);if(pavement.hasStreetHaze)streetHazeCities++;}
+     if(metroVery&&near&&skyways.length<METRO_R8_SKYWAY_BUDGET)skyways.push(...metroSkywaysR8(endpoints,layout.spacing,radius,centre,contact,Math.min(12,METRO_R8_SKYWAY_BUDGET-skyways.length)));
+    }else{
+    const localMetroRoads=metroStreetsHF6f(layout,built);
+    for(const road of localMetroRoads){
+     // A pre-existing main road already covers this boulevard: don't add
+     // coplanar pavement or duplicate its lighting.
+     if(!incoming.some(a=>Math.abs(urbanAngleHF5(road.b,a.direction)-Math.abs(urbanAngleHF5(direction,road.b)-urbanAngleHF5(direction,a.direction)))<1e-7))streets.push(road);
+    }
+    // The port gets a short access only if its actual building was placed.
+    const port=built.find(b=>b.style==='PORT');
+    if(port){const alongX=Math.abs(port.y)<=Math.abs(port.x),offset=alongX?port.y:port.x;
+     const stop=Math.abs(offset)-Math.hypot(port.width,port.depth)*.5-urbanRoadHalfWidthHF5('STREET');
+     if(stop>1e-7){const a=alongX?layout.at(port.x,0):layout.at(0,port.y),b=alongX?layout.at(port.x,Math.sign(offset)*stop):layout.at(Math.sign(offset)*stop,port.y);
+      const onRoute=(end:UrbanDirectionHF5)=>urbanAngleHF5(direction,a)+urbanAngleHF5(a,end)<=urbanAngleHF5(direction,end)+1e-8;
+      if(localMetroRoads.some(r=>onRoute(r.b))||incoming.some(r=>onRoute(r.direction)))streets.push({a,b,kind:'STREET',continuousAccessHF3:true});}
+    }
+    }
+   }
+   diagnostics.push({id:c.id,kind:c.kind,planned:layout.buildings.length,built:built.length,near,r8});
   }
+  layer.userData['hf6fMetroCoverage']=diagnostics;
+  for(const c of plan.clusters)if(c.kind==='LOCAL')cluster(new THREE.Vector3(...surfaceLightDirection39(c.latitudeRadians,c.longitudeRadians)),c.seedUint32,radius*.00055,5);
   if(atlas){
-   const near:{d:THREE.Vector3;seed:number;distance:number;parent:string}[]=[],parents=new Map<string,ReturnType<typeof surfaceLightCatalog39>[number]>();
-   for(const a of plan.lightAnchors39??surfaceLightCatalog39(plan.bodyStorageKey,atlas)){
+   cityAnchorsHF6e=urbanCityAnchorsHF6e(plan,atlas);
+   const near:{d:THREE.Vector3;seed:number;distance:number;parent:string}[]=[],parents=new Map<string,SurfaceLightAnchor39>();
+   for(const a of cityAnchorsHF6e){
     const d=new THREE.Vector3(...surfaceLightDirection39(a.latitude,a.longitude));
     if(observer.dot(d)<Math.cos(.045))continue;
     parents.set(a.id,a);
@@ -132,9 +326,9 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    }
    near.sort((a,b)=>a.distance-b.distance||a.seed-b.seed);
    const usedParents=new Set<string>();
-   const selected=near.slice(0,120);
+   const selected=near.slice(0,HF6E_DETAIL_LIMIT);
    for(const a of selected)usedParents.add(a.parent);
-   for(const id of usedParents){const a=parents.get(id);if(a){const localRoads=urbanDetailRoadsHF5(a,atlas.width,atlas.height);streets.push(...localRoads);localRoads.forEach(register);}}
+   for(const id of usedParents){const a=parents.get(id);if(a){const localRoads=urbanDetailRoadsHF5(a,atlas.width,atlas.height);detailRoadsHF6e.push(...localRoads);localRoads.forEach(register);}}
    for(const a of selected)cluster(a.d,a.seed,radius*.000055,3);
   }
  }
@@ -213,22 +407,51 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    for(let i=0;i<ringPoints.length;i++)streets.push({a:ringPoints[i]!,b:ringPoints[(i+1)%ringPoints.length]!,kind:'STREET'});
   }
  }
+ // One cheap module per uncovered canonical luminous point in the actual cap.
+ // No new flattening: rejected water/unsupported sites leave natural relief.
+ let microCandidatesHF6e=0,microBuiltHF6e=0,microCoveredHF6e=0;
+ if(plan&&atlas)for(const anchor of urbanMicroAnchorsHF6e(plan,atlas,asDirection(observer),cityAnchorsHF6e)){
+  microCandidatesHF6e++;
+  const direction=surfaceLightDirection39(anchor.latitude,anchor.longitude),d=new THREE.Vector3(...direction),key=urbanDirectionKeyHF5(direction);
+  if(occupiedHF6e.has(key)||nearColony(bodyPoint(d))||overlapsMetro(bodyPoint(d),0)){microCoveredHF6e++;occupiedHF6e.add(key);continue;}
+  const m=urbanMicroMetricsHF6e(anchor,profile);
+  // If a real main road ends here, put the module next to its junction,
+  // not across the approved carriageway. Still inside the same atlas cell.
+  const incoming=approaches.get(key)?.[0];
+  if(incoming){const side=new THREE.Vector3().crossVectors(d,new THREE.Vector3(...incoming.direction));
+   if(side.lengthSq()>1e-16)d.addScaledVector(side.normalize(),incoming.halfWidth+m.width*.8).normalize();}
+  if(block(bodyPoint(d),radius*m.width,radius*m.height,radius*m.depth,anchor.seed,m.style,m.yaw,true)){
+   microBuiltHF6e++;occupiedHF6e.add(key);
+  }
+ }
+ const occupiedRoadsHF6e=urbanOccupiedDetailRoadsHF6e(detailRoadsHF6e,occupiedHF6e);
+ streets.push(...occupiedRoadsHF6e);
+ layer.userData['hf6eMicroCoverage']={candidates:microCandidatesHF6e,built:microBuiltHF6e,covered:microCoveredHF6e,
+  rejected:microCandidatesHF6e-microBuiltHF6e-microCoveredHF6e,detailRoads:occupiedRoadsHF6e.length,discardedDetailRoads:detailRoadsHF6e.length-occupiedRoadsHF6e.length};
  // The same body-fixed route graph is used by the relief mask. Render only
  // supported visible portions, with narrow local streets and bridges at wet
  // crossings; a missing terrain contact is never replaced by a floating road.
  const roadPositions:number[]=[],streetPositions:number[]=[],accessPositions:number[]=[],bridgePositions:number[]=[],bridgePiers:THREE.Matrix4[]=[];
  type RoadRow={points:THREE.Vector3[];wet:boolean;ground:number;centre:THREE.Vector3};
- const bridgeEmission:number[]=[];
+ const bridgeEmission:number[]=[],secondaryPositions:number[]=[],secondaryBridgePositions:number[]=[],secondaryBridgePiers:THREE.Matrix4[]=[];
  const observerDirection=asDirection(observer);
  let requestedMainAngle=0,coveredMainAngle=0,mainRoutes=0,maxRoadLift=0;
  // A corrected vertex is shared by every adjoining pavement triangle. The
  // greatest required lift wins, preserving continuity along the whole route.
- const roadCorrections=new Map<string,number>();
+ const roadCorrections=new Map<string,number>(),secondaryCorrections=new Map<string,number>();
  const vertexKey=(x:number,y:number,z:number)=>`${Math.fround(x)}/${Math.fround(y)}/${Math.fround(z)}`;
  function renderRoad(road:SurfaceRoadHF3):void{
-  if(road.kind==='LOCAL')return;
+  const secondary=road.kind==='LOCAL';
   const angle=urbanAngleHF5(road.a,road.b);if(angle<1e-9)return;
   const visibleArcs=urbanVisibleArcsHF5(road.a,road.b,observerDirection);if(!visibleArcs.length)return;
+  if(secondary){
+   // Only reject an endpoint if the active surface can actually sample it.
+   for(const endpoint of [road.a,road.b])if(observer.dot(new THREE.Vector3(...endpoint))>HF6E_VISIBLE_DOT){
+    const p=bodyPoint(new THREE.Vector3(...endpoint)),c=contact(p.x,p.z);
+    if(c&&wet(c))return;
+   }
+  }
+  const corrections=secondary?secondaryCorrections:roadCorrections;
   const continuous=road.kind!=='STREET'||road.continuousAccessHF3===true;
   const main=road.kind==='MAIN';if(main){mainRoutes++;for(const [lo,hi] of visibleArcs)requestedMainAngle+=angle*(hi-lo);}
   const width=radius*urbanRoadHalfWidthHF5(road.kind);
@@ -256,12 +479,12 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    if(!a.wet)return;
    const depth=a.centre.y-a.ground;if(depth<radius*1e-8)return;
    if(lastPier&&lastPier.distanceTo(a.centre)<width*16)return;lastPier=a.centre.clone();
-   bridgePiers.push(new THREE.Matrix4().compose(new THREE.Vector3(a.centre.x,a.ground+depth/2,a.centre.z),new THREE.Quaternion(),new THREE.Vector3(width*.65,depth,width*.65)));
+   (secondary?secondaryBridgePiers:bridgePiers).push(new THREE.Matrix4().compose(new THREE.Vector3(a.centre.x,a.ground+depth/2,a.centre.z),new THREE.Quaternion(),new THREE.Vector3(width*.65,depth,width*.65)));
   };
   const emit=(a:RoadRow,b:RoadRow,length:number)=>{
    if(main)coveredMainAngle+=length*angle;
    const bridge=a.wet||b.wet;
-   const target=bridge?bridgePositions:road.continuousAccessHF3?accessPositions:road.kind==='STREET'?streetPositions:roadPositions;
+   const target=secondary?(bridge?secondaryBridgePositions:secondaryPositions):bridge?bridgePositions:road.continuousAccessHF3?accessPositions:road.kind==='STREET'?streetPositions:roadPositions;
    const supported=(u:THREE.Vector3,v:THREE.Vector3):THREE.Vector3=>{
     const m=u.clone().lerp(v,.5),c=roadContact(m.x,m.z);
     if(c)m.y=Math.max(m.y,c.ground+radius*3e-6,(c.water??-Infinity)+radius*3e-6);
@@ -275,14 +498,14 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
     for(const tri of [[u,uv,wu],[uv,v,vw],[wu,vw,w],[uv,vw,wu]]){
      if(roadClearance&&continuous){
       const lift=roadClearance(tri[0]!,tri[1]!,tri[2]!);
-      if(Number.isFinite(lift)&&lift>0){const correction=lift+radius*3e-7;maxRoadLift=Math.max(maxRoadLift,correction);
-       for(const point of tri){const key=vertexKey(point.x,point.y,point.z);roadCorrections.set(key,Math.max(roadCorrections.get(key)??0,correction));}
+      if(Number.isFinite(lift)&&lift>0){const correction=lift+radius*3e-7;if(!secondary)maxRoadLift=Math.max(maxRoadLift,correction);
+       for(const point of tri){const key=vertexKey(point.x,point.y,point.z);corrections.set(key,Math.max(corrections.get(key)??0,correction));}
       }
      }
      for(const point of tri)target.push(point.x,point.y,point.z);
     }
    }
-   if(bridge)for(let i=0;i<48;i++)bridgeEmission.push(continuous?1:0);
+   if(bridge&&!secondary)for(let i=0;i<48;i++)bridgeEmission.push(continuous?1:0);
    if(bridge){pier(a);pier(b);}
   };
   const span=(t0:number,t1:number,a:RoadRow|null,b:RoadRow|null,depth:number):void=>{
@@ -293,7 +516,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   };
   // Finer sampling in the high-detail local terrain, coarser traversal on
   // distant native geometry. The midpoint test still refines uneven spans.
-  const step=road.kind==='STREET'?.00009:road.kind==='MAIN'?.00035:.00045;
+  const step=road.kind==='STREET'?.00009:road.kind==='MAIN'?.00035:.00075;
   for(const [lo,hi] of visibleArcs){const steps=Math.max(1,Math.ceil(angle*(hi-lo)/step));let previous=rowAt(lo),previousT=lo;
    for(let n=1;n<=steps;n++){const t=lo+(hi-lo)*n/steps,next=rowAt(t);span(previousT,t,previous,next,3);previous=next;previousT=t;}
 
@@ -301,18 +524,48 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  }
  for(const route of routes)renderRoad(route);
  for(const street of streets)renderRoad(street);
- if(roadCorrections.size)for(const positions of [roadPositions,accessPositions,bridgePositions])for(let i=0;i<positions.length;i+=3){const key=vertexKey(positions[i]!,positions[i+1]!,positions[i+2]!);positions[i+1]!+=roadCorrections.get(key)??0;}
+ for(const route of secondaryRoutes)renderRoad(route);
+ const applyCorrections=(map:Map<string,number>,arrays:readonly number[][])=>{if(map.size)for(const positions of arrays)for(let i=0;i<positions.length;i+=3){const key=vertexKey(positions[i]!,positions[i+1]!,positions[i+2]!);positions[i+1]!+=map.get(key)??0;}};
+ applyCorrections(roadCorrections,[roadPositions,accessPositions,bridgePositions]);
+ applyCorrections(secondaryCorrections,[secondaryPositions,secondaryBridgePositions]);
  layer.userData['hf3RoadCoverage']={mainRoutes,requestedMainAngle,coveredMainAngle,maxRoadLift,coverage:requestedMainAngle>0?Math.min(1,coveredMainAngle/requestedMainAngle):1};
  function instances(geometry:THREE.BufferGeometry,matrices:readonly THREE.Matrix4[],material:THREE.Material,name?:string):THREE.InstancedMesh|null{
   if(!matrices.length)return null;const m=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(name)m.name=name;layer.add(m);resources.push(m);return m;
  }
  for(const bucket of buildingBuckets)instances(bucket.geometry,bucket.matrices,bucket.material,bucket.name);
+ for(const bucket of metros.values()){
+  if(!bucket.matrices.length)continue;
+  const gain=new THREE.InstancedBufferAttribute(new Float32Array(bucket.matrices.length),1);
+  gain.setUsage(THREE.DynamicDrawUsage);bucket.geometry.setAttribute('hfMetroNight',gain);
+  bucket.geometry.setAttribute('hfMetroSeed',new THREE.InstancedBufferAttribute(new Float32Array(bucket.seeds),1));
+  bucket.geometry.setAttribute('hfMetroCity',new THREE.InstancedBufferAttribute(new Float32Array(bucket.cities),1));bucket.night=gain;
+  instances(bucket.geometry,bucket.matrices,bucket.material,bucket.name);
+  metroNightBindings.push({gain,ups:bucket.ups});
+ }
+ for(const bucket of settlementBuckets.values()){
+  const gain=new THREE.InstancedBufferAttribute(new Float32Array(bucket.matrices.length),1);
+  gain.setUsage(THREE.DynamicDrawUsage);bucket.geometry.setAttribute('hfSettlementNight',gain);
+  bucket.geometry.setAttribute('hfSettlementSeed',new THREE.InstancedBufferAttribute(new Float32Array(bucket.seeds),1));
+  instances(bucket.geometry,bucket.matrices,bucket.material,bucket.name);
+  metroNightBindings.push({gain,ups:bucket.ups});
+ }
+ const metroSkyways=attachMetroSkywaysR8(layer,skyways);if(metroSkyways)resources.push(metroSkyways);
+ const metroGlow=attachMetroGlowHF6fR7(layer,[...glowEntries,...extraGlowEntries,...cityGlowEntries,...extraCityGlowEntries]);if(metroGlow)resources.push(metroGlow);
  instances(box,foundations,baseMat,'HF6 building foundations');
  const lights=instances(box,windows,windowMat,'HF6 windows');
  if(lights){palette.forEach((c,i)=>lights.setColorAt(i,c.clone().multiplyScalar(.035)));if(lights.instanceColor)lights.instanceColor.needsUpdate=true;}
- const addRoadMesh=(positions:number[],name:string,hex:number,emission?:true|number[])=>{
+ const addRoadMesh=(positions:number[],name:string,hex:number,emission?:true|number[],emissionScale=1)=>{
   if(!positions.length)return;
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();
+  const g=new THREE.BufferGeometry();
+  if(emissionScale<1){
+   // Secondary routes are a single indexed strip. Shared vertices reduce
+   // both GPU memory and the existing per-vertex stellar exposure updates.
+   const unique:number[]=[],indices:number[]=[],ids=new Map<string,number>();
+   for(let i=0;i<positions.length;i+=3){const x=positions[i]!,y=positions[i+1]!,z=positions[i+2]!,key=vertexKey(x,y,z);let id=ids.get(key);
+    if(id===undefined){id=unique.length/3;ids.set(key,id);unique.push(x,y,z);}indices.push(id);}
+   positions=unique;g.setIndex(indices);
+  }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();
   const mat=new THREE.MeshStandardMaterial({color:hex,roughness:.93,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:emission?-3:-1,polygonOffsetUnits:emission?-8:-2});
   if(emission){
    const count=positions.length/3,enabled=Array.from({length:count},(_,i)=>emission===true?1:(emission[i]??0));
@@ -321,9 +574,9 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    for(let i=0;i<count;i++)normal.fromArray(positions,i*3).sub(centre).normalize().toArray(normals,i*3);
    mat.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float hfRoadNight; varying float vHfRoadNight;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHfRoadNight=hfRoadNight;');
-    shader.fragmentShader='varying float vHfRoadNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.24,0.424,0.624)*vHfRoadNight;');
+    shader.fragmentShader='varying float vHfRoadNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.24,0.424,0.624)*vHfRoadNight'+(emissionScale===1?'':'*'+emissionScale.toFixed(5))+';');
    };
-   mat.customProgramCacheKey=()=> 'HF3 single pavement emission';routeBindings.push({gain,normals,enabled});
+   mat.customProgramCacheKey=()=> emissionScale===1?'HF3 single pavement emission':`HF6h secondary pavement emission ${emissionScale}`;routeBindings.push({gain,normals,enabled,secondary:emissionScale<1});
   }
   const mesh=new THREE.Mesh(g,mat);mesh.name=name;layer.add(mesh);resources.push(g,mat);
  };
@@ -331,20 +584,55 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  addRoadMesh(streetPositions,'HF5 local streets',0x666762);
  addRoadMesh(accessPositions,'HF3 illuminated port approaches',0x51585e,true);
  addRoadMesh(bridgePositions,'HF5 supported bridge decks',0x777e81,bridgeEmission);
+ addRoadMesh(secondaryPositions,'HF6h secondary settlement roads',0x454a4e,true,HF6H_SECONDARY_GAIN);
+ addRoadMesh(secondaryBridgePositions,'HF6h secondary supported bridge decks',0x666d72,true,HF6H_SECONDARY_GAIN);
+ layer.userData['hf6hSecondaryCoverage']={routes:secondaryRoutes.length,dryVertices:secondaryPositions.length/3,bridgeVertices:secondaryBridgePositions.length/3};
  const piers=instances(box,bridgePiers,baseMat,'HF5 bridge supports');if(piers)piers.name='HF5 bridge supports';
+ instances(box,secondaryBridgePiers,baseMat,'HF6h secondary bridge supports');
  const pointLights=Array.from({length:Math.min(4,lampPoints.length)},()=>{const l=new THREE.PointLight(0xc8e5ff,0, radius*.00065,2);layer.add(l);resources.push(l);return l;});
  const worldUp=new THREE.Vector3(),color=new THREE.Color(),cameraLocal=new THREE.Vector3();
+ const gains=new Float32Array(windows.length);
  let disposed=false;
  return {count:buildingCount,update(sources,camera){if(disposed)return;site.updateWorldMatrix(true,false);
-  const gains=windowUp.map((up,i)=>{worldUp.copy(up).transformDirection(site.matrixWorld);const night=surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources);const style=buildingStyles[i]??'MIDRISE';const boost=style==='PORT'||style==='PLATFORM'?1.2:style==='SPIRE'?1.08:1;lights?.setColorAt(i,color.copy(palette[i]!).multiplyScalar((.035+.965*night)*boost));return night;});
+  // One exposure per shader-driven building (metropolis or HF6g shell).
+  // The GPU evaluates facade patterns; native, micro and operational decks
+  // retain the established panel path.
+  for(const {gain,ups} of metroNightBindings){
+   let changed=false;
+   for(const [i,up] of ups.entries()){
+    worldUp.copy(up).transformDirection(site.matrixWorld);
+    const night=Math.fround(surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources));
+    if(gain.getX(i)!==night){gain.setX(i,night);changed=true;}
+   }
+   if(changed)gain.needsUpdate=true;
+  }
+  const metroNightAt=(up:THREE.Vector3)=>{worldUp.copy(up).transformDirection(site.matrixWorld);return surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources);};
+  for(const pavement of metroPavements)pavement.update(metroNightAt);
+  metroSkyways?.update(metroNightAt);
+  metroGlow?.update();
+  for(const [i,up] of windowUp.entries()){
+   worldUp.copy(up).transformDirection(site.matrixWorld);
+   const night=surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources);
+   const style=buildingStyles[i]??'MIDRISE',boost=style==='PORT'||style==='PLATFORM'?1.2:style==='SPIRE'?1.08:1;
+   lights?.setColorAt(i,color.copy(palette[i]!).multiplyScalar((.035+.965*night)*boost));gains[i]=night;
+  }
   if(lights?.instanceColor)lights.instanceColor.needsUpdate=true;
-  for(const {gain,normals,enabled} of routeBindings){
-   for(let i=0;i<gain.count;i++){worldUp.fromArray(normals,i*3).transformDirection(site.matrixWorld);gain.setX(i,enabled[i]?surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources):0);}
-   gain.needsUpdate=true;
+  for(const {gain,normals,enabled,secondary} of routeBindings){
+   let changed=!secondary;
+   for(let i=0;i<gain.count;i++){
+    worldUp.fromArray(normals,i*3).transformDirection(site.matrixWorld);
+    const value=enabled[i]?surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources):0;
+    if(!secondary||gain.getX(i)!==Math.fround(value)){gain.setX(i,value);changed=true;}
+   }
+   if(changed)gain.needsUpdate=true;
   }
   cameraLocal.copy(camera.getWorldPosition(new THREE.Vector3()));site.worldToLocal(cameraLocal);
   const nearest:{i:number;d:number}[]=[];
-  for(let i=0;i<lampPoints.length&&pointLights.length>0;i++){const d=lampPoints[i]!.distanceToSquared(cameraLocal);if(nearest.length===pointLights.length&&d>=nearest[nearest.length-1]!.d)continue;let j=nearest.length;while(j>0&&nearest[j-1]!.d>d)j--;nearest.splice(j,0,{i,d});if(nearest.length>pointLights.length)nearest.pop();}
-  pointLights.forEach((l,j)=>{const entry=nearest[j];if(!entry){l.intensity=0;return;}l.position.copy(lampPoints[entry.i]!);l.intensity=(radius*.00010)**2*2*(gains[entry.i]??0);});
+  for(let i=0;i<lampPoints.length&&pointLights.length>0;i++){const d=lampPoints[i]!.position.distanceToSquared(cameraLocal);if(nearest.length===pointLights.length&&d>=nearest[nearest.length-1]!.d)continue;let j=nearest.length;while(j>0&&nearest[j-1]!.d>d)j--;nearest.splice(j,0,{i,d});if(nearest.length>pointLights.length)nearest.pop();}
+  pointLights.forEach((l,j)=>{const entry=nearest[j];if(!entry){l.intensity=0;return;}const lamp=lampPoints[entry.i]!;l.position.copy(lamp.position);
+   let gain=lamp.windowIndex!==undefined?gains[lamp.windowIndex]??0:0;
+   if(lamp.up){worldUp.copy(lamp.up).transformDirection(site.matrixWorld);gain=surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources);}
+   l.color.setHex(0xc8e5ff);if(lamp.tint)l.color.lerp(lamp.tint,.55);
+   l.intensity=(radius*.00010)**2*2*gain*(lamp.tint?1.6:1);});
  },dispose(){if(disposed)return;disposed=true;for(let i=restore.length-1;i>=0;i--)restore[i]!();layer.removeFromParent();resources.forEach(r=>r.dispose());}};
 }

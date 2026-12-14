@@ -191,6 +191,7 @@ import {
   type SystemScenePlanetSurfaceTextureData,
 } from './system-scene-planet-surface-texture';
 import { buildSystemScenePlanetNightLightsV1 } from './system-scene-planet-night-lights-visciv1';
+import {buildMetroNightDisplayHF6i,metroNightAuthorityHF6i} from './system-scene-metro-night-hf6i';
 import {installSystemSceneUrbanNightHF4g} from './system-scene-urban-night-hf4g';
 import { systemScenePlanetTextureCacheKeyVISCIV1b } from './system-scene-planet-civilization-cache-visciv1b';
 import type { Vida7CivilizationTier } from '../../domain/life/vida7-intelligence-civilizations';
@@ -9585,6 +9586,7 @@ export function createSystemScenePlanetAppearanceV1(
     : compactVisualFill ? 0.20 : 0;
   const isCompactVisual = compactVisualFill !== false;
 
+  const metroAuthorityHF6i=metroNightAuthorityHF6i(planet.visualInfrastructurePlans??[],planet.visualCivilizationTier);
   const textureLease =
     textureCache === null
       ? (() => {
@@ -9613,11 +9615,12 @@ export function createSystemScenePlanetAppearanceV1(
           systemScenePlanetTextureCacheKeyVISCIV1b(systemIdentity, planet.id, textureWidth,
             planet.visualCivilizationTier, planet.visualVegetationProfile) +
             (planet.giantAtmosphere === null ? '' : `|VISCATM.${GIANT_ATMOSPHERE_DETAIL_VERSION_VISCATM1}`) +
-            (useSeparateUrbanRoadsHF4g(planet)?'|HF4g-city-only':''),
+            (useSeparateUrbanRoadsHF4g(planet)?'|HF4g-city-only':'') +
+            (metroAuthorityHF6i===null?'':`|HF6i:${metroAuthorityHF6i}`),
           planet.giantAtmosphere === null
             ? (planet.visualCivilizationTier === null || planet.visualCivilizationTier === undefined
                 ? 1280 * 1024
-                : 3584 * 1024+(useSeparateUrbanRoadsHF4g(planet)?2048*1024:0))
+                : 3584 * 1024+(useSeparateUrbanRoadsHF4g(planet)?2048*1024:0)+(metroAuthorityHF6i!==null?2048*1024:0))
             : 512 * 1024,
           () => createSystemScenePlanetTextureResourceV1(
             planet,
@@ -10192,9 +10195,21 @@ function createSystemScenePlanetTextureResourceV1(
         'GENESIS VISCIV.1c canonical civilization night lights',
       );
 
-  const urbanNightDisplayTextureHF4g=canonicalNightLightsAtlas?.cityRgbaHF4g
-    ?createRgbaDataTexture(canonicalNightLightsAtlas.width,canonicalNightLightsAtlas.height,canonicalNightLightsAtlas.cityRgbaHF4g,'GENESIS HF4g city lights without obsolete roads')
+  // HF6i is only the optical display layer; the canonical atlas and its
+  // city-only data still feed surface reconstruction and both road graphs.
+  const metroDisplayHF6i=canonicalNightLightsAtlas
+    ?buildMetroNightDisplayHF6i(planet.visualInfrastructurePlans??[],canonicalNightLightsAtlas,planet.visualCivilizationTier)
     :null;
+  const displayRgbaHF6i=metroDisplayHF6i??canonicalNightLightsAtlas?.cityRgbaHF4g;
+  const urbanNightDisplayTextureHF4g=canonicalNightLightsAtlas&&displayRgbaHF6i
+    ?createRgbaDataTexture(canonicalNightLightsAtlas.width,canonicalNightLightsAtlas.height,displayRgbaHF6i,
+      metroDisplayHF6i?'GENESIS HF6i metropolitan optical chroma':'GENESIS HF4g city lights without obsolete roads')
+    :null;
+
+  // HF6e: reuse the already allocated optical atlas; legacy road strokes are
+  // not settlements. Keep the canonical texture and graph byte-for-byte.
+  if(nightLightsTexture&&canonicalNightLightsAtlas?.cityRgbaHF4g)
+    nightLightsTexture.userData['cityRgbaHF4g']=canonicalNightLightsAtlas.cityRgbaHF4g;
 
   // VISSURF.1: explicit cloud budget independent from new solid-surface detail.
   const cloudWidth = Math.min(textureWidth, PLANET_TEXTURE_DETAIL_SIZES_V1.scientificPreview.width);

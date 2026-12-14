@@ -247,6 +247,7 @@ export function attachColsurf6NativePatch(
    surfaceClass:environment.localGeographyClassCOLSURF6,
    surfaceStyle:environment.surfaceStyle,iceFraction01:environment.iceCoverage01,
    lunar:environment.moon,
+   suppressSyntheticRoadHF6e:true,
    ...(naturalRegion39?{naturalRegion39:true}:{}),
  };
  // The old planet mesh is intentionally never modified. This is a high-density

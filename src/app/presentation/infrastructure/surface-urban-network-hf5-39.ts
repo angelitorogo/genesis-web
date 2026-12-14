@@ -3,7 +3,7 @@ import type {Vida38DayUrbanPlan386a,Vida38DayUrbanRaster386a} from './vida38-day
 import {surfaceLightCatalog39,surfaceLightDirection39,surfaceLightDetail39,surfaceSettlementHash39,type SurfaceLightAnchor39} from './surface-settlement-catalog-39';
 export type UrbanDirectionHF5=readonly [number,number,number];
 export interface UrbanRoadHF5 {readonly a:UrbanDirectionHF5;readonly b:UrbanDirectionHF5;readonly kind:'MAIN'|'LOCAL'|'STREET';readonly original?:boolean}
-export interface UrbanRoadNetworkHF5 {readonly nodes:readonly UrbanDirectionHF5[];readonly edges:readonly {from:number;to:number;kind:'MAIN'|'LOCAL';original:boolean}[]}
+export interface UrbanRoadNetworkHF5 {readonly nodes:readonly UrbanDirectionHF5[];readonly edges:readonly {from:number;to:number;kind:'MAIN'|'LOCAL';original:boolean}[];readonly secondaryHF6h?:readonly UrbanRoadHF5[]}
 export type UrbanCivilizationTierHF6='ADVANCED'|'VERY_ADVANCED';
 export type UrbanCivilizationLineageHF6='HUMANOID'|'REPTILIAN'|'INSECTOID';
 export type UrbanCivilizationProfileHF6=`${UrbanCivilizationTierHF6}_${UrbanCivilizationLineageHF6}`;

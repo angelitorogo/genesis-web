@@ -21,13 +21,13 @@ describe('HF4R2 · original urban geography controls relief',()=>{
   for(let i=1;i<values.length;i++)expect(values[i]!).toBeGreaterThanOrEqual(values[i-1]!);
   expect(keep(-17,0,0)).toBe(0);
  });
- it('covers the canonical atlas detail coordinates without altering the raster',()=>{
+ it('does not flatten unbuilt atlas cells or alter the raster',()=>{
   const atlas:Vida38DayUrbanRaster386a={width:1024,height:512,rgba:new Uint8Array(1024*512*4)};
   atlas.rgba[(256*atlas.width+100)*4]=240;
   const bytes=atlas.rgba.slice(),anchors=surfaceLightCatalog39(plan.bodyStorageKey,atlas);
   const keep=buildUrbanReliefHF4R2({...plan,clusters:[],links:[],lightAnchors39:anchors},atlas);
   expect(anchors.length).toBe(1);
-  for(const a of surfaceLightDetail39(anchors[0]!,atlas.width,atlas.height,7))expect(keep(...surfaceLightDirection39(a.latitude,a.longitude))).toBe(0);
+  for(const a of surfaceLightDetail39(anchors[0]!,atlas.width,atlas.height,7))expect(keep(...surfaceLightDirection39(a.latitude,a.longitude))).toBe(1);
   expect(atlas.rgba).toEqual(bytes);
  });
  it('preserves water, untouched mountain relief and signed lunar heights outside the mask',()=>{

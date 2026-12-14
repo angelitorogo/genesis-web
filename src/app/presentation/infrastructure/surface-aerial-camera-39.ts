@@ -158,6 +158,20 @@ export function createAerialEnvelope39(meshes:readonly AerialTriangleMesh39[],fa
   let lift=0;for(const index of indices)lift=Math.max(lift,index.roadClearance(road));return lift;
  }};
 }
+/** HF4i: local vertical height above the reconstructed surface under the eye.
+ * Scene radius and source physical radius refer to the SAME inspected body.
+ * No zoom/FOV or camera-to-target distance enters the measurement. */
+export function aerialAltitudeMetersHF4i(eyeY:number,groundY:number|null,bodyRadiusScene:number,radiusEarth:number):number|null{
+ if(groundY===null||![eyeY,groundY,bodyRadiusScene,radiusEarth].every(Number.isFinite)||bodyRadiusScene<=0||radiusEarth<=0)return null;
+ const meters=Math.max(0,eyeY-groundY)/bodyRadiusScene*radiusEarth*6371000;
+ return Number.isFinite(meters)?meters:null;
+}
+const altitudeMetersFormatHF4i=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0});
+const altitudeKmFormatHF4i=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+export function formatAerialAltitudeHF4i(meters:number|null):string|null{
+ if(meters===null||!Number.isFinite(meters)||meters<0)return null;
+ return Math.round(meters)<1000?`${altitudeMetersFormatHF4i.format(meters)} m`:`${altitudeKmFormatHF4i.format(meters/1000)} km`;
+}
 export interface AerialPose39 {readonly eye:AerialPoint39;readonly target:AerialPoint39;readonly clearance:number;readonly distance:number}
 export function aerialPose39(target:AerialPoint39,footprint:number,radius:number,zoom:number,azimuth:number,elevation:number,upperAt:(x:number,z:number,padding:number)=>number,fallbackY:number):AerialPose39{
  const distance=aerialDistance39(footprint,radius,zoom),angle=aerialElevation39(elevation),yaw=finite(azimuth,0);

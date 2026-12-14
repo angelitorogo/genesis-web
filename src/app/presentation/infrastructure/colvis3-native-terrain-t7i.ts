@@ -713,7 +713,14 @@ export function attachColvis3NativeTerrainT7i(
         // Decks are static and small; their full top is a conservative safety
         // bound even at the edge of a platform tile.
         const deck=platform?.descriptor39.deckTop??-Infinity;
-        aerialEnvelopeHF1={maximumY:Math.max(envelope.maximumY,deck),upperAt:(x,z,p)=>Math.max(envelope.upperAt(x,z,p),deck)};
+        aerialEnvelopeHF1={maximumY:Math.max(envelope.maximumY,deck),upperAt:(x,z,p)=>Math.max(envelope.upperAt(x,z,p),deck),
+          // HF4i: actual indexed support under the eye, not the padded safety
+          // bound or the global maximum of the platform outside its footprint.
+          sampleAt:(x,z)=>{
+            const ground=envelope.sampleAt?.(x,z)??null;
+            const deckHere=platform?.deckAt(x,z)??null;
+            return ground===null?deckHere:deckHere===null?ground:Math.max(ground,deckHere);
+          }};
       }
       return aerialEnvelopeHF1;
     },

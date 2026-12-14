@@ -1,7 +1,19 @@
 import {describe,it,expect} from 'vitest';
-import {aerialOpticalZoomHF4e,aerialDistance39,aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,createAerialEnvelope39,AERIAL_ZOOM_MIN_39,AERIAL_ZOOM_MAX_39,AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39} from './surface-aerial-camera-39';
+import {aerialAltitudeMetersHF4i,formatAerialAltitudeHF4i,aerialOpticalZoomHF4e,aerialDistance39,aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,createAerialEnvelope39,AERIAL_ZOOM_MIN_39,AERIAL_ZOOM_MAX_39,AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39} from './surface-aerial-camera-39';
 const plane=(y:number)=>({positions:[-2,y,-2,2,y,-2,2,y,2,-2,y,2],indices:[0,1,2,0,2,3]});
 describe('GENESIS 39.3-HF1 — aerial distance and surface collision',()=>{
+ it('HF4i measures local vertical height in physical metres, independent of render scale',()=>{
+  expect(aerialAltitudeMetersHF4i(.002,.001,1,1)).toBeCloseTo(6371);
+  expect(aerialAltitudeMetersHF4i(.02,.01,10,1)).toBeCloseTo(6371);
+  expect(aerialAltitudeMetersHF4i(.002,.001,1,.25)).toBeCloseTo(1592.75);
+  expect(aerialAltitudeMetersHF4i(.002,.0015,1,1)).toBeCloseTo(3185.5);
+  expect(aerialAltitudeMetersHF4i(.002,null,1,1)).toBeNull();
+  expect(aerialAltitudeMetersHF4i(.002,0,0,1)).toBeNull();
+  expect(aerialAltitudeMetersHF4i(.002,0,1,NaN)).toBeNull();
+  expect(formatAerialAltitudeHF4i(999)).toBe('999 m');
+  expect(formatAerialAltitudeHF4i(1250)).toBe('1,25 km');
+  expect(formatAerialAltitudeHF4i(null)).toBeNull();
+ });
  it('starts at 120 footprints on natural surfaces and reaches the safe near endpoint without dead zoom steps',()=>{
   const radius=1,f=.00015;
   expect(aerialDistance39(f,radius,1)).toBeCloseTo(120*f,12);

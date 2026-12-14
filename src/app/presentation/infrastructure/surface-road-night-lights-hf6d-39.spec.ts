@@ -23,27 +23,34 @@ describe('GENESIS 39.4-HF6d · luces nocturnas viales en superficie',()=>{
     try{
       const layer=site.children[0]!;
       const road=layer.getObjectByName('HF5 inter-settlement roads');
-      const windows=layer.getObjectByName('HF6 windows');
-      if(!(road instanceof THREE.Mesh)||!(windows instanceof THREE.InstancedMesh))throw new Error('Missing road or city illumination');
+      const metros=layer.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh&&o.name.startsWith('HF6f-R1 metropolis '));
+      if(!(road instanceof THREE.Mesh)||!metros.length)throw new Error('Missing road or city illumination');
+      const cityGains=metros.map(m=>{
+       const gain=m.geometry.getAttribute('hfMetroNight');
+       if(!(gain instanceof THREE.InstancedBufferAttribute)||!(gain.array instanceof Float32Array))throw new Error('Missing metropolitan night gain');
+       expect(gain.count).toBe(m.count);return gain.array;
+      });
+      expect(layer.getObjectByName('HF6 windows')).toBeUndefined();
       const position=road.geometry.getAttribute('position'),emission=road.geometry.getAttribute('hfRoadNight');
       if(!(emission instanceof THREE.BufferAttribute)||!(emission.array instanceof Float32Array))throw new Error('Expected Float32Array road emission attribute');
       const emissionValues:Float32Array=emission.array;
       expect(emission.count).toBe(position.count);expect(emission.count).toBeGreaterThan(0);
       expect(layer.userData['hf3RoadCoverage'].coverage).toBeCloseTo(1,10);
-      expect(windows.count).toBeGreaterThan(binding.count*3);
-      expect(binding.count).toBe(14);
+      expect(metros.reduce((sum,m)=>sum+m.count,0)).toBe(binding.count);
+      expect(binding.count).toBeGreaterThanOrEqual(270);
+      expect(binding.count).toBeLessThanOrEqual(280);
       for(let i=0;i<position.count;i++)expect(position.getY(i)).toBeGreaterThan(0);
       const camera=new THREE.PerspectiveCamera(50,1,.1,10);
       camera.position.set(0,0,2);camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
       binding.update([{x:-1,y:0,z:0,weight01:1}],camera);
       expect(Array.from(emissionValues).every(v=>v>.99)).toBe(true);
-      const color=new THREE.Color();windows.getColorAt(0,color);const night=color.r+color.g+color.b;
+      expect(cityGains.every(a=>a.every(v=>v>.99))).toBe(true);
       binding.update([{x:1,y:0,z:0,weight01:1}],camera);
       expect(Array.from(emissionValues).every(v=>v<.01)).toBe(true);
-      windows.getColorAt(0,color);expect(night).toBeGreaterThan((color.r+color.g+color.b)*10);
+      expect(cityGains.every(a=>a.every(v=>v<.01))).toBe(true);
       binding.update([{x:1,y:0,z:0,weight01:1,directTransmissionHF14:0}],camera);
       expect(Array.from(emissionValues).every(v=>v>.99)).toBe(true);
-      windows.getColorAt(0,color);expect(color.r+color.g+color.b).toBeCloseTo(night,5);
+      expect(cityGains.every(a=>a.every(v=>v>.99))).toBe(true);
     } finally {
       binding.dispose();surface.geometry.dispose();surface.material.dispose();
     }

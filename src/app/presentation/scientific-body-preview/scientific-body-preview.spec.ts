@@ -494,6 +494,30 @@ function transNeptunianPreviewModel():
   };
 }
 
+describe('GENESIS HF4i · altitud de cámara aérea',()=>{
+  it('only displays a valid altitude in aerial surface/colony inspection',async()=>{
+    const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+    try{
+      await TestBed.configureTestingModule({imports:[ScientificBodyPreview]}).compileComponents();
+      const fixture=TestBed.createComponent(ScientificBodyPreview);
+      fixture.componentRef.setInput('model',planetPreviewModel());
+      fixture.detectChanges();
+      const component=fixture.componentInstance;
+      const root=fixture.nativeElement as HTMLElement;
+      const hud=()=>root.querySelector('[data-testid="surface-aerial-altitude-hf4i"]');
+      expect(hud()).toBeNull();
+      component.colonyInspectionIndexCOLVIS2.set(-2);component.surfaceExplorationActive39.set(true);
+      component.aerialAltitudeLabelHF4i.set('1,25 km');fixture.detectChanges();
+      expect(hud()?.textContent).toContain('1,25 km');
+      component.colonyCameraModeN2.set('FREE');fixture.detectChanges();expect(hud()).toBeNull();
+      component.colonyCameraModeN2.set('ORBIT');fixture.detectChanges();expect(hud()).not.toBeNull();
+      component.aerialAltitudeLabelHF4i.set(null);fixture.detectChanges();expect(hud()).toBeNull();
+      component.aerialAltitudeLabelHF4i.set('350 m');component.colonyInspectionIndexCOLVIS2.set(null);
+      fixture.detectChanges();expect(hud()).toBeNull();fixture.destroy();
+    }finally{getContext.mockRestore();}
+  });
+});
+
 describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
   it('los seis niveles actúan sobre la inspección y no reanudan la pausa',async()=>{
     const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);

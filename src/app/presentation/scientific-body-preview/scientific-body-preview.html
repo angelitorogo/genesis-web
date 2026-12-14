@@ -144,6 +144,16 @@
       (keydown)="onKeyDown($event)"
     ></canvas>
 
+    @if (colonyInspectionIndexCOLVIS2() !== null && colonyCameraModeN2() === 'ORBIT') {
+      @if (aerialAltitudeLabelHF4i(); as altitude) {
+        <div class="scientific-preview__aerial-altitude" data-testid="surface-aerial-altitude-hf4i"
+          aria-label="Altitud aproximada sobre la superficie" title="Altura local de la cámara sobre el terreno o el agua reconstruidos">
+          <span>ALTITUD SOBRE SUPERFICIE</span>
+          <strong>{{ altitude }}</strong>
+        </div>
+      }
+    }
+
     @if (colonyInspectionIndexCOLVIS2() !== null) {
       @let colony = colonyInspectionDetailsT7c();
       <aside class="scientific-preview__colony-panel" data-testid="t7c-colony-details" [attr.data-surface-entry]="surfaceExplorationActive39() ? 'coordinates' : 'colony'">

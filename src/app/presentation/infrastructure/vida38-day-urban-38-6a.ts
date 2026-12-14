@@ -12,6 +12,8 @@ export interface Vida38DayUrbanRaster386a {
   readonly width: number;
   readonly height: number;
   readonly rgba: Uint8Array;
+  /** Optional already-generated optical city raster, without obsolete roads. */
+  readonly cityRgbaHF4g?:Uint8Array;
 }
 export interface Vida38DayUrbanCluster386a {
   readonly id: string;
@@ -62,10 +64,10 @@ export function vida38DayUrbanSphereCoordinates386a(
  * the already authorized VIDA.9 -> VIDA.7 infrastructure plans and the exact
  * canonical night atlas used to render this same body. No new light positions.
  */
-export function buildVida38DayUrbanPlan386a(
+export function selectVida38DayUrbanCentresHF6i(
   plans: readonly Vida38InfrastructurePlan386[],
   atlas: Vida38DayUrbanRaster386a | null | undefined,
-): Vida38DayUrbanPlan386a | null {
+): Pick<Vida38DayUrbanPlan386a,'tier'|'bodyStorageKey'|'clusters'> | null {
   if (!atlas || !Number.isInteger(atlas.width) || !Number.isInteger(atlas.height) ||
       atlas.width<64 || atlas.height<32 || atlas.width!==atlas.height*2 ||
       !(atlas.rgba instanceof Uint8Array) || atlas.rgba.length!==atlas.width*atlas.height*4) return null;
@@ -116,6 +118,19 @@ export function buildVida38DayUrbanPlan386a(
     return Object.freeze({id,kind,...vida38DayUrbanSphereCoordinates386a(c.x,c.y,width,height),
       sourcePixelX:c.x,sourcePixelY:c.y,brightness:c.light,seedUint32:hash32(id)});
   });
+  return {tier,bodyStorageKey,clusters:Object.freeze(clusters)};
+}
+
+/** Full territorial reconstruction. Optical-only consumers use the exact
+ * same centre selection without rebuilding links or the settlement catalog. */
+export function buildVida38DayUrbanPlan386a(
+  plans: readonly Vida38InfrastructurePlan386[],
+  atlas: Vida38DayUrbanRaster386a | null | undefined,
+): Vida38DayUrbanPlan386a | null {
+  const centres=selectVida38DayUrbanCentresHF6i(plans,atlas);
+  if(!centres||!atlas)return null;
+  const {tier,bodyStorageKey,clusters}=centres;
+  const {width,height,rgba}=atlas;
   const links: Vida38DayUrbanLink386a[]=[];
   const corridorBrightness=(a:Vida38DayUrbanCluster386a,b:Vida38DayUrbanCluster386a):number=>{
     const dx=b.sourcePixelX-a.sourcePixelX;

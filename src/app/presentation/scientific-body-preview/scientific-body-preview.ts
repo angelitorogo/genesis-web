@@ -44,7 +44,7 @@ import { scientificMoonDaysPerRealSecondV3 } from '../system/system-scene-second
 import { scientificPreviewDaylightCameraT7s } from './scientific-preview-daylight-camera-t7s';
 import { viscorbPreviewStellarSourcesV1 } from './viscorb-preview-stellar-illumination';
 import { viscorbLocalOrbitLayoutV1, viscorbPresentedMoonRadiusV1 } from '../system/viscorb-local-orbit-projection';
-import {aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,aerialOpticalZoomHF4e,AERIAL_ELEVATION_DEFAULT_39,type AerialPose39,type AerialEnvelope39} from '../infrastructure/surface-aerial-camera-39';
+import {aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,aerialOpticalZoomHF4e,aerialAltitudeMetersHF4i,formatAerialAltitudeHF4i,AERIAL_ELEVATION_DEFAULT_39,type AerialPose39,type AerialEnvelope39} from '../infrastructure/surface-aerial-camera-39';
 import {aerialEnvelopeFromMeshes39,aerialWorldClearance39} from '../infrastructure/surface-aerial-envelope-three-39';
 import { attachColvis3ColonyGroundContactT7o, type Colvis3ColonyGroundContactT7o } from '../infrastructure/colvis3-colony-ground-contact-t7o';
 import { COLVIS3_MAX_INSPECTION_ZOOM_T7E } from '../infrastructure/colvis3-colony-camera-t7e';
@@ -719,6 +719,7 @@ export class ScientificBodyPreview
   private aerialPoseCacheHF1:{site:THREE.Object3D;key:string;pose:AerialPose39;envelope:AerialEnvelope39;anchorX:number;anchorZ:number}|null=null;
   /** N2: modo alternativo; ORBIT conserva 100% el encuadre T7n. */
   readonly colonyCameraModeN2=signal<'ORBIT'|'FREE'>('ORBIT');
+  readonly aerialAltitudeLabelHF4i=signal<string|null>(null);
   /** N2.P1: pausa únicamente el reloj astronómico, nunca el render ni la cámara. */
   readonly colonyAnimationPausedN2=signal(false);
   readonly colonySpeedIndexHF12=signal(0);
@@ -1067,6 +1068,7 @@ export class ScientificBodyPreview
     for(const [light,color] of this.lunarAmbientPreviousHF2R3)light.color.copy(color);
     this.lunarAmbientPreviousHF2R3.clear();
     this.aerialPoseCacheHF1=null;
+    this.aerialAltitudeLabelHF4i.set(null);
     for(const support of this.remoteColonySupportsHF3)support.dispose();
     this.remoteColonySupportsHF3=[];
     // La siguiente ficha orbital nunca hereda el apagado nocturno local.
@@ -1514,7 +1516,7 @@ export class ScientificBodyPreview
       const urban=urbanEntry.visual.surfaceUrban39;
       this.surfaceSettlements39=attachSurfaceSettlements39(activeSite.site,urbanEntry.surfaceMesh,urbanEntry.radius,activeSite.footprintScene,
         urban.plan,urban.atlas,urban.high,urban.nativeSites,urbanEntry.visual.colonialSitesCOLVIS2.map(c=>c.site),
-        (x,z)=>terrain.sampleInfrastructureContact39!(x,z),this.surfaceUrbanStyleHint39(urban.plan?.tier??null),terrain.roadClearanceHF3,urban.networkHF4g);
+        (x,z)=>terrain.sampleInfrastructureContact39!(x,z),this.surfaceUrbanStyleHint39(urban.plan?.tier??null),terrain.roadClearanceHF3,urban.networkHF4g,this.colonyFogAppliedCOLSURF3&&this.scene?.fog instanceof THREE.Fog);
       this.surfaceSettlementCount39.set(this.surfaceSettlements39.count);
     }
     this.applyArtificialSatelliteVisibility();
@@ -1756,6 +1758,13 @@ export class ScientificBodyPreview
       const pose=aerialPose39(target,entry.footprintScene,entry.bodyRadiusScene,this.colonyInspectionZoomCOLVIS2,
         this.colonyOrbitAzimuthT7n,this.colonyOrbitElevationT7n,envelope.upperAt,envelope.maximumY);
       this.aerialPoseCacheHF1={site:entry.site,key,pose,envelope,anchorX:x,anchorZ:z};
+      // A single indexed sample per changed pose. It is independent of spin,
+      // the astronomical clock and optical zoom. Use the actual host's radius
+      // (not the radius of the parent planet when inspecting a moon).
+      const radiusEarth=this.colonyInspectedMoonHF11R1?.radiusEarth??this.colonyInspectedPlanetHF11R1?.radiusEarth;
+      const groundBelow=envelope.sampleAt?.(pose.eye.x,pose.eye.z)??null;
+      this.aerialAltitudeLabelHF4i.set(formatAerialAltitudeHF4i(
+        aerialAltitudeMetersHF4i(pose.eye.y,groundBelow,entry.bodyRadiusScene,radiusEarth??0)));
     }
     const pose=this.aerialPoseCacheHF1.pose;
     const target=entry.site.localToWorld(new THREE.Vector3(pose.target.x,pose.target.y,pose.target.z));
@@ -4763,6 +4772,7 @@ export class ScientificBodyPreview
     this.naturalSurfaceSite39?.site.removeFromParent();this.naturalSurfaceSite39=null;
     this.surfaceExplorationActive39.set(false);this.activeSurfaceRegion39.set(null);
     this.surfaceNearbyColony39=false;this.surfaceObserverLocal39=null;
+    this.aerialPoseCacheHF1=null;this.aerialAltitudeLabelHF4i.set(null);
 
     for (
       const resource of
