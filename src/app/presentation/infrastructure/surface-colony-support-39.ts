@@ -115,6 +115,7 @@ export function attachRemoteColonySupport39(
   object.geometry.computeBoundingBox();const bounds=object.geometry.boundingBox;if(!bounds){valid=false;return;}
   const toSite=inverse.clone().multiply(object.matrixWorld),toMesh=toSite.clone().invert();
   for(let i=0;i<object.count;i++){
+   const excluded=object.userData['riverExcluded395'];if(excluded instanceof Set&&excluded.has(i))continue;
    const matrix=new THREE.Matrix4();object.getMatrixAt(i,matrix);
    const b=bounds.clone().applyMatrix4(toSite.clone().multiply(matrix));
    const x=(b.min.x+b.max.x)*.5,z=(b.min.z+b.max.z)*.5;

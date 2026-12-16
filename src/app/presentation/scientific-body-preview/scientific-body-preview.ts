@@ -1516,7 +1516,7 @@ export class ScientificBodyPreview
       const urban=urbanEntry.visual.surfaceUrban39;
       this.surfaceSettlements39=attachSurfaceSettlements39(activeSite.site,urbanEntry.surfaceMesh,urbanEntry.radius,activeSite.footprintScene,
         urban.plan,urban.atlas,urban.high,urban.nativeSites,urbanEntry.visual.colonialSitesCOLVIS2.map(c=>c.site),
-        (x,z)=>terrain.sampleInfrastructureContact39!(x,z),this.surfaceUrbanStyleHint39(urban.plan?.tier??null),terrain.roadClearanceHF3,urban.networkHF4g,this.colonyFogAppliedCOLSURF3&&this.scene?.fog instanceof THREE.Fog);
+        (x,z,building)=>terrain.sampleInfrastructureContact39!(x,z,building),this.surfaceUrbanStyleHint39(urban.plan?.tier??null),terrain.roadClearanceHF3,urban.networkHF4g,this.colonyFogAppliedCOLSURF3&&this.scene?.fog instanceof THREE.Fog);
       this.surfaceSettlementCount39.set(this.surfaceSettlements39.count);
     }
     this.applyArtificialSatelliteVisibility();

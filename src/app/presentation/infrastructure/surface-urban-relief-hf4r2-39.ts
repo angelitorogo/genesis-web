@@ -2,12 +2,14 @@
  * orbital urban plan. No new cities, road endpoints, science or persistence. */
 import type {Vida38DayUrbanPlan386a,Vida38DayUrbanRaster386a} from './vida38-day-urban-38-6a';
 import {surfaceLightDirection39} from './surface-settlement-catalog-39';
-import {buildUrbanNetworkHF5,urbanArcHF5,urbanAngleHF5,type UrbanDirectionHF5,type UrbanRoadNetworkHF5} from './surface-urban-network-hf5-39';
+import {buildUrbanNetworkHF5,urbanArcHF5,urbanAngleHF5,type UrbanDirectionHF5,type UrbanRoadNetworkHF5,type UrbanRoadHF5} from './surface-urban-network-hf5-39';
+import {secondaryRoadsHF6h} from './surface-secondary-roads-hf6h-39';
 import {urbanEffectiveMainRoadsHF6e} from './surface-urban-micro-hf6e-39';
 export interface UrbanReliefAnchorHF4R2 {readonly direction:readonly [number,number,number];readonly inner:number;readonly outer:number}
+export type UrbanReliefFieldHF7=((x:number,y:number,z:number)=>number)&{readonly roadsHF7?:readonly UrbanRoadHF5[];readonly citiesHF7?:readonly {direction:UrbanDirectionHF5;extent:number}[]};
 const CELL=.025;
 const key=(x:number,y:number,z:number)=>`${x}/${y}/${z}`;
-export function buildUrbanReliefHF4R2(plan:Vida38DayUrbanPlan386a|null,atlas:Vida38DayUrbanRaster386a|null,native:readonly UrbanReliefAnchorHF4R2[]=[],colonies:readonly UrbanDirectionHF5[]=[],networkHF4g?:UrbanRoadNetworkHF5):(x:number,y:number,z:number)=>number{
+export function buildUrbanReliefHF4R2(plan:Vida38DayUrbanPlan386a|null,atlas:Vida38DayUrbanRaster386a|null,native:readonly UrbanReliefAnchorHF4R2[]=[],colonies:readonly UrbanDirectionHF5[]=[],networkHF4g?:UrbanRoadNetworkHF5):UrbanReliefFieldHF7{
  const bins=new Map<string,UrbanReliefAnchorHF4R2[]>();
  const add=(a:UrbanReliefAnchorHF4R2)=>{
   const [x,y,z]=a.direction;
@@ -37,7 +39,7 @@ export function buildUrbanReliefHF4R2(plan:Vida38DayUrbanPlan386a|null,atlas:Vid
   const steps=Math.max(1,Math.ceil(angle/(road.original?.001:inner*.9)));
   for(let i=0;i<=steps;i++)add({direction:urbanArcHF5(a,b,i/steps),inner,outer});
  }
- return (x,y,z)=>{
+ const field:UrbanReliefFieldHF7=(x,y,z)=>{
   const n=Math.hypot(x,y,z);if(!Number.isFinite(n)||n<=0)return 1;x/=n;y/=n;z/=n;
   const list=bins.get(key(Math.floor(x/CELL),Math.floor(y/CELL),Math.floor(z/CELL)));if(!list)return 1;
   let keep=1;
@@ -47,9 +49,10 @@ export function buildUrbanReliefHF4R2(plan:Vida38DayUrbanPlan386a|null,atlas:Vid
   }
   return keep;
  };
+ return Object.assign(field,{roadsHF7:[...urbanEffectiveMainRoadsHF6e(network),...(network.secondaryHF6h??secondaryRoadsHF6h(plan,atlas,network))],citiesHF7:(plan?.clusters??[]).filter(c=>c.kind!=='LOCAL').map(c=>({direction:surfaceLightDirection39(c.latitudeRadians,c.longitudeRadians),extent:c.kind==='CORE'?.00505:.00355}))});
 }
 
 /** Never change a wet bed; keep all existing coastal classification. */
 export function urbanReliefHeightHF4R2(height:number,keep:number,shore?:number):number{
- return shore!==undefined&&shore>=0?height:height*keep;
+ return shore!==undefined&&shore>=0?height:height*(1-.30*(1-Math.max(0,Math.min(1,keep))));
 }

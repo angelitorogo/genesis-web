@@ -1,10 +1,11 @@
+import type {RiverNetwork395} from './surface-rivers-39-5';
 /** 38.6 · Physical, non-emissive surface reconstruction; never a light-map.
  * Shared by fiche previews and SystemScene. No edits to scientific geometry.
  */
 import * as THREE from 'three';
 import {secondaryRoadsHF6h} from './surface-secondary-roads-hf6h-39';
 import {orbitalSecondaryRoadsHF6h,type OrbitalSecondaryRoadsHF6h} from './orbital-secondary-roads-hf6h-39';
-import {orbitalRoadWaterHF4hR2,orbitalWetRoadIntervalsHF4hR2} from './orbital-road-water-hf4h-r2';
+import {orbitalRoadWaterHF4hR2,orbitalWetRoadIntervalsHF4hR2,orbitalRoadRiverWater395} from './orbital-road-water-hf4h-r2';
 import type {Aqua1Mask} from './colsurf-aqua1-field';
 import {surfaceArtificialNightXYZ39} from './surface-settlement-catalog-39';
 import {createUrbanFacadeSamplerHF3} from './urban-facade-lights-hf3-39';
@@ -893,7 +894,9 @@ export function createVida38InfrastructureSurfaceVisual386(
   const detail=orbitalSurfaceMapHF4hR2?.userData['genesisAqua1ClassAtlas'] as Aqua1Mask|undefined;
   const source=orbitalSurfaceMapHF4hR2?.userData['genesisSolidSurfaceSourceVISSURF1'] as {width:number;height:number;surfaceClassMask?:Uint8Array|null}|undefined;
   const waterAtlas=detail??(source?.surfaceClassMask?{width:source.width,height:source.height,mask:source.surfaceClassMask}:null);
-  const water=orbitalAvailableHF4hR3&&waterAtlas?orbitalRoadWaterHF4hR2(waterAtlas,orbitalSurfaceMapHF4hR2?.flipY??false):null;
+  const basinWater=orbitalAvailableHF4hR3&&waterAtlas?orbitalRoadWaterHF4hR2(waterAtlas,orbitalSurfaceMapHF4hR2?.flipY??false):null;
+  const rivers395=orbitalAvailableHF4hR3?orbitalSurfaceMapHF4hR2?.userData['genesisRiverNetwork395'] as RiverNetwork395|undefined:undefined;
+  const water=orbitalRoadRiverWater395(basinWater,rivers395,orbitalSurfaceMapHF4hR2?.flipY??false);
   if(dayUrban.plan || colonialSitesCOLVIS2.length || (nativeSites39.length && plans.some(p=>p.tier==='ADVANCED'||p.tier==='VERY_ADVANCED'))){
     const atlas=canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height,
       ...(canonicalNightLights.userData['cityRgbaHF4g'] instanceof Uint8Array?{cityRgbaHF4g:canonicalNightLights.userData['cityRgbaHF4g'] as Uint8Array}:{})}:null;

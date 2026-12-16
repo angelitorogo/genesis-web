@@ -1,6 +1,8 @@
 /** Local realization of the existing VIDA light atlas and urban graph. No
  * scientific records, heightfield, or orbital atlas are mutated. */
 import * as THREE from 'three';
+import {indexRoadVerticesHF1,roadNightKeyHF1} from './surface-river-performance-r11-hf1';
+import {riverBridgeDeckR11} from './surface-river-section-39-5-r4';
 import {createUrbanFacadeSamplerHF3} from './urban-facade-lights-hf3-39';
 import {settlementShapeHF6g,settlementTemplateHF6g,settlementSeedHF6g,patchSettlementVertexHF6g,patchSettlementFragmentHF6g,type SettlementShapeHF6g} from './surface-settlement-style-hf6g-39';
 import {secondaryRoadsHF6h,HF6H_SECONDARY_GAIN} from './surface-secondary-roads-hf6h-39';
@@ -18,7 +20,7 @@ import type {SurfaceLightAnchor39} from './surface-settlement-catalog-39';
 import {metroEmissionSeedHF6fR5,metroRoleHF6fR7,metroCityPaletteHF6fR7,metroAccentColorHF6fR7,HF6F_R7_PALETTES,patchMetroEmissionVertexHF6fR2,patchMetroEmissionFragmentHF6fR2,patchMetroEmissionFragmentHF6fR8} from './surface-metropolis-emission-hf6f-r2-39';
 import {attachMetroGlowHF6fR7,HF6F_R7_GLOW_LIMIT,HF6F_R7_HAZE_LIMIT,type MetroGlowHF6fR7} from './surface-metropolis-glow-hf6f-r7-39';
 import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
-export interface SurfaceSettlementContact39 {ground:number;water:number|null}
+export interface SurfaceSettlementContact39 {ground:number;water:number|null;riverWater395?:number|null;basinWater395?:number|null;riverBankClearance395?:number;riverBridgeClearanceR11?:number}
 export interface SurfaceSettlementBinding39 {readonly count:number;update(sources:readonly ColsurfN2IlluminatingSource[],camera:THREE.Camera):void;dispose():void}
 export interface SurfaceSettlementStyleHint39 {readonly tier?:string|null;readonly lineage?:string|null}
 const UP=new THREE.Vector3(0,1,0);
@@ -36,7 +38,16 @@ function profilePaletteHF6(profile:UrbanCivilizationProfileHF6){
 export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,radius:number,footprint:number,
  plan:Vida38DayUrbanPlan386a|null,atlas:Vida38DayUrbanRaster386a|null,
  originalUrban:THREE.Group|null,nativeSites:readonly THREE.Group[],colonies:readonly THREE.Group[],
- contact:(x:number,z:number)=>SurfaceSettlementContact39|null,styleHint:SurfaceSettlementStyleHint39|null=null,roadClearance?:(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3)=>number,networkHF4g?:UrbanRoadNetworkHF5,metroAtmosphereHF6fR7=false):SurfaceSettlementBinding39 {
+ sampleContact:(x:number,z:number,building?:boolean)=>SurfaceSettlementContact39|null,styleHint:SurfaceSettlementStyleHint39|null=null,roadClearance?:(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3)=>number,networkHF4g?:UrbanRoadNetworkHF5,metroAtmosphereHF6fR7=false):SurfaceSettlementBinding39 {
+ // Exact, bounded construction-only cache shared by road and urban mesh builders.
+ const startedHF1=performance.now();
+ const contactCacheHF1=new Map<string,SurfaceSettlementContact39|null>();
+ let contactRequestsHF1=0,contactMissesHF1=0,buildingPhaseHF1=true;
+ const contact=(x:number,z:number,building=false):SurfaceSettlementContact39|null=>{
+  if(!buildingPhaseHF1)return sampleContact(x,z,building);
+  contactRequestsHF1++;const key=`${x}/${z}/${building?1:0}`,old=contactCacheHF1.get(key);if(old!==undefined)return old;
+  contactMissesHF1++;const value=sampleContact(x,z,building);if(contactCacheHF1.size>=32768)contactCacheHF1.clear();contactCacheHF1.set(key,value);return value;
+ };
  const layer=new THREE.Group();layer.name='39.4 reconstructed settlements and roads (not observed)';site.add(layer);
  const resources:{dispose():void}[]=[],restore:(()=>void)[]=[];
  const beforeUrban=originalUrban?.visible;if(originalUrban){originalUrban.visible=false;restore.push(()=>{originalUrban.visible=beforeUrban!;});}
@@ -49,6 +60,11 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  surface.geometry.computeBoundingSphere();const nativeRadius=surface.geometry.boundingSphere?.radius??radius;
  const bodyPoint=(d:THREE.Vector3)=>d.clone().multiplyScalar(nativeRadius).applyMatrix4(bodyToSite);
  const wet=(v:SurfaceSettlementContact39)=>v.water!==null&&v.water>v.ground+radius*1e-8;
+ // Water is a building exclusion, never a reason to create a house on
+ // stilts. Only the road renderer is authorized to cross the wet channel.
+ const riverOnly395=(v:SurfaceSettlementContact39)=>v.riverWater395!=null&&v.riverWater395>v.ground+radius*1e-8;
+ const blockedWater395=(v:SurfaceSettlementContact39)=>wet(v)||riverOnly395(v);
+ const blockedBuilding395=(v:SurfaceSettlementContact39,margin=0)=>blockedWater395(v)||(v.riverBankClearance395??Infinity)<=margin;
  const windows:THREE.Matrix4[]=[],windowUp:THREE.Vector3[]=[],lampPoints:{position:THREE.Vector3;windowIndex?:number;up?:THREE.Vector3;tint?:THREE.Color}[]=[];
  const routeBindings:{gain:THREE.BufferAttribute;normals:Float32Array;enabled:number[];secondary:boolean}[]=[];
  let buildingCount=0;
@@ -70,7 +86,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  const network=networkHF4g??buildUrbanNetworkHF5(plan,atlas,[...nativeSites.map(directionOf),...colonies.map(directionOf)]);
  const routes=urbanEffectiveMainRoadsHF6e(network);
  const secondaryRoutes=network.secondaryHF6h??secondaryRoadsHF6h(plan,atlas,network);
- type SurfaceRoadHF3=UrbanRoadHF5 & {readonly continuousAccessHF3?:boolean};
+ type SurfaceRoadHF3=UrbanRoadHF5 & {readonly continuousAccessHF3?:boolean;readonly allowUndulationHF6?:boolean};
  const streets:SurfaceRoadHF3[]=[],approaches=new Map<string,UrbanApproachHF5[]>();
  const register=(road:UrbanRoadHF5)=>{for(const [a,b] of [[road.a,road.b],[road.b,road.a]] as const){const key=urbanDirectionKeyHF5(a),list=approaches.get(key)??[];list.push({direction:b,halfWidth:urbanRoadHalfWidthHF5(road.kind)});approaches.set(key,list);}};
  routes.forEach(register);
@@ -156,7 +172,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   const panels=facadeSampler.sample(geometry,frame,radius,buildingColors.lineage,buildingProfile.startsWith('VERY_'),style==='PORT'||style==='PLATFORM');
   for(const [i,panel] of panels.entries()){
    const pos=new THREE.Vector3().setFromMatrixPosition(panel);
-   const ground=contact(pos.x,pos.z);if(!ground||pos.y<=ground.ground)continue;
+   const ground=contact(pos.x,pos.z);if(!ground||blockedWater395(ground)||pos.y<=ground.ground)continue;
    windows.push(panel);windowUp.push(pos.clone().sub(centre).normalize());
    const [cool,warm]=buildingColors.windows;palette.push(new THREE.Color(unit(seed,i)<.25?warm:cool));
    lampPoints.push({position:pos,windowIndex:windows.length-1});buildingStyles.push(style);
@@ -167,10 +183,14 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   if(nearColony(p)||overlapsMetro(p,pad))return false;
   const q=new THREE.Quaternion().setFromUnitVectors(UP,p.clone().sub(centre).normalize());
   q.multiply(new THREE.Quaternion().setFromAxisAngle(UP,yaw));
+  // Test the footprint against the continuous bank, not only nine points
+  // that could miss a narrow tributary entirely. No global anchor moves.
+  const centreContact=contact(p.x,p.z,true);
+  if(!centreContact||blockedBuilding395(centreContact,Math.hypot(w,d)*.5))return false;
   let hi=-Infinity,lo=Infinity;
   for(const a of [-.5,0,.5])for(const b of [-.5,0,.5]){
    const delta=new THREE.Vector3(a*w,0,b*d).applyQuaternion(q);
-   const t=contact(p.x+delta.x,p.z+delta.z);if(!t||!Number.isFinite(t.ground)||t.water!==null&&!Number.isFinite(t.water)||wet(t))return false;
+   const t=a===0&&b===0?centreContact:contact(p.x+delta.x,p.z+delta.z);if(!t||!Number.isFinite(t.ground)||t.water!==null&&!Number.isFinite(t.water)||blockedWater395(t))return false;
    hi=Math.max(hi,t.ground-delta.y);lo=Math.min(lo,t.ground-delta.y);
   }
   // HF4R2: never discard a dry, supported canonical building for relief.
@@ -234,7 +254,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   for(const [i,b] of urbanBuildingsHF5(direction,seed,size/radius,count,profile,approaches.get(urbanDirectionKeyHF5(direction))??[]).entries()){
    const pt=bodyPoint(new THREE.Vector3(...b.direction));
    if(block(pt,radius*b.width,size*b.heightFactor,radius*b.depth,seed^i,b.style,b.yaw)){
-    built=true;streets.push({a:direction,b:b.access,kind:'STREET',continuousAccessHF3:b.style==='PORT'||b.style==='PLATFORM'});
+    built=true;streets.push({a:direction,b:b.access,kind:'STREET',continuousAccessHF3:b.style==='PORT'||b.style==='PLATFORM',allowUndulationHF6:true});
    }
   }
   if(built)occupiedHF6e.add(urbanDirectionKeyHF5(direction));
@@ -287,7 +307,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    if(built.length){occupiedHF6e.add(urbanDirectionKeyHF5(direction));
     if(r8){
      const pavement=attachMetroPavementR8(layer,layout,built,radius,
-      direction=>bodyPoint(new THREE.Vector3(...direction)),(x,z)=>colonyPoints.some(c=>Math.hypot(c.x-x,c.z-z)<footprint*4)?null:contact(x,z),
+      direction=>bodyPoint(new THREE.Vector3(...direction)),(x,z,bridge)=>colonyPoints.some(c=>Math.hypot(c.x-x,c.z-z)<footprint*4)?null:contact(x,z,bridge),
       direction=>bodyPoint(new THREE.Vector3(...direction)).sub(centre).normalize(),plannedFabric,near,roadClearance,metroAtmosphereHF6fR7&&streetHazeCities<METRO_R8_HAZE_CITY_LIMIT);
      if(pavement){metroPavements.push(pavement);resources.push(pavement);if(pavement.hasStreetHaze)streetHazeCities++;}
      if(metroVery&&near&&skyways.length<METRO_R8_SKYWAY_BUDGET)skyways.push(...metroSkywaysR8(endpoints,layout.spacing,radius,centre,contact,Math.min(12,METRO_R8_SKYWAY_BUDGET-skyways.length)));
@@ -343,7 +363,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   const toActive=invSite.clone().multiply(native.matrixWorld);
   const origin=new THREE.Vector3().setFromMatrixPosition(toActive);
   const base=contact(origin.x,origin.z);
-  if(!base||wet(base)){native.visible=false;continue;}
+  if(!base||(wet(base)&&!riverOnly395(base))){native.visible=false;continue;}
   // HF6c: the old orbital visibility gain belongs only to the orbital LOD.
   // Scale this native assembly as a whole; preserve its deck/pillar ratios,
   // morphology, anchor and all genuine COLVIS colonies.
@@ -370,9 +390,10 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
     const m=new THREE.Matrix4();if(o instanceof THREE.InstancedMesh)o.getMatrixAt(i,m);
     const bounds=bound.clone().applyMatrix4(frame.clone().multiply(m));
     const nativeBounds=bound.clone().applyMatrix4(nframe.clone().multiply(m));
-    let hi=-Infinity,lo=Infinity,valid=true;
+    const mid=bounds.getCenter(new THREE.Vector3()),midContact=contact(mid.x,mid.z,true);
+    let hi=-Infinity,lo=Infinity,valid=!!midContact&&!blockedBuilding395(midContact,Math.hypot(bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z)*.5);
     for(const x of [bounds.min.x,(bounds.min.x+bounds.max.x)/2,bounds.max.x])for(const z of [bounds.min.z,(bounds.min.z+bounds.max.z)/2,bounds.max.z]){
-     const t=contact(x,z);if(!t||wet(t)){valid=false;break;}hi=Math.max(hi,t.ground);lo=Math.min(lo,t.ground);
+     const t=contact(x,z);if(!t||blockedWater395(t)){valid=false;break;}hi=Math.max(hi,t.ground);lo=Math.min(lo,t.ground);
     }
     if(!valid){if(o instanceof THREE.InstancedMesh){o.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));restore.push(()=>{o.setMatrixAt(i,m);o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();});o.instanceMatrix.needsUpdate=true;}else{const visible=o.visible;o.visible=false;restore.push(()=>{o.visible=visible;});}continue;}
     const lift=Math.max(0,nativeBounds.min.y)*liftScale;
@@ -432,14 +453,26 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  // supported visible portions, with narrow local streets and bridges at wet
  // crossings; a missing terrain contact is never replaced by a floating road.
  const roadPositions:number[]=[],streetPositions:number[]=[],accessPositions:number[]=[],bridgePositions:number[]=[],bridgePiers:THREE.Matrix4[]=[];
- type RoadRow={points:THREE.Vector3[];wet:boolean;ground:number;centre:THREE.Vector3};
+ type RoadRow={points:THREE.Vector3[];wet:boolean;river:boolean;bridgeR11:boolean;bankDistance:number;waterBankDistance:number;ground:number;waterFloor:number;groundFloor:number;centre:THREE.Vector3};
+ const riverEdges395:{a:THREE.Vector3;b:THREE.Vector3;thickness:number;secondary:boolean}[]=[];
+ const riverAbutmentsR10:{row:RoadRow;width:number;secondary:boolean}[]=[];
  const bridgeEmission:number[]=[],secondaryPositions:number[]=[],secondaryBridgePositions:number[]=[],secondaryBridgePiers:THREE.Matrix4[]=[];
  const observerDirection=asDirection(observer);
  let requestedMainAngle=0,coveredMainAngle=0,mainRoutes=0,maxRoadLift=0;
+ const riverBridgeDiagnosticsR11={main:0,secondary:0,street:0,partial:0};
  // A corrected vertex is shared by every adjoining pavement triangle. The
  // greatest required lift wins, preserving continuity along the whole route.
  const roadCorrections=new Map<string,number>(),secondaryCorrections=new Map<string,number>();
  const vertexKey=(x:number,y:number,z:number)=>`${Math.fround(x)}/${Math.fround(y)}/${Math.fround(z)}`;
+ // The actual ground is engineered by HF7 before this binding is built.
+ // Do not impose another longitudinal profile on the finished terrain:
+ // a second smoothing pass followed by clearance lifts creates saw teeth.
+ // Keep the cross-section level on dry road rows, not their old rough bed.
+ const seatRoadRowsHF7=(rows:readonly RoadRow[]):void=>{
+  for(const row of rows){const target=row.groundFloor+radius*3e-6;
+   for(const point of row.points)point.y=target;
+  }
+ };
  function renderRoad(road:SurfaceRoadHF3):void{
   const secondary=road.kind==='LOCAL';
   const angle=urbanAngleHF5(road.a,road.b);if(angle<1e-9)return;
@@ -448,7 +481,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    // Only reject an endpoint if the active surface can actually sample it.
    for(const endpoint of [road.a,road.b])if(observer.dot(new THREE.Vector3(...endpoint))>HF6E_VISIBLE_DOT){
     const p=bodyPoint(new THREE.Vector3(...endpoint)),c=contact(p.x,p.z);
-    if(c&&wet(c))return;
+    if(c&&wet(c)&&!riverOnly395(c))return;
    }
   }
   const corrections=secondary?secondaryCorrections:roadCorrections;
@@ -456,39 +489,40 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   const main=road.kind==='MAIN';if(main){mainRoutes++;for(const [lo,hi] of visibleArcs)requestedMainAngle+=angle*(hi-lo);}
   const width=radius*urbanRoadHalfWidthHF5(road.kind);
   const path=(t:number)=>bodyPoint(new THREE.Vector3(...urbanArcHF5(road.a,road.b,t)));
-  // Exact coordinates only, scoped to this route and discarded immediately.
-  // No quantization or cross-region cache: the rendered relief stays authoritative.
-  const contactsHF4f=new Map<string,SurfaceSettlementContact39|null>();
-  const roadContact=(x:number,z:number):SurfaceSettlementContact39|null=>{
-   const key=`${x}:${z}`;const cached=contactsHF4f.get(key);if(cached!==undefined)return cached;
-   const value=contact(x,z);if(contactsHF4f.size>=8192)contactsHF4f.clear();contactsHF4f.set(key,value);return value;
-  };
+  // The shared exact construction cache replaces the old per-route cache.
+  const roadContact=(x:number,z:number,bank=false)=>contact(x,z,bank);
   let lastPier:THREE.Vector3|null=null;
   const rowAt=(t:number):RoadRow|null=>{
    const d=new THREE.Vector3(...urbanArcHF5(road.a,road.b,t));if(observer.dot(d)<.78-1e-10)return null;
    const p=bodyPoint(d),epsilon=Math.min(.01,.00001/angle),tangent=path(Math.min(1,t+epsilon)).sub(path(Math.max(0,t-epsilon)));tangent.y=0;
    if(tangent.lengthSq()<1e-22)return null;
    const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize().multiplyScalar(width),row:THREE.Vector3[]=[],contacts:SurfaceSettlementContact39[]=[];
-   for(const k of [-1,0,1]){const v=p.clone().addScaledVector(side,k),c=roadContact(v.x,v.z);if(!c||!Number.isFinite(c.ground)||c.water!==null&&!Number.isFinite(c.water))return null;row.push(v);contacts.push(c);}
-   const crossing=contacts.some(wet),lift=radius*3e-6;
-   if(crossing){const deck=Math.max(...contacts.map(c=>Math.max(c.ground,c.water??c.ground)))+Math.max(lift,width*.15);for(const v of row)v.y=deck;}
+   for(const k of [-1,0,1]){const v=p.clone().addScaledVector(side,k),c=roadContact(v.x,v.z,k===0);if(!c||!Number.isFinite(c.ground)||c.water!==null&&!Number.isFinite(c.water))return null;row.push(v);contacts.push(c);}
+   const crossing=contacts.some(wet)||contacts.some(riverOnly395),lift=radius*3e-6;
+   if(crossing){const deck=Math.max(...contacts.map(c=>Math.max(c.ground,c.water??c.ground,c.riverWater395??c.ground)))+Math.max(lift,width*.15);for(const v of row)v.y=deck;}
    else row.forEach((v,i)=>{v.y=contacts[i]!.ground+lift;});
-   return {points:row,wet:crossing,ground:contacts[1]!.ground,centre:row[1]!};
+   return {points:row,wet:crossing,river:contacts.some(riverOnly395),bridgeR11:false,
+    bankDistance:contacts[1]!.riverBridgeClearanceR11??contacts[1]!.riverBankClearance395??Infinity,
+    waterBankDistance:contacts[1]!.riverBankClearance395??contacts[1]!.riverBridgeClearanceR11??Infinity,
+    ground:contacts[1]!.ground,waterFloor:Math.max(...contacts.map(c=>Math.max(c.water??-Infinity,c.riverWater395??-Infinity))),
+    groundFloor:Math.max(...contacts.map(c=>c.ground)),centre:row[1]!};
   };
   const pier=(a:RoadRow)=>{
-   if(!a.wet)return;
+   if(!a.wet&&!a.bridgeR11||a.river)return;
    const depth=a.centre.y-a.ground;if(depth<radius*1e-8)return;
    if(lastPier&&lastPier.distanceTo(a.centre)<width*16)return;lastPier=a.centre.clone();
    (secondary?secondaryBridgePiers:bridgePiers).push(new THREE.Matrix4().compose(new THREE.Vector3(a.centre.x,a.ground+depth/2,a.centre.z),new THREE.Quaternion(),new THREE.Vector3(width*.65,depth,width*.65)));
   };
   const emit=(a:RoadRow,b:RoadRow,length:number)=>{
    if(main)coveredMainAngle+=length*angle;
-   const bridge=a.wet||b.wet;
+   const bridge=a.wet||b.wet||a.bridgeR11&&b.bridgeR11;
    const target=secondary?(bridge?secondaryBridgePositions:secondaryPositions):bridge?bridgePositions:road.continuousAccessHF3?accessPositions:road.kind==='STREET'?streetPositions:roadPositions;
+   const midpointCacheHF1:{u:THREE.Vector3;v:THREE.Vector3;m:THREE.Vector3}[]=[];
    const supported=(u:THREE.Vector3,v:THREE.Vector3):THREE.Vector3=>{
+    const old=midpointCacheHF1.find(e=>(e.u===u&&e.v===v)||(e.u===v&&e.v===u));if(old)return old.m;
     const m=u.clone().lerp(v,.5),c=roadContact(m.x,m.z);
     if(c)m.y=Math.max(m.y,c.ground+radius*3e-6,(c.water??-Infinity)+radius*3e-6);
-    return m;
+    midpointCacheHF1.push({u,v,m});return m;
    };
    for(let j=0;j<2;j++)for(const triangle of [[a.points[j]!,b.points[j]!,a.points[j+1]!],[a.points[j+1]!,b.points[j]!,b.points[j+1]!]]){
     const [u,v,w]=triangle as [THREE.Vector3,THREE.Vector3,THREE.Vector3];
@@ -505,28 +539,77 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
      for(const point of tri)target.push(point.x,point.y,point.z);
     }
    }
-   if(bridge&&!secondary)for(let i=0;i<48;i++)bridgeEmission.push(continuous?1:0);
+   if(bridge&&!secondary)for(let i=0;i<48;i++)bridgeEmission.push(continuous||a.river||b.river||a.bridgeR11&&b.bridgeR11?1:0);
    if(bridge){pier(a);pier(b);}
+   if(a.bridgeR11&&b.bridgeR11||a.river||b.river){
+    const thickness=Math.max(radius*1e-7,Math.min(width*.35,radius*3e-6));
+    for(const k of [0,2]){
+     const mid=supported(a.points[k]!,b.points[k]!);
+     riverEdges395.push({a:a.points[k]!.clone(),b:mid.clone(),thickness,secondary},{a:mid.clone(),b:b.points[k]!.clone(),thickness,secondary});
+    }
+   }
   };
-  const span=(t0:number,t1:number,a:RoadRow|null,b:RoadRow|null,depth:number):void=>{
+  const segments:{a:RoadRow;b:RoadRow;length:number}[]=[];
+  const queue=(a:RoadRow,b:RoadRow,length:number)=>segments.push({a,b,length});
+  const span=(t0:number,t1:number,a:RoadRow|null,b:RoadRow|null,depth:number,extra=3):void=>{
    const tm=(t0+t1)/2,m=rowAt(tm);if(!a&&!b&&!m)return;
-   if(a&&b&&m&&a.wet===b.wet&&a.wet===m.wet&&m.points.every((v,j)=>Math.abs(v.y-(a.points[j]!.y+b.points[j]!.y)/2)<radius*5e-7)){emit(a,b,t1-t0);return;}
-   if(depth<=0){if(a&&m)emit(a,m,tm-t0);if(m&&b)emit(m,b,t1-tm);return;}
-   span(t0,tm,a,m,depth-1);span(tm,t1,m,b,depth-1);
+   const nearThinRiver=!!(a&&b&&m&&!a.wet&&!b.wet&&!m.wet&&Math.min(a.waterBankDistance,b.waterBankDistance,m.waterBankDistance)<Math.hypot(a.centre.x-b.centre.x,a.centre.z-b.centre.z)*.65+width);
+   if(a&&b&&m&&!nearThinRiver&&a.wet===b.wet&&a.wet===m.wet&&a.river===b.river&&a.river===m.river&&m.points.every((v,j)=>Math.abs(v.y-(a.points[j]!.y+b.points[j]!.y)/2)<radius*5e-7)){queue(a,b,t1-t0);return;}
+   if(depth<=0){
+    if(nearThinRiver&&extra>0){span(t0,tm,a,m,0,extra-1);span(tm,t1,m,b,0,extra-1);return;}
+    if(a&&m)queue(a,m,tm-t0);if(m&&b)queue(m,b,t1-tm);return;}
+   span(t0,tm,a,m,depth-1,extra);span(tm,t1,m,b,depth-1,extra);
   };
   // Finer sampling in the high-detail local terrain, coarser traversal on
   // distant native geometry. The midpoint test still refines uneven spans.
   const step=road.kind==='STREET'?.00009:road.kind==='MAIN'?.00035:.00075;
   for(const [lo,hi] of visibleArcs){const steps=Math.max(1,Math.ceil(angle*(hi-lo)/step));let previous=rowAt(lo),previousT=lo;
-   for(let n=1;n<=steps;n++){const t=lo+(hi-lo)*n/steps,next=rowAt(t);span(previousT,t,previous,next,3);previous=next;previousT=t;}
+   for(let n=1;n<=steps;n++){const t=lo+(hi-lo)*n/steps,next=rowAt(t);span(previousT,t,previous,next,4);previous=next;previousT=t;}
 
   }
+  // A complete span includes the incised banks. R10 anchored only the
+  // first dry rows next to the water, which were still at riverbed height.
+  const inValley=(r:RoadRow)=>r.river||r.bankDistance<=width;
+  const candidate=(s:{a:RoadRow;b:RoadRow})=>inValley(s.a)||inValley(s.b);
+  for(let i=0;i<segments.length;){
+   if(!candidate(segments[i]!)){i++;continue;}
+   let j=i+1;while(j<segments.length&&segments[j-1]!.b===segments[j]!.a&&candidate(segments[j]!))j++;
+   const rows=[segments[i]!.a,...segments.slice(i,j).map(s=>s.b)];
+   if(!rows.some(r=>r.river)){i=j;continue;}
+   const first=rows[0]!,last=rows[rows.length-1]!,start=first.centre.clone(),end=last.centre.clone();
+   if(first.wet||last.wet)riverBridgeDiagnosticsR11.partial++;
+   else if(secondary)riverBridgeDiagnosticsR11.secondary++;else if(main)riverBridgeDiagnosticsR11.main++;else riverBridgeDiagnosticsR11.street++;
+   const dx=end.x-start.x,dz=end.z-start.z,den=dx*dx+dz*dz;
+   const gap=Math.max(radius*4e-6,width*.3);
+   // The entire deck, including its underside, clears every sampled water row.
+   const floor=Math.max(...rows.map(r=>r.waterFloor))+gap;
+   for(const r of rows){
+    const t=den>0?((r.centre.x-start.x)*dx+(r.centre.z-start.z)*dz)/den:.5;
+    const deck=riverBridgeDeckR11(start.y,end.y,t,floor,r.groundFloor+radius*3e-6);
+    r.bridgeR11=true;for(const v of r.points)v.y=deck;
+   }
+   if(!first.wet)riverAbutmentsR10.push({row:first,width,secondary});
+   if(!last.wet)riverAbutmentsR10.push({row:last,width,secondary});
+   i=j;
+  }
+  if(!road.allowUndulationHF6&&segments.length){
+   for(let i=0;i<segments.length;){
+    const start=segments[i]!;
+    if(start.a.bridgeR11||start.b.bridgeR11||start.a.wet||start.b.wet||start.a.river||start.b.river){i++;continue;}
+    let j=i+1;
+    while(j<segments.length&&segments[j-1]!.b===segments[j]!.a&&!segments[j]!.a.bridgeR11&&!segments[j]!.b.bridgeR11&&!segments[j]!.a.wet&&!segments[j]!.b.wet&&!segments[j]!.a.river&&!segments[j]!.b.river)j++;
+    const run=[segments[i]!.a,...segments.slice(i,j).map(s=>s.b)];
+    seatRoadRowsHF7(run);
+    i=j;
+   }
+  }
+  for(const segment of segments)emit(segment.a,segment.b,segment.length);
  }
  for(const route of routes)renderRoad(route);
  for(const street of streets)renderRoad(street);
  for(const route of secondaryRoutes)renderRoad(route);
  const applyCorrections=(map:Map<string,number>,arrays:readonly number[][])=>{if(map.size)for(const positions of arrays)for(let i=0;i<positions.length;i+=3){const key=vertexKey(positions[i]!,positions[i+1]!,positions[i+2]!);positions[i+1]!+=map.get(key)??0;}};
- applyCorrections(roadCorrections,[roadPositions,accessPositions,bridgePositions]);
+ applyCorrections(roadCorrections,[roadPositions,streetPositions,accessPositions,bridgePositions]);
  applyCorrections(secondaryCorrections,[secondaryPositions,secondaryBridgePositions]);
  layer.userData['hf3RoadCoverage']={mainRoutes,requestedMainAngle,coveredMainAngle,maxRoadLift,coverage:requestedMainAngle>0?Math.min(1,coveredMainAngle/requestedMainAngle):1};
  function instances(geometry:THREE.BufferGeometry,matrices:readonly THREE.Matrix4[],material:THREE.Material,name?:string):THREE.InstancedMesh|null{
@@ -554,21 +637,18 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  instances(box,foundations,baseMat,'HF6 building foundations');
  const lights=instances(box,windows,windowMat,'HF6 windows');
  if(lights){palette.forEach((c,i)=>lights.setColorAt(i,c.clone().multiplyScalar(.035)));if(lights.instanceColor)lights.instanceColor.needsUpdate=true;}
+ let roadInputVerticesHF1=0,roadOutputVerticesHF1=0;
  const addRoadMesh=(positions:number[],name:string,hex:number,emission?:true|number[],emissionScale=1)=>{
   if(!positions.length)return;
   const g=new THREE.BufferGeometry();
-  if(emissionScale<1){
-   // Secondary routes are a single indexed strip. Shared vertices reduce
-   // both GPU memory and the existing per-vertex stellar exposure updates.
-   const unique:number[]=[],indices:number[]=[],ids=new Map<string,number>();
-   for(let i=0;i<positions.length;i+=3){const x=positions[i]!,y=positions[i+1]!,z=positions[i+2]!,key=vertexKey(x,y,z);let id=ids.get(key);
-    if(id===undefined){id=unique.length/3;ids.set(key,id);unique.push(x,y,z);}indices.push(id);}
-   positions=unique;g.setIndex(indices);
-  }
+  const inputVertices=positions.length/3;
+  const indexed=emission?indexRoadVerticesHF1(positions,emission):null;
+  if(indexed){positions=indexed.positions;g.setIndex(indexed.indices);}
+  roadInputVerticesHF1+=inputVertices;roadOutputVerticesHF1+=positions.length/3;
   g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();
-  const mat=new THREE.MeshStandardMaterial({color:hex,roughness:.93,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:emission?-3:-1,polygonOffsetUnits:emission?-8:-2});
+  const mat=new THREE.MeshStandardMaterial({color:hex,roughness:.93,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:emission?-3:-1,polygonOffsetUnits:emission?-8:-2,flatShading:!!indexed&&emissionScale===1});
   if(emission){
-   const count=positions.length/3,enabled=Array.from({length:count},(_,i)=>emission===true?1:(emission[i]??0));
+   const count=positions.length/3,enabled=indexed!.enabled;
    const gain=new THREE.BufferAttribute(new Float32Array(count),1);gain.setUsage(THREE.DynamicDrawUsage);g.setAttribute('hfRoadNight',gain);
    const normals=new Float32Array(positions.length),normal=new THREE.Vector3();
    for(let i=0;i<count;i++)normal.fromArray(positions,i*3).sub(centre).normalize().toArray(normals,i*3);
@@ -586,13 +666,42 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  addRoadMesh(bridgePositions,'HF5 supported bridge decks',0x777e81,bridgeEmission);
  addRoadMesh(secondaryPositions,'HF6h secondary settlement roads',0x454a4e,true,HF6H_SECONDARY_GAIN);
  addRoadMesh(secondaryBridgePositions,'HF6h secondary supported bridge decks',0x666d72,true,HF6H_SECONDARY_GAIN);
+ // A real side wall under the existing deck, not another coplanar glowing
+ // strip. The deck's vertex clearance corrections are shared exactly.
+ if(riverAbutmentsR10.length){
+  const matrices=riverAbutmentsR10.map(({row,width,secondary})=>{
+   const p=row.centre,corrections=secondary?secondaryCorrections:roadCorrections;
+   const top=p.y+(corrections.get(vertexKey(p.x,p.y,p.z))??0),bottom=Math.min(row.ground,top)-Math.max(width*.55,radius*1e-7);
+   return new THREE.Matrix4().compose(new THREE.Vector3(p.x,(top+bottom)*.5,p.z),new THREE.Quaternion(),new THREE.Vector3(width*1.7,top-bottom,width*1.2));
+  });
+  instances(box,matrices,baseMat,'39.5-R10 river bridge abutments');
+ }
+ if(riverEdges395.length){
+  const positions:number[]=[];
+  for(const edge of riverEdges395){const corrections=edge.secondary?secondaryCorrections:roadCorrections;
+   const a=edge.a,b=edge.b;a.y+=corrections.get(vertexKey(a.x,a.y,a.z))??0;b.y+=corrections.get(vertexKey(b.x,b.y,b.z))??0;
+   const c=a.clone(),d=b.clone();c.y-=edge.thickness;d.y-=edge.thickness;
+   for(const v of [a,b,c,c,b,d])positions.push(v.x,v.y,v.z);
+  }
+  addRoadMesh(positions,'39.5-R8 river bridge fascia',0x59636b);
+ }
+
+ layer.userData['riverBridgeDiagnosticsR11']=riverBridgeDiagnosticsR11;
+ layer.userData['riverPerformanceHF1']={contactRequests:contactRequestsHF1,contactMisses:contactMissesHF1,roadInputVertices:roadInputVerticesHF1,roadOutputVertices:roadOutputVerticesHF1,
+  roadTriangles:roadInputVerticesHF1/3};
+ contactCacheHF1.clear();buildingPhaseHF1=false;
+ roadCorrections.clear();secondaryCorrections.clear();
  layer.userData['hf6hSecondaryCoverage']={routes:secondaryRoutes.length,dryVertices:secondaryPositions.length/3,bridgeVertices:secondaryBridgePositions.length/3};
+ for(const a of [roadPositions,streetPositions,accessPositions,bridgePositions,secondaryPositions,secondaryBridgePositions,bridgeEmission,riverEdges395,riverAbutmentsR10])a.length=0;
  const piers=instances(box,bridgePiers,baseMat,'HF5 bridge supports');if(piers)piers.name='HF5 bridge supports';
  instances(box,secondaryBridgePiers,baseMat,'HF6h secondary bridge supports');
+ bridgePiers.length=0;secondaryBridgePiers.length=0;
  const pointLights=Array.from({length:Math.min(4,lampPoints.length)},()=>{const l=new THREE.PointLight(0xc8e5ff,0, radius*.00065,2);layer.add(l);resources.push(l);return l;});
+ let meshObjectsHF1=0;layer.traverse(o=>{if(o instanceof THREE.Mesh)meshObjectsHF1++;});
+ Object.assign(layer.userData['riverPerformanceHF1'],{buildMs:performance.now()-startedHF1,meshObjects:meshObjectsHF1});
  const worldUp=new THREE.Vector3(),color=new THREE.Color(),cameraLocal=new THREE.Vector3();
  const gains=new Float32Array(windows.length);
- let disposed=false;
+ let disposed=false,lastRoadNightKeyHF1:string|undefined;
  return {count:buildingCount,update(sources,camera){if(disposed)return;site.updateWorldMatrix(true,false);
   // One exposure per shader-driven building (metropolis or HF6g shell).
   // The GPU evaluates facade patterns; native, micro and operational decks
@@ -617,14 +726,18 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    lights?.setColorAt(i,color.copy(palette[i]!).multiplyScalar((.035+.965*night)*boost));gains[i]=night;
   }
   if(lights?.instanceColor)lights.instanceColor.needsUpdate=true;
-  for(const {gain,normals,enabled,secondary} of routeBindings){
-   let changed=!secondary;
-   for(let i=0;i<gain.count;i++){
-    worldUp.fromArray(normals,i*3).transformDirection(site.matrixWorld);
-    const value=enabled[i]?surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources):0;
-    if(!secondary||gain.getX(i)!==Math.fround(value)){gain.setX(i,value);changed=true;}
+  const nightKey=roadNightKeyHF1(site.matrixWorld.elements,sources);
+  if(nightKey!==lastRoadNightKeyHF1){lastRoadNightKeyHF1=nightKey;
+   for(const {gain,normals,enabled} of routeBindings){
+    let changed=false;
+    for(let i=0;i<gain.count;i++){
+     if(!enabled[i])continue;
+     worldUp.fromArray(normals,i*3).transformDirection(site.matrixWorld);
+     const value=Math.fround(surfaceArtificialNightXYZ39(worldUp.x,worldUp.y,worldUp.z,sources));
+     if(gain.getX(i)!==value){gain.setX(i,value);changed=true;}
+    }
+    if(changed)gain.needsUpdate=true;
    }
-   if(changed)gain.needsUpdate=true;
   }
   cameraLocal.copy(camera.getWorldPosition(new THREE.Vector3()));site.worldToLocal(cameraLocal);
   const nearest:{i:number;d:number}[]=[];

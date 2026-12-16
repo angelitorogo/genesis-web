@@ -50,4 +50,14 @@ describe('GENESIS COLSURF.6I · estabilidad colonial posterior al relieve',()=>{
   expect(helper.visible).toBe(true);
   helper.geometry.dispose();(helper.material as THREE.Material).dispose();g.dispose();m.dispose();
  });
+ it('excludes terrestrial colonial instances overlapping a river, reversibly, without moving their geographic anchor',()=>{
+  const {site,inst,patch,g,m}=fixture(),old=new THREE.Matrix4();inst.getMatrixAt(0,old);
+  const flooded={...patch,riverBankClearance395:(x:number)=>Math.abs(x)-.3};
+  const stability=attachColsurf6IColonyStability(site,flooded,1,'#aa8d68');
+  const hidden=new THREE.Matrix4();inst.getMatrixAt(0,hidden);
+  expect(hidden.determinant()).toBe(0);expect(inst.userData['riverExcluded395'].has(0)).toBe(true);
+  stability.dispose();inst.getMatrixAt(0,hidden);expect(hidden.elements).toEqual(old.elements);
+  expect(inst.userData['riverExcluded395']).toBeUndefined();g.dispose();m.dispose();
+ });
+
 });

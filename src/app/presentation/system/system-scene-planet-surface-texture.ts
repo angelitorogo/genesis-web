@@ -1,3 +1,4 @@
+import {riverClimateEligible395} from '../infrastructure/surface-rivers-39-5';
 import {
   type SystemScenePlanetTextureData,
 } from './system-scene-planet-texture';
@@ -42,6 +43,8 @@ export interface SystemScenePlanetSurfaceTextureData {
   readonly nightLandMask?: Uint8Array | null;
   /** VISSURF.1: solo presentación, clases de material para afinar la superficie sin reinterpretar ciencia. */
   readonly surfaceClassMask?: Uint8Array | null;
+  /** Visual drainage datum, independent of the scientific and settlement masks. */
+  readonly drainageElevation395?: Float32Array;
   readonly cloudRgba: Uint8Array | null;
   /** D.4c: visual roughness in the Three.js green channel, not new geology. */
   readonly roughnessRgba: Uint8Array | null;
@@ -378,10 +381,12 @@ export function buildSystemScenePlanetSurfaceTextureV1(
     }
   }
 
+  const drainageElevation395=riverClimateEligible395(surface)?Float32Array.from(fields,field=>field.elevation):undefined;
   return Object.freeze({
     version: 1 as const,
     width,
     height,
+    ...(drainageElevation395?{drainageElevation395}:{}),
     rgba,
     emissiveRgba,
     nightLandMask,

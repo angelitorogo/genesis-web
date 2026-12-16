@@ -29,6 +29,7 @@ export function attachAqua1Platform(site:THREE.Object3D,patch:Colsurf6NativePatc
   object.geometry.computeBoundingBox();const bounds=object.geometry.boundingBox;if(!bounds)return;
   const toSite=inverse.clone().multiply(object.matrixWorld);
   for(let i=0;i<object.count;i++){
+   const excluded=object.userData['riverExcluded395'];if(excluded instanceof Set&&excluded.has(i))continue;
    const matrix=new THREE.Matrix4();object.getMatrixAt(i,matrix);
    const box=bounds.clone().applyMatrix4(toSite.clone().multiply(matrix));
    const part:Part={mesh:object,index:i,matrix,toSite,bounds:{minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,minY:box.min.y}};

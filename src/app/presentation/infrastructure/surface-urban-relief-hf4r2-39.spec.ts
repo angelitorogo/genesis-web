@@ -31,9 +31,9 @@ describe('HF4R2 · original urban geography controls relief',()=>{
   expect(atlas.rgba).toEqual(bytes);
  });
  it('preserves water, untouched mountain relief and signed lunar heights outside the mask',()=>{
-  expect(urbanReliefHeightHF4R2(42,0,-1)).toBe(0);
+  expect(urbanReliefHeightHF4R2(42,0,-1)).toBeCloseTo(29.4,10);
   expect(urbanReliefHeightHF4R2(42,0,.1)).toBe(42);
   expect(urbanReliefHeightHF4R2(-12,1)).toBe(-12);
-  expect(urbanReliefHeightHF4R2(42,.5)).toBe(21);
+  expect(urbanReliefHeightHF4R2(42,.5)).toBeCloseTo(35.7,10);
  });
 });

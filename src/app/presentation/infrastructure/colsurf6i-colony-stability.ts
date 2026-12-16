@@ -26,11 +26,14 @@ export function attachColsurf6IColonyStability(
    mesh:THREE.InstancedMesh;matrices:THREE.Matrix4[];
    material:THREE.Material|THREE.Material[];
    replacement?:THREE.MeshStandardMaterial;
+   excludedBefore?:unknown;
  }>=[];
  let checked=0,lifted=0,integratedFoundations=0;
  const v=new THREE.Vector3();
  colony.traverse(object=>{
-   if(!(object instanceof THREE.InstancedMesh)||object.userData['colonialVisual386c']!==true)return;
+   if(!(object instanceof THREE.InstancedMesh))return;
+   const architecture=object.userData['colonialVisual386c']===true;
+   if(!architecture&&(!patch.riverBankClearance395||object.userData['colonialNightIndicators386c3']!==true))return;
    object.updateWorldMatrix(true,false);
    if(!object.geometry.boundingBox)object.geometry.computeBoundingBox();
    const bounds=object.geometry.boundingBox;
@@ -40,9 +43,22 @@ export function attachColsurf6IColonyStability(
    const originals:THREE.Matrix4[]=[];
    const modelToSite=new THREE.Matrix4().multiplyMatrices(localFromWorld,object.matrixWorld);
    let modified=false;
+   const excluded=new Set<number>(),excludedBefore=object.userData['riverExcluded395'];
    for(let i=0;i<object.count;i++){
      object.getMatrixAt(i,scratch);originals.push(scratch.clone());
      const toSite=new THREE.Matrix4().multiplyMatrices(modelToSite,scratch);
+     // Preserve deliberately marine AQUA installations. A land-based module
+     // or its light may not occupy a new fluvial bank or the channel itself.
+     if(patch.riverBankClearance395){
+       const b=bounds.clone().applyMatrix4(toSite),x=(b.min.x+b.max.x)*.5,z=(b.min.z+b.max.z)*.5;
+       const distance=patch.riverBankClearance395(x,z),margin=Math.hypot(b.max.x-b.min.x,b.max.z-b.min.z)*.5;
+       if((!shoreAt||shoreAt(x,z)<0)&&distance<=margin){
+         excluded.add(i);const position=new THREE.Vector3().setFromMatrixPosition(scratch);
+         object.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0).setPosition(position));modified=true;
+         if(architecture)checked++;continue;
+       }
+     }
+     if(!architecture)continue;
      let maxLift=0,hasGround=false,wet=false;
      // Centro y esquinas reales de la envolvente de la pieza en su plano de
      // apoyo. No usamos solo el centro, que enterraba paredes en una pendiente.
@@ -68,6 +84,7 @@ export function attachColsurf6IColonyStability(
      scratch.setPosition(desiredSite);
      object.setMatrixAt(i,scratch);modified=true;lifted++;
    }
+   if(excluded.size)object.userData['riverExcluded395']=excluded;
    let replacement:THREE.MeshStandardMaterial|undefined;
    const material=object.material;
    if(foundation&&material instanceof THREE.MeshStandardMaterial){
@@ -88,7 +105,7 @@ export function attachColsurf6IColonyStability(
      object.computeBoundingBox();object.computeBoundingSphere();
    }
    if(modified||replacement)restore.push({mesh:object,matrices:originals,
-     material,replacement});
+     material,replacement,excludedBefore});
  });
  let disposed=false;
  return Object.freeze({checked,lifted,integratedFoundations,dispose:()=>{
@@ -98,6 +115,7 @@ export function attachColsurf6IColonyStability(
      entry.mesh.instanceMatrix.needsUpdate=true;
      entry.mesh.computeBoundingBox();entry.mesh.computeBoundingSphere();
      entry.mesh.material=entry.material;
+     if(entry.excludedBefore===undefined)delete entry.mesh.userData['riverExcluded395'];else entry.mesh.userData['riverExcluded395']=entry.excludedBefore;
      entry.replacement?.dispose();
    }
  }});

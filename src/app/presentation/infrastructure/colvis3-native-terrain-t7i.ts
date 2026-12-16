@@ -36,7 +36,7 @@ export interface Colvis3NativeTerrainT7i {
   /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
   sampleGroundAt(x:number,z:number):number|null;
   /** 39.4: dry support and water kept separate, unlike camera clearance. */
-  sampleInfrastructureContact39?(x:number,z:number):SurfaceSettlementContact39|null;
+  sampleInfrastructureContact39?(x:number,z:number,building?:boolean):SurfaceSettlementContact39|null;
   roadClearanceHF3?(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3):number;
   /** HF1: conservative top of rendered terrain/water in the camera clearance square. */
   aerialEnvelope39?():AerialEnvelope39;
@@ -231,6 +231,8 @@ export function attachColvis3NativeTerrainT7i(
   };
 
   const decorated=original.clone();
+  // In surface mode the distant native globe must not display painted rivers either.
+  if(planetPatch?.terrain.material.map)decorated.map=planetPatch.terrain.material.map;
   const previousCompile=original.onBeforeCompile;
   const previousKey=original.customProgramCacheKey();
   decorated.onBeforeCompile=(shader,renderer)=>{
@@ -493,6 +495,9 @@ export function attachColvis3NativeTerrainT7i(
   let nativeCut39:Readonly<{radius:number;centreY:number}>|undefined;
   if(planetPatch){
     alignedMaterial=decorated.clone();
+    // The local patch has removed the orbital-only river pigment. Do not
+    // restore it when replacing the temporary terrain material.
+    alignedMaterial.map=planetPatch.terrain.material.map;
     alignedMaterial.vertexColors=true;
     alignedMaterial.transparent=false;
     alignedMaterial.opacity=1;
@@ -595,6 +600,7 @@ export function attachColvis3NativeTerrainT7i(
       const matrix=new THREE.Matrix4(),point=new THREE.Vector3();
       const naturalMeshes:(THREE.Mesh|undefined)[]=[surface,planetPatch?.terrain,landscape?.terrain];
       if(aqua)naturalMeshes.push(aqua.water.mesh);
+      if(planetPatch?.river395)naturalMeshes.push(planetPatch.river395.mesh);
       const meshes:AquaHorizonMeshHF1R4[]=[];
       for(const mesh of naturalMeshes){
         if(!mesh||!mesh.visible)continue;
@@ -622,12 +628,12 @@ export function attachColvis3NativeTerrainT7i(
   const inverseSiteHF1R4=new THREE.Quaternion();
   const sourceDirectionHF1R4=new THREE.Vector3();
   const refreshAquaObserverHF1R4=(camera:THREE.Camera):void=>{
-    if(!aqua)return;
+    if(!aqua&&!planetPatch?.river395)return;
     colonySite.worldToLocal(camera.getWorldPosition(cameraWorldHF1R4));
     aquaObserverLocalHF1R4.copy(cameraWorldHF1R4);
   };
   const observerHorizonHF1R3=():HF16HorizonProfile|null=>{
-    if(!aqua||!planetPatch)return null;
+    if(!planetPatch||(!aqua&&!planetPatch.river395))return null;
     const eye=aquaObserverLocalHF1R4;
     // Use the rendered patch's cheap local height lookup. Outside its extent
     // the real camera height is authoritative: no native-globe raycast.
@@ -643,7 +649,7 @@ export function attachColvis3NativeTerrainT7i(
       const inverse=colonySite.matrixWorld.clone().invert();
       const matrix=new THREE.Matrix4(),point=new THREE.Vector3();
       const meshes:AquaHorizonMeshHF1R4[]=[];
-      for(const mesh of [planetPatch.terrain,landscape?.terrain,aqua.water.mesh]){
+      for(const mesh of [planetPatch.terrain,landscape?.terrain,aqua?.water.mesh,planetPatch.river395?.mesh]){
         if(!mesh||!mesh.visible)continue;
         mesh.updateWorldMatrix(true,false);matrix.multiplyMatrices(inverse,mesh.matrixWorld);
         const position=mesh.geometry.getAttribute('position'),index=mesh.geometry.getIndex();
@@ -666,7 +672,7 @@ export function attachColvis3NativeTerrainT7i(
   let infrastructureExterior39:AerialEnvelope39|undefined;
   let infrastructureClearanceHF3:AerialEnvelope39|undefined;
   const sharedSurfaceEnvelopeHF4f=()=>infrastructureClearanceHF3??=aerialEnvelopeFromMeshes39(colonySite,
-    [surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh],nativeCut39,bodyRadiusScene);
+    [surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh,planetPatch?.river395?.mesh],nativeCut39,bodyRadiusScene);
   const context:Colvis3NativeTerrainT7i={
     sampleContactHF3:(origin,up)=>{
       if(disposed||!planetPatch||up.lengthSq()<1e-12)return null;
@@ -690,20 +696,21 @@ export function attachColvis3NativeTerrainT7i(
         return !nativeCut39||local.y<=nativeCut39.centreY||Math.hypot(local.x,local.z)>=nativeCut39.radius;
       });
       const ground=visibleNative&&visibleNative.distance<terrainHit.distance?visibleNative:terrainHit;
-      const waterMesh=aqua?.water.mesh;
-      waterMesh?.updateWorldMatrix(true,false);
-      const water=waterMesh?remoteContactRay39.intersectObject(waterMesh,false)[0]:undefined;
+      const waterMeshes=[aqua?.water.mesh,planetPatch?.river395?.mesh].filter((m):m is NonNullable<typeof m>=>m!==undefined);
+      for(const waterMesh of waterMeshes)waterMesh.updateWorldMatrix(true,false);
+      const water=waterMeshes.length?remoteContactRay39.intersectObjects(waterMeshes,false)[0]:undefined;
       return {ground:ground.point.clone(),water:water&&water.distance<ground.distance?water.point.clone():null};
     },
     aquaTargetOffset:platform?.descriptor39.deckTop??(aqua?Math.max(planetPatch?.sampleSurfaceAt(0,0)?.height??-Infinity,aqua.geography.level(0,0)):0),
     updateAqua:(seconds,sky,sources)=>{if(!disposed){
-      if(aqua){
+      if(aqua||planetPatch?.river395){
         const inverseSite=colonySite.getWorldQuaternion(inverseSiteHF1R4).invert();
         const localSources=sources.map(source=>{
           const direction=sourceDirectionHF1R4.set(source.x,source.y,source.z).applyQuaternion(inverseSite);
           return {...source,x:direction.x,y:direction.y,z:direction.z};
         });
-        aqua.water.update(seconds,sky,localSources,observerHorizonHF1R3());
+        aqua?.water.update(seconds,sky,localSources,observerHorizonHF1R3());
+        planetPatch?.river395?.update(seconds,sky,localSources,observerHorizonHF1R3());
       }
       platform?.update(sources);
     }},
@@ -728,11 +735,16 @@ export function attachColvis3NativeTerrainT7i(
       if(disposed)return 0;
       return sharedSurfaceEnvelopeHF4f().roadClearance?.(a,b,c)??0;
     },
-    sampleInfrastructureContact39:(x,z)=>{
+    sampleInfrastructureContact39:(x,z,building)=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
       const ground=planetPatch?.sampleSurfaceAt(x,z)?.height??null;
-      const water=planetPatch?.sampleWaterAt39?.(x,z)??null;
-      if(ground!==null&&nativeCut39&&Math.hypot(x,z)<nativeCut39.radius)return {ground,water};
+      const components395=planetPatch?.sampleWaterComponents395?.(x,z);
+      const water=components395?(components395.river===null?components395.basin:Math.max(components395.river,components395.basin??-Infinity)):planetPatch?.sampleWaterAt39?.(x,z)??null;
+      const clearances=building?planetPatch?.riverClearancesHF1?.(x,z):undefined;
+      const bank=building?clearances?.bank??planetPatch?.riverBankClearance395?.(x,z):undefined;
+      const bridge=building?clearances?.bridge??planetPatch?.riverBridgeClearanceR11?.(x,z):undefined;
+      const bankContact={...(bank===undefined?{}:{riverBankClearance395:bank}),...(bridge===undefined?{}:{riverBridgeClearanceR11:bridge})};
+      if(ground!==null&&nativeCut39&&Math.hypot(x,z)<nativeCut39.radius)return {ground,water,...bankContact,...(components395?.river!=null?{riverWater395:components395.river,basinWater395:components395.basin}: {})};
       // Outside the cut use the indexed rendered exterior. A missing triangle
       // returns the envelope maximum; treat that conservative fallback as
       // unsupported, never as a floating building foundation.
@@ -744,7 +756,7 @@ export function attachColvis3NativeTerrainT7i(
       // Outside the rendered water patch, the same native class atlas still
       // rejects a road on an ocean; do not create an exterior sea mesh.
       const wetExterior=water===null&&aqua&&aqua.geography.shore(x,z)>0;
-      return {ground:actualGround,water:wetExterior?actualGround+bodyRadiusScene*1e-6:water};
+      return {ground:actualGround,water:wetExterior?actualGround+bodyRadiusScene*1e-6:water,...bankContact,...(components395?.river!=null?{riverWater395:components395.river,basinWater395:components395.basin}:{})};
     },
     sampleGroundAt:(x:number,z:number):number|null=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;

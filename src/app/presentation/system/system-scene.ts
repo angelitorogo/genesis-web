@@ -1,3 +1,4 @@
+import {buildRiverNetwork395,riverAlbedo395} from '../infrastructure/surface-rivers-39-5';
 import { hasOrbitalHullLightingHF2R2, installOrbitalHullLightingHF2R2 } from './system-scene-orbital-hull-light-hf2r2';
 import { SystemSceneDysonShipPreview } from './system-scene-dyson-ship-preview';
 import { createSystemSceneDysonTrafficVisual, type SystemSceneDysonTrafficVisual, type DysonShipInspection } from './system-scene-dyson-traffic-visual';
@@ -10117,6 +10118,10 @@ function createSystemScenePlanetTextureResourceV1(
   const imageWidth = textureWidth;
   const imageHeight = textureWidth / 2;
 
+  const riverNetwork395=semanticSurface?.surfaceClassMask&&semanticSurface.drainageElevation395&&planet.surfaceEnvironment
+    ?buildRiverNetwork395({width:semanticSurface.width,height:semanticSurface.height,surfaceClassMask:semanticSurface.surfaceClassMask,elevation:semanticSurface.drainageElevation395},planet.surfaceEnvironment):null;
+  const riverDisplayMask395=detailedSolidSurface?{width:detailedSolidSurface.width,height:detailedSolidSurface.height,mask:detailedSolidSurface.classMask}:semanticSurface?.surfaceClassMask?{width:semanticSurface.width,height:semanticSurface.height,mask:semanticSurface.surfaceClassMask}:null;
+  const riverGroundRestore395:number[]=[];
   const surfaceTexture =
     giantAtmosphereTexture !== null
       ? createRgbaDataTexture(
@@ -10129,9 +10134,15 @@ function createSystemScenePlanetTextureResourceV1(
           {
             width: imageWidth,
             height: imageHeight,
-            rgba: detailedSolidSurface?.rgba ?? refine((semanticSurface ?? textureData!).rgba,
+            rgba: riverAlbedo395(detailedSolidSurface?.rgba ?? refine((semanticSurface ?? textureData!).rgba,
               (semanticSurface ?? textureData!).width,
-              (semanticSurface ?? textureData!).height, 'COLOR'),
+              (semanticSurface ?? textureData!).height, 'COLOR'),imageWidth,imageHeight,riverNetwork395,
+              (u,v)=>{
+                const atlas=riverDisplayMask395;
+                if(!atlas)return false;
+                const kind=atlas.mask[Math.min(atlas.height-1,Math.floor(v*atlas.height))*atlas.width+Math.round(u*(atlas.width-1))];
+                return kind===1||kind===2||kind===6;
+              },riverGroundRestore395),
           },
           semanticSurface === null
             ? `GENESIS cached procedural planet albedo 25.11 v${textureData!.version}`
@@ -10145,6 +10156,8 @@ function createSystemScenePlanetTextureResourceV1(
   }
   if (semanticSurface?.surfaceClassMask) {
     surfaceTexture.userData['genesisSolidSurfaceSourceVISSURF1'] = semanticSurface;
+    if(riverNetwork395){surfaceTexture.userData['genesisRiverNetwork395']=riverNetwork395;
+      surfaceTexture.userData['genesisRiverGroundRestore395']=Uint32Array.from(riverGroundRestore395);}
     if (detailedSolidSurface && (retainColsurfAquaAtlas || planet.visualInfrastructurePlans?.length)) {
       surfaceTexture.userData['genesisAqua1ClassAtlas'] = {
         width: detailedSolidSurface.width, height: detailedSolidSurface.height,
