@@ -1,3 +1,5 @@
+import {prewarmSurfacePERF1} from '../infrastructure/surface-perf1-prewarm-39';
+import {SurfaceOpenPERF1} from '../infrastructure/surface-perf1-timing-39';
 import {nativeSurfaceReliefAnchorHF6c} from '../infrastructure/surface-native-scale-hf6c-39';
 import {buildUrbanReliefHF4R2,type UrbanReliefAnchorHF4R2} from '../infrastructure/surface-urban-relief-hf4r2-39';
 import { createPreviewRingHullHF2R2, updatePreviewRingHullHF2R2, hasOrbitalHullLightingHF2R2, type OrbitalPreviewMoonHF2R2 } from '../system/system-scene-orbital-hull-light-hf2r2';
@@ -530,6 +532,20 @@ export class ScientificBodyPreview
   private surfaceMesh39:THREE.Mesh|null=null;
   private surfaceMarker39:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null=null;
   private surfacePreviousAutoRotate39:boolean|null=null;
+  private surfacePrewarmPERF1:(()=>void)|null=null;
+  private surfacePrewarmMapPERF1:THREE.Texture|null=null;
+  private surfaceOpenPERF1:SurfaceOpenPERF1|null=null;
+  private prepareSurfacePERF1():void{
+    const material=this.surfaceHost39?.surfaceMesh.material;
+    const map=material instanceof THREE.MeshStandardMaterial?material.map:null;
+    if(!map||this.surfacePrewarmMapPERF1===map)return;
+    this.surfacePrewarmPERF1?.();this.surfacePrewarmMapPERF1=map;
+    this.surfacePrewarmPERF1=prewarmSurfacePERF1(map);
+  }
+  private cancelSurfacePrewarmPERF1():void{
+    this.surfacePrewarmPERF1?.();this.surfacePrewarmPERF1=null;this.surfacePrewarmMapPERF1=null;
+  }
+
 
   surfaceAvailable39():boolean {
     return !!this.surfaceWorldKey39&&this.renderState()==='ready'&&!!this.surfaceMesh39&&
@@ -540,6 +556,7 @@ export class ScientificBodyPreview
     if(!this.surfaceAvailable39())return;
     this.surfacePreviousAutoRotate39=this.autoRotate();this.autoRotate.set(false);
     this.surfacePickMode39.set(true);this.surfaceFeedback39.set('Selecciona un punto del globo o introduce sus coordenadas.');
+    this.prepareSurfacePERF1();
   }
   selectCoordinates39(latitude:string,longitude:string):void{
     if(!this.surfacePickMode39())return;
@@ -572,6 +589,7 @@ export class ScientificBodyPreview
     this.surfaceMarker39.position.copy(mesh.worldToLocal(hit.point.clone())).addScaledVector(dir,r*.0025);
     this.surfaceMarker39.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
     this.surfaceRegionSelected39.set(region);this.surfaceFeedback39.set('Región seleccionada. Puedes abrir el paisaje local.');
+    this.prepareSurfacePERF1();
   }
   /** Coordinates are read from the same native mesh as the orbital marker. */
   colonyCoordinates39(index:number):SurfaceRegion39|null{
@@ -613,6 +631,8 @@ export class ScientificBodyPreview
   openSurface39():void{
     const region=this.surfaceRegionSelected39(),host=this.surfaceHost39;
     if(!region||!host||!this.surfaceAvailable39())return;
+    this.surfaceOpenPERF1=new SurfaceOpenPERF1(`${region.latitude}/${region.longitude}`);
+    this.cancelSurfacePrewarmPERF1();
     const colonies=this.surfaceColonies39();
     const existing=colonies.find(item=>surfaceCoordinateEqual39(item.region,region));
     const nearby=existing?null:colonies.map(item=>{
@@ -667,12 +687,14 @@ export class ScientificBodyPreview
     return true;
   }
   private abortSurface39(message:string):void{
+    this.surfaceOpenPERF1=null;
     this.naturalSurfaceSite39?.site.removeFromParent();this.naturalSurfaceSite39=null;
     this.surfaceExplorationActive39.set(false);this.activeSurfaceRegion39.set(null);
     this.surfaceNearbyColony39=false;this.surfaceObserverLocal39=null;
     this.surfaceFeedback39.set(message);
   }
   private clearSurfaceSelection39():void{
+    this.cancelSurfacePrewarmPERF1();
     this.surfacePickMode39.set(false);this.surfaceRegionSelected39.set(null);this.surfaceFeedback39.set('');
     if(this.surfaceMarker39){this.surfaceMarker39.removeFromParent();this.surfaceMarker39.geometry.dispose();this.surfaceMarker39.material.dispose();this.surfaceMarker39=null;}
     if(this.surfacePreviousAutoRotate39!==null){this.autoRotate.set(this.surfacePreviousAutoRotate39);this.surfacePreviousAutoRotate39=null;}
@@ -1503,13 +1525,19 @@ export class ScientificBodyPreview
     // COLSURF.6H: T7o puede mover el pivote colonial para apoyar los módulos.
     // Construir el heightfield DESPUÉS de ese ajuste; hacerlo antes desplazaba
     // toda la malla con el pivote y separaba terreno/edificios del globo.
+    this.surfaceOpenPERF1?.step('selectionAndSetup');
     this.attachColonySurfaceContextT7e(index);
+    this.surfaceOpenPERF1?.counter('terrain',this.colonySurfaceContextT7e?.terrainPerformancePERF1);
+    this.surfaceOpenPERF1?.step('terrainWaterSky');
     if((index===NATURAL_SURFACE_INDEX_39&&!this.colonySurfaceContextT7e)||!this.resolveSurfaceObserver39(index)){
       const previous=this.surfaceTemporal39;
       this.exitColonyInspectionCOLVIS2();this.surfaceTemporal39=previous;
       this.surfaceFeedback39.set('No se pudo reconstruir terreno local con apoyo nativo.');return;
     }
     this.attachRemoteColonySupportsHF3(index);
+    const rayStatsPERF1=this.colonySurfaceContextT7e?.finishRemoteContactsPERF1?.();
+    this.surfaceOpenPERF1?.rays(rayStatsPERF1);
+    this.surfaceOpenPERF1?.step('remoteColonies');
     const urbanEntry=this.infrastructureVisuals.find(e=>e.surfaceMesh===this.activeSurfaceMesh39(index));
     const activeSite=this.activeSurfaceSite39(index),terrain=this.colonySurfaceContextT7e;
     if(urbanEntry?.visual.surfaceUrban39&&activeSite&&terrain?.sampleInfrastructureContact39){
@@ -1519,11 +1547,14 @@ export class ScientificBodyPreview
         (x,z,building)=>terrain.sampleInfrastructureContact39!(x,z,building),this.surfaceUrbanStyleHint39(urban.plan?.tier??null),terrain.roadClearanceHF3,urban.networkHF4g,this.colonyFogAppliedCOLSURF3&&this.scene?.fog instanceof THREE.Fog);
       this.surfaceSettlementCount39.set(this.surfaceSettlements39.count);
     }
+    this.surfaceOpenPERF1?.counter('urban',this.surfaceSettlements39?.performancePERF1);
+    this.surfaceOpenPERF1?.step('urbanRoadsBridgesLights');
     this.applyArtificialSatelliteVisibility();
     if(this.surfaceMarker39)this.surfaceMarker39.visible=false;
     this.updateColonyInspectionCameraCOLVIS2();
     // El mismo WebGL y la misma geometría se amplían: no se crea otro visor.
     if(isPlatformBrowser(this.platformId))this.canvasRef.nativeElement.focus({preventScroll:true});
+    this.surfaceOpenPERF1?.step('cameraAndFinalSetup');
   }
 
 
@@ -1645,6 +1676,7 @@ export class ScientificBodyPreview
     this.colonyClockBoundaryHF12=true;
   }
   exitColonyInspectionCOLVIS2():void{
+    this.surfaceOpenPERF1=null;
     this.saveSurfaceTemporal39();
     // Al volver a la ficha, su cadencia orbital se recupera sin provocar
     // un salto de fase desde el último ángulo mostrado en la colonia.
@@ -2040,6 +2072,7 @@ export class ScientificBodyPreview
   ngOnDestroy():
     void {
 
+    this.cancelSurfacePrewarmPERF1();this.surfaceOpenPERF1=null;
     this.stopAnimation();
     this.detachColonySurfaceContextT7e();
     this.unlockBackgroundScrollT7d();
@@ -3959,6 +3992,7 @@ export class ScientificBodyPreview
 
         this.lastAnimationTimestampMs =
           timestampMs;
+        if(this.surfaceOpenPERF1?.ready){this.surfaceOpenPERF1.finish();this.surfaceOpenPERF1=null;}
 
         // N1R5: el reloj colonial debe avanzar según tiempo REAL transcurrido.
         // El clamp de 100 ms se mantiene para la ficha orbital estándar, pero
@@ -4090,6 +4124,7 @@ export class ScientificBodyPreview
           this.colonyNightN1.renderHF11R4(this.renderer,this.camera,roots39);
         }
         else this.renderer.render(this.scene,this.camera);
+        if(this.colonySurfaceContextT7e&&this.surfaceExplorationActive39())this.surfaceOpenPERF1?.submit();
 
         this.animationFrameId =
           window.requestAnimationFrame(
@@ -4766,7 +4801,7 @@ export class ScientificBodyPreview
 
   private disposeSceneResources():
     void {
-    this.clearSurfaceSelection39();
+    this.clearSurfaceSelection39();this.surfaceOpenPERF1=null;
     this.surfaceMesh39=null;this.surfaceHost39=null;this.surfaceTemporal39=null;
     this.surfaceOrbitalReturn39=null;this.surfaceOrbitalPlaceholderHeight39.set(0);
     this.naturalSurfaceSite39?.site.removeFromParent();this.naturalSurfaceSite39=null;

@@ -71,6 +71,17 @@ export function surfaceTerrainIndices39(layout:SurfaceTerrainLayout39):number[]{
  }
  return result;
 }
+// PERF.1: base connectivity depends on sectors and offsets, not geography,
+// seed or heights. Share at most three immutable index arrays. Refinement
+// copies its input; Three builds a separate typed index buffer for each mesh.
+const topologyCachePERF1=new Map<string,number[]>();
+export function surfaceTerrainIndicesPERF1(layout:SurfaceTerrainLayout39):number[]{
+ const key=layout.rings.map(r=>`${r.sectors}:${r.offset}`).join('/');
+ const cached=topologyCachePERF1.get(key);if(cached)return cached;
+ const result=surfaceTerrainIndices39(layout);Object.freeze(result);
+ if(topologyCachePERF1.size>=3)topologyCachePERF1.delete(topologyCachePERF1.keys().next().value!);
+ topologyCachePERF1.set(key,result);return result;
+}
 /** The actual edge is a chord, not the circumcircle. Using chord radii keeps
  * building/rock contacts on the very triangles that are rendered, including
  * a point near a transition or the azimuth seam. */

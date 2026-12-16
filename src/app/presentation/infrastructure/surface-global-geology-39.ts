@@ -142,7 +142,15 @@ export function createSurfaceMineralSampler39(a:SurfaceMineralAtlas39):((x:numbe
   const v=clamp(.5+Math.asin(clamp(y/l,-1,1))/Math.PI),u=((Math.atan2(z,-x)/(2*Math.PI)%1)+1)%1;
   if(v===0)return south;if(v===1)return north;
   const tx=u*span,ty=clamp(v*h-.5,0,h-1),ix=Math.floor(tx),iy=Math.floor(ty);
-  const sample=lerp(lerp(at(ix,iy),at(ix+1,iy),tx-ix),lerp(at(ix,iy+1),at(ix+1,iy+1),tx-ix),ty-iy);
+  // Same four texels and same nested mix order, without seven temporary
+  // objects and repeated wrap/clamp operations per terrain vertex.
+  const c0=((ix%span)+span)%span,c1=(((ix+1)%span)+span)%span,r0=clamp(iy,0,h-1),r1=clamp(iy+1,0,h-1);
+  const k0=mask[r0*stride+c0],k1=mask[r0*stride+c1],k2=mask[r1*stride+c0],k3=mask[r1*stride+c1];
+  const fx=tx-ix,fy=ty-iy;
+  const interpolate=(a:number,b:number,c:number,d:number)=>mix(mix(a,b,fx),mix(c,d,fx),fy);
+  const material=(k:number)=>interpolate(Number(k0===k),Number(k1===k),Number(k2===k),Number(k3===k));
+  const sample:SurfaceMineralSample39={ice:material(2),desert:material(4),volcanic:material(6),liquid:material(1),
+   relief:validRelief?interpolate(relief![(r0*w+c0)*4]!/255,relief![(r0*w+c1)*4]!/255,relief![(r1*w+c0)*4]!/255,relief![(r1*w+c1)*4]!/255):.5};
   // Blend the atlas' rows into one canonical pole value. All longitudes
   // converge to the same material; no separate polar texture seam.
   const polarDistance=Math.min(v,1-v)*h;

@@ -3,8 +3,9 @@
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
+import {albedoPERF1} from './surface-perf1-atlas-39';
 import {RIVER_REFINEMENT_BUDGET_HF1,RIVER_REFINEMENT_PASSES_HF1} from './surface-river-performance-r11-hf1';
-import {riverDirectionSample395,riverSourceStepsR11,riverSourceGainR11,restoreRiverGroundAlbedo395,type RiverNetwork395,type RiverSample395} from './surface-rivers-39-5';
+import {riverDirectionSample395,riverSourceStepsR11,riverSourceGainR11,type RiverNetwork395,type RiverSample395} from './surface-rivers-39-5';
 import {riverSection395,refineRiverTriangles395,riverMouthR10,retainedReliefR10,riverHeadDepthR11,riverMouthSectionR11,reconcileRiverMouthHF4,softenRiverBasinHF5} from './surface-river-section-39-5-r4';
 import {surfaceNativeRayIndexHF4f} from './surface-native-ray-index-hf4f-39';
 import {applyRoadGradeHF7,roadGradeFieldHF7,type RoadGradeRunHF7,type RoadGradePointHF7} from './surface-road-grade-hf7-39';
@@ -17,7 +18,7 @@ import {aqua1BedHeight,aqua1Classify} from './colsurf-aqua1-field';
 import {colsurf6SampleTerrain,type Colsurf6TerrainFieldInput,type Colsurf6TerrainFieldSample} from './colsurf6-heightfield';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
 import {colsurf3LocalityProfile} from './colsurf3-colonial-geology';
-import {surfaceTerrainLayout39,surfaceTerrainIndices39,surfaceTerrainContactTriangles39} from './surface-terrain-detail-39';
+import {surfaceTerrainLayout39,surfaceTerrainIndicesPERF1,surfaceTerrainContactTriangles39} from './surface-terrain-detail-39';
 import {colsurf6iOrganicRockGeometry,colsurf6iRockHash,colsurf6iContactOnTriangle,type Colsurf6IRenderedContact,type Colsurf6IRockFamily,type Colsurf6IRockLod} from './colsurf6i-organic-rocks';
 
 export interface Colsurf6NativePatch {
@@ -289,7 +290,7 @@ export function attachColsurf6NativePatch(
  const image395=sourceMap395?.image as {data?:unknown;width?:number;height?:number}|undefined;
  if(!supportOnly39&&sourceMap395&&restore395 instanceof Uint32Array&&restore395.length&&image395&&
     (image395.data instanceof Uint8Array||image395.data instanceof Uint8ClampedArray)&&typeof image395.width==='number'&&typeof image395.height==='number'){
-   cleanRiverGround395=new THREE.DataTexture(restoreRiverGroundAlbedo395(image395.data,restore395),image395.width,image395.height,THREE.RGBAFormat,THREE.UnsignedByteType);
+   cleanRiverGround395=new THREE.DataTexture(albedoPERF1(image395.data,restore395),image395.width,image395.height,THREE.RGBAFormat,THREE.UnsignedByteType);
    cleanRiverGround395.name='GENESIS 39.5-R4 terreno sin tinta fluvial';
    cleanRiverGround395.colorSpace=sourceMap395.colorSpace;cleanRiverGround395.wrapS=sourceMap395.wrapS;cleanRiverGround395.wrapT=sourceMap395.wrapT;
    cleanRiverGround395.magFilter=sourceMap395.magFilter;cleanRiverGround395.minFilter=sourceMap395.minFilter;
@@ -589,9 +590,11 @@ export function attachColsurf6NativePatch(
  const cityGradeHF7=(reliefHF7?.citiesHF7??[]).map(c=>{const p=projectHF7(c.direction);return {p,extent:c.extent*radius};}).filter(c=>c.p.y>centre.y&&Math.hypot(c.p.x,c.p.z)<outer*footprint*.96).map(c=>{
    const {p,extent}=c,step=extent*.65;
    const h=(x:number,z:number)=>groundAt395(x/footprint,z/footprint).y;
-   const y=(h(p.x,p.z)*2+h(p.x-step,p.z)+h(p.x+step,p.z)+h(p.x,p.z-step)+h(p.x,p.z+step))/6;
-   return {...c,y,sx:(h(p.x+step,p.z)-h(p.x-step,p.z))/(2*step),sz:(h(p.x,p.z+step)-h(p.x,p.z-step))/(2*step)};
+   const centreH=h(p.x,p.z),west=h(p.x-step,p.z),east=h(p.x+step,p.z),south=h(p.x,p.z-step),north=h(p.x,p.z+step);
+   const y=(centreH*2+west+east+south+north)/6;
+   return {...c,y,sx:(east-west)/(2*step),sz:(north-south)/(2*step)};
  });
+ const blendTintScratchPERF1=new THREE.Color(),layerScratchPERF1=new THREE.Color();
  let gradedVerticesHF7=0;
  const put=(x:number,z:number,edge=false):void=>{
    const {h,shore,shaped,y:raw}=groundAt395(x,z,edge);
@@ -673,8 +676,8 @@ export function attachColsurf6NativePatch(
    const rock=.23+.31*h.rock;
    const sediment=.12+.24*h.sediment;
    const materialIce=h.iceWeight??(ice?1:0),materialDesert=h.desertWeight??(isDesert?1:0);
-   const blendTint=(h.worldBlend??0)>0?tint.clone().lerp(globalTint39,h.worldBlend!):tint;
-   const layer=white.clone().lerp(blendTint,.12+rock*.13)
+   const blendTint=(h.worldBlend??0)>0?blendTintScratchPERF1.copy(tint).lerp(globalTint39,h.worldBlend!):tint;
+   const layer=layerScratchPERF1.copy(white).lerp(blendTint,.12+rock*.13)
      .lerp(rockTint,rock*(h.worldBlend?(.19-.07*materialIce):(ice?.12:.19)))
      .lerp(sedimentTint,sediment*(h.worldBlend?(.10+.12*materialDesert):(isDesert?.22:.10)))
      .multiplyScalar(clamp(1+(h.ridge-.3)*.11-h.road*.18,.87,1.12));
@@ -700,7 +703,7 @@ export function attachColsurf6NativePatch(
      put(rr*Math.cos(theta),rr*Math.sin(theta),rr>=radialAt(FULL_RINGS-2));
    }
  }
- const originalIndices395=surfaceTerrainIndices39(layout39);
+ const originalIndices395=surfaceTerrainIndicesPERF1(layout39);
  const refinement395=riverLevels395&&localReach395.size?refineRiverTriangles395(originalIndices395,(a,b)=>{
    const p=riverSamples395[a],q=riverSamples395[b];if(!p||!q||!Number.isFinite(Math.min(p.distance,q.distance)))return false;
    const du=Math.abs(uvs[a*2]!-uvs[b*2]!),dv=uvs[a*2+1]!-uvs[b*2+1]!;
@@ -711,7 +714,8 @@ export function attachColsurf6NativePatch(
    // Keep the native globe cut boundary exactly on its original chord.
    const ax=vertices[a*3]!,az=vertices[a*3+2]!,bx=vertices[b*3]!,bz=vertices[b*3+2]!;
    return !(Math.hypot(ax,az)>outer*footprint*.995&&Math.hypot(bx,bz)>outer*footprint*.995);
- },(a,b)=>{const index=vertices.length/3;put((vertices[a*3]!+vertices[b*3]!)/(2*footprint),(vertices[a*3+2]!+vertices[b*3+2]!)/(2*footprint));return index;},RIVER_REFINEMENT_BUDGET_HF1,RIVER_REFINEMENT_PASSES_HF1,(a,b)=>!!(riverSamples395[a]?.priority||riverSamples395[b]?.priority)):null;
+ },(a,b)=>{const index=vertices.length/3;put((vertices[a*3]!+vertices[b*3]!)/(2*footprint),(vertices[a*3+2]!+vertices[b*3+2]!)/(2*footprint));return index;},RIVER_REFINEMENT_BUDGET_HF1,RIVER_REFINEMENT_PASSES_HF1,(a,b)=>!!(riverSamples395[a]?.priority||riverSamples395[b]?.priority),
+ (a,b)=>{const p=riverSamples395[a],q=riverSamples395[b];return !!p&&!!q&&Number.isFinite(Math.min(p.distance,q.distance));}):null;
  riverSamples395.length=0;
  const indices=refinement395?.indices??originalIndices395;
  const contactTriangles395=(x:number,z:number):readonly number[]=>{

@@ -42,5 +42,18 @@ export function surfaceNativeRayIndexHF4f(positions:ArrayLike<number>,indices:Ar
   // Bounded scratch storage, owned only by the opening terrain build.
   if(cached.size>=256)cached.delete(cached.keys().next().value!);
   cached.set(key,result);return result;
+ },queryBoundsPERF1(x0:number,x1:number,z0:number,z1:number):Uint32Array|null{
+  if(![x0,x1,z0,z1].every(Number.isFinite)||x0>x1||z0>z1)return null;
+  if(x1<minX||x0>maxX||z1<minZ||z0>maxZ)return new Uint32Array(0);
+  const lx=gx(x0-pad),hx=gx(x1+pad),lz=gz(z0-pad),hz=gz(z1+pad);
+  // Broad queries offer no gain. Return null to request the original raycast.
+  if((hx-lx+1)*(hz-lz+1)>size*size*.35)return null;
+  const candidates=new Set<number>(large);
+  for(let z=lz;z<=hz;z++)for(let x=lx;x<=hx;x++)for(const t of cells[z*size+x]!)candidates.add(t);
+  const triangles=Array.from(candidates).filter(t=>{const j=t*4;return bounds[j+1]!>=x0-pad&&bounds[j]!<=x1+pad&&bounds[j+3]!>=z0-pad&&bounds[j+2]!<=z1+pad;}).sort((a,b)=>a-b);
+  if(triangles.length>count*.45)return null;
+  const result=new Uint32Array(triangles.length*3);
+  for(let i=0;i<triangles.length;i++){const k=triangles[i]!*3;result[i*3]=ids[k]!;result[i*3+1]=ids[k+1]!;result[i*3+2]=ids[k+2]!;}
+  return result;
  }};
 }

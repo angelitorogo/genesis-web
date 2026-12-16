@@ -21,7 +21,7 @@ import {metroEmissionSeedHF6fR5,metroRoleHF6fR7,metroCityPaletteHF6fR7,metroAcce
 import {attachMetroGlowHF6fR7,HF6F_R7_GLOW_LIMIT,HF6F_R7_HAZE_LIMIT,type MetroGlowHF6fR7} from './surface-metropolis-glow-hf6f-r7-39';
 import type {ColsurfN2IlluminatingSource} from './colsurf-n2-stellar-horizon-occlusion';
 export interface SurfaceSettlementContact39 {ground:number;water:number|null;riverWater395?:number|null;basinWater395?:number|null;riverBankClearance395?:number;riverBridgeClearanceR11?:number}
-export interface SurfaceSettlementBinding39 {readonly count:number;update(sources:readonly ColsurfN2IlluminatingSource[],camera:THREE.Camera):void;dispose():void}
+export interface SurfaceSettlementBinding39 {readonly performancePERF1?:unknown;readonly count:number;update(sources:readonly ColsurfN2IlluminatingSource[],camera:THREE.Camera):void;dispose():void}
 export interface SurfaceSettlementStyleHint39 {readonly tier?:string|null;readonly lineage?:string|null}
 const UP=new THREE.Vector3(0,1,0);
 const unit=(seed:number,i:number)=>surfaceSettlementHash39(`${seed}/${i}`)/4294967296;
@@ -702,7 +702,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  const worldUp=new THREE.Vector3(),color=new THREE.Color(),cameraLocal=new THREE.Vector3();
  const gains=new Float32Array(windows.length);
  let disposed=false,lastRoadNightKeyHF1:string|undefined;
- return {count:buildingCount,update(sources,camera){if(disposed)return;site.updateWorldMatrix(true,false);
+ return {count:buildingCount,performancePERF1:layer.userData['riverPerformanceHF1'],update(sources,camera){if(disposed)return;site.updateWorldMatrix(true,false);
   // One exposure per shader-driven building (metropolis or HF6g shell).
   // The GPU evaluates facade patterns; native, micro and operational decks
   // retain the established panel path.

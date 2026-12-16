@@ -4,6 +4,7 @@
  * Sin nuevos meshes, sin paneles superpuestos y sin cambiar ciencia VIDA.8.
  */
 import * as THREE from 'three';
+import {surfaceRayBatchPERF1} from './surface-perf1-ray-39';
 import type {SurfaceSettlementContact39} from './surface-settlement-render-39';
 import {aerialEnvelopeFromMeshes39} from './surface-aerial-envelope-three-39';
 import type {AerialEnvelope39} from './surface-aerial-camera-39';
@@ -32,6 +33,8 @@ export interface SurfaceContactHF3 {readonly ground:THREE.Vector3;readonly water
 export interface Colvis3NativeTerrainT7i {
   /** One-shot world-space contact against the triangles in the active parcel. */
   sampleContactHF3(origin:THREE.Vector3,up:THREE.Vector3):SurfaceContactHF3|null;
+  terrainPerformancePERF1?:unknown;
+  finishRemoteContactsPERF1?():Readonly<{queries:number;originalTriangles:number;candidateTriangles:number;fallbacks:number}>;
   setZoom(zoom:number):void;
   /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
   sampleGroundAt(x:number,z:number):number|null;
@@ -668,12 +671,15 @@ export function attachColvis3NativeTerrainT7i(
     return aquaIndexHF1R4?.profile??null;
   };
   const remoteContactRay39=new THREE.Raycaster();
+  const remoteRayBatchPERF1=surfaceRayBatchPERF1();
   let aerialEnvelopeHF1:AerialEnvelope39|undefined;
   let infrastructureExterior39:AerialEnvelope39|undefined;
   let infrastructureClearanceHF3:AerialEnvelope39|undefined;
   const sharedSurfaceEnvelopeHF4f=()=>infrastructureClearanceHF3??=aerialEnvelopeFromMeshes39(colonySite,
     [surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh,planetPatch?.river395?.mesh],nativeCut39,bodyRadiusScene);
   const context:Colvis3NativeTerrainT7i={
+    terrainPerformancePERF1:planetPatch?.terrain.userData['riverPerformanceHF1'],
+    finishRemoteContactsPERF1:()=>{remoteRayBatchPERF1.dispose();return {...remoteRayBatchPERF1.stats};},
     sampleContactHF3:(origin,up)=>{
       if(disposed||!planetPatch||up.lengthSq()<1e-12)return null;
       colonySite.updateWorldMatrix(true,false);
@@ -687,18 +693,18 @@ export function attachColvis3NativeTerrainT7i(
       remoteContactRay39.set(origin.clone().addScaledVector(dir,range),dir.clone().negate());
       remoteContactRay39.near=0;remoteContactRay39.far=range*2;
       planetPatch.terrain.updateWorldMatrix(true,false);
-      const terrainHit=remoteContactRay39.intersectObject(planetPatch.terrain,false)[0];
+      const terrainHit=remoteRayBatchPERF1.hits(remoteContactRay39,planetPatch.terrain)[0];
       if(!terrainHit)return null;
       // The globe can only supply contact in the unmasked exterior rim.
       surface.updateWorldMatrix(true,false);
-      const visibleNative=remoteContactRay39.intersectObject(surface,false).find(hit=>{
+      const visibleNative=remoteRayBatchPERF1.hits(remoteContactRay39,surface).find(hit=>{
         const local=colonySite.worldToLocal(hit.point.clone());
         return !nativeCut39||local.y<=nativeCut39.centreY||Math.hypot(local.x,local.z)>=nativeCut39.radius;
       });
       const ground=visibleNative&&visibleNative.distance<terrainHit.distance?visibleNative:terrainHit;
       const waterMeshes=[aqua?.water.mesh,planetPatch?.river395?.mesh].filter((m):m is NonNullable<typeof m>=>m!==undefined);
       for(const waterMesh of waterMeshes)waterMesh.updateWorldMatrix(true,false);
-      const water=waterMeshes.length?remoteContactRay39.intersectObjects(waterMeshes,false)[0]:undefined;
+      const water=waterMeshes.length?waterMeshes.flatMap(mesh=>remoteRayBatchPERF1.hits(remoteContactRay39,mesh)).sort((a,b)=>a.distance-b.distance)[0]:undefined;
       return {ground:ground.point.clone(),water:water&&water.distance<ground.distance?water.point.clone():null};
     },
     aquaTargetOffset:platform?.descriptor39.deckTop??(aqua?Math.max(planetPatch?.sampleSurfaceAt(0,0)?.height??-Infinity,aqua.geography.level(0,0)):0),
@@ -877,6 +883,7 @@ export function attachColvis3NativeTerrainT7i(
       refreshAquaObserverHF1R4(camera);
     },
     dispose:()=>{
+      remoteRayBatchPERF1.dispose();
       if(disposed)return;
       disposed=true;
       horizonHF16=null;

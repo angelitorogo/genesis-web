@@ -1,3 +1,4 @@
+import {shoreSamplerPERF1} from './surface-perf1-atlas-39';
 /** AQUA.1: reconstruction only. All lengths are in the colony's scene units. */
 export interface Aqua1Mask {readonly width:number;readonly height:number;readonly mask:Uint8Array}
 export interface Aqua1Point {readonly x:number;readonly y:number;readonly z:number}
@@ -7,20 +8,9 @@ export function aqua1AtlasSampler(atlas:Aqua1Mask):((u:number,v:number)=>number)
  const {width,height,mask}=atlas,span=width-1;
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||
   (mask.length!==width*height&&mask.length!==span*height)||!mask.includes(1))return null;
- const stride=mask.length===width*height?width:span;
  const wrap=(x:number)=>((x%span)+span)%span;
- const wet=(x:number,y:number)=>mask[clamp(y,0,height-1)*stride+wrap(x)]===1;
- const cache=new Map<number,number>();
- const signed=(x:number,y:number):number=>{
-  x=wrap(x);y=clamp(y,0,height-1);const i=y*span+x;
-  const old=cache.get(i);if(old!==undefined)return old;
-  const water=wet(x,y);let distance=5;
-  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
-   const d=Math.hypot(dx,dy);if(d>=distance||d===0||wet(x+dx,y+dy)===water)continue;
-   distance=d;
-  }
-  const value=(water?1:-1)*Math.max(.5,distance-.5);cache.set(i,value);return value;
- };
+ const cached=shoreSamplerPERF1(atlas);
+ const signed=(x:number,y:number)=>cached(wrap(x),clamp(y,0,height-1));
  return (u,v)=>{
   const x=(((u%1)+1)%1)*span,y=clamp(v,0,1)*height-.5;
   const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;

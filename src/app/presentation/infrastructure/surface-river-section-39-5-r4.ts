@@ -27,7 +27,7 @@ export function riverSection395(ground:number,level:number,q:number,depth:number
 /** Conforming local refinement: adjacent triangles always share midpoint IDs.
  * The original radial triangle lookup remains valid through the children map. */
 export function refineRiverTriangles395(original:readonly number[],shouldSplit:(a:number,b:number)=>boolean,
- midpoint:(a:number,b:number)=>number,budget:number,passes=2,priority?:(a:number,b:number)=>boolean):{indices:number[];children:Map<string,number[]>;added:number}{
+ midpoint:(a:number,b:number)=>number,budget:number,passes=2,priority?:(a:number,b:number)=>boolean,candidatePERF1?:(a:number,b:number)=>boolean):{indices:number[];children:Map<string,number[]>;added:number}{
  const edgeKey=(a:number,b:number)=>Math.min(a,b)*1000000+Math.max(a,b);
  const key=(a:number,b:number,c:number)=>`${a},${b},${c}`;
  let indices=Array.from(original),roots=Array.from({length:indices.length/3},(_,i)=>i),added=0;
@@ -37,8 +37,12 @@ export function refineRiverTriangles395(original:readonly number[],shouldSplit:(
   const critical:[number,number][]=[],ordinary:[number,number][]=[];
   for(let i=0;i<indices.length&&critical.length<remaining&&(priority||ordinary.length<remaining);i+=3){
    const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
-   for(const [u,v] of [[a,b],[b,c],[c,a]] as const){
+   for(let side=0;side<3;side++){
     if(critical.length>=remaining||!priority&&ordinary.length>=remaining)break;
+    const u=side===0?a:side===1?b:c,v=side===0?b:side===1?c:a;
+    // The caller can prove dry edges cannot split. No change to ordering,
+    // priority, midpoint creation or budget for any eligible edge.
+    if(candidatePERF1&&!candidatePERF1(u,v))continue;
     const k=edgeKey(u,v);if(seen.has(k))continue;seen.add(k);
     const important=priority?.(u,v)??false;
     const target=important?critical:ordinary;if(target.length>=remaining||!shouldSplit(u,v))continue;
