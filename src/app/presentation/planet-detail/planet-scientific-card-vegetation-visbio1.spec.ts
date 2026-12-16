@@ -1,3 +1,5 @@
+import {lunarHostPreviewWithVerifiedBiology39,planetPreviewWithVerifiedBiology38BisT4} from './planet-confirmed-preview-38bis-t4';
+import {ScientificBodyPreviewKind,type ScientificBodyPreviewModel,type ScientificPlanetPreviewVisual,type ScientificMoonPreviewVisual} from '../scientific/scientific-body-preview';
 import {
   resolvePlanetVegetationPreviewProfileV1,
 } from './planet-scientific-card';
@@ -228,5 +230,60 @@ describe('VISBIO.1b planet vegetation preview profile', () => {
     expect(entryHexes).toContain('#8C9D48');
     expect(entryHexes).toContain('#3E7D8B');
     expect(profile.paletteEntries![0]!.weight01).toBeGreaterThan(profile.paletteEntries![profile.paletteEntries!.length - 1]!.weight01);
+  });
+});
+
+
+describe('39.5-HOSTVIS.1 · same confirmed biological appearance in lunar sky and planet fiche',()=>{
+  const planet=Object.freeze({planetId:'planet-1',title:'Host',vegetationProfile:null,
+    nightCivilizationTier:null,infrastructurePlans:[],albedoVisualVariantUint32:17,
+    surfaceVisualVariantUint32:23,giantAtmosphereVisualVariantUint32:29,
+    surface:Object.freeze({solidSurfaceAvailable:true}),spin:Object.freeze({isSynchronized:false}),
+  }) as unknown as ScientificPlanetPreviewVisual;
+  const primary=Object.freeze({title:'Moon I',moonOrdinal:1}) as ScientificMoonPreviewVisual;
+  const common={epochSimulationDay:12,spinPlaybackDaysPerRealSecond:0.5,moons:Object.freeze([primary])};
+  const fiche:ScientificBodyPreviewModel={...common,kind:ScientificBodyPreviewKind.PLANET,accessibleLabel:'Host',primary:planet};
+  const lunar:ScientificBodyPreviewModel={...common,kind:ScientificBodyPreviewKind.MOON,accessibleLabel:'Moon',primary,hostPlanet:planet};
+  const flora=buildBiologyRecord(buildEcosystem({groups:['PLANTS_TREES'],habitats:['SURFACE_CANOPY','SURFACE_WET_MARGIN'],
+    species:[buildSpecies('species-1','PLANTS_TREES'),buildSpecies('species-3','PLANTS_TREES')]}));
+  it('uses the exact flora coverage and palette, and preserves seeds, physical surface, spin and lunar data',()=>{
+    const expected=planetPreviewWithVerifiedBiology38BisT4(fiche,flora);
+    const actual=lunarHostPreviewWithVerifiedBiology39(lunar,flora);
+    if(expected.kind!==ScientificBodyPreviewKind.PLANET||actual.kind!==ScientificBodyPreviewKind.MOON)throw Error('Unexpected kind');
+    expect(actual.hostPlanet).toEqual(expected.primary);
+    expect(actual.hostPlanet?.vegetationProfile?.floraSpeciesCount).toBe(2);
+    expect(actual.hostPlanet?.vegetationProfile?.paletteHexes).toContain('#9BCF70');
+    expect(actual.hostPlanet?.surface).toBe(planet.surface);
+    expect(actual.hostPlanet?.spin).toBe(planet.spin);
+    expect(actual.hostPlanet?.surfaceVisualVariantUint32).toBe(23);
+    expect(actual.primary).toBe(lunar.primary);
+    expect(actual.moons).toBe(lunar.moons);
+    expect(planet.vegetationProfile).toBeNull();
+  });
+  it('does not invent vegetation for microbial worlds or replace absent/unverified host data',()=>{
+    const microbes=buildBiologyRecord(buildEcosystem({groups:['MICROORGANISMS'],habitats:['SURFACE_SOIL']}));
+    const actual=lunarHostPreviewWithVerifiedBiology39(lunar,microbes);
+    if(actual.kind!==ScientificBodyPreviewKind.MOON)throw Error('Unexpected kind');
+    expect(actual.hostPlanet?.vegetationProfile).toBeNull();
+    expect(lunarHostPreviewWithVerifiedBiology39(lunar,null)).toBe(lunar);
+    const missing={...lunar,hostPlanet:null};
+    expect(lunarHostPreviewWithVerifiedBiology39(missing,flora)).toBe(missing);
+    expect(lunarHostPreviewWithVerifiedBiology39(fiche,flora)).toBe(fiche);
+    const wrong={...flora,identity:{...flora.identity,kind:'MOON' as const,moonIndex:'0'}};
+    expect(lunarHostPreviewWithVerifiedBiology39(lunar,wrong)).toBe(lunar);
+  });
+  it('retains the confirmed night civilization tier in both views without changing the lunar primary',()=>{
+    for(const tier of ['PRIMITIVE','ADVANCED','VERY_ADVANCED'] as const){
+      // Synthetic projection fixture; persisted authorization remains in the existing reader.
+      const biology:Vida9BiologyRecord={...flora,nativeCivilizationPresent:true,
+        intelligence:{...flora.intelligence,civilizationPresent:true,
+          civilization:{tier} as NonNullable<Vida9BiologyRecord['intelligence']['civilization']>}};
+      const expected=planetPreviewWithVerifiedBiology38BisT4(fiche,biology);
+      const actual=lunarHostPreviewWithVerifiedBiology39(lunar,biology);
+      if(expected.kind!==ScientificBodyPreviewKind.PLANET||actual.kind!==ScientificBodyPreviewKind.MOON)throw Error('Unexpected kind');
+      expect(actual.hostPlanet?.nightCivilizationTier).toBe(tier);
+      expect(actual.hostPlanet).toEqual(expected.primary);
+      expect(actual.primary).toBe(primary);
+    }
   });
 });

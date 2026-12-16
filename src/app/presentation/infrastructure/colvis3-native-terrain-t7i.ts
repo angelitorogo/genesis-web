@@ -40,6 +40,10 @@ export interface Colvis3NativeTerrainT7i {
   sampleGroundAt(x:number,z:number):number|null;
   /** 39.4: dry support and water kept separate, unlike camera clearance. */
   sampleInfrastructureContact39?(x:number,z:number,building?:boolean):SurfaceSettlementContact39|null;
+  /** PRIM.1: actual local terrain boundary, read-only (no extra sampling). */
+  readonly primitiveExtent39?:number;
+  /** NAV.1: extent of the existing rendered parcel, including legacy lunar terrain. */
+  readonly navigationExtent39?:number;
   roadClearanceHF3?(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3):number;
   /** HF1: conservative top of rendered terrain/water in the camera clearance square. */
   aerialEnvelope39?():AerialEnvelope39;
@@ -741,6 +745,8 @@ export function attachColvis3NativeTerrainT7i(
       if(disposed)return 0;
       return sharedSurfaceEnvelopeHF4f().roadClearance?.(a,b,c)??0;
     },
+    primitiveExtent39:nativeCut39?.radius??(planetPatch?planetPatch.radiusFootprints*footprintScene:undefined),
+    navigationExtent39:nativeCut39?.radius??(planetPatch?planetPatch.radiusFootprints*footprintScene:landscape?landscape.radiusFootprints*footprintScene:Math.min(bodyRadiusScene*.08,footprintScene*24)),
     sampleInfrastructureContact39:(x,z,building)=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
       const ground=planetPatch?.sampleSurfaceAt(x,z)?.height??null;

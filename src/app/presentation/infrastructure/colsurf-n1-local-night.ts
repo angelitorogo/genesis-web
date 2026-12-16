@@ -16,6 +16,7 @@ import {hf11r4HostShadow,hf11r4Overlap,hf11r4PhysicalWeights,type HF11R4Reflecti
 import {hf11r4SkyCompositor,type HF11R4SkyDraw} from './colsurf-n2-hf11r4-sky-compositor';
 import {hf11r5Reflection,hf11r5ReflectionLights,hf11r5OpticalHorizon,hf11r5OpticalVisibleFraction} from './colsurf-n2-hf11r5-optics';
 import {hf11r5BindHorizon,hf11r5UpdateHorizon} from './colsurf-n2-hf11r5-sky';
+import {hostSkyProjectionHF1} from './colsurf-hostvis-hf1-optics';
 import {hf11r1HostSkyProjection} from './colsurf-n2-hf11r1-host-projection';
 import {hf9BindLunarMaterial} from './colsurf-n2-hf9-lunar-material';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
@@ -53,7 +54,8 @@ interface HF11R1SkyVisual {
   readonly resources:readonly {dispose():void}[];
   /** Optional real host-planet layers, bounded separately from the solid globe. */
   readonly coreExtentRadius?:number;
-  readonly optionalSkyLayers?:readonly {object:THREE.Object3D;extentRadius:number;enabled?:()=>boolean}[];
+  readonly optionalSkyLayers?:readonly {object:THREE.Object3D;extentRadius:number;enabled?:()=>boolean;stableRingHF1?:boolean}[];
+  readonly updateHostAtmosphereHF1?:(density:number,night:number,elevation:number,background:THREE.Color)=>void;
   readonly updateOptics?:(lights:readonly HF9Light[],camera:THREE.Camera,observer?:SurfaceOrbitalObserver39)=>void;
 }
 export interface ColsurfN1Moon {
@@ -907,16 +909,20 @@ export function attachColsurfN1LocalNight(
       const illuminated=lunarLights.some(light=>light.gain>0&&hf9PhaseFraction(observerDirection,light.direction)>1e-6);
       const illumination=lunarLights.length===0?'Sin datos de fuentes estelares':illuminated?'Iluminación directa en cara observable':'Sin iluminación directa en cara observable';
       let reason='Proyección activa';
-      instance.lighting?.update(lunarLights,sky.hasAtmosphere?hf9AtmosphericVeil(1-darkness,pressure,altitude):0,
-        scene.background instanceof THREE.Color?scene.background:nightSky);
+      const background=scene.background instanceof THREE.Color?scene.background:nightSky;
+      instance.lighting?.update(lunarLights,!instance.updateHostAtmosphereHF1&&sky.hasAtmosphere?hf9AtmosphericVeil(1-darkness,pressure,altitude):0,background);
+      instance.updateHostAtmosphereHF1?.(sky.hasAtmosphere?sky.opticalDensity01:0,darkness,altitude,background);
       if(moon.orientationWorldHF12)instance.object.quaternion.copy(moon.orientationWorldHF12);
       instance.updateOptics?.(lunarLights,camera,orbitalObserverHF1b);
       let extent=instance.coreExtentRadius??instance.nativeRadius;
       if(moon.createVisual||moon.visualAngularRadiusRadians!==undefined){
         const layers=instance.optionalSkyLayers??[];
-        const projection=hf11r1HostSkyProjection(camera.near,skyDistance,
-          moon.visualAngularRadiusRadians??moon.angularRadiusRadians,instance.nativeRadius,
-          instance.coreExtentRadius??instance.nativeRadius,layers.map(layer=>layer.enabled?.()===false?0:layer.extentRadius));
+        const angle=moon.visualAngularRadiusRadians??moon.angularRadiusRadians;
+        const projection=moon.id==='host-planet'&&layers.some(layer=>layer.stableRingHF1)
+          ?hostSkyProjectionHF1(camera.near,skyDistance,angle,instance.nativeRadius,instance.coreExtentRadius??instance.nativeRadius,
+            layers.map(layer=>({extentRadius:layer.extentRadius,stableRingHF1:layer.stableRingHF1===true,enabled:layer.enabled?.()!==false})))
+          :hf11r1HostSkyProjection(camera.near,skyDistance,angle,instance.nativeRadius,
+            instance.coreExtentRadius??instance.nativeRadius,layers.map(layer=>layer.enabled?.()===false?0:layer.extentRadius));
         // Full-volume placement: no far-plane slices through blue shells or rings.
         if(!projection){instance.object.visible=false;
           record(false,false,'Error de proyección: volumen sólido fuera de límites near/far',illumination);continue;}

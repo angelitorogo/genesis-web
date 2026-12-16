@@ -864,7 +864,7 @@ export function createVida38InfrastructureSurfaceVisual386(
   // original atlas still represents its own clusters; no facade outlines,
   // extra cities, window reconstruction or per-frame CPU loops.
   if(orbitalAvailableHF4hR3){
-    const sites=nativeSites39.filter(site=>site.userData['nativeTierHF3']!=='PRIMITIVE');
+    const sites=nativeSites39.filter(site=>site.userData['nativeTierHF3']!=='PRIMITIVE'||canonicalNightLights===null);
     if(sites.length){
       const geometry=new THREE.PlaneGeometry(1,1);
       const material=new THREE.MeshBasicMaterial({color:0xffffff,map:nightGlowTextureT7r(),transparent:true,toneMapped:false,depthTest:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.FrontSide});
@@ -874,11 +874,11 @@ export function createVida38InfrastructureSurfaceVisual386(
       for(const [i,site] of sites.entries()){
         const n=site.position.clone().normalize();const tier=site.userData['nativeTierHF3'];
         const lineage=site.userData['nativeLineageHF3'];
-        const size=bodyRadiusScene*(tier==='VERY_ADVANCED'?.017:.012);
+        const size=bodyRadiusScene*(tier==='PRIMITIVE'?.003:tier==='VERY_ADVANCED'?.017:.012);
         const position=n.clone().multiplyScalar(surfaceRadiusAt(n)+bodyRadiusScene*.0009);
         const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n);
         glow.setMatrixAt(i,new THREE.Matrix4().compose(position,q,new THREE.Vector3(size,size,1)));
-        normals.push(n);palette.push(new THREE.Color(lineage==='INSECTOID'?0xcff5b1:lineage==='REPTILIAN'?0xe3d18a:0xbfe8ff));
+        normals.push(n);palette.push(new THREE.Color(tier==='PRIMITIVE'?0xff8724:lineage==='INSECTOID'?0xcff5b1:lineage==='REPTILIAN'?0xe3d18a:0xbfe8ff));
         glow.setColorAt(i,palette[i]!);
       }
       glow.instanceMatrix.needsUpdate=true;glow.computeBoundingSphere();
@@ -900,7 +900,7 @@ export function createVida38InfrastructureSurfaceVisual386(
   if(dayUrban.plan || colonialSitesCOLVIS2.length || (nativeSites39.length && plans.some(p=>p.tier==='ADVANCED'||p.tier==='VERY_ADVANCED'))){
     const atlas=canonicalNightLights?.image.data instanceof Uint8Array?{rgba:canonicalNightLights.image.data,width:canonicalNightLights.image.width,height:canonicalNightLights.image.height,
       ...(canonicalNightLights.userData['cityRgbaHF4g'] instanceof Uint8Array?{cityRgbaHF4g:canonicalNightLights.userData['cityRgbaHF4g'] as Uint8Array}:{})}:null;
-    const extra:UrbanDirectionHF5[]=[...nativeSites39,...colonialSitesCOLVIS2.map(c=>c.site)].map(site=>site.position.clone().normalize().toArray());
+    const extra:UrbanDirectionHF5[]=[...nativeSites39.filter(site=>site.userData['nativeTierHF3']!=='PRIMITIVE'),...colonialSitesCOLVIS2.map(c=>c.site)].map(site=>site.position.clone().normalize().toArray());
     const network=buildUrbanNetworkHF5(dayUrban.plan,atlas,extra);
     // Secondary geography is cached with the same body-fixed network and
     // handed to the surface renderer. Keep historical MAIN edges verbatim.

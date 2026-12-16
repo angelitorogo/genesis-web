@@ -1,7 +1,7 @@
 import {colonyPlanetSkySourceHF14} from '../scientific-body-preview/colony-planet-sky-source';
 import {injectDysonColonySky} from '../scientific-body-preview/dyson-colony-sky-source';
 import {PlanetConfirmedBiologyDataSource38BisT4} from '../planet-detail/planet-confirmed-biology-38bis-t4';
-import {resolveConfirmedPlanetCivilizationTierV1} from '../planet-detail/planet-scientific-card';
+import {lunarHostPreviewWithVerifiedBiology39} from '../planet-detail/planet-confirmed-preview-38bis-t4';
 import {ScientificBodyPreviewKind} from '../scientific/scientific-body-preview';
 import { effect } from '@angular/core';
 import { DiscoveryState } from '../../domain/discovery/discovery-state';
@@ -307,8 +307,7 @@ export class MoonDetailPage
       result.card.preview,this.verifiedPersistedMoonBiology38BisA4());
     const context=this.moonRecordRequest38BisA4(),host=this.hostBiology39();
     if(preview.kind!==ScientificBodyPreviewKind.MOON||!preview.hostPlanet||!context||host?.identityKey!==context.identityKey||!host.record)return preview;
-    return Object.freeze({...preview,hostPlanet:Object.freeze({...preview.hostPlanet,
-      nightCivilizationTier:resolveConfirmedPlanetCivilizationTierV1(host.record)})});
+    return lunarHostPreviewWithVerifiedBiology39(preview,host.record);
   });
 
   /** VIDA.6 lunar: persistencia privada, solo en fichas fisicas de sistemas confirmados V3. */

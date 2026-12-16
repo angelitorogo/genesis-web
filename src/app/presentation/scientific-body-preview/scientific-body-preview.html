@@ -133,15 +133,18 @@
       role="img"
       [attr.aria-label]="colonyInspectionIndexCOLVIS2() !== null
         ? (colonyCameraModeN2()==='FREE'
-          ? 'Mirada libre colonial: arrastra o usa las flechas para mirar alrededor, arriba y abajo; rueda o más y menos para zoom; Home para restablecer, Esc para cerrar.'
-          : 'Inspección colonial: arrastra o usa las flechas para orbitar alrededor de la colonia; rueda o más y menos para ampliar; Esc para cerrar.')
+          ? 'Mirada libre: arrastra para orientar; Control y arrastrar, WASD o flechas para desplazarte; Alt y flechas para orientar; Mayúsculas para acelerar; rueda o más y menos para zoom; dos dedos para desplazar y pellizcar; Home para restablecer, Esc para cerrar.'
+          : 'Vista aérea: arrastra para orbitar; Control y arrastrar, WASD o flechas para desplazarte; Alt y flechas para orientar; Mayúsculas para acelerar; rueda o más y menos para zoom; dos dedos para desplazar y pellizcar; Home para restablecer, Esc para cerrar.')
         : model.accessibleLabel + ' Arrastra para rotar; usa la rueda o las teclas más y menos para zoom; flechas para orientar y Home para restablecer.'"
       (pointerdown)="onPointerDown($event)"
       (pointermove)="onPointerMove($event)"
       (pointerup)="onPointerUp($event)"
       (pointercancel)="onPointerUp($event)"
+      (lostpointercapture)="onPointerUp($event)"
       (wheel)="onWheel($event)"
       (keydown)="onKeyDown($event)"
+      (keyup)="onSurfaceNavigationKeyUp39($event)"
+      (blur)="onSurfaceNavigationBlur39()"
     ></canvas>
 
     @if (colonyInspectionIndexCOLVIS2() !== null && colonyCameraModeN2() === 'ORBIT') {
@@ -175,6 +178,12 @@
             [attr.aria-pressed]="colonyCameraModeN2()==='FREE'"
             (click)="colonyCameraModeN2()!=='FREE' && toggleColonyFreeCameraN2()">MIRADA LIBRE 360°</button>
         </div>
+        <p class="scientific-preview__colony-hint" data-testid="surface-nav1-help">
+          Ctrl + arrastrar · desplazar &nbsp;·&nbsp; WASD / flechas · navegar<br>
+          Mayús · acelerar &nbsp;·&nbsp; Alt + flechas · orientar<br>
+          Táctil: dos dedos · desplazar / pellizcar · zoom<br>
+          Home · restablecer vista. Navegación limitada a la región cargada.
+        </p>
         <div class="scientific-preview__colony-playback" aria-label="Reloj de la colonia">
           <span class="scientific-preview__clock-label">VELOCIDAD DEL RELOJ ASTRONÓMICO</span>
           <div class="scientific-preview__clock-controls">
