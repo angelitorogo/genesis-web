@@ -3,6 +3,7 @@
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
+import {moonRelief1Tint39} from './surface-moonrelief1-39';
 import {albedoPERF1} from './surface-perf1-atlas-39';
 import {RIVER_REFINEMENT_BUDGET_HF1,RIVER_REFINEMENT_PASSES_HF1} from './surface-river-performance-r11-hf1';
 import {riverDirectionSample395,riverSourceStepsR11,riverSourceGainR11,type RiverNetwork395,type RiverSample395} from './surface-rivers-39-5';
@@ -339,7 +340,7 @@ export function attachColsurf6NativePatch(
    }
  }
  const lunarDatum39=dryLunarDatum39&&worldGeology?lunarBodyDatum39(worldGeology,lunarDatums39):0;
- type TerrainSample39=Colsurf6TerrainFieldSample&{worldBlend?:number;iceWeight?:number;desertWeight?:number;volcanicWeight?:number};
+ type TerrainSample39=Colsurf6TerrainFieldSample&{worldBlend?:number;iceWeight?:number;desertWeight?:number;volcanicWeight?:number;primaryCrater01?:number};
  // The canonical field uses the body-space direction of the native surface,
  // not the tangent patch's x/z coordinates or its settlement seed.
  const terrainAt=(x:number,z:number):TerrainSample39=>{
@@ -377,6 +378,7 @@ export function attachColsurf6NativePatch(
      road:(legacy?.road??0)*(1-colonyBlend),
      ridge:legacy?legacy.ridge*(1-colonyBlend)+global.ridge*colonyBlend:global.ridge,
      slope:legacy?legacy.slope*(1-colonyBlend)+global.slope*colonyBlend:global.slope,
+     ...(global.primaryCrater01===undefined?{}:{primaryCrater01:global.primaryCrater01}),
      worldBlend:colonyBlend,iceWeight:(ice?1:0)*(1-colonyBlend)+(atlas?.ice??worldGeology.ice01)*colonyBlend,
      desertWeight:(isDesert?1:0)*(1-colonyBlend)+(atlas?.desert??0)*colonyBlend,
      volcanicWeight:(atlas?.volcanic??worldGeology.volcanism01)*colonyBlend};
@@ -686,6 +688,13 @@ export function attachColsurf6NativePatch(
      // with bounded mineral/snow variation rather than a second ice shell.
      layer.lerp(iceTint39,materialIce*(.18+.16*(1-h.rock))*h.worldBlend);
      layer.lerp(volcanicTint39,(h.volcanicWeight??0)*.20);
+   }
+   // Canonical crater contrast on the real terrain vertex colours.
+   // Fade at the existing coastline and parcel rim; no change to normals,
+   // depth, water classification, or direct/night stellar lighting.
+   if(naturalLunar39&&h.primaryCrater01!==undefined){
+     const dryWeight=aqua?smooth(0,.18,-(shore??0)):1;
+     layer.multiplyScalar(moonRelief1Tint39(h.primaryCrater01,(h.worldBlend??0)*dryWeight));
    }
    layer.lerp(white,1-influence);
    if(aqua&&shore!==undefined){

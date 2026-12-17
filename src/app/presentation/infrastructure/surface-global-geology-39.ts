@@ -1,3 +1,4 @@
+import {moonRelief1Shape39} from './surface-moonrelief1-39';
 /** GENESIS 39.2/v2 — HF1: recover local topographic contrast.
  * Continuous body-fixed geological reconstruction.
  * All wavelengths and amplitudes in kilometres/metres, not camera or colony
@@ -43,11 +44,10 @@ export function lunarSphereTop39(matrix:ArrayLike<number>,radius:number,x:number
  * normalised by the original angularRadius (rim remains at ~1). Old/renewed
  * basins have a broader, shallower wall. Large fresh craters can have a
  * subtle central uplift and terraces; no hard cliff or abrupt boundary. */
-export function lunarPrimaryImpactProfile39(d:number,angularRadius:number,depth:number,age:number):Readonly<{bowl:number;rim:number;peak:number}>{
+export function lunarPrimaryImpactProfile39(d:number,angularRadius:number,depth:number,age:number,refine=false):Readonly<{bowl:number;rim:number;peak:number}>{
  if(!Number.isFinite(d)||d<0||d>=1.24)return {bowl:0,rim:0,peak:0};
  const a=clamp(age),large=smooth(.038,.13,angularRadius),strength=clamp(depth)*(.38+.25*large)*(1-.32*a);
- const floor=1-smooth(.23+.14*a,.96,d);
- const rim=smooth(.72-.12*a,1.02,d)*(1-smooth(1.02,1.24,d));
+ const {floor,rim}=moonRelief1Shape39(d,angularRadius,a,refine);
  const terrace=(smooth(.42,.57,d)*(1-smooth(.57,.72,d)))*large*(1-a)*.06;
  const peak=(1-smooth(.025,.20,d))*large*(1-a)*.14;
  return {bowl:strength*floor,rim:strength*(.34-.12*a)*rim,peak:strength*(peak+terrace)};
@@ -73,6 +73,8 @@ export interface SurfaceGeologyProfile39 {
 export interface SurfaceGeologySample39 {
  readonly elevationMeters:number; readonly rock:number; readonly sediment:number;
  readonly ridge:number; readonly slope:number; readonly crater:number; readonly volcanic:number;
+ /** Signed crater of the canonical D.3 field only; absent in fallback terrain. */
+ readonly primaryCrater01?:number;
 }
 const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
@@ -320,7 +322,7 @@ function sampleLunarGeology39(p:SurfaceGeologyProfile39,x:number,y:number,z:numb
  const rock=clamp(.22+.24*ridge+.20*rim+.13*(orbit?.ejecta01??0)+.16*volcanic+.12*(fine-.5)+.045*(regolith-.5)-.16*bowl-.12*renewed-.12*localIce);
  const sediment=clamp(.74-.52*rock+.14*bowl+.08*renewed);
  return {elevationMeters,rock,sediment,ridge,slope:clamp(.26*microRoughness+.32*ridge+.19*rim+.16*volcanic),
-  crater:crater+secondary*.20+tiny*.05+fossil*.12,volcanic};
+  crater:crater+secondary*.20+tiny*.05+fossil*.12,volcanic,...(orbit?{primaryCrater01:crater}:{})};
 }
 /** Unit direction in the native body frame. No region ID, LOD, local origin,
  * footprint, current time, or camera enters this sampler. */

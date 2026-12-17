@@ -6,6 +6,8 @@ import {lunarAtlasCoordinates39,lunarPrimaryImpactProfile39,type LunarOrbitalSam
 export function createLunarOrbitalSampler39(moon:SystemSceneMoonPresentationV1,width:number,height:number,flipY:boolean):LunarOrbitalSampler39{
  const w=Number.isFinite(width)?Math.max(2,Math.floor(width)):1024,h=Number.isFinite(height)?Math.max(2,Math.floor(height)):512;
  const morphology=buildMoonSurfaceMorphologyD(moon);
+ // Keep the entire wet-body geometry and water datum unchanged.
+ const refineMoonRelief39=moon.presentationLiquidCoverage01===0;
  return (x,y,z)=>{
   const [u,v]=lunarAtlasCoordinates39(x,y,z,w,h,flipY);
   // D.3 accepts continuous texel coordinates: its analytic longitude and
@@ -21,7 +23,7 @@ export function createLunarOrbitalSampler39(moon:SystemSceneMoonPresentationV1,w
    // D.3's existing depth and renewal are visual erosion proxies, not ages
    // in years. Keep the same centre and angular radius in both projections.
    const age=Math.max(0,Math.min(1,.62*(1-impact.depth)+.60*sample.renewed01+.16*morphology.crustRenewal01));
-   const profile=lunarPrimaryImpactProfile39(distance,impact.angularRadius,impact.depth,age);
+   const profile=lunarPrimaryImpactProfile39(distance,impact.angularRadius,impact.depth,age,refineMoonRelief39);
    const preservation=morphology.craterRetention01*(1-.91*sample.renewed01);
    bowl=Math.max(bowl,profile.bowl*preservation);rim=Math.max(rim,profile.rim*preservation);
    peak=Math.max(peak,profile.peak*preservation);
