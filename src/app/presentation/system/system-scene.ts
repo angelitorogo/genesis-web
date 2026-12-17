@@ -5708,6 +5708,7 @@ class ThreeSystemSceneRuntime
       spinPivot,
     );
 
+    const ringEclipse = specialPresentation?.rings && appearance.lightBinding.eclipseORBVIS1R8 ? createEclipseBindingR8() : undefined;
     const ringRenderable =
       specialPresentation ===
         null ||
@@ -5717,6 +5718,7 @@ class ThreeSystemSceneRuntime
         : createSystemSceneRingRenderableV1(
             planet.radiusScene,
             specialPresentation.rings,
+            {...appearance.lightBinding,eclipseORBVIS1R8:ringEclipse},
           );
 
     if (
@@ -5724,10 +5726,9 @@ class ThreeSystemSceneRuntime
         null
     ) {
       if ((this.currentSnapshot?.generatorVersionCode === 2 || this.currentSnapshot?.generatorVersionCode === 3)) {
-        const eclipse = appearance.lightBinding.eclipseORBVIS1R8 ? createEclipseBindingR8() : undefined;
+        const eclipse = ringEclipse;
         if(eclipse) this.eclipseRingBindingsR8.set(planet.id,{binding:eclipse,extent:planet.radiusScene*(specialPresentation?.rings?.outerRadiusPlanetRadii ?? 1),root:ringRenderable.group,
           bands:ringRenderable.bandSpecs.map(b=>({inner:b.innerRadiusPlanetRadii*planet.radiusScene,outer:b.outerRadiusPlanetRadii*planet.radiusScene,opacity:b.opacity01}))});
-        installV2BodyLightingOnSurfaces(ringRenderable.group, eclipse ? {...appearance.lightBinding,eclipseORBVIS1R8:eclipse,reflectiveRingEmissionR8:true} : appearance.lightBinding);
       }
       axialPivot.add(
         ringRenderable.group,
@@ -9634,7 +9635,7 @@ export function createSystemScenePlanetAppearanceV1(
       : textureCache.acquire(
           systemScenePlanetTextureCacheKeyVISCIV1b(systemIdentity, planet.id, textureWidth,
             planet.visualCivilizationTier, planet.visualVegetationProfile) +
-            (planet.giantAtmosphere === null ? '' : `|VISCATM.${GIANT_ATMOSPHERE_DETAIL_VERSION_VISCATM1}`) +
+            (planet.giantAtmosphere === null ? '' : `|VISCATM.${GIANT_ATMOSPHERE_DETAIL_VERSION_VISCATM1}|RINGVIS1`) +
             (useSeparateUrbanRoadsHF4g(planet)?'|HF4g-city-only':'') +
             (metroAuthorityHF6i===null?'':`|HF6i:${metroAuthorityHF6i}`),
           planet.giantAtmosphere === null
@@ -9786,12 +9787,12 @@ export function createSystemScenePlanetAppearanceV1(
   ) {
     materialOptions.roughness =
       clampValue(
-        0.68 +
-          0.18 *
+        0.79 +
+          0.14 *
             planet.giantAtmosphere
               .presentationUpperHaze01,
-        0.64,
-        0.90,
+        0.76,
+        0.95,
       );
     materialOptions.metalness =
       0;

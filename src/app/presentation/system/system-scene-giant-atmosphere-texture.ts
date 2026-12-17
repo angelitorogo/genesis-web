@@ -115,6 +115,12 @@ export function buildSystemSceneGiantAtmosphereTextureV1(
       ? new Uint8Array(width * height * 4)
       : null;
   const palette = giantPalette(input.atmosphere, seedUint32);
+  // RINGVIS.1: deep cloud decks have distinct circulation contrast by regime.
+  const regimeContrast = input.atmosphere.regime === 'GAS_GIANT' ? 1 :
+    input.atmosphere.regime === 'ICE_GIANT' ? .64 : .55;
+  const turbulence = input.atmosphere.presentationTurbulence01;
+  const jetWaveCount = 1 + Math.floor(seedUnit(seedUint32, 7) * 3);
+  const jetPhaseOffset = (seedUnit(seedUint32, 81)-.5)*1.7;
 
   const stormCount = Math.max(
     0,
@@ -161,36 +167,26 @@ export function buildSystemSceneGiantAtmosphereTextureV1(
         seedUint32 ^ 0x85ebca6b,
         3,
       );
-      const longitudinalWave =
-        Math.sin(
-          longitude * (1.2 + seedUnit(seedUint32, 7) * 2.2) +
-            (broadNoise - 0.5) *
-              (2.0 + input.atmosphere.presentationTurbulence01 * 3.8),
-        ) *
-        (0.10 + input.atmosphere.presentationTurbulence01 * 0.22);
-      const jetPhase =
-        latitude * input.atmosphere.presentationBandCount +
-        longitudinalWave +
-        (fineNoise - 0.5) * input.atmosphere.presentationTurbulence01 * 1.6;
-      const broadBands = 0.5 + 0.5 * Math.sin(jetPhase);
-      const narrowJets = 0.5 + 0.5 * Math.sin(jetPhase * 2.03 + broadNoise * 1.9);
-      const jetMix = clamp01(
-        broadBands *
-          (0.66 + 0.18 * input.atmosphere.presentationJetSharpness01) +
-          narrowJets *
-            (0.18 + 0.12 * input.atmosphere.presentationJetSharpness01) +
-          (fineNoise - 0.5) *
-            input.atmosphere.presentationTurbulence01 * 0.20,
-      );
-
-      let color = mixRgb(
-        palette.belt,
-        palette.zone,
-        smoothContrast(
-          jetMix,
-          lerp(0.90, 1.65, input.atmosphere.presentationJetSharpness01),
-        ),
-      );
+      // Coherent zonal advection with stretched condensate filaments. The
+      // longitude is periodic and the warp fades at the poles.
+      const shear = fbm3(sx*3.4+9.1,sy*12.5-2.7,sz*3.4-5.3,seedUint32^0x57cc7a19,2);
+      const stream = fbm3(sx*8.6+shear*.75,sy*24.8+fineNoise*1.1,sz*8.6-shear*.8,seedUint32^0x751cc923,2);
+      const longitudinalWave = Math.sin(longitude*jetWaveCount+(broadNoise-.5)*3.2+jetPhaseOffset)
+        *(.11+turbulence*.30)*cosLatitude;
+      const jetPhase = latitude*input.atmosphere.presentationBandCount + jetPhaseOffset + longitudinalWave
+        + (shear-.5)*(1.6+turbulence*2.7)*cosLatitude + (fineNoise-.5)*turbulence*1.25;
+      const broadBands=.5+.5*Math.sin(jetPhase);
+      const narrowJets=.5+.5*Math.sin(jetPhase*2.07+(shear-.5)*3.9);
+      const laneContrast=.68+.45*broadNoise;
+      const jetMix=clamp01(.5+regimeContrast*laneContrast*(
+        (broadBands-.5)*(.60+.19*input.atmosphere.presentationJetSharpness01)
+        +(narrowJets-.5)*.24+(stream-.5)*(.28+.26*turbulence)+(fineNoise-.5)*.17));
+      let color=mixRgb(palette.belt,palette.zone,smoothContrast(jetMix,
+        lerp(1.05,1.58,input.atmosphere.presentationJetSharpness01)));
+      // Brighter condensate streamers and darker gaps are clouds, not relief.
+      const filament=clamp01((stream-.46)*2.5);
+      color=mixRgb(color,palette.storm,filament*regimeContrast*(.10+.17*turbulence)*cosLatitude);
+      color=mixRgb(color,palette.belt,clamp01((.44-stream)*2.1)*regimeContrast*.20*cosLatitude);
 
       const cellular = Math.abs(
         fbm3(
@@ -213,14 +209,12 @@ export function buildSystemSceneGiantAtmosphereTextureV1(
       let stormSignal = 0;
       let stormPolarity = 1;
       for (const storm of storms) {
-        const signal = gaussianStorm(
-          longitude,
-          latitude,
-          storm.longitude,
-          storm.latitude,
-          storm.longitudeSigma,
-          storm.latitudeSigma,
-        );
+        const dx = Math.atan2(Math.sin(longitude-storm.longitude),Math.cos(longitude-storm.longitude))/storm.longitudeSigma;
+        const dy = (latitude-storm.latitude)/storm.latitudeSigma;
+        const distance = Math.hypot(dx,dy);
+        const spiral = .5+.5*Math.sin(Math.atan2(dy,dx)*2+distance*7.4*storm.polarity+shear*2.0);
+        const signal = gaussianStorm(longitude,latitude,storm.longitude,storm.latitude,storm.longitudeSigma,storm.latitudeSigma)
+          *(.42+.40*spiral+.18*stream)*regimeContrast;
         if (signal > stormSignal) {
           stormSignal = signal;
           stormPolarity = storm.polarity;

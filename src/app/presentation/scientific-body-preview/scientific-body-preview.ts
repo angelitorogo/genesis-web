@@ -99,6 +99,7 @@ import {
 import {
   createSystemSceneRingRenderableV1,
 } from '../system/system-scene-ring-renderable';
+import {bindPreviewNaturalRingRINGVIS1} from '../system/system-scene-ring-preview-light-ringvis1';
 
 import {
   systemSceneBodyAxialTiltRadians,
@@ -2031,6 +2032,7 @@ export class ScientificBodyPreview
   private infrastructureVisuals: Array<{visual:Vida38InfrastructureVisual386;radius:number;surfaceMesh:THREE.Mesh;geology?:Colsurf3Environment;planetaryOverlays?:readonly THREE.Object3D[];moon?:ScientificMoonPreviewVisual;planet?:ScientificPlanetPreviewVisual}> = [];
 
   private stellarLightBinding: SystemScenePlanetLightBindingV1 | null = null;
+  private naturalRingPreviewRINGVIS1: {light:ReturnType<typeof bindPreviewNaturalRingRINGVIS1>;planet:ScientificPlanetPreviewVisual}|null=null;
   // Both orbital fiche types use the existing preview stellar sources in view
   // space, independent of the ground-mode horizon gate and material bindings.
   private readonly orbitalInfrastructureLightHF4hR3=createV2BodyLightBinding();
@@ -3374,15 +3376,18 @@ export class ScientificBodyPreview
         ? null
         : scientificRingPresentation(planet.ring);
 
+    const naturalRingLightRINGVIS1=createV2BodyLightBinding(false,true);
     const rings =
       ringPresentation === null
         ? null
         : createSystemSceneRingRenderableV1(
             radius,
             ringPresentation,
+            naturalRingLightRINGVIS1,
           );
     if (rings !== null) {
       axialPivot.add(rings.group);
+      this.naturalRingPreviewRINGVIS1={light:bindPreviewNaturalRingRINGVIS1(rings,naturalRingLightRINGVIS1,radius,planet.radiusEarth),planet};
     }
 
     const artificialSatellites = this.createArtificialSatellites(
@@ -4527,7 +4532,9 @@ export class ScientificBodyPreview
         else overlay.visible=false;
       }else overlay.visible=false;
     }
-    const rings=planet.ring?createSystemSceneRingRenderableV1(1,scientificRingPresentation(planet.ring)):null;
+    const naturalRingLightRINGVIS1=createV2BodyLightBinding(false,true);
+    const rings=planet.ring?createSystemSceneRingRenderableV1(1,scientificRingPresentation(planet.ring),naturalRingLightRINGVIS1):null;
+    const naturalRingOpticsRINGVIS1=rings?bindPreviewNaturalRingRINGVIS1(rings,naturalRingLightRINGVIS1,1,planet.radiusEarth):null;
     if(rings&&planet.ring){
       object.add(rings.group);
       optionalSkyLayers.push({object:rings.group,extentRadius:planet.ring.outerRadiusPlanetRadii,stableRingHF1:true});
@@ -4554,6 +4561,8 @@ export class ScientificBodyPreview
     // Feed the same independent HF9 stars; never local terrain illumination.
     const hostAtmosphereHF1=bindHostAtmosphereHF1(object);
     const updateOptics=(lights:readonly HF9Light[],camera:THREE.Camera,observer?:SurfaceOrbitalObserver39):void=>{
+      if(naturalRingOpticsRINGVIS1)naturalRingOpticsRINGVIS1.update(
+        colsurfN1CalibrateStellarSources(this.previewStellarSources()??[],planet.opticalReferenceInsolationEarth),this.naturalRingMoonsRINGVIS1(planet));
       const binding=appearance.lightBinding;
       if(orbital39){
         orbital39.group.rotation.y=-this.displaySpinRadians('planet',planet.spin);
@@ -4934,6 +4943,9 @@ export class ScientificBodyPreview
     if (binding === null || camera === null) return;
     const sources = this.previewStellarSources() ?? [];
     const nightPreview=this.ficheNightActiveHF4hR4();
+    const naturalRing=this.naturalRingPreviewRINGVIS1;
+    if(naturalRing)naturalRing.light.update(colsurfN1CalibrateStellarSources(sources,naturalRing.planet.opticalReferenceInsolationEarth),
+      this.naturalRingMoonsRINGVIS1(naturalRing.planet),nightPreview,true);
     if (this.model.kind !== ScientificBodyPreviewKind.PLANET &&
         !sources.some(source => source.compactFieldORBVIS3)) {
       // A host planet in a legacy lunar context did not use this updater.
@@ -4967,6 +4979,19 @@ export class ScientificBodyPreview
       binding.orbitPivot.parent!.visible = visible;
       if(binding.orbitLine39)binding.orbitLine39.visible=!local;
     }
+  }
+
+  private naturalRingMoonsRINGVIS1(planet:ScientificPlanetPreviewVisual):OrbitalPreviewMoonHF2R2[]{
+    if(!this.root||!(planet.radiusEarth>0))return [];
+    const orientation=this.root.getWorldQuaternion(new THREE.Quaternion());
+    const moons:OrbitalPreviewMoonHF2R2[]=[];
+    for(const moon of this.lunarModelsHF11R3()){
+      if(!(moon.radiusEarth>0)||!(moon.orbit.orbitalPeriodDays>0)||!(moon.orbit.semiMajorAxisPlanetRadii>0))continue;
+      const pos=SystemOrbitalMotionEngine.positionAtSimulationDay(localScientificMoonMotion(moon,1),this.lunarDayHF11R3(moon));
+      const point=new THREE.Vector3(pos.xAu,pos.yAu,pos.zAu).applyQuaternion(orientation);
+      moons.push({id:`moon:${moon.moonOrdinal}`,center:[point.x,point.y,point.z],radius:moon.radiusEarth/planet.radiusEarth});
+    }
+    return moons;
   }
 
   /** Use host-centred lunar geometry, never the projected sky replica or the
@@ -5135,6 +5160,7 @@ export class ScientificBodyPreview
     this.infrastructureVisuals = [];
     this.colonyInspectionIndexCOLVIS2.set(null);
     this.stellarLightBinding = null;
+    this.naturalRingPreviewRINGVIS1=null;
     this.ficheNightLegacyBindingHF4hR4=null;
     this.ficheNightUniformHF4hR4.value=0;
     this.orbitalSurfaceShadowVISCIV6n = null;

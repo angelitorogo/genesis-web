@@ -8,6 +8,10 @@ import {
   buildSystemSceneRingBandSpecsV1,
   createSystemSceneRingRenderableV1,
 } from './system-scene-ring-renderable';
+import {createV2BodyLightBinding} from './system-scene-v2-body-lighting';
+import {bindHostAtmosphereHF1} from '../infrastructure/colsurf-hostvis-hf1-material';
+import {hf9BindLunarMaterial} from '../infrastructure/colsurf-n2-hf9-lunar-material';
+import {RINGVIS1_WIDTH} from './system-scene-ring-profile-ringvis1';
 
 describe(
   'SystemScene ring renderable point 25.9',
@@ -57,7 +61,7 @@ describe(
 
         expect(renderable.group.children).toHaveLength(rings.bandCount);
         expect(renderable.group.rotation.x).toBeCloseTo(-Math.PI / 2, 12);
-        expect(renderable.resources).toHaveLength(rings.bandCount * 2);
+        expect(renderable.resources).toHaveLength(rings.bandCount * 3);
 
         const firstMesh = renderable.group.children[0] as THREE.Mesh<
           THREE.RingGeometry,
@@ -67,14 +71,41 @@ describe(
         expect(firstMesh.material.side).toBe(THREE.DoubleSide);
         expect(firstMesh.material.transparent).toBe(true);
         expect(firstMesh.material.depthWrite).toBe(false);
-        expect(firstMesh.material.emissiveIntensity).toBeGreaterThan(0.04);
-        expect(firstMesh.material.roughness).toBeLessThan(0.7);
+        // RINGVIS.1 intentionally removes fake emissive fill: light is reflected/scattered.
+        expect(firstMesh.material.emissiveIntensity).toBe(0);
+        expect(firstMesh.material.roughness).toBeGreaterThan(0.8);
+        expect(firstMesh.material.depthTest).toBe(true);
+        expect(firstMesh.material.forceSinglePass).toBe(true);
+        expect(firstMesh.geometry.parameters.innerRadius).toBeCloseTo(renderable.bandSpecs[0]!.innerRadiusPlanetRadii*.05,12);
+        expect(firstMesh.geometry.parameters.outerRadius).toBeCloseTo(renderable.bandSpecs[0]!.outerRadiusPlanetRadii*.05,12);
+        const profile=renderable.resources[2] as THREE.DataTexture;
+        expect(profile).toBeInstanceOf(THREE.DataTexture);
+        expect(profile.image.width).toBe(RINGVIS1_WIDTH);
+        expect(profile.generateMipmaps).toBe(true);
 
         for (const resource of renderable.resources) {
           resource.dispose();
         }
       },
     );
+
+    it('conserva R8, el velo HOSTVIS y la óptica radial en el mismo material',()=>{
+      const binding=createV2BodyLightBinding(false,true);
+      const renderable=createSystemSceneRingRenderableV1(1,rings,binding);
+      bindHostAtmosphereHF1(renderable.group);
+      hf9BindLunarMaterial(renderable.group);
+      const mesh=renderable.group.children[0] as THREE.Mesh<THREE.RingGeometry,THREE.MeshStandardMaterial>;
+      const shader={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader} as Parameters<THREE.MeshStandardMaterial['onBeforeCompile']>[0];
+      mesh.material.onBeforeCompile(shader,{} as THREE.WebGLRenderer);
+      expect(shader.fragmentShader).toContain('genesisR8Transmissions(-vViewPosition)');
+      expect(shader.fragmentShader).toContain('rvTransmission[rvI]');
+      expect(shader.fragmentShader).toContain('1.-exp(-rvTau/rvMu)');
+      expect(shader.fragmentShader).toContain('hostDisplaySkyHF2');
+      expect(shader.fragmentShader).not.toContain('outgoingLight=hf9Contrast');
+      expect(shader.uniforms['ringvisWeights']!.value).toBe(binding.lightWeightsView);
+      expect(shader.uniforms['uGenesisR8Counts']!.value).toBe(binding.eclipseORBVIS1R8!.counts);
+      renderable.resources.forEach(r=>r.dispose());
+    });
 
     it(
       'should reject invalid scene radii',
