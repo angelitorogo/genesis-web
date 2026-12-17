@@ -1,3 +1,7 @@
+import {environmentKey398} from './environment-cache-398';
+import {surfaceResourceCache398} from '../infrastructure/surface-resource-cache-398';
+import {inputForWorld398} from './environment-parallel-398-core';
+import {runEnvironment398} from './environment-parallel-398';
 import * as THREE from 'three';
 import {snowSurfaceOpacityHF6} from './environment-snow-morphology-hf6-396';
 import {snowAtmosphereEligibleHF4} from './environment-snow-hf4-396';
@@ -100,9 +104,16 @@ export function attachSnowMaterialHF4(material:THREE.MeshStandardMaterial,facts:
  const job=async()=>{
   if(disposed)return;
   const world=resolveWorld();if(!world||disposed)return;
+  const key398=environmentKey398(world,'snow');
+  const cached398=key398?surfaceResourceCache398.get<Uint8Array>(key398):undefined;
+  if(cached398&&cached398.length===data.length){data.set(cached398);mask.needsUpdate=true;return;}
+  const input398=inputForWorld398(world);
+  const parallel398=input398?await runEnvironment398({kind:'snow',input:input398},()=>disposed,priority?5:1):null;
+  if(disposed)return;
+  if(parallel398?.kind==='snow'&&parallel398.pixels instanceof Uint8Array&&parallel398.pixels.length===data.length){if(key398)surfaceResourceCache398.put(key398,parallel398.pixels,parallel398.pixels.byteLength+key398.length*2);data.set(parallel398.pixels);mask.needsUpdate=true;return;}
   const field=await buildSnowFieldHF4(world,()=>disposed,undefined,256,128,snowSurfaceOpacityHF6);
   if(!field||disposed)return;
-  data.set(snowRasterHF4(field,source,w,h));mask.needsUpdate=true;
+  const pixels=snowRasterHF4(field,source,w,h);if(key398)surfaceResourceCache398.put(key398,pixels,pixels.byteLength+key398.length*2);data.set(pixels);mask.needsUpdate=true;
  };
  const failed=(error:unknown)=>{if(!disposed)console.warn("[GENESIS 39.6] No se pudo generar la cobertura nival orbital",error);};
  if(priority)void Promise.resolve().then(job).catch(failed);else queueHF4=queueHF4.then(job,job).catch(failed);

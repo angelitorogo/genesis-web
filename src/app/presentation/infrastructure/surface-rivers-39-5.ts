@@ -177,7 +177,7 @@ export function buildRiverNetwork395(a:RiverAtlas395,climate:RiverClimate395):Ri
  accumulate();
  // R7: construct complete named branches from water receivers upstream.
  // No deletion of individual reaches after a branch is accepted.
- const reaches:RiverReach395[]=[],buckets=new Map<number,RiverReach395>();
+ const reaches:RiverReach395[]=[];
  const threshold=clamp(n/18000,1.4,8),kept=new Uint8Array(n),tier=new Uint8Array(n);
  const firstChild=new Int32Array(n).fill(-1),sibling=new Int32Array(n).fill(-1);
  const length=new Uint32Array(n),bestChild=new Int32Array(n).fill(-1);
@@ -247,9 +247,14 @@ export function buildRiverNetwork395(a:RiverAtlas395,climate:RiverClimate395):Ri
   const halfWidth=widths[i]!,outlet=kind[p]===1;
   const bend=bend395(i,p,filled[i]!-filled[p]!,runoff[i]!,threshold,span)*(outlet ? .55 : 1);
   const r={from:i,to:p,runoff:runoff[i]!,halfWidth,basin:basins[i]!,bend,hierarchy:tier[i]!,...computeReachGeometry395(i,p,span,bend)};
-  reaches.push(r);buckets.set(i,r);
+  reaches.push(r);
  }
  if(!reaches.length)return null;
+ return {span,height:h,reaches,downstream,filled,runoff,...riverSampler398(span,h,reaches)};
+}
+/** Rehydrate the exact original reach sampler from the canonical immutable catalog. */
+export function riverSampler398(span:number,h:number,reaches:readonly RiverReach395[]):Pick<RiverNetwork395,'channel'|'sample'>{
+ const buckets=new Map(reaches.map(r=>[r.from,r]));
  const sourceStepsR11=riverSourceStepsR11(reaches);
  const sample=(u:number,v:number):RiverSample395|null=>{
   if(!Number.isFinite(u)||!Number.isFinite(v)||v<0||v>1)return null;
@@ -276,7 +281,7 @@ export function buildRiverNetwork395(a:RiverAtlas395,climate:RiverClimate395):Ri
   }return best;
  };
  const channel=(u:number,v:number)=>{const s=sample(u,v);return s?s.halfWidth-s.distance:-1;};
- return {span,height:h,reaches,downstream,filled,runoff,channel,sample};
+ return {channel,sample};
 }
 /** Overlay only display RGB, retaining the canonical semantic/settlement atlas.
  * Rasterize the visible dendritic network sparsely; never scan the whole planet. */
@@ -310,7 +315,7 @@ export function riverDirectionChannel395(network:RiverNetwork395,x:number,y:numb
  return network.channel(u,flipY?1-v:v);
 }
 
-export function riverDirectionSample395(network:RiverNetwork395,x:number,y:number,z:number,flipY:boolean):RiverSample395|null{
+export function riverDirectionSample395(network:Pick<RiverNetwork395,'sample'>,x:number,y:number,z:number,flipY:boolean):RiverSample395|null{
  const l=Math.hypot(x,y,z);if(!l)return null;
  const u=wrap(Math.atan2(z,-x)/(2*Math.PI),1),v=.5+Math.asin(clamp(y/l,-1,1))/Math.PI;
  return network.sample(u,flipY?1-v:v);

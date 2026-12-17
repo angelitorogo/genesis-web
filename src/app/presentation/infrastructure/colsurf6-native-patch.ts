@@ -1,3 +1,4 @@
+import {resourceIdentity398,surfaceResourceCache398} from './surface-resource-cache-398';
 /** GENESIS COLSURF.6G — parche local físicamente apoyado en la MISMA superficie
  * del planeta o de la luna. Sin capas de horizonte, placas transparentes ni cintas flotantes.
  * El material del parche se reconcilia posteriormente con el del globo.
@@ -22,7 +23,7 @@ import {aqua1BedHeight,aqua1Classify} from './colsurf-aqua1-field';
 import {colsurf6SampleTerrain,type Colsurf6TerrainFieldInput,type Colsurf6TerrainFieldSample} from './colsurf6-heightfield';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
 import {colsurf3LocalityProfile} from './colsurf3-colonial-geology';
-import {surfaceTerrainLayout39,surfaceTerrainIndicesPERF1,surfaceTerrainContactTriangles39} from './surface-terrain-detail-39';
+import {surfaceTerrainLayout39,surfaceTerrainIndicesPERF1,surfaceTerrainContactTriangles39,type SurfaceTerrainLayout39} from './surface-terrain-detail-39';
 import {colsurf6iOrganicRockGeometry,colsurf6iRockHash,colsurf6iContactOnTriangle,type Colsurf6IRenderedContact,type Colsurf6IRockFamily,type Colsurf6IRockLod} from './colsurf6i-organic-rocks';
 
 export interface Colsurf6NativePatch {
@@ -50,6 +51,7 @@ export interface Colsurf6NativePatch {
  /** Index of the first vertex of the final ring, before river refinement. */
  readonly outerRingOffset39?:number;
  readonly triangles:number;
+ readonly layout398?:SurfaceTerrainLayout39;
  readonly diagnostics:Readonly<{status:'ACTIVE';maxReliefFootprints:number;rockCount:number;supportSamples:number;foundationLiftFootprints:number;rockFamilies:number}>;
  dispose():void;
 }
@@ -199,17 +201,25 @@ export function attachColsurf6NativePatch(
    return null;
  }
  const GRID=45;
- const nativeGrid:(number|null)[][]=[];
+ const supportKey398=['39.8:support',resourceIdentity398(nativeGeometry),resourceIdentity398(nativePosition),resourceIdentity398(nativeIndex),
+  nativePosition&&'version' in nativePosition?nativePosition.version:0,nativeIndex?.version??0,outer,footprint,radius,
+  ...site.matrixWorld.elements,...surface.matrixWorld.elements].join(':');
+ const cacheSupport398=nativePosition instanceof THREE.BufferAttribute&&Object.keys(nativeGeometry.morphAttributes).length===0&&nativeGeometry.drawRange.start===0&&nativeGeometry.drawRange.count>=nativeCount;
+ const cachedSupport398=cacheSupport398?surfaceResourceCache398.get<(number|null)[][]>(supportKey398):undefined;
+ const nativeGrid:(number|null)[][]=cachedSupport398??[];
  let supportSamples=0;
- for(let iz=0;iz<GRID;iz++){
+ if(cachedSupport398){for(const row of nativeGrid)for(const h of row)if(h!==null)supportSamples++;}
+ else{
+  for(let iz=0;iz<GRID;iz++){
    const row:(number|null)[]=[];
    for(let ix=0;ix<GRID;ix++){
-     const x=(-outer+2*outer*ix/(GRID-1))*footprint;
-     const z=(-outer+2*outer*iz/(GRID-1))*footprint;
-     const height=probeHeight(x,z);
-     row.push(height);if(height!==null)supportSamples++;
+    const x=(-outer+2*outer*ix/(GRID-1))*footprint;
+    const z=(-outer+2*outer*iz/(GRID-1))*footprint;
+    const height=probeHeight(x,z);row.push(height);if(height!==null)supportSamples++;
    }
    nativeGrid.push(row);
+  }
+  if(cacheSupport398)surfaceResourceCache398.put(supportKey398,nativeGrid,GRID*GRID*16+supportKey398.length*2);
  }
  // An irregular moon may have no real surface in some directions. Refuse
  // unsupported lunar triangles instead of filling those holes with a plane.
@@ -958,9 +968,9 @@ export function attachColsurf6NativePatch(
      hydrology39:aqua.hydrologyAt39?.(0,0)??null,
      scientificStatus:'RECONSTRUCTION_NOT_OBSERVED',waterTint:waterTint??'#236f93'});
  }
- terrain.userData['riverPerformanceHF1']={buildMs:performance.now()-startedHF1,vertices:heights.count,triangles:indices.length/3,refinedVertices:refinement395?.added??0};
+ terrain.userData['riverPerformanceHF1']={buildMs:performance.now()-startedHF1,vertices:heights.count,triangles:indices.length/3,refinedVertices:refinement395?.added??0,supportCache398:!!cachedSupport398};
  return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),...(river395?{river395}:{}),...(supportOnly39&&aqua?{supportGeography39:aqua}:{}),sampleSurfaceAt,sampleWaterAt39,...(riverWetVertices395?{sampleWaterComponents395}:{}),...(riverNetwork395?{riverBankClearance395,riverBridgeClearanceR11,riverClearancesHF1}:{}),radiusFootprints:supportOnly39?nearLimit:outer,outerSectors39:layout39.rings[layout39.rings.length-1]!.sectors,outerRingOffset39:layout39.rings[layout39.rings.length-1]!.offset,
-   triangles:indices.length/3,diagnostics,
+   triangles:indices.length/3,layout398:layout39,diagnostics,
    dispose:()=>{
      if(disposed)return;disposed=true;
      water?.dispose();river395?.dispose();

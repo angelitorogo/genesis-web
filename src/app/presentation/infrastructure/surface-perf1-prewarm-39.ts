@@ -1,5 +1,6 @@
+import {runEnvironment398} from '../environment/environment-parallel-398';
 import type {Texture} from 'three';
-import {hasShorePERF1,hasAlbedoPERF1,installShorePERF1,installAlbedoPERF1,validPerfAtlas39,type PerfAtlas39,type PerfAtlasJob39,type PerfAtlasResult39} from './surface-perf1-atlas-39';
+import {hasShorePERF1,hasAlbedoPERF1,installShorePERF1,installAlbedoPERF1,validPerfAtlas39,type PerfAtlas39,type PerfAtlasJob39} from './surface-perf1-atlas-39';
 /** Only immutable atlas copies cross the worker boundary. No scene objects,
  * shaders, live matrices, renderer or simulation state. Opening never waits. */
 export function prewarmSurfacePERF1(map:Texture|null):(()=>void)|null{
@@ -17,18 +18,15 @@ export function prewarmSurfacePERF1(map:Texture|null):(()=>void)|null{
   job.display=new Uint8Array(display);job.restore=restore.slice();transfer.push(job.display.buffer as ArrayBuffer,job.restore.buffer as ArrayBuffer);
  }
  if(!job.atlas&&!job.display)return null;
- let worker:Worker;
- try{worker=new Worker(new URL('./surface-perf1-atlas-39.worker',import.meta.url),{type:'module'});}catch{return null;}
- let active=true;const cancel=()=>{if(active){active=false;worker.terminate();}};
+ let active=true;const cancel=()=>{active=false;};
  const version=map.version;
- worker.onmessage=({data}:MessageEvent<PerfAtlasResult39>)=>{
-  if(active&&map.version===version){
+ void runEnvironment398({kind:'atlas',input:job},()=>!active||map.version!==version,6,transfer).then(response=>{
+  if(active&&map.version===version&&response?.kind==='atlas'){
+   const data=response.result;
    if(atlas&&data.shore instanceof Float64Array)installShorePERF1(atlas,data.shore);
    if((display instanceof Uint8Array||display instanceof Uint8ClampedArray)&&restore instanceof Uint32Array&&data.albedo instanceof Uint8Array)installAlbedoPERF1(display,restore,data.albedo);
   }
   cancel();
- };
- worker.onerror=cancel;
- try{worker.postMessage(job,transfer);}catch{cancel();return null;}
+ });
  return cancel;
 }

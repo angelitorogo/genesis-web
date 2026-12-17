@@ -1,4 +1,5 @@
-import type {ScientificPlanetPreviewVisual,ScientificMoonPreviewVisual} from '../scientific/scientific-body-preview';
+import type {SystemScenePlanetSurfacePresentationSnapshot} from '../system/system-scene-planet-surface-presentation';
+import type {SystemSceneMoonPresentationV1} from '../system/system-scene-moon-presentation';
 import {createLunarOrbitalSampler39} from '../scientific-body-preview/surface-lunar-orbital-39';
 import {surfaceGeologyProfile39,sampleSurfaceGeology39,createSurfaceMineralSampler39,surfaceAtlasStride39,type SurfaceMineralAtlas39,type SurfaceGeologyProfile39} from '../infrastructure/surface-global-geology-39';
 import {elevationAtlasHF3,geographicElevationHF3,type LocalWaterContact396} from './environment-elevation-hf3-396';
@@ -11,20 +12,37 @@ export interface EnvironmentAtlasSource396 {readonly userData:Readonly<Record<st
 
 /** The unchanged 39.2/MOONRELIEF constructor is shared by terrain and map.
  * Pressure in the legacy geometric erosion model is deliberately unchanged. */
-export type EnvironmentPlanetVisual396=Pick<ScientificPlanetPreviewVisual,'planetId'|'surfaceVisualVariantUint32'|'radiusEarth'|'opticalSurfaceGravityMetersPerSecondSquared'|'surface'|'giantAtmosphere'|'surfaceStyle'>;
-export type EnvironmentMoonVisual396=Pick<ScientificMoonPreviewVisual,'sourceMoonPresentation'|'visualVariantUint32'|'radiusEarth'|'presentationVolcanicCoverage01'|'presentationIceCoverage01'|'presentationLiquidCoverage01'|'presentationAtmospherePresent'|'surfaceStyle'>;
+export interface EnvironmentPlanetVisual396 {
+ readonly planetId:string;readonly surfaceVisualVariantUint32:number;readonly radiusEarth:number;
+ readonly opticalSurfaceGravityMetersPerSecondSquared?:number|null;
+ readonly surface:Pick<SystemScenePlanetSurfacePresentationSnapshot,'solidSurfaceAvailable'|'geologicalActivityIndex01'|'volcanismIndex01'|'surfaceIceCoverageFraction01'|'surfaceLiquidWaterCoverageFraction01'|'retainedSurfacePressurePascal'|'meanSurfaceTemperatureKelvin'>|null;
+ readonly giantAtmosphere:unknown;readonly surfaceStyle:string;
+}
+export interface EnvironmentMoonVisual396 {
+ readonly sourceMoonPresentation?:Omit<SystemSceneMoonPresentationV1,'presentationSeedUint32'>;
+ readonly visualVariantUint32:number;readonly radiusEarth:number;readonly presentationVolcanicCoverage01:number;
+ readonly presentationIceCoverage01:number;readonly presentationLiquidCoverage01:number;readonly presentationAtmospherePresent:boolean;readonly surfaceStyle:string;
+}
+const origins398=new WeakMap<SurfaceGeologyProfile39,{planet?:EnvironmentPlanetVisual396;moon?:EnvironmentMoonVisual396}>();
+function rememberProfile398(profile:SurfaceGeologyProfile39|null,planet?:EnvironmentPlanetVisual396,moon?:EnvironmentMoonVisual396){
+ if(profile)origins398.set(profile,{planet,moon});return profile;
+}
+const worldSources398=new WeakMap<object,EnvironmentAtlasSource396|null>();
+export function environmentOrigin398(world:EnvironmentWorld396){
+ const origin=origins398.get(world.profile);return origin&&worldSources398.has(world)?{...origin,source:worldSources398.get(world)??null}:null;
+}
 export function canonicalSurfaceGeology396(p:EnvironmentPlanetVisual396|undefined,m:EnvironmentMoonVisual396|undefined,map:EnvironmentAtlasSource396|null):SurfaceGeologyProfile39|null{
  const mp=m?.sourceMoonPresentation,ps=p?.surface;
- if(p&&ps?.solidSurfaceAvailable&&p.giantAtmosphere===null)return surfaceGeologyProfile39({identity:p.planetId,variant:p.surfaceVisualVariantUint32,
+ if(p&&ps?.solidSurfaceAvailable&&p.giantAtmosphere===null)return rememberProfile398(surfaceGeologyProfile39({identity:p.planetId,variant:p.surfaceVisualVariantUint32,
   radiusEarth:p.radiusEarth,gravityMps2:p.opticalSurfaceGravityMetersPerSecondSquared,activity01:ps.geologicalActivityIndex01,volcanism01:ps.volcanismIndex01,
-  ice01:ps.surfaceIceCoverageFraction01,liquid01:ps.surfaceLiquidWaterCoverageFraction01,pressurePa:ps.retainedSurfacePressurePascal,temperatureK:ps.meanSurfaceTemperatureKelvin,style:p.surfaceStyle,moon:false});
+  ice01:ps.surfaceIceCoverageFraction01,liquid01:ps.surfaceLiquidWaterCoverageFraction01,pressurePa:ps.retainedSurfacePressurePascal,temperatureK:ps.meanSurfaceTemperatureKelvin,style:p.surfaceStyle,moon:false}),p);
  if(!m||mp?.version!==1||!mp.sourceMoonIdentity||!Number.isFinite(mp.sourceMassEarth)||mp.sourceMassEarth<=0||!Number.isFinite(mp.sourceEstimatedSurfaceTemperatureKelvin)||mp.sourceEstimatedSurfaceTemperatureKelvin<=0||!mp.sourceGeologyRegime)return null;
  const image=map?.image as {width?:number;height?:number}|undefined;
  const w=image?.width&&image.width>=2?image.width:Number.NaN,h=image?.height&&image.height>=2?image.height:Number.NaN;
  const lunarOrbitalSampler39=createLunarOrbitalSampler39({...mp,presentationSeedUint32:m.visualVariantUint32},w,h,map?.flipY??true);
- return surfaceGeologyProfile39({identity:mp.sourceMoonIdentity,variant:m.visualVariantUint32,radiusEarth:m.radiusEarth,gravityMps2:mp.sourceSurfaceGravityEarth*9.80665,
+ return rememberProfile398(surfaceGeologyProfile39({identity:mp.sourceMoonIdentity,variant:m.visualVariantUint32,radiusEarth:m.radiusEarth,gravityMps2:mp.sourceSurfaceGravityEarth*9.80665,
   activity01:mp.sourceGeologicalActivityIndex01,volcanism01:m.presentationVolcanicCoverage01,ice01:m.presentationIceCoverage01,liquid01:m.presentationLiquidCoverage01,
-  pressurePa:m.presentationAtmospherePresent?null:0,temperatureK:mp.sourceEstimatedSurfaceTemperatureKelvin,style:m.surfaceStyle,moon:true,lunarOrbitalSampler39});
+  pressurePa:m.presentationAtmospherePresent?null:0,temperatureK:mp.sourceEstimatedSurfaceTemperatureKelvin,style:m.surfaceStyle,moon:true,lunarOrbitalSampler39}),undefined,m);
 }
 function readAtlas(map:EnvironmentAtlasSource396|null):SurfaceMineralAtlas39|null{
  const raw=map?.userData['genesisSolidSurfaceSourceVISSURF1'] as Partial<SurfaceMineralAtlas39>|undefined;
@@ -35,7 +53,7 @@ function readAtlas(map:EnvironmentAtlasSource396|null):SurfaceMineralAtlas39|nul
  * The atlas and D.3 sampler are the same ones already used for the surface. */
 export function createEnvironmentWorld396(facts:EnvironmentFacts396,profile:SurfaceGeologyProfile39,map:EnvironmentAtlasSource396|null){
  const atlas=readAtlas(map),minerals=atlas?createSurfaceMineralSampler39(atlas):null;
- const lunar=profile.lunar39?.orbital,river=map?.userData['genesisRiverNetwork395'] as RiverNetwork395|undefined;
+ const lunar=profile.lunar39?.orbital,river=map?.userData['genesisRiverNetwork395'] as Pick<RiverNetwork395,'sample'>|undefined;
  const hydro=elevationAtlasHF3(map?.userData['genesisAqua1ClassAtlas'],atlas?{width:atlas.width,height:atlas.height,mask:atlas.surfaceClassMask}:null,map?.flipY??false);
  const stride=atlas?surfaceAtlasStride39(atlas.width,atlas.height,atlas.surfaceClassMask.length):null;
  const uv=(d:Direction396):readonly [number,number]=>[((Math.atan2(d[2],-d[0])/(2*Math.PI)%1)+1)%1,.5+Math.asin(Math.max(-1,Math.min(1,d[1])))/Math.PI];
@@ -99,7 +117,7 @@ export function createEnvironmentWorld396(facts:EnvironmentFacts396,profile:Surf
  const sample=(latitude:number,longitude:number,contact?:LocalWaterContact396):RegionalSample396|null=>{
   const c=surfaceCoordinate39(latitude,longitude);return c?sampleEnvironment396(facts,c,geography(c,true,contact),meanElevation):null;
  };
- return {facts,profile,sample,meanElevation};
+ const world={facts,profile,sample,meanElevation};worldSources398.set(world,map);return world;
 }
 export type EnvironmentWorld396=ReturnType<typeof createEnvironmentWorld396>;
 

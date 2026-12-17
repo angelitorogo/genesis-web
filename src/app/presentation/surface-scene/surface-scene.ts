@@ -178,7 +178,7 @@ export class SurfaceScene implements AfterViewInit,OnDestroy {
       camera.up.copy(this.up).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion()));
       camera.lookAt(site.localToWorld(this.view()==='FREE'?eye.clone().add(forward):target));
       camera.zoom=this.view()==='FREE'?this.zoom:1;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-      terrain.setZoom(this.zoom);terrain.updateFrame(camera);
+      terrain.setZoom(this.zoom);terrain.updateFrame(camera,renderer.domElement.height);
       const horizon=terrain.horizonHF16(eye);
       if(this.sources.length||this.moons().length||this.planets().length){sky?.update(camera,this.sources,this.moons(),this.canvas.nativeElement.clientHeight,this.request.dysonSky,this.planets(),horizon);
         this.gate?.update(camera.up,sky?.localSourcesHF11R4());}

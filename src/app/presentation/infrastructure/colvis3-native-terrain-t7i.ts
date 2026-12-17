@@ -12,11 +12,11 @@ import {surfaceRayBatchPERF1} from './surface-perf1-ray-39';
 import type {SurfaceSettlementContact39} from './surface-settlement-render-39';
 import {aerialEnvelopeFromMeshes39} from './surface-aerial-envelope-three-39';
 import type {AerialEnvelope39} from './surface-aerial-camera-39';
-import { colvis3ColonyTerrainAtlasT7k } from './colvis3-colony-terrain-atlas-t7k';
+import {cachedMaterial398} from './surface-material-cache-398';
+import {attachTerrainChunks398} from './surface-chunks-render-398';
 import { colvis3TerrainDualBasisT7l } from './colvis3-colony-terrain-frame-t7l';
 import { attachColsurf3ColonyLandscape,colsurf4r6NativeGroundY } from './colsurf3-colony-landscape';
 import { colsurf3LocalityProfile, type Colsurf3Environment } from './colsurf3-colonial-geology';
-import { colsurf4r6MineralAtlas } from './colsurf4r6-mineral-atlas';
 import { attachColsurf6LocalClouds } from './colsurf6-local-clouds';
 import { attachColsurf6NativePatch } from './colsurf6-native-patch';
 import {surfaceNativeCutRadius39,surfaceVisibleNativeEdges39} from './surface-water-topology-39';
@@ -55,7 +55,7 @@ export interface Colvis3NativeTerrainT7i {
   aerialEnvelope39?():AerialEnvelope39;
   /** Perfil del enclave o del ojo libre, medido sobre las mallas naturales reales. */
   horizonHF16(eye?:HF16Vector):HF16HorizonProfile|null;
-  updateFrame(camera:THREE.Camera):void;
+  updateFrame(camera:THREE.Camera,viewportHeight?:number):void;
   /** Independent, local radiance after the inherited planetary night masks. */
   updateOrbitalNightHF4b?(observer:SurfaceOrbitalObserver39|undefined,camera:THREE.Camera):void;
   updateAerialStellarHF4d?(sources:readonly AerialStellarSourceHF4d[],camera:THREE.Camera,ambient?:AerialAmbientHF4e):void;
@@ -160,7 +160,7 @@ export function attachColvis3NativeTerrainT7i(
   const lunarNaturalHF2=moon&&!!globalGeology39?.lunar39&&!!planetPatch;
   const dryLunarOpticsHF2R3=lunarNaturalHF2&&!aqua;
   const materialSeed39=globalGeology39?.seed??seed;
-  const bytes=colvis3ColonyTerrainAtlasT7k(materialSeed39,moon,TEXTURE_SIZE_T7L);
+  const bytes=cachedMaterial398('terrain',materialSeed39,moon,TEXTURE_SIZE_T7L);
   let brightness=0,samples=0;
   for(let i=0;i<bytes.length;i+=64){
     brightness+=bytes[i]!*.2126+bytes[i+1]!*.7152+bytes[i+2]!*.0722;
@@ -179,7 +179,7 @@ export function attachColvis3NativeTerrainT7i(
 
   // Atlas nuevo: la textura anterior modulaba sobre todo el color; ésta aporta
   // gránulos, grietas, sedimentos y relieve óptico con canales independientes.
-  const mineralBytes=colsurf4r6MineralAtlas(materialSeed39,moon,MINERAL_ATLAS_SIZE_R6);
+  const mineralBytes=cachedMaterial398('mineral',materialSeed39,moon,MINERAL_ATLAS_SIZE_R6);
   const mineralTexture=new THREE.DataTexture(mineralBytes,MINERAL_ATLAS_SIZE_R6,MINERAL_ATLAS_SIZE_R6,THREE.RGBAFormat);
   mineralTexture.colorSpace=THREE.NoColorSpace;
   mineralTexture.wrapS=THREE.RepeatWrapping;
@@ -507,6 +507,7 @@ export function attachColvis3NativeTerrainT7i(
   let alignedMaterial:THREE.MeshStandardMaterial|null=null;
   let nativeCut39:Readonly<{radius:number;centreY:number}>|undefined;
   let rimSealHF9:ReturnType<typeof attachSurfaceRimSealHF9>=null;
+  let chunks398:ReturnType<typeof attachTerrainChunks398>=null;
   if(planetPatch){
     alignedMaterial=decorated.clone();
     // The local patch has removed the orbital-only river pigment. Do not
@@ -603,6 +604,8 @@ export function attachColvis3NativeTerrainT7i(
       rimSealHF9=attachSurfaceRimSealHF9(planetPatch.terrain,surface,nativeToSite,
         planetPatch.outerRingOffset39,planetPatch.outerSectors39,nativeToSite.elements[13]!,footprintScene);
     }
+    chunks398=attachTerrainChunks398(planetPatch.terrain,planetPatch.layout398,
+      naturalRegion39&&!aqua&&!planetPatch.river395&&!geology?.globalGeologySettlements39?.length&&!geology?.urbanReliefHF4R2,footprintScene);
   }
 
 
@@ -884,7 +887,7 @@ export function attachColvis3NativeTerrainT7i(
       orbitalColorHF4b.copy(observer.orbitalNightFillColor);
       orbitalGainsHF4b.set(Math.max(0,Math.min(.26,direct)),Math.max(0,Math.min(.14,hemi)));
     },
-    updateFrame:(camera:THREE.Camera)=>{
+    updateFrame:(camera:THREE.Camera,viewportHeight=1440)=>{
       if(disposed)return;
       // Both objects share a body-spin hierarchy, but can have DIFFERENT
       // intermediate scales (minor/irregular moons). Transform both to VIEW
@@ -913,6 +916,7 @@ export function attachColvis3NativeTerrainT7i(
       siteNormalView.copy(siteUp).transformDirection(camera.matrixWorldInverse);
       localClouds?.updateFrame(camera);
       refreshAquaObserverHF1R4(camera);
+      chunks398?.update(camera,Math.max(1,viewportHeight));
     },
     dispose:()=>{
       remoteRayBatchPERF1.dispose();
@@ -925,6 +929,7 @@ export function attachColvis3NativeTerrainT7i(
       landscape?.dispose();
       platform?.dispose();
       colonialStability?.dispose();
+      chunks398?.dispose();chunks398=null;
       rimSealHF9?.dispose();rimSealHF9=null;
       planetPatch?.dispose();
       surface.material=original;

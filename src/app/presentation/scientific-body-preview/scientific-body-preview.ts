@@ -1,3 +1,8 @@
+import {environmentKey398,rememberRasters398,validRasters398} from '../environment/environment-cache-398';
+import {surfaceResourceCache398} from '../infrastructure/surface-resource-cache-398';
+import {prewarmMaterial398} from '../infrastructure/surface-material-cache-398';
+import {inputForWorld398,type MapRasters398} from '../environment/environment-parallel-398-core';
+import {runEnvironment398} from '../environment/environment-parallel-398';
 import {attachSnowMaterialHF4} from '../environment/environment-snow-material-hf4-396';
 import {snowAtmosphereEligibleHF4} from '../environment/environment-snow-hf4-396';
 import {canonicalSurfaceGeology396,createEnvironmentWorld396,regionalTone396,type EnvironmentWorld396} from '../environment/environment-world-396';
@@ -546,6 +551,7 @@ export class ScientificBodyPreview
   readonly environmentLocalRows396=signal<ReturnType<typeof environmentRows396>>([]);
   private environmentWorld396:EnvironmentWorld396|null=null;
   private environmentGrid396:EnvironmentGrid396|null=null;
+  private environmentRasters398:MapRasters398|null=null;
   private environmentTone396:((x:number,y:number,z:number)=>number)|null|undefined;
   private environmentLocalAt396=0;
   private environmentLocalKey396='';
@@ -582,11 +588,12 @@ export class ScientificBodyPreview
   }
   private renderEnvironmentMap396():void{
     const world=this.resolveEnvironment396();if(!world||!this.environmentMapOpen396())return;
-    if(!this.environmentGrid396){
+    if(!this.environmentGrid396&&!this.environmentRasters398){
       if(!this.environmentMapLoading396())void this.buildEnvironmentMap396(world);
       return;
     }
-    const result=mapPixels396(this.environmentGrid396,this.environmentLayer396(),world.facts.biology!==null);
+    const result=this.environmentRasters398?.[this.environmentLayer396()]??(this.environmentGrid396?mapPixels396(this.environmentGrid396,this.environmentLayer396(),world.facts.biology!==null):null);
+    if(!result)return;
     const canvas=this.canvasRef.nativeElement.ownerDocument.createElement('canvas');canvas.width=result.width;canvas.height=result.height;
     const ctx=canvas.getContext('2d');if(!ctx){this.environmentImage396.set(null);this.environmentLegend396.set(null);return;}
     const pixels=ctx.createImageData(result.width,result.height);pixels.data.set(result.rgba);ctx.putImageData(pixels,0,0);
@@ -601,9 +608,14 @@ export class ScientificBodyPreview
     const cancelled=()=>request!==this.environmentMapRequest396||!this.environmentMapOpen396()||this.environmentWorld396!==world;
     this.environmentMapLoading396.set(true);this.environmentMapError396.set(false);
     try{
-      const grid=await mapGridAsync396(world,cancelled);
-      if(!grid||cancelled())return;
-      this.environmentGrid396=grid;
+      const key398=environmentKey398(world,'map',this.surfaceWorldKey39??'');
+      const cached398=key398?surfaceResourceCache398.get<MapRasters398>(key398):undefined;
+      const input398=cached398?null:inputForWorld398(world);
+      const parallel398=input398?await runEnvironment398({kind:'map',input:input398},cancelled,10):null;
+      if(cancelled())return;
+      if(cached398&&validRasters398(cached398))this.environmentRasters398=cached398;
+      else if(parallel398?.kind==='map'&&validRasters398(parallel398.rasters)){this.environmentRasters398=parallel398.rasters;rememberRasters398(key398,parallel398.rasters);}
+      else{const grid=await mapGridAsync396(world,cancelled);if(!grid||cancelled())return;this.environmentGrid396=grid;}
       // Draw the layer currently selected, including changes while sampling.
       this.renderEnvironmentMap396();
     }catch{
@@ -675,7 +687,14 @@ export class ScientificBodyPreview
     const map=material instanceof THREE.MeshStandardMaterial?material.map:null;
     if(!map||this.surfacePrewarmMapPERF1===map)return;
     this.surfacePrewarmPERF1?.();this.surfacePrewarmMapPERF1=map;
-    this.surfacePrewarmPERF1=prewarmSurfacePERF1(map);
+    const atlasCancel=prewarmSurfacePERF1(map);let cancelled398=false;
+    this.surfacePrewarmPERF1=()=>{cancelled398=true;atlasCancel?.();};
+    const host=this.surfaceHost39;
+    // Derive the exact world material seed, without running the climate grid.
+    if(host&&typeof Worker!=='undefined'){
+      const profile=canonicalSurfaceGeology396(host.planet,host.moon,map);
+      if(profile)prewarmMaterial398(profile.seed,!!host.moon,()=>cancelled398||this.surfacePrewarmMapPERF1!==map);
+    }
   }
   private cancelSurfacePrewarmPERF1():void{
     this.surfacePrewarmPERF1?.();this.surfacePrewarmPERF1=null;this.surfacePrewarmMapPERF1=null;
@@ -1920,7 +1939,7 @@ export class ScientificBodyPreview
         camera.far=framing.framing.farScene;
         camera.updateProjectionMatrix();
       }
-      this.colonySurfaceContextT7e?.updateFrame(camera);
+      this.colonySurfaceContextT7e?.updateFrame(camera,this.renderer?.domElement.height);
       return;
     }
     // HF1: an aerial eye is a physical orbit around the local ground, not
@@ -1965,7 +1984,7 @@ export class ScientificBodyPreview
     camera.updateProjectionMatrix();
     // T7l: recalculate terrain coordinates in exactly the same camera frame
     // used to render the colony, including tiny or irregular host moons.
-    this.colonySurfaceContextT7e?.updateFrame(camera);
+    this.colonySurfaceContextT7e?.updateFrame(camera,this.renderer?.domElement.height);
   }
 
   private readonly platformId =
@@ -5091,7 +5110,7 @@ export class ScientificBodyPreview
     void {
     this.clearSurfaceNavigation39();this.surfaceNavAnchor39=null;
     this.clearSurfaceSelection39();this.surfaceOpenPERF1=null;
-    this.cancelEnvironmentMap396();this.environmentWorld396=null;this.environmentGrid396=null;this.environmentTone396=undefined;this.environmentMapOpen396.set(false);this.environmentLocalOpen396.set(false);
+    this.cancelEnvironmentMap396();this.environmentWorld396=null;this.environmentGrid396=null;this.environmentRasters398=null;this.environmentTone396=undefined;this.environmentMapOpen396.set(false);this.environmentLocalOpen396.set(false);
     this.environmentImage396.set(null);this.environmentLegend396.set(null);this.environmentPointRows396.set([]);this.environmentLocalRows396.set([]);this.environmentLocalKey396='';
     this.surfaceMesh39=null;this.surfaceHost39=null;this.surfaceTemporal39=null;
     this.surfaceOrbitalReturn39=null;this.surfaceOrbitalPlaceholderHeight39.set(0);
