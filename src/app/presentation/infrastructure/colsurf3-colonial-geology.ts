@@ -2,12 +2,16 @@
  * No genera observaciones científicas, modifica VIDA ni asigna biomas.
  * Todos los números espaciales se expresan en huellas COLVIS.2.
  */
+import type {EnvironmentWorld396} from '../environment/environment-world-396';
 import type {SurfaceGeologyProfile39,SurfaceGeologySettlement39} from './surface-global-geology-39';
 export type Colsurf3GeologyKind = 'REGOLITH' | 'ICE' | 'VOLCANIC' | 'ROCK' | 'MIXED';
 export interface Colsurf3Environment {
   readonly moon:boolean;
   /** 39.2: world-only, independent of the selected locality. */
   readonly globalGeology39?:SurfaceGeologyProfile39;
+  /** 39.6: bounded colour multiplier, no geometry or physical lighting. */
+  readonly environmentTone396?:(x:number,y:number,z:number)=>number;
+  readonly environmentSnowWorldHF5?:Pick<EnvironmentWorld396,'sample'>;
   readonly globalGeologySettlements39?:readonly SurfaceGeologySettlement39[];
   /** Presentation-only body-fixed urban relief mask (cities and roads). */
   readonly urbanReliefHF4R2?:(x:number,y:number,z:number)=>number;

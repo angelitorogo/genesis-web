@@ -1,3 +1,5 @@
+import {speciesDistribution396} from '../environment/environment-species-396';
+import {speciesHabitat396} from '../environment/regional-environment-396';
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GenesisScreen } from '../../ui/layout/genesis-screen/genesis-screen';
@@ -65,6 +67,18 @@ function indiceNatural(valor:string|null):bigint|null {
                 <div class="dato"><span>Alimentación</span><strong>{{etiqueta(e.nutrition)}}</strong></div>
                 <div class="dato"><span>Nicho ecológico</span><strong>{{nicho(e.niche)}}</strong></div>
               </div>
+            </section>
+            <section data-testid="species-environment-396">
+              <h2>Distribución ambiental potencial</h2>
+              <p class="info">Compatibilidad del hábitat registrado. No constituye una localización observada ni una abundancia. Las tolerancias térmicas específicas no están resueltas.</p>
+              <ul class="lista">@for (condition of distribution396(e); track condition) {<li>{{condition}}</li>}</ul>
+              <button type="button" class="volver" (click)="calculateDistribution396()">CALCULAR COMPATIBILIDAD REGIONAL</button>
+              @if(distributionResult396(); as result){
+                <p class="info">{{result.resolved}} de {{result.sampleCount}} muestras de igual área evaluables; {{result.compatible}} compatibles con el hábitat registrado.</p>
+                @if(result.regions.length){<ul class="lista">@for(region of result.regions; track region.label){<li>{{region.label}} · {{(region.share*100).toFixed(1)}} % de las muestras compatibles</li>}</ul>}
+                @else{<p class="info">No se han resuelto regiones compatibles; no implica ausencia de la especie.</p>}
+              }@else if(distributionRequested396()){<p class="info">Sin modelo regional suficiente para esta especie.</p>}
+
             </section>
             <section>
               <h2>Adaptaciones</h2>
@@ -186,6 +200,7 @@ export class LifeSpeciesDetailPage implements OnInit {
   readonly esLuna=this.route.snapshot.paramMap.has('moonIndex');
   private readonly especieId=this.route.snapshot.paramMap.get('speciesId');
   readonly etiqueta=etiquetaVidaEs;
+  readonly distribution396=speciesHabitat396;
   readonly nicho=etiquetaNichoVidaEs;
   private readonly sesionMultiple=computed(()=>{
     const model=this.facade.model();return model===null?null:SystemMultihostGameCutover.sessionOrNull(model);
@@ -196,7 +211,7 @@ export class LifeSpeciesDetailPage implements OnInit {
   private readonly sesionSimple=computed(()=>{
     const model=this.facade.model();return model===null || this.sesionCompacta()!==null?null:SystemV2SingleScientificSession.buildOrNull(model);
   });
-  readonly registro=computed(():Vida9BiologyRecord|null=>{
+  private readonly resolvedCard396=computed(()=>{
     const model=this.facade.model();
     // TypeScript no estrecha `this.cuerpo` al comprobarlo dentro de un helper.
     // Guardamos y validamos los índices locales antes de resolver fichas.
@@ -210,15 +225,23 @@ export class LifeSpeciesDetailPage implements OnInit {
         this.sesionSimple()?.moonFiche(bodyIndex,moonIndex) ??
         MoonScientificCardAssembler.build(model,bodyIndex,moonIndex,
           (model.generatorVersionCode===2 || model.generatorVersionCode===3) ? {resolveDetailed:()=>null}:undefined);
-      return resultado?.kind==='AVAILABLE'?resultado.card.confirmedBiologyVIDA9??null:null;
+      return resultado?.kind==='AVAILABLE'?resultado.card:null;
     }
     const resultado=this.sesionCompacta()?.planetFiche(bodyIndex) ??
       this.sesionMultiple()?.planetFiche(bodyIndex) ??
       this.sesionSimple()?.planetFiche(bodyIndex) ??
       PlanetScientificCardAssembler.build(model,bodyIndex,
         (model.generatorVersionCode===2 || model.generatorVersionCode===3) ? {resolveDetailed:()=>null}:undefined);
-    return resultado?.kind==='AVAILABLE'?resultado.card.confirmedBiologyVIDA9??null:null;
+    return resultado?.kind==='AVAILABLE'?resultado.card:null;
   });
+  readonly registro=computed(():Vida9BiologyRecord|null=>this.resolvedCard396()?.confirmedBiologyVIDA9??null);
+  readonly distributionResult396=signal<ReturnType<typeof speciesDistribution396>|null>(null);
+  readonly distributionRequested396=signal(false);
+  private readonly clearDistribution396=effect(()=>{this.resolvedCard396();this.distributionResult396.set(null);this.distributionRequested396.set(false);});
+  calculateDistribution396():void{
+    const species=this.especie(),card=this.resolvedCard396();if(!species||!card)return;
+    this.distributionRequested396.set(true);this.distributionResult396.set(speciesDistribution396(card.preview,species));
+  }
   readonly conocimiento=computed(()=>vida38AuthorizeSpeciesRoute385(
     this.facade.model(),this.cuerpo,this.luna,this.esLuna,this.registro(),this.especieId));
   readonly especie=computed(():Vida6Species|null=>this.conocimiento()?.species??null);

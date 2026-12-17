@@ -2,9 +2,9 @@
 const ES: Readonly<Record<string,string>> = Object.freeze({
   MICROORGANISMS:'Microorganismos', FUNGI:'Hongos', PLANTS_TREES:'Plantas y árboles',
   INSECTS:'Insectos', REPTILES:'Reptiles', BIRDS:'Aves', MAMMALS:'Mamíferos', HUMANOIDS:'Humanoides',
-  AQUIFER:'Acuífero', SUBSURFACE_CAVERN:'Caverna subsuperficial', PROTECTED_SEEP:'Filtración protegida',
+  AQUIFER:'Acuífero', SUBSURFACE_CAVERN:'Caverna subterránea', PROTECTED_SEEP:'Filtración protegida',
   SURFACE_SOIL:'Suelo superficial', SURFACE_WET_MARGIN:'Margen húmedo', SURFACE_CANOPY:'Dosel vegetal',
-  SURFACE_OPEN_TERRAIN:'Terreno abierto', SURFACE_ROCK_SHELTER:'Refugio rocoso', SURFACE_AIR:'Aire superficial',
+  SURFACE_OPEN_TERRAIN:'Terreno abierto', SURFACE_ROCK_SHELTER:'Refugio rocoso', SURFACE_AIR:'Medio aéreo',
   CHEMOSYNTHETIC:'Quimiosintético', PHOTOSYNTHETIC:'Fotosintético', DECOMPOSER:'Descomponedor',
   HERBIVORE:'Herbívoro', PREDATOR:'Depredador', OMNIVORE:'Omnívoro', MICROBIVORE:'Microbívoro',
   CONSUMES:'Consume', DECOMPOSES:'Descompone', MUTUALISM:'Mutualismo', COMPETES:'Compite',
@@ -65,9 +65,9 @@ const ES: Readonly<Record<string,string>> = Object.freeze({
   SURFACE_LIMITED:'Superficie limitada', STERILE:'Estéril', ISOLATED_SUBSURFACE:'Subsuelo aislado',
   PROTECTED_MICROBIAL_SEEP:'Filtración microbiana protegida',
 });
-/** Los códigos desconocidos se muestran como códigos identificables, sin inventar una traducción. */
+/** Los códigos desconocidos no se exponen en la interfaz ni se inventa una traducción. */
 export function etiquetaVidaEs(codigo: string): string {
-  return ES[codigo] ?? codigo.replaceAll('_',' ').toLocaleLowerCase('es-ES');
+  return Object.prototype.hasOwnProperty.call(ES,codigo) ? ES[codigo]! : 'Sin denominación disponible';
 }
 export function etiquetaNichoVidaEs(nicho: string): string {
   return nicho.split('/').map(etiquetaVidaEs).join(' / ');

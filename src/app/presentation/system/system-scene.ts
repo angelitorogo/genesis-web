@@ -1,3 +1,6 @@
+import {attachSnowMaterialHF4} from '../environment/environment-snow-material-hf4-396';
+import {canonicalSurfaceGeology396,createEnvironmentWorld396} from '../environment/environment-world-396';
+import {sceneSnowStarDirectionHF4} from '../environment/environment-facts-396';
 import {buildRiverNetwork395,riverAlbedo395} from '../infrastructure/surface-rivers-39-5';
 import { hasOrbitalHullLightingHF2R2, installOrbitalHullLightingHF2R2 } from './system-scene-orbital-hull-light-hf2r2';
 import { SystemSceneDysonShipPreview } from './system-scene-dyson-ship-preview';
@@ -5804,6 +5807,14 @@ class ThreeSystemSceneRuntime
       spinPivot,
     );
 
+    const sourceFactsHF4=planet.snowEnvironmentHF4,sourceMapHF4=appearance.material.map;
+    if(sourceFactsHF4&&sourceMapHF4&&planet.surfaceEnvironment?.solidSurfaceAvailable&&planet.giantAtmosphere===null&&planet.physicalRadiusEarthCOLVIS1){
+      const facts=this.currentSnapshot?sceneSnowStarDirectionHF4(sourceFactsHF4,planet,this.currentSnapshot):sourceFactsHF4;
+      const snow=attachSnowMaterialHF4(appearance.material,facts,()=>{
+        const profile=canonicalSurfaceGeology396({planetId:planet.id,surfaceVisualVariantUint32:systemScenePlanetSurfaceTextureSeedV1(systemIdentity,planet.id),radiusEarth:planet.physicalRadiusEarthCOLVIS1!,opticalSurfaceGravityMetersPerSecondSquared:planet.opticalSurfaceGravityMetersPerSecondSquared,surface:planet.surfaceEnvironment,giantAtmosphere:planet.giantAtmosphere,surfaceStyle:planet.surfaceStyle==='emissive'?'rocky':planet.surfaceStyle},undefined,sourceMapHF4);
+        return profile?createEnvironmentWorld396(facts,profile,sourceMapHF4):null;
+      });if(snow)this.frameDisposables.push(snow);
+    }
     this.frameDisposables.push(
       appearance.material,
       ...appearance.resources,
@@ -6341,6 +6352,14 @@ class ThreeSystemSceneRuntime
       installV2MoonAtmosphereLighting(renderable.root, moonLight);
     }
 
+    const factsHF4=moon.snowEnvironmentHF4,mapHF4=renderable.surfaceMaterial.map;
+    if(factsHF4&&mapHF4){
+      const m=moon.visualPresentation;
+      const snow=attachSnowMaterialHF4(renderable.surfaceMaterial,factsHF4,()=>{
+        const profile=canonicalSurfaceGeology396(undefined,{sourceMoonPresentation:m,visualVariantUint32:m.presentationSeedUint32,radiusEarth:m.sourceRadiusEarth,presentationVolcanicCoverage01:m.presentationVolcanicCoverage01,presentationIceCoverage01:m.presentationIceCoverage01,presentationLiquidCoverage01:m.presentationLiquidCoverage01,presentationAtmospherePresent:m.presentationAtmospherePresent,surfaceStyle:m.surfaceStyle},mapHF4);
+        return profile?createEnvironmentWorld396(factsHF4,profile,mapHF4):null;
+      });if(snow)this.frameDisposables.push(snow);
+    }
     spinPivot.add(
       renderable.root,
     );

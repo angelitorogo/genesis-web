@@ -3,7 +3,11 @@
  * estructura ocupa una unidad del mapa procedural del terreno.
  * Sin nuevos meshes, sin paneles superpuestos y sin cambiar ciencia VIDA.8.
  */
+import type {LocalWaterContact396} from '../environment/environment-elevation-hf3-396';
 import * as THREE from 'three';
+import {bindBeachHF8} from './colsurf-beach-hf8-396';
+import {attachSurfaceRimSealHF9} from './surface-rim-seal-three-hf9-396';
+import {bindSnowGroundHF5} from '../environment/environment-snow-material-hf4-396';
 import {surfaceRayBatchPERF1} from './surface-perf1-ray-39';
 import type {SurfaceSettlementContact39} from './surface-settlement-render-39';
 import {aerialEnvelopeFromMeshes39} from './surface-aerial-envelope-three-39';
@@ -38,6 +42,8 @@ export interface Colvis3NativeTerrainT7i {
   setZoom(zoom:number):void;
   /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
   sampleGroundAt(x:number,z:number):number|null;
+  /** Actual natural terrain/water contact, excluding decks and camera clearance. */
+  environmentWaterContact396?(x:number,z:number):LocalWaterContact396|null;
   /** 39.4: dry support and water kept separate, unlike camera clearance. */
   sampleInfrastructureContact39?(x:number,z:number,building?:boolean):SurfaceSettlementContact39|null;
   /** PRIM.1: actual local terrain boundary, read-only (no extra sampling). */
@@ -500,6 +506,7 @@ export function attachColvis3NativeTerrainT7i(
   // el parche en Z sin modificar la superficie esférica subyacente.
   let alignedMaterial:THREE.MeshStandardMaterial|null=null;
   let nativeCut39:Readonly<{radius:number;centreY:number}>|undefined;
+  let rimSealHF9:ReturnType<typeof attachSurfaceRimSealHF9>=null;
   if(planetPatch){
     alignedMaterial=decorated.clone();
     // The local patch has removed the orbital-only river pigment. Do not
@@ -585,6 +592,16 @@ export function attachColvis3NativeTerrainT7i(
       };
       alignedMaterial.customProgramCacheKey=()=>`${key}|COLSURF6R1-GROUND|AQUA1-BED`;
       alignedMaterial.needsUpdate=true;
+    }
+    // Rebind after the final material replacement, before local snow.
+    if(planetPatch.terrain.geometry.hasAttribute('beachHF8'))bindBeachHF8(alignedMaterial);
+    if(planetPatch.terrain.geometry.hasAttribute('snowGroundHF4'))bindSnowGroundHF5(alignedMaterial);
+    // Seal the actual polygon, outside the existing native cut, after all
+    // final material attributes and callbacks have been installed.
+    if(planetPatch.outerRingOffset39!==undefined&&planetPatch.outerSectors39!==undefined){
+      const nativeToSite=colonySite.matrixWorld.clone().invert().multiply(surface.matrixWorld);
+      rimSealHF9=attachSurfaceRimSealHF9(planetPatch.terrain,surface,nativeToSite,
+        planetPatch.outerRingOffset39,planetPatch.outerSectors39,nativeToSite.elements[13]!,footprintScene);
     }
   }
 
@@ -747,6 +764,15 @@ export function attachColvis3NativeTerrainT7i(
     },
     primitiveExtent39:nativeCut39?.radius??(planetPatch?planetPatch.radiusFootprints*footprintScene:undefined),
     navigationExtent39:nativeCut39?.radius??(planetPatch?planetPatch.radiusFootprints*footprintScene:landscape?landscape.radiusFootprints*footprintScene:Math.min(bodyRadiusScene*.08,footprintScene*24)),
+    environmentWaterContact396:(x,z)=>{
+      if(disposed||!planetPatch||!Number.isFinite(x)||!Number.isFinite(z)||!nativeCut39||Math.hypot(x,z)>=nativeCut39.radius)return null;
+      const ground=planetPatch.sampleSurfaceAt(x,z)?.height;if(ground==null)return null;
+      const parts=planetPatch.sampleWaterComponents395?.(x,z);
+      const water=planetPatch.sampleWaterAt39?.(x,z)??null;
+      const geo=planetPatch.aqua?.geography;
+      return {kind:parts?.river!=null&&parts.river>ground?'RIVER':water!==null&&water>ground?'BASIN':'DRY',
+        shore:geo?.shore(x,z)??null,hydrology:geo?.hydrologyAt39?.(x,z)??null,referenceY:geo?.level(x,z)??null};
+    },
     sampleInfrastructureContact39:(x,z,building)=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
       const ground=planetPatch?.sampleSurfaceAt(x,z)?.height??null;
@@ -899,6 +925,7 @@ export function attachColvis3NativeTerrainT7i(
       landscape?.dispose();
       platform?.dispose();
       colonialStability?.dispose();
+      rimSealHF9?.dispose();rimSealHF9=null;
       planetPatch?.dispose();
       surface.material=original;
       decorated.dispose();

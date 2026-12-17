@@ -1,3 +1,7 @@
+import {attachSnowMaterialHF4} from '../environment/environment-snow-material-hf4-396';
+import {snowAtmosphereEligibleHF4} from '../environment/environment-snow-hf4-396';
+import {canonicalSurfaceGeology396,createEnvironmentWorld396,regionalTone396,type EnvironmentWorld396} from '../environment/environment-world-396';
+import {ENVIRONMENT_MAPS_396,ENVIRONMENT_MAP_WIDTH_396,ENVIRONMENT_MAP_HEIGHT_396,mapGridAsync396,mapPixels396,environmentRows396,temperatureLabel396,indexLabel396,type EnvironmentMap396,type EnvironmentGrid396} from '../environment/environment-map-396';
 import {bindHostAtmosphereHF1} from '../infrastructure/colsurf-hostvis-hf1-material';
 import {primitiveAnchors39,primitiveCombustion39,type PrimitiveAnchor39} from '../infrastructure/surface-primitive-settlement-39-5';
 import {attachPrimitiveSettlements39,type PrimitiveBinding39} from '../infrastructure/surface-primitive-render-39-5';
@@ -8,8 +12,7 @@ import {buildUrbanReliefHF4R2,type UrbanReliefAnchorHF4R2} from '../infrastructu
 import { createPreviewRingHullHF2R2, updatePreviewRingHullHF2R2, hasOrbitalHullLightingHF2R2, type OrbitalPreviewMoonHF2R2 } from '../system/system-scene-orbital-hull-light-hf2r2';
 import {attachSurfaceSettlements39,type SurfaceSettlementBinding39} from '../infrastructure/surface-settlement-render-39';
 import {enhanceSurfaceOrbitalLights39,restoreSurfaceOrbitalLights39,createSurfaceOrbitalProfile39,type SurfaceOrbitalObserver39} from '../infrastructure/surface-orbital-light-39';
-import {createLunarOrbitalSampler39} from './surface-lunar-orbital-39';
-import {surfaceGeologyProfile39,type SurfaceGeologySettlement39} from '../infrastructure/surface-global-geology-39';
+import {type SurfaceGeologySettlement39} from '../infrastructure/surface-global-geology-39';
 import {SURFACE_FOOTPRINT_39} from '../surface-scene/surface-camera-39';
 import {navLimit39,navSpeed39,navPixels39,navDelta39,navBound39,navSafeEye39,navKeyAxes39,navTouchDelta39,type NavTouch39} from '../infrastructure/surface-navigation-nav1-39';
 import {surfaceCoordinateEqual39,surfaceLegacyColonySeed39,surfaceBackgroundSeed39,surfaceColonyLocalDistance39,SURFACE_COLONY_NEAR_FOOTPRINTS_39, type SurfaceInspectionClock39} from '../surface-scene/surface-shared-context-39';
@@ -526,6 +529,126 @@ export class ScientificBodyPreview
   readonly surfaceLocalHydrologyLabel39=signal('No disponible');
   readonly surfaceGeologyVersionLabel39=signal<string>('COLSURF heredado');
   surfaceEnvironment39():Colsurf3Environment|null{return this.surfaceHost39?.geology??null;}
+  readonly environmentMaps396=ENVIRONMENT_MAPS_396;
+  readonly environmentMapWidth396=ENVIRONMENT_MAP_WIDTH_396;
+  readonly environmentMapHeight396=ENVIRONMENT_MAP_HEIGHT_396;
+  readonly temperatureLabel396=temperatureLabel396;
+  readonly indexLabel396=indexLabel396;
+  readonly environmentMapLoading396=signal(false);
+  readonly environmentMapError396=signal(false);
+  private environmentMapRequest396=0;
+  readonly environmentMapOpen396=signal(false);
+  readonly environmentLayer396=signal<EnvironmentMap396>('biomes');
+  readonly environmentImage396=signal<string|null>(null);
+  readonly environmentLegend396=signal<ReturnType<typeof mapPixels396>|null>(null);
+  readonly environmentPointRows396=signal<ReturnType<typeof environmentRows396>>([]);
+  readonly environmentLocalOpen396=signal(false);
+  readonly environmentLocalRows396=signal<ReturnType<typeof environmentRows396>>([]);
+  private environmentWorld396:EnvironmentWorld396|null=null;
+  private environmentGrid396:EnvironmentGrid396|null=null;
+  private environmentTone396:((x:number,y:number,z:number)=>number)|null|undefined;
+  private environmentLocalAt396=0;
+  private environmentLocalKey396='';
+  environmentAvailable396():boolean{
+    return !!this.surfaceWorldKey39&&!!this.surfaceHost39&&(this.model.kind==='PLANET'||this.model.kind==='MOON')&&!!this.model.primary.environmentFacts396;
+  }
+  private resolveEnvironment396():EnvironmentWorld396|null{
+    if(this.environmentWorld396)return this.environmentWorld396;
+    if(!this.environmentAvailable396()||(this.model.kind!=='PLANET'&&this.model.kind!=='MOON'))return null;
+    const host=this.surfaceHost39!,facts=this.model.primary.environmentFacts396!;
+    const material=host.surfaceMesh.material,map=material instanceof THREE.MeshStandardMaterial?material.map:null;
+    const profile=canonicalSurfaceGeology396(host.planet,host.moon,map);
+    if(!profile)return null;
+    this.environmentWorld396=createEnvironmentWorld396(facts,profile,map);
+    return this.environmentWorld396;
+  }
+  private attachPreviewSnowHF4(material:THREE.MeshStandardMaterial,planet?:ScientificPlanetPreviewVisual,moon?:ScientificMoonPreviewVisual,primary=false):{dispose():void}|null{
+    const visual=planet??moon,facts=visual?.environmentFacts396??visual?.snowEnvironmentHF4,map=material.map;
+    if(!facts||!map)return null;
+    return attachSnowMaterialHF4(material,facts,()=>{
+      if(primary){const current=this.resolveEnvironment396();if(current)return current;}
+      const profile=canonicalSurfaceGeology396(planet,moon,map);
+      return profile?createEnvironmentWorld396(facts,profile,map):null;
+    },primary);
+  }
+  toggleEnvironmentMap396():void{
+    if(this.environmentMapOpen396()){this.environmentMapOpen396.set(false);this.cancelEnvironmentMap396();return;}
+    if(!this.surfaceAvailable39()||!this.environmentAvailable396())return;
+    this.environmentMapOpen396.set(true);this.renderEnvironmentMap396();
+  }
+  chooseEnvironmentLayer396(value:string):void{
+    const layer=ENVIRONMENT_MAPS_396.find(m=>m.id===value);if(!layer)return;
+    this.environmentLayer396.set(layer.id);this.renderEnvironmentMap396();
+  }
+  private renderEnvironmentMap396():void{
+    const world=this.resolveEnvironment396();if(!world||!this.environmentMapOpen396())return;
+    if(!this.environmentGrid396){
+      if(!this.environmentMapLoading396())void this.buildEnvironmentMap396(world);
+      return;
+    }
+    const result=mapPixels396(this.environmentGrid396,this.environmentLayer396(),world.facts.biology!==null);
+    const canvas=this.canvasRef.nativeElement.ownerDocument.createElement('canvas');canvas.width=result.width;canvas.height=result.height;
+    const ctx=canvas.getContext('2d');if(!ctx){this.environmentImage396.set(null);this.environmentLegend396.set(null);return;}
+    const pixels=ctx.createImageData(result.width,result.height);pixels.data.set(result.rgba);ctx.putImageData(pixels,0,0);
+    this.environmentLegend396.set(result);this.environmentImage396.set(canvas.toDataURL());
+    const point=this.surfaceRegionSelected39();if(point)this.environmentPoint396(point.latitude,point.longitude);
+  }
+  private cancelEnvironmentMap396():void{
+    this.environmentMapRequest396++;this.environmentMapLoading396.set(false);this.environmentMapError396.set(false);
+  }
+  private async buildEnvironmentMap396(world:EnvironmentWorld396):Promise<void>{
+    const request=++this.environmentMapRequest396;
+    const cancelled=()=>request!==this.environmentMapRequest396||!this.environmentMapOpen396()||this.environmentWorld396!==world;
+    this.environmentMapLoading396.set(true);this.environmentMapError396.set(false);
+    try{
+      const grid=await mapGridAsync396(world,cancelled);
+      if(!grid||cancelled())return;
+      this.environmentGrid396=grid;
+      // Draw the layer currently selected, including changes while sampling.
+      this.renderEnvironmentMap396();
+    }catch{
+      if(!cancelled())this.environmentMapError396.set(true);
+    }finally{
+      if(!cancelled())this.environmentMapLoading396.set(false);
+    }
+  }
+  private environmentPoint396(lat:number,lon:number):void{
+    if(!this.environmentMapOpen396())return;
+    const sample=this.resolveEnvironment396()?.sample(lat,lon);this.environmentPointRows396.set(sample?environmentRows396(sample):[]);
+  }
+  pickEnvironmentMap396(event:MouseEvent):void{
+    const image=event.currentTarget;if(!(image instanceof HTMLImageElement))return;
+    const rect=image.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;
+    const lat=90-180*Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height)),lon=-180+360*Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));
+    if(!this.surfacePickMode39())this.toggleSurfacePick39();
+    this.setSurfaceRegion39(lat,lon);
+  }
+  environmentLocalAvailable396():boolean{
+    const index=this.colonyInspectionIndexCOLVIS2();return index!==null&&this.environmentAvailable396()&&this.activeSurfaceMesh39(index)===this.surfaceHost39?.surfaceMesh;
+  }
+  toggleEnvironmentLocal396():void{
+    if(this.environmentLocalOpen396()){this.environmentLocalOpen396.set(false);this.environmentLocalRows396.set([]);return;}
+    if(!this.environmentLocalAvailable396())return;
+    this.environmentLocalOpen396.set(true);this.environmentLocalAt396=0;this.environmentLocalKey396='';this.updateEnvironmentLocal396();
+  }
+  private updateEnvironmentLocal396():void{
+    if(!this.environmentLocalOpen396())return;
+    const now=performance.now();if(now-this.environmentLocalAt396<300&&this.environmentLocalAt396!==0)return;
+    this.environmentLocalAt396=now;
+    const index=this.colonyInspectionIndexCOLVIS2();if(index===null||!this.environmentLocalAvailable396()){this.environmentLocalOpen396.set(false);this.environmentLocalRows396.set([]);return;}
+    const entry=this.activeSurfaceSite39(index),mesh=this.activeSurfaceMesh39(index);if(!entry||!mesh)return;
+    const anchor=this.surfaceNavAnchor39??this.surfaceObserverLocal39??new THREE.Vector3();
+    // Body-fixed position, never look direction or flight altitude.
+    const contact=this.colonySurfaceContextT7e?.environmentWaterContact396?.(anchor.x,anchor.z)??undefined;
+    // AQUA.1 samples coordinates on its curved water reference, not the
+    // visually exaggerated terrain, a platform or the eye's altitude.
+    const directionPoint=anchor.clone();if(contact?.referenceY!=null)directionPoint.y=contact.referenceY;
+    const local=mesh.worldToLocal(entry.site.localToWorld(directionPoint));
+    const c=(!this.surfaceNavAnchor39?(this.activeSurfaceRegion39()??this.colonyCoordinates39(index)):null)??surfaceCoordinateFromDirection39(local.x,local.y,local.z);if(!c)return;
+    const key=`${c.latitude}/${c.longitude}/${contact?.kind??''}/${contact?.shore??''}/${contact?.hydrology?.kind??''}`;if(key===this.environmentLocalKey396)return;
+    this.environmentLocalKey396=key;const sample=this.resolveEnvironment396()?.sample(c.latitude,c.longitude,contact);
+    this.environmentLocalRows396.set(sample?environmentRows396(sample):[]);
+  }
   private surfaceHost39:SurfaceHostBinding39|null=null;
   private naturalSurfaceSite39:LocalSurfaceSite39|null=null;
   private surfaceNearbyColony39=false;
@@ -600,7 +723,7 @@ export class ScientificBodyPreview
     this.surfaceMarker39.scale.setScalar(r);
     this.surfaceMarker39.position.copy(mesh.worldToLocal(hit.point.clone())).addScaledVector(dir,r*.0025);
     this.surfaceMarker39.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
-    this.surfaceRegionSelected39.set(region);this.surfaceFeedback39.set('Región seleccionada. Puedes abrir el paisaje local.');
+    this.surfaceRegionSelected39.set(region);this.environmentPoint396(region.latitude,region.longitude);this.surfaceFeedback39.set('Región seleccionada. Puedes abrir el paisaje local.');
     this.prepareSurfacePERF1();
   }
   /** Coordinates are read from the same native mesh as the orbital marker. */
@@ -1022,32 +1145,7 @@ export class ScientificBodyPreview
     // Physical inputs are read from the body, NEVER from the selected colony
     // or a coordinate-dependent region seed. Identity-only moons keep their
     // pre-existing restricted representation; no geology is inferred for them.
-    const p=entry.planet,m=entry.moon,mp=m?.sourceMoonPresentation,ps=p?.surface;
-    // Exact D.3 presentation and crater catalogue used by addMoon/texture.
-    // Build once per inspection, then sample continuously at terrain vertices.
-    const lunarPresentation39=m&&mp?.version===1&&mp.sourceMoonIdentity&&Number.isFinite(mp.sourceMassEarth)&&mp.sourceMassEarth>0&&
-      Number.isFinite(mp.sourceEstimatedSurfaceTemperatureKelvin)&&mp.sourceEstimatedSurfaceTemperatureKelvin>0&&mp.sourceGeologyRegime
-      ?moonPresentation(m):null;
-    const image39=canonicalMap?.image as {width?:number;height?:number}|undefined;
-    const lunarWidth39=image39?.width&&image39.width>=2?image39.width:SCIENTIFIC_BODY_TEXTURE_VIS3D2E.width;
-    const lunarHeight39=image39?.height&&image39.height>=2?image39.height:SCIENTIFIC_BODY_TEXTURE_VIS3D2E.height;
-    const lunarOrbitalSampler39=lunarPresentation39
-      ?createLunarOrbitalSampler39(lunarPresentation39,lunarWidth39,lunarHeight39,canonicalMap?.flipY??true):undefined;
-    const globalGeology39=p&&ps?.solidSurfaceAvailable&&p.giantAtmosphere===null
-      ?surfaceGeologyProfile39({identity:p.planetId,variant:p.surfaceVisualVariantUint32,
-        radiusEarth:p.radiusEarth,gravityMps2:p.opticalSurfaceGravityMetersPerSecondSquared,
-        activity01:ps.geologicalActivityIndex01,volcanism01:ps.volcanismIndex01,
-        ice01:ps.surfaceIceCoverageFraction01,liquid01:ps.surfaceLiquidWaterCoverageFraction01,
-        pressurePa:ps.retainedSurfacePressurePascal,temperatureK:ps.meanSurfaceTemperatureKelvin,
-        style:p.surfaceStyle,moon:false})
-      :m&&mp?.version===1&&mp.sourceMoonIdentity&&Number.isFinite(mp.sourceMassEarth)&&mp.sourceMassEarth>0&&
-        Number.isFinite(mp.sourceEstimatedSurfaceTemperatureKelvin)&&mp.sourceEstimatedSurfaceTemperatureKelvin>0&&mp.sourceGeologyRegime
-        ?surfaceGeologyProfile39({identity:mp.sourceMoonIdentity,variant:m.visualVariantUint32,
-          radiusEarth:m.radiusEarth,gravityMps2:mp.sourceSurfaceGravityEarth*9.80665,
-          activity01:mp.sourceGeologicalActivityIndex01,volcanism01:m.presentationVolcanicCoverage01,
-          ice01:m.presentationIceCoverage01,liquid01:m.presentationLiquidCoverage01,
-          pressurePa:m.presentationAtmospherePresent?null:0,temperatureK:mp.sourceEstimatedSurfaceTemperatureKelvin,
-          style:m.surfaceStyle,moon:true,...(lunarOrbitalSampler39?{lunarOrbitalSampler39}:{})}):null;
+    const globalGeology39=canonicalSurfaceGeology396(entry.planet,entry.moon,canonicalMap);
     const globalGeologySettlements39:SurfaceGeologySettlement39[]=[];
     if(globalGeology39){
       // All confirmed visual sites on this same world contribute, regardless
@@ -1078,9 +1176,18 @@ export class ScientificBodyPreview
       b.visual.colonialSitesCOLVIS2.map(c=>entry.surfaceMesh.worldToLocal(c.site.getWorldPosition(new THREE.Vector3())).normalize().toArray() as [number,number,number]));
     const primitiveOnly39=!!urbanHF4R2&&!urbanHF4R2.plan&&urbanHF4R2.nativeSites.some(n=>n.userData['nativeTierHF3']==='PRIMITIVE')&&nativeUrbanHF4R2.length===0&&colonialDirectionsHF5.length===0;
     const urbanReliefHF4R2=urbanHF4R2&&!primitiveOnly39?buildUrbanReliefHF4R2(urbanHF4R2.plan,urbanHF4R2.atlas,nativeUrbanHF4R2,colonialDirectionsHF5,urbanHF4R2.networkHF4g):undefined;
+    // Only the primary authorized planet; moons retain exact MOONRELIEF tint.
+    // Resolve once for all native/remote patches and reuse the low-cost field.
+    if(entry.planet&&entry.surfaceMesh===this.surfaceHost39?.surfaceMesh&&this.environmentTone396===undefined){
+      const world=this.resolveEnvironment396();this.environmentTone396=world?regionalTone396(world):null;
+    }
+    const tone396=entry.planet&&entry.surfaceMesh===this.surfaceHost39?.surfaceMesh?this.environmentTone396:null;
+    const localSnowWorldHF5=entry.surfaceMesh===this.surfaceHost39?.surfaceMesh?this.resolveEnvironment396():null;
     const environment=entry.geology
       ?colsurf6ApplyGeography({...entry.geology,...localityContext,...localCloudContext,
         ...(urbanReliefHF4R2?{urbanReliefHF4R2}:{}),
+        ...(tone396?{environmentTone396:tone396}:{}),
+        ...(localSnowWorldHF5&&snowAtmosphereEligibleHF4(localSnowWorldHF5.facts)?{environmentSnowWorldHF5:localSnowWorldHF5}:{}),
         ...(globalGeology39?{globalGeology39,globalGeologySettlements39:Object.freeze(globalGeologySettlements39)}:{}),
         function:colony?.details.purpose??'RECONSTRUCTION'},orbitalGeography):undefined;
     return {seed,environment,orbitalGeography};
@@ -1719,6 +1826,7 @@ export class ScientificBodyPreview
     this.colonyClockBoundaryHF12=true;
   }
   exitColonyInspectionCOLVIS2():void{
+    this.environmentLocalOpen396.set(false);this.environmentLocalRows396.set([]);this.environmentLocalKey396='';
     this.surfaceOpenPERF1=null;
     this.saveSurfaceTemporal39();
     // Al volver a la ficha, su cadencia orbital se recupera sin provocar
@@ -3281,6 +3389,7 @@ export class ScientificBodyPreview
       }
     }
 
+    const snowHF4=this.attachPreviewSnowHF4(appearance.material,planet,undefined,this.surfaceHost39?.surfaceMesh===sphere);if(snowHF4)this.resources.push(snowHF4);
     this.root.add(axialPivot);
     this.resources.push(
       geometry,
@@ -3616,6 +3725,7 @@ export class ScientificBodyPreview
       );
     }
 
+    const snowHF4=this.attachPreviewSnowHF4(renderable.surfaceMaterial,undefined,moon,this.surfaceHost39?.surfaceMesh===renderable.surfaceMesh);if(snowHF4)this.resources.push(snowHF4);
     this.root.add(
       axialPivot,
     );
@@ -4286,6 +4396,7 @@ export class ScientificBodyPreview
         this.updateColonyMoonTrackingN2(wallElapsedSeconds);
         this.updateColonyPlanetTrackingHF14(wallElapsedSeconds);
         this.tickSurfaceNavigation39(elapsedRealSeconds);
+        this.updateEnvironmentLocal396();
         this.updateColonyInspectionCameraCOLVIS2();
         if(this.colonyInspectionIndexCOLVIS2()!==null&&this.colonyCameraModeN2()==='ORBIT')this.updateStellarLightBinding();
         this.updateColonyNightSceneN1();
@@ -4350,6 +4461,7 @@ export class ScientificBodyPreview
         SCIENTIFIC_PREVIEW_PLANET_TEXTURE_BALANCED,
       );
 
+    const hostSnowHF4=this.attachPreviewSnowHF4(appearance.material,planet);
     const geometry=new THREE.SphereGeometry(1,128,80);
     const opticalGeometries:THREE.BufferGeometry[]=[];
     const object=new THREE.Group();
@@ -4452,7 +4564,7 @@ export class ScientificBodyPreview
       }
     };
     return {object,nativeRadius:coreExtentRadius,coreExtentRadius,optionalSkyLayers,updateOptics,updateHostAtmosphereHF1:hostAtmosphereHF1.update,
-      resources:[{dispose:()=>restoreSurfaceOrbitalLights39(hostEmission39)},geometry,...opticalGeometries,appearance.material,...appearance.resources,...(rings?.resources??[]),...(orbital39?.resources??[])]};
+      resources:[{dispose:()=>restoreSurfaceOrbitalLights39(hostEmission39)},...(hostSnowHF4?[hostSnowHF4]:[]),geometry,...opticalGeometries,appearance.material,...appearance.resources,...(rings?.resources??[]),...(orbital39?.resources??[])]};
   }
   private colonyHostPlanetHF11R1():ScientificPlanetPreviewVisual|null{
     return this.model.kind===ScientificBodyPreviewKind.MOON?this.model.hostPlanet:
@@ -4979,6 +5091,8 @@ export class ScientificBodyPreview
     void {
     this.clearSurfaceNavigation39();this.surfaceNavAnchor39=null;
     this.clearSurfaceSelection39();this.surfaceOpenPERF1=null;
+    this.cancelEnvironmentMap396();this.environmentWorld396=null;this.environmentGrid396=null;this.environmentTone396=undefined;this.environmentMapOpen396.set(false);this.environmentLocalOpen396.set(false);
+    this.environmentImage396.set(null);this.environmentLegend396.set(null);this.environmentPointRows396.set([]);this.environmentLocalRows396.set([]);this.environmentLocalKey396='';
     this.surfaceMesh39=null;this.surfaceHost39=null;this.surfaceTemporal39=null;
     this.surfaceOrbitalReturn39=null;this.surfaceOrbitalPlaceholderHeight39.set(0);
     this.naturalSurfaceSite39?.site.removeFromParent();this.naturalSurfaceSite39=null;

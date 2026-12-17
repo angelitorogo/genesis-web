@@ -18,6 +18,7 @@ function fixture(autoRotate=false){
   const component:ScientificBodyPreview=Object.assign(Object.create(ScientificBodyPreview.prototype),{
     root,camera,cameraDistance:2.9,platformId:'server',autoRotate:signalDouble(autoRotate),
     surfaceOrbitalReturn39:null,surfaceOrbitalPlaceholderHeight39:signalDouble(0),
+    environmentLocalOpen396:signalDouble(true),environmentLocalRows396:signalDouble([{label:"Región",value:"Prueba"}]),
     surfaceTemporal39:null,surfacePickMode39:signalDouble(true),surfaceRegionSelected39:signalDouble(selected),
     surfaceMarker39:marker,surfaceMesh39:mesh,surfaceExplorationActive39:signalDouble(true),
     activeSurfaceRegion39:signalDouble(selected),surfaceNearbyColony39:false,surfaceObserverLocal39:null,
@@ -57,6 +58,7 @@ describe('GENESIS 39.2-HF2 — retorno a la ficha orbital',()=>{
     const f=fixture(autoRotate),c=f.component;
     try{
       f.enter();c.exitColonyInspectionCOLVIS2();
+      expect(c.environmentLocalOpen396()).toBe(false);expect(c.environmentLocalRows396()).toEqual([]);
       expect(f.fit).not.toHaveBeenCalled();expect(f.resize).toHaveBeenCalledTimes(1);
       expect(f.camera.position.toArray()).toEqual(f.initialCamera.position.toArray());
       expect(f.camera.quaternion.toArray()).toEqual(f.initialCamera.quaternion.toArray());

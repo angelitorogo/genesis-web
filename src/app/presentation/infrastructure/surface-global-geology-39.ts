@@ -13,7 +13,7 @@ const SURFACE_GEOLOGY_SEED_VERSION_39='39.2/v1';
 export interface LunarOrbitalTerrain39 {
  readonly crater01:number;readonly relief01:number;readonly terrain01:number;
  readonly province01:number;readonly renewed01:number;readonly fracture01:number;
- readonly scarp01:number;readonly ejecta01:number;readonly iceMask01:number;readonly molten01?:number;
+ readonly scarp01:number;readonly ejecta01:number;readonly iceMask01:number;readonly molten01?:number;readonly liquidMask01?:number;
  /** Smooth macro crater relief from the exact orbital impact catalogue. */
  readonly impactRelief01?:number;
 }

@@ -398,3 +398,19 @@
 .scientific-preview__surface-coordinate39 label{display:grid;gap:4px;font-size:.69rem;color:#9bc6d9}
 .scientific-preview__surface-coordinate39 input{box-sizing:border-box;width:112px;min-height:34px;padding:6px;border:1px solid #31586a;border-radius:6px;background:#081521;color:#dcebf5;font: .8rem monospace}
 .scientific-preview__surface-coordinate39 button:disabled{opacity:.42;cursor:default}
+
+/* 39.6 · optional separate map preserves the original 3D material and camera. */
+.environment-map396{padding:12px 16px;display:grid;gap:8px;min-width:0;background:rgba(9,24,36,.88);border-bottom:1px solid rgba(106,207,242,.24);color:inherit}
+.environment-map396 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.environment-map396 label{display:flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap}
+.environment-map396 select{max-width:100%;min-width:0;color:inherit;background:#152b3c;border:1px solid #416780;border-radius:4px;padding:6px}
+.environment-map396 p{margin:0;font-size:.78rem;line-height:1.4;overflow-wrap:anywhere}
+.environment-raster396{display:block;width:min(100%,640px);height:auto;aspect-ratio:2;cursor:crosshair;border:1px solid #416780;box-sizing:border-box}
+.environment-legend396{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.75rem}
+.environment-legend396 span{display:inline-flex;align-items:center;gap:5px}.environment-legend396 i{display:inline-block;width:10px;height:10px;border:1px solid #8799a6}
+.environment-gradient396{height:8px;width:min(100%,320px);background:linear-gradient(90deg,#2a559d,#e1e1ac,#c03926)}
+.environment-rows396{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:7px;margin:0;font-size:.8rem}
+.environment-rows396 div{min-width:0}.environment-rows396 dt{color:#92bed2}.environment-rows396 dd{margin:2px 0 0;overflow-wrap:anywhere}
+.environment-local396{min-width:0;overflow-wrap:anywhere}
+
+.environment-snow-gradient-hf4{background:linear-gradient(90deg,#375270,#f4f9ff)}

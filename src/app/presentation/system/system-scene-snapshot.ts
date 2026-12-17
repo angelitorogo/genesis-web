@@ -1,3 +1,5 @@
+import {scenePlanetSnowFactsHF4,sceneMoonSnowFactsHF4} from '../environment/environment-facts-396';
+import type {EnvironmentFacts396} from '../environment/regional-environment-396';
 import type { SystemSceneDysonPlan } from './system-scene-dyson';
 import type { Vida38InfrastructurePlan386 } from '../infrastructure/vida38-infrastructure-plan-38-6';
 import { type CompactPlanetaryHostType } from '../../domain/stellar/compact-planetary-host';
@@ -428,6 +430,7 @@ export interface SystemSceneOrbitSnapshot {
 }
 
 export interface SystemSceneBodySnapshot {
+  readonly snowEnvironmentHF4?:EnvironmentFacts396;
   readonly id:
     string;
 
@@ -537,6 +540,7 @@ export interface SystemSceneBodySnapshot {
 }
 
 export interface SystemSceneMoonSnapshot {
+  readonly snowEnvironmentHF4?:EnvironmentFacts396;
   /** ORBVIS.2: renderer-only marker; never persisted or used in orbital layout. */
   readonly visualScaleORBVIS2?: number;
   readonly visualInfrastructurePlans?: readonly Vida38InfrastructurePlan386[];
@@ -3798,6 +3802,7 @@ function projectSceneGeometry(
               planet.planetOrdinal,
             )!,
           physicalRadiusEarthCOLVIS1: planet.radiusEarth,
+          snowEnvironmentHF4:scenePlanetSnowFactsHF4(planet,atmosphereByPlanetOrdinal.get(planet.planetOrdinal)),
           position:
             orbitalContributionPositionScene(
               motionContributions,
@@ -4925,6 +4930,7 @@ function projectMoonLayer(
                 ),
             } satisfies SystemSceneBodySpinSnapshot),
           visualPresentation,
+          snowEnvironmentHF4:sceneMoonSnowFactsHF4(moon,visualPresentation.presentationLiquidCoverage01),
         }),
       );
     }

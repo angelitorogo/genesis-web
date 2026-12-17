@@ -17,6 +17,9 @@ describe('COLSURF.AQUA.1 integración real Three.js',()=>{
   const {site,surface,building,material,map}=fixture(true);const original=new THREE.Matrix4();building.getMatrixAt(0,original);const position=site.position.clone();
   const context=attachColvis3NativeTerrainT7i(surface,site,321,moon,.002,1,{...env,moon});expect(context).not.toBeNull();
   const water=site.getObjectByName('COLSURF.AQUA.1 superficie líquida');expect(water).toBeInstanceOf(THREE.Mesh);
+  const contact=context!.environmentWaterContact396?.(0,0);
+  expect(contact?.kind).toBe('BASIN');expect(contact?.hydrology?.kind).toBe('OPEN_WATER');
+  expect(contact?.shore).toBeGreaterThan(0);expect(context!.environmentWaterContact396?.(NaN,0)).toBeNull();
   expect(site.getObjectByName('COLSURF.AQUA.1 plataforma colonial')).toBeInstanceOf(THREE.Group);
   expect(context!.aquaTargetOffset).toBeGreaterThan(0);expect(site.position.equals(position)).toBe(true);
   const after=new THREE.Matrix4();building.getMatrixAt(0,after);
@@ -59,7 +62,8 @@ describe('COLSURF.AQUA.1 integración real Three.js',()=>{
  },15000);
  it('no inventa océanos en un atlas seco',()=>{
   const {site,surface,material,map,building}=fixture(false);const c=attachColvis3NativeTerrainT7i(surface,site,321,false,.002,1,env)!;
-  expect(c).not.toBeNull();expect(c.aquaTargetOffset).toBe(0);expect(site.getObjectByName('COLSURF.AQUA.1 superficie líquida')).toBeUndefined();c.dispose();
+  expect(c).not.toBeNull();expect(c.aquaTargetOffset).toBe(0);expect(site.getObjectByName('COLSURF.AQUA.1 superficie líquida')).toBeUndefined();
+  expect(c.environmentWaterContact396?.(0,0)?.kind).toBe('DRY');c.dispose();
   surface.geometry.dispose();material.dispose();map.dispose();building.geometry.dispose();(building.material as THREE.Material).dispose();building.dispose();
  // The full coverage run measured 15.215 s for this real terrain fixture.
  },30000);

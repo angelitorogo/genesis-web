@@ -1,3 +1,5 @@
+import {planetEnvironmentFacts396,moonEnvironmentFacts396,sceneSnowStarDirectionHF4} from '../environment/environment-facts-396';
+import type {EnvironmentFacts396} from '../environment/regional-environment-396';
 import { compactPreviewStellarSourcesORBVIS3 } from '../scientific-body-preview/compact-preview-stellar-light-orbvis3';
 import type { Vida9BiologyRecord } from '../../domain/life/vida9-biology-exploration';
 import { vida38InfrastructurePlansFromConfirmed386, type Vida38InfrastructurePlan386 } from '../infrastructure/vida38-infrastructure-plan-38-6';
@@ -119,6 +121,8 @@ export interface ScientificPlanetRingPreviewVisual {
 }
 
 export interface ScientificPlanetPreviewVisual {
+  readonly environmentFacts396?:EnvironmentFacts396;
+  readonly snowEnvironmentHF4?:EnvironmentFacts396;
   readonly title:
     string;
 
@@ -262,6 +266,8 @@ export interface ScientificMoonOrbitPreviewVisual {
 }
 
 export interface ScientificMoonPreviewVisual {
+  readonly environmentFacts396?:EnvironmentFacts396;
+  readonly snowEnvironmentHF4?:EnvironmentFacts396;
   /** VISCORB.1: stellar field independent of life/civilization knowledge. */
   readonly stellarLightSources?: readonly ScientificPlanetStarLightSourceV1[];
 
@@ -628,8 +634,11 @@ export class ScientificBodyPreviewAssembler {
       );
 
     const planetInfrastructure = vida38InfrastructurePlansFromConfirmed386(confirmedBiology);
+    const visual396=planetVisual(scene,sourcePlanet,target.detail.general.radiusEarth,vegetationProfile,nightCivilizationTier);
+    const facts396=planetEnvironmentFacts396(target,visual396,confirmedBiology,scene.simulation.epochSimulationDay,scene.simulation.playbackDaysPerRealSecond);
     const primary = Object.freeze({
-      ...planetVisual(scene,sourcePlanet,target.detail.general.radiusEarth,vegetationProfile,nightCivilizationTier),
+      ...visual396,
+      ...(facts396?{environmentFacts396:facts396}:{}),
       ...(planetInfrastructure.length ? {infrastructurePlans:planetInfrastructure} : {}),
     });
 
@@ -722,13 +731,22 @@ export class ScientificBodyPreviewAssembler {
     }
 
     const moonInfrastructure = vida38InfrastructurePlansFromConfirmed386(confirmedBiology);
-    const primary = Object.freeze({
+    const visual396 = Object.freeze({
       ...moonVisual(scene,sourceMoon,target.detail.orbit.semiMajorAxisPlanetRadii),
       stellarLightSources: compactPreviewStellarSourcesORBVIS3(scene, sourceMoon,
         new Set(scene.planets.find(planet => planet.id === hostPlanetId)?.orbitalHomeStarIds ?? [])) ??
         buildPreviewStellarLightSourcesVISSURF6(scene.stars, sourceMoon.position, new Set<string>()),
       ...(moonInfrastructure.length ? {infrastructurePlans:moonInfrastructure} : {}),
     });
+    const hostAtEpoch396=scene.planets.find(p=>p.id===hostPlanetId);
+    const moonTilt396=(visual396.spin.axialTiltDegrees??0)*Math.PI/180,moonSpin396=visual396.spin.epochPhaseDegrees*Math.PI/180;
+    const hostDirection396=hostAtEpoch396?(()=>{
+      const dx=hostAtEpoch396.position.x-sourceMoon.position.x,dy=hostAtEpoch396.position.y-sourceMoon.position.y,dz=hostAtEpoch396.position.z-sourceMoon.position.z;
+      const x=dx*Math.cos(moonTilt396)+dy*Math.sin(moonTilt396),y=-dx*Math.sin(moonTilt396)+dy*Math.cos(moonTilt396);
+      return [x*Math.cos(moonSpin396)-dz*Math.sin(moonSpin396),y,x*Math.sin(moonSpin396)+dz*Math.cos(moonSpin396)] as const;
+    })():undefined;
+    const facts396=moonEnvironmentFacts396(target,hostPlanetTarget,visual396,confirmedBiology,hostDirection396);
+    const primary=Object.freeze({...visual396,...(facts396?{environmentFacts396:facts396}:{})});
 
     if (
       hostPlanetTarget ===
@@ -1142,6 +1160,7 @@ function planetVisual(
     nightCivilizationTier,
     // Every planet needs its real stellar illumination, regardless of VIDA.
     stellarLightSources: resolvePreviewStellarLightSourcesVISSURF6(scene, source),
+    ...(source.snowEnvironmentHF4?{snowEnvironmentHF4:sceneSnowStarDirectionHF4(source.snowEnvironmentHF4,source,scene)}:{}),
   });
 }
 
@@ -1292,6 +1311,7 @@ function moonVisual(
       visual.presentationAtmosphereColorHex,
     visualVariantUint32:
       visualVariant,
+    ...(source.snowEnvironmentHF4?{snowEnvironmentHF4:source.snowEnvironmentHF4}:{}),
   });
 }
 

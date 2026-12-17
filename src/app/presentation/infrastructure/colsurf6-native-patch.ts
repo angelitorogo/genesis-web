@@ -3,6 +3,9 @@
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
+import {beachEligibilityHF8,bindBeachHF8} from './colsurf-beach-hf8-396';
+import {bindSnowGroundHF5,snowWorldForMaterialHF5} from '../environment/environment-snow-material-hf4-396';
+import {snowMorphologyAtUVHF6} from '../environment/environment-snow-local-hf5-396';
 import {moonRelief1Tint39} from './surface-moonrelief1-39';
 import {albedoPERF1} from './surface-perf1-atlas-39';
 import {RIVER_REFINEMENT_BUDGET_HF1,RIVER_REFINEMENT_PASSES_HF1} from './surface-river-performance-r11-hf1';
@@ -44,6 +47,8 @@ export interface Colsurf6NativePatch {
  readonly radiusFootprints:number;
  /** Actual final polygon resolution, used by the native globe cut. */
  readonly outerSectors39?:number;
+ /** Index of the first vertex of the final ring, before river refinement. */
+ readonly outerRingOffset39?:number;
  readonly triangles:number;
  readonly diagnostics:Readonly<{status:'ACTIVE';maxReliefFootprints:number;rockCount:number;supportSamples:number;foundationLiftFootprints:number;rockFamilies:number}>;
  dispose():void;
@@ -72,6 +77,9 @@ export function attachColsurf6NativePatch(
  site.updateWorldMatrix(true,false);surface.updateWorldMatrix(true,false);
  const originalMaterial=surface.material;
  if(Array.isArray(originalMaterial)||!(originalMaterial instanceof THREE.MeshStandardMaterial))return null;
+ const snowWorldHF5=supportOnly39?null:environment.environmentSnowWorldHF5??snowWorldForMaterialHF5(originalMaterial);
+ const snowGroundHF4:number[]=[];
+ const beachVerticesHF8:number[]=[];
  const proxyMaterial=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
  const proxy=new THREE.Mesh(surface.geometry,proxyMaterial);
  proxy.matrixAutoUpdate=false;proxy.matrix.copy(surface.matrixWorld);proxy.matrixWorld.copy(surface.matrixWorld);
@@ -258,6 +266,7 @@ export function attachColsurf6NativePatch(
  const locality=colsurf3LocalityProfile(environment);
  const landform=locality.kind;
  const centreGround=baseAt(0,0,true);
+ const snowLocalHF5=snowWorldHF5?snowMorphologyAtUVHF6(snowWorldHF5):null;
  // La ficha sitúa las edificaciones en la esfera analítica; la esfera GPU de
  // 40x28 es facetada. Igualamos la cota del centro y degradamos la explanación
  // sobre la topografía NATIVA, sin desplazar la cámara ni las edificaciones.
@@ -340,7 +349,7 @@ export function attachColsurf6NativePatch(
    }
  }
  const lunarDatum39=dryLunarDatum39&&worldGeology?lunarBodyDatum39(worldGeology,lunarDatums39):0;
- type TerrainSample39=Colsurf6TerrainFieldSample&{worldBlend?:number;iceWeight?:number;desertWeight?:number;volcanicWeight?:number;primaryCrater01?:number};
+ type TerrainSample39=Colsurf6TerrainFieldSample&{rawElevationMetersHF6?:number;worldBlend?:number;iceWeight?:number;desertWeight?:number;volcanicWeight?:number;primaryCrater01?:number};
  // The canonical field uses the body-space direction of the native surface,
  // not the tangent patch's x/z coordinates or its settlement seed.
  const terrainAt=(x:number,z:number):TerrainSample39=>{
@@ -379,7 +388,7 @@ export function attachColsurf6NativePatch(
      ridge:legacy?legacy.ridge*(1-colonyBlend)+global.ridge*colonyBlend:global.ridge,
      slope:legacy?legacy.slope*(1-colonyBlend)+global.slope*colonyBlend:global.slope,
      ...(global.primaryCrater01===undefined?{}:{primaryCrater01:global.primaryCrater01}),
-     worldBlend:colonyBlend,iceWeight:(ice?1:0)*(1-colonyBlend)+(atlas?.ice??worldGeology.ice01)*colonyBlend,
+     rawElevationMetersHF6:global.elevationMeters,worldBlend:colonyBlend,iceWeight:(ice?1:0)*(1-colonyBlend)+(atlas?.ice??worldGeology.ice01)*colonyBlend,
      desertWeight:(isDesert?1:0)*(1-colonyBlend)+(atlas?.desert??0)*colonyBlend,
      volcanicWeight:(atlas?.volcanic??worldGeology.volcanism01)*colonyBlend};
  };
@@ -696,11 +705,39 @@ export function attachColsurf6NativePatch(
      const dryWeight=aqua?smooth(0,.18,-(shore??0)):1;
      layer.multiplyScalar(moonRelief1Tint39(h.primaryCrater01,(h.worldBlend??0)*dryWeight));
    }
+   // Regional climate subtly modulates existing land colours only. Never
+   // recolour water, ice, volcanic areas, roads or the local built enclave.
+   if(environment.environmentTone396&&!environment.moon&&(h.worldBlend??0)>0&&materialIce<.25&&(h.volcanicWeight??0)<.2&&h.road<.1&&(!aqua||(shore!==undefined&&shore<-.1))&&!riverLocal395){
+     const tone396=environment.environmentTone396(onBody.x,onBody.y,onBody.z);
+     if(Number.isFinite(tone396))layer.multiplyScalar(1+(clamp(tone396,.96,1.04)-1)*(h.worldBlend??0));
+   }
    layer.lerp(white,1-influence);
    if(aqua&&shore!==undefined){
      // Underwater bed is mineral, not the blue ocean albedo of the globe.
      if(shore>0)layer.copy(rockTint).lerp(sedimentTint,h.sediment*.38).multiplyScalar(.73+h.rock*.25);
      else layer.multiplyScalar(.83+.17*Math.min(1,-shore*3));
+   }
+   // Only a material attribute: use the same signed coastal atlas and keep
+   // both sides of the shoreline available for fragment interpolation.
+   if(aqua&&!supportOnly39){
+     const xx=x*footprint,zz=z*footprint;
+     const road=runsHF7.length?roadGradeHF7(xx,zz)?.weight??0:0;
+     const city=cityGradeHF7.some(c=>Math.hypot(xx-c.p.x,zz-c.p.z)<c.extent*1.35);
+     const built=city?1:Math.max(h.road,road,naturalRegion39?0:1-(h.worldBlend??0));
+     const eligible=shore===undefined?0:beachEligibilityHF8({slope:h.slope,ice:materialIce,volcanic:h.volcanicWeight??0,sediment:h.sediment,rock:h.rock,built,river:riverLocal395});
+     beachVerticesHF8.push(shore??-5,eligible*(1-smooth(outer*.96,outer*.995,r)));
+   }
+   if(snowLocalHF5){
+     const dry=(!aqua||(shore!==undefined&&shore<0))&&!riverLocal395;
+     const xx=x*footprint,zz=z*footprint;
+     const urbanRoad=runsHF7.length?roadGradeHF7(xx,zz)?.weight??0:0;
+     const urbanCity=cityGradeHF7.some(c=>Math.hypot(xx-c.p.x,zz-c.p.z)<c.extent*1.35);
+     const built=urbanCity?1:Math.max(h.road,urbanRoad,(naturalRegion39?0:1-(h.worldBlend??0)));
+     // Keep the physical geographic elevation, not the exaggerated local mesh height.
+     // A coherent snowline follows the existing hills; exclusions are applied
+     // AFTER optical transfer so roads/ice/volcanic ground cannot be whitened.
+     const nivalReliefHF6=h.rawElevationMetersHF6===undefined?undefined:{rawElevationMeters:h.rawElevationMetersHF6,shore:shore??null,slope01:h.slope,ice01:materialIce,desert01:materialDesert,volcanic01:h.volcanicWeight??0};
+     snowGroundHF4.push(dry?snowLocalHF5(u,v,nivalReliefHF6,influence)*clamp((1-smooth(.05,.4,built))*(1-smooth(.1,.4,materialIce))*(1-smooth(.15,.55,h.volcanicWeight??0))):0);
    }
    colors.push(layer.r,layer.g,layer.b);
  };
@@ -748,6 +785,8 @@ export function attachColsurf6NativePatch(
  }else geometry.computeVertexNormals();
  const material=new THREE.MeshStandardMaterial({map:cleanRiverGround395??originalMaterial.map,color:0xffffff,
    roughness:.96,metalness:0,side:THREE.DoubleSide,vertexColors:true});
+ if(beachVerticesHF8.length){geometry.setAttribute('beachHF8',new THREE.Float32BufferAttribute(beachVerticesHF8,2));bindBeachHF8(material);}
+ if(snowLocalHF5){geometry.setAttribute('snowGroundHF4',new THREE.Float32BufferAttribute(snowGroundHF4,1));bindSnowGroundHF5(material);}
  const terrain=new THREE.Mesh(geometry,material);
  terrain.name='GENESIS COLSURF.6G suelo local 3D conforme al atlas orbital';
  if(riverNetwork395)terrain.userData['riverGeometryR4']={wetVertices:riverWetVertices395,refinedVertices:refinement395?.added??0,localReaches:localReach395.size};
@@ -920,7 +959,7 @@ export function attachColsurf6NativePatch(
      scientificStatus:'RECONSTRUCTION_NOT_OBSERVED',waterTint:waterTint??'#236f93'});
  }
  terrain.userData['riverPerformanceHF1']={buildMs:performance.now()-startedHF1,vertices:heights.count,triangles:indices.length/3,refinedVertices:refinement395?.added??0};
- return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),...(river395?{river395}:{}),...(supportOnly39&&aqua?{supportGeography39:aqua}:{}),sampleSurfaceAt,sampleWaterAt39,...(riverWetVertices395?{sampleWaterComponents395}:{}),...(riverNetwork395?{riverBankClearance395,riverBridgeClearanceR11,riverClearancesHF1}:{}),radiusFootprints:supportOnly39?nearLimit:outer,outerSectors39:layout39.rings[layout39.rings.length-1]!.sectors,
+ return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),...(river395?{river395}:{}),...(supportOnly39&&aqua?{supportGeography39:aqua}:{}),sampleSurfaceAt,sampleWaterAt39,...(riverWetVertices395?{sampleWaterComponents395}:{}),...(riverNetwork395?{riverBankClearance395,riverBridgeClearanceR11,riverClearancesHF1}:{}),radiusFootprints:supportOnly39?nearLimit:outer,outerSectors39:layout39.rings[layout39.rings.length-1]!.sectors,outerRingOffset39:layout39.rings[layout39.rings.length-1]!.offset,
    triangles:indices.length/3,diagnostics,
    dispose:()=>{
      if(disposed)return;disposed=true;

@@ -108,7 +108,7 @@
           <div><dt>Versión de generación</dt><dd>{{request.region.version}}</dd></div>
           <div><dt>Nivel de detalle</dt><dd>Local</dd></div>
           <div><dt>Clase del atlas orbital</dt><dd>{{geography()?.surfaceClass==='LIQUID'?'Agua superficial (escenario)':geography()?.surfaceClass==='ICE'?'Hielo':geography()?.surfaceClass==='DESERT'?'Desierto':geography()?.surfaceClass==='LAND'?'Tierra':'No disponible'}}</dd></div>
-          <div><dt>Temperatura media del mundo</dt><dd>{{request.world.environment.temperatureKelvin===null?'No disponible':request.world.environment.temperatureKelvin+' K'}}</dd></div>
+          <div><dt>Temperatura media del mundo</dt><dd>{{request.world.environment.temperatureKelvin===null?'No disponible':(request.world.environment.temperatureKelvin-273.15).toFixed(1)+' °C'}}</dd></div>
           <div><dt>Presión del mundo</dt><dd>{{request.world.environment.pressurePascal===null?'No disponible':request.world.environment.pressurePascal+' Pa'}}</dd></div>
         </dl>
       </details>

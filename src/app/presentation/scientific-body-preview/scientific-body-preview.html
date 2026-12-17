@@ -25,6 +25,9 @@
           {{surfacePickMode39()?'CANCELAR EXPLORACIÓN':'EXPLORAR SUPERFICIE'}}
         </button>
       }
+      @if (surfaceAvailable39() && environmentAvailable396()) {
+        <button type="button" class="scientific-preview__action" data-testid="environment-map-toggle-396" [attr.aria-expanded]="environmentMapOpen396()" (click)="toggleEnvironmentMap396()">{{environmentMapOpen396()?'OCULTAR MAPAS AMBIENTALES':'MAPAS AMBIENTALES'}}</button>
+      }
       @if (contextAvailable()) {
         <button
           type="button"
@@ -91,6 +94,35 @@
     </div>
   </header>
 
+  @if (environmentMapOpen396() && colonyInspectionIndexCOLVIS2() === null && environmentAvailable396()) {
+    <section class="environment-map396" data-testid="environment-map-396" aria-label="Cartografía ambiental regional">
+      <header><strong>Cartografía ambiental · 39.6</strong>
+        <label>Capa <select #environmentSelector396 [value]="environmentLayer396()" (change)="chooseEnvironmentLayer396(environmentSelector396.value)">
+          @for (layer of environmentMaps396; track layer.id) {<option [value]="layer.id">{{layer.label}}</option>}
+        </select></label>
+      </header>
+      <p>Reconstrucción regional, no meteorología ni observación. Muestreo {{environmentMapWidth396}} × {{environmentMapHeight396}}; proyección geográfica norte arriba, longitud −180° a +180°. Selecciona un punto para marcarlo en el globo o usa las coordenadas del visor.</p>
+      @if (environmentMapLoading396()) {<p role="status">Generando cartografía de alta resolución…</p>}
+      @if (environmentMapError396()) {<p role="status">No se ha podido generar el mapa. Cierra y vuelve a abrir la cartografía para reintentar.</p>}
+      @if (environmentImage396(); as image) {
+        <img [src]="image" class="environment-raster396" alt="Mapa ambiental equirectangular del cuerpo" (click)="pickEnvironmentMap396($event)" />
+      }
+      @if (environmentLayer396()==='elevation') {<p>Elevación estimada: 0 m en la superficie del mar; referencia propia del relieve en cuerpos secos. Los lagos, ríos y fondos sin cota física resuelta no tienen una altura inventada. Gris oscuro: sin datos.</p>}
+      @if (environmentLayer396()==='snow') {<p>Acumulación nival potencial según el clima medio, no espesor ni nevada observada. El hielo preexistente y la escarcha se indican por separado en la consulta local.</p>}
+      @if (environmentLegend396(); as legend) {
+        @if (!legend.available) {<p>Esta capa no está resuelta para este cuerpo.</p>}
+        @else if (environmentLayer396()==='biomes') {
+          <div class="environment-legend396">@for (item of legend.legend; track item.label) {
+            <span><i [style.background]="item.color"></i>{{item.label}} @if(item.coverage!==null){ · {{(item.coverage*100).toFixed(1)}} % estimado}</span>
+          }</div>
+        } @else if (environmentLayer396()==='intertidal') {<p>Turquesa: región potencial; gris medio: no indicada; gris oscuro: sin resolver. No es mapa de inundación.</p>}
+        @else {<div class="environment-gradient396" [class.environment-snow-gradient-hf4]="environmentLayer396()==='snow'"></div><p>{{legend.minLabel}} — {{legend.maxLabel}} · gris oscuro: sin datos</p>}
+      }
+      @if(environmentPointRows396().length){
+        <dl class="environment-rows396">@for (item of environmentPointRows396(); track item.label) {<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+      }
+    </section>
+  }
   @if (surfacePickMode39()) {
     <div class="scientific-preview__surface-selection39" data-testid="surface-selection-39">
       <div><small>COORDENADAS GEOGRÁFICAS · 39.1</small><span role="status">{{surfaceFeedback39()}}</span></div>
@@ -178,6 +210,15 @@
             [attr.aria-pressed]="colonyCameraModeN2()==='FREE'"
             (click)="colonyCameraModeN2()!=='FREE' && toggleColonyFreeCameraN2()">MIRADA LIBRE 360°</button>
         </div>
+        @if(environmentLocalAvailable396()) {
+          <button type="button" class="scientific-preview__action" data-testid="environment-local-toggle-396" [attr.aria-expanded]="environmentLocalOpen396()" (click)="toggleEnvironmentLocal396()">{{environmentLocalOpen396()?'OCULTAR ENTORNO LOCAL':'ENTORNO LOCAL'}}</button>
+          @if(environmentLocalOpen396()) {
+            <section data-testid="environment-local-396" class="environment-local396"><small>Clima medio reconstruido · no meteorología instantánea</small>
+              @if(colonyCameraModeN2()==='ORBIT' ? aerialAltitudeLabelHF4i() : null; as altitude){<p>Altura de vuelo sobre la superficie visible: {{altitude}}</p>}
+              <dl>@for(item of environmentLocalRows396(); track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+            </section>
+          }
+        }
         <p class="scientific-preview__colony-hint" data-testid="surface-nav1-help">
           Ctrl + arrastrar · desplazar &nbsp;·&nbsp; WASD / flechas · navegar<br>
           Mayús · acelerar &nbsp;·&nbsp; Alt + flechas · orientar<br>
@@ -361,12 +402,12 @@
               <div><dt>Hielo superficial global</dt><dd>{{hydrology.ice===null?'No disponible':(hydrology.ice*100).toFixed(2)+' %'}}</dd></div>
               <div><dt>Agua subterránea</dt><dd>{{hydrology.internal}}</dd></div>
               @if (hydrology.potential!==null) {
-                <div><dt>Índice de potencial oceánico subterráneo</dt><dd>{{hydrology.potential.toFixed(3)}} / 1</dd></div>
+                <div><dt>Índice de potencial oceánico subterráneo</dt><dd>{{indexLabel396(hydrology.potential)}}</dd></div>
               }
             }
             @if (!colony) {
               @if (surfaceEnvironment39(); as environment) {
-                <div><dt>Temperatura media del mundo</dt><dd>{{environment.temperatureKelvin===null?'No disponible':environment.temperatureKelvin+' K'}}</dd></div>
+                <div><dt>Temperatura media del mundo</dt><dd>{{temperatureLabel396(environment.temperatureKelvin)}}</dd></div>
                 <div><dt>Presión del mundo</dt><dd>{{environment.pressurePascal===null?'No disponible':environment.pressurePascal+' Pa'}}</dd></div>
               }
             }
