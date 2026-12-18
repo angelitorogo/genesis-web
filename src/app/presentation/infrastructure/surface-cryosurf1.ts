@@ -1,4 +1,4 @@
-import {surfaceAtlasStride39} from './surface-global-geology-39';
+import {surfaceClassAtlases399,surfaceAtlasStride39} from './surface-global-geology-39';
 
 /** CRYOSURF.1 is an optical reconstruction, not new ice coverage or climate.
  * Class 2 is the real ice atlas. A classified icy world may also have cold
@@ -15,16 +15,10 @@ export function buildCryosurfMask1(environment:CryosurfEnvironment1|undefined,so
  const explicitIce=style==='icy';
  if(style==='gaseous'||style==='volcanic'||(!explicitIce&&!(environment.iceCoverage01>=.65)))return null;
  const coldMineral=explicitIce&&environment.temperatureKelvin!==null&&Number.isFinite(environment.temperatureKelvin)&&environment.temperatureKelvin<=180&&environment.temperatureKelvin>0;
- const base=source.userData['genesisSolidSurfaceSourceVISSURF1'] as {width?:number;height?:number;surfaceClassMask?:Uint8Array}|undefined;
- const hd=source.userData['genesisAqua1ClassAtlas'] as {width?:number;height?:number;mask?:Uint8Array}|undefined;
- const candidate=(width:unknown,height:unknown,mask:unknown)=>{
-  if(typeof width!=='number'||typeof height!=='number'||!(mask instanceof Uint8Array))return null;
-  const stride=surfaceAtlasStride39(width,height,mask.length);
-  return stride===null?null:{width,height,mask,stride};
- };
- // Same displayed HD atlas and row orientation as VOLSURF.1-HF1.
- const a=candidate(hd?.width,hd?.height,hd?.mask)??candidate(base?.width,base?.height,base?.surfaceClassMask);
- if(!a)return null;
+ const {displayed,flipY}=surfaceClassAtlases399(source);
+ if(!displayed)return null;
+ const stride=surfaceAtlasStride39(displayed.width,displayed.height,displayed.surfaceClassMask.length)!;
+ const a={width:displayed.width,height:displayed.height,mask:displayed.surfaceClassMask,stride};
  const data=new Uint8Array(a.width*a.height);
  let icePixels=0,coldMineralPixels=0;
  for(let y=0;y<a.height;y++){
@@ -36,5 +30,5 @@ export function buildCryosurfMask1(environment:CryosurfEnvironment1|undefined,so
   // Exact seam duplication, also for compact masks without the last column.
   data[(y+1)*a.width-1]=data[y*a.width]!;
  }
- return icePixels+coldMineralPixels?{width:a.width,height:a.height,data,flipY:source.flipY===true,icePixels,coldMineralPixels}:null;
+ return icePixels+coldMineralPixels?{width:a.width,height:a.height,data,flipY,icePixels,coldMineralPixels}:null;
 }

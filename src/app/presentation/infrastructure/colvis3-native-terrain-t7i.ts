@@ -5,6 +5,7 @@
  */
 import type {LocalWaterContact396} from '../environment/environment-elevation-hf3-396';
 import * as THREE from 'three';
+import {SURFACE_TERRAIN_NORMAL_399_GLSL} from './surface-terrain-normal-399';
 import {bindVolsurf1} from './surface-volcanism-material-volsurf1';
 import {buildCryosurfMask1} from './surface-cryosurf1';
 import {bindCryosurf1} from './surface-cryosurf1-material';
@@ -162,6 +163,7 @@ export function attachColvis3NativeTerrainT7i(
   const globalGeology39=geology?.globalGeology39;
   const lunarNaturalHF2=moon&&!!globalGeology39?.lunar39&&!!planetPatch;
   const dryLunarOpticsHF2R3=lunarNaturalHF2&&!aqua;
+  const dryPlanetOptics399=!moon&&naturalRegion39&&!!globalGeology39&&!!planetPatch&&!aqua&&!planetPatch.river395;
   const materialSeed39=globalGeology39?.seed??seed;
   const bytes=cachedMaterial398('terrain',materialSeed39,moon,TEXTURE_SIZE_T7L);
   let brightness=0,samples=0;
@@ -501,7 +503,7 @@ export function attachColvis3NativeTerrainT7i(
           lunarPerturb39*=min(1.0,.045/max(length(lunarPerturb39),1e-8));
           normal=normalize(normal-lunarPerturb39*lunarQuality39*lunarGrazing39);
         }
-        `:`normal=normalize(colsurf4AbsDetT7l*normal-
+        `:dryPlanetOptics399?SURFACE_TERRAIN_NORMAL_399_GLSL:`normal=normalize(colsurf4AbsDetT7l*normal-
           colsurf4GradientT7l*colsurf4GrazingT7l);`}
         `);
     }
@@ -512,7 +514,7 @@ export function attachColvis3NativeTerrainT7i(
     shader.fragmentShader=patchAerialStellarFrontHF4d(shader.fragmentShader);
     shader.fragmentShader=patchTerrainOrbitalBounceHF4b(shader.fragmentShader);
   };
-  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}`;
+  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}${dryPlanetOptics399?'|DRY-PLANET-NORMAL-39.9':''}`;
   surface.material=decorated;
   decorated.needsUpdate=true;
   // Nunca volver a dibujar la malla beige de R6: usar exactamente el mismo
@@ -544,6 +546,15 @@ export function attachColvis3NativeTerrainT7i(
       alignedMaterial.bumpMap=null;
       alignedMaterial.bumpScale=0;
       alignedMaterial.normalScale.multiplyScalar(.22);
+    }
+    if(dryPlanetOptics399){
+      // Orbital macro relief is already represented by the real local
+      // mesh. Keep its body-fixed mineral micro-normal, not the additional
+      // UV-derived orbital bump, which can create seams on thin triangles.
+      alignedMaterial.bumpMap=null;alignedMaterial.bumpScale=0;
+      alignedMaterial.normalMap=null;alignedMaterial.flatShading=false;
+      alignedMaterial.polygonOffset=false;
+      alignedMaterial.side=THREE.FrontSide;
     }
     if(dryLunarOpticsHF2R3){
       // The orbital tangent normal atlas describes the very same craters,

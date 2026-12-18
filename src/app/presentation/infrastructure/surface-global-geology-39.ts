@@ -129,7 +129,7 @@ export function surfaceAtlasStride39(width:number,height:number,length:number):n
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2)return null;
  return length===width*height?width:length===(width-1)*height?width-1:null;
 }
-export function createSurfaceMineralSampler39(a:SurfaceMineralAtlas39,includeVegetationVOLSURF1=false):((x:number,y:number,z:number)=>SurfaceMineralSample39|null)|null{
+export function createSurfaceMineralSampler39(a:SurfaceMineralAtlas39,includeVegetationVOLSURF1=false,flipY399=false):((x:number,y:number,z:number)=>SurfaceMineralSample39|null)|null{
  const {width:w,height:h,surfaceClassMask:mask,reliefRgba:relief}=a,span=w-1;
  const stride=surfaceAtlasStride39(w,h,mask.length);if(stride===null)return null;
  const validRelief=relief instanceof Uint8Array&&relief.length===w*h*4;
@@ -147,7 +147,7 @@ export function createSurfaceMineralSampler39(a:SurfaceMineralAtlas39,includeVeg
  const south=pole(0),north=pole(h-1);
  return (x,y,z)=>{
   const l=Math.hypot(x,y,z);if(!Number.isFinite(l)||l<=0)return null;
-  const v=clamp(.5+Math.asin(clamp(y/l,-1,1))/Math.PI),u=((Math.atan2(z,-x)/(2*Math.PI)%1)+1)%1;
+  const v=clamp(.5+Math.asin(clamp((flipY399?-y:y)/l,-1,1))/Math.PI),u=((Math.atan2(z,-x)/(2*Math.PI)%1)+1)%1;
   if(v===0)return south;if(v===1)return north;
   const tx=u*span,ty=clamp(v*h-.5,0,h-1),ix=Math.floor(tx),iy=Math.floor(ty);
   // Same four texels and same nested mix order, without seven temporary
@@ -164,6 +164,32 @@ export function createSurfaceMineralSampler39(a:SurfaceMineralAtlas39,includeVeg
   // converge to the same material; no separate polar texture seam.
   const polarDistance=Math.min(v,1-v)*h;
   return polarDistance<1?lerp(v<.5?south:north,sample,smooth(0,1,polarDistance)):sample;
+ };
+}
+/** 39.9: one orientation and class-atlas authority for the displayed sphere.
+ * Keep the original optical relief raster as the height proxy even when a
+ * higher-resolution class raster is available; never infer altitude from HD.
+ */
+export interface SurfaceAtlasSource399 {readonly userData:Readonly<Record<string,unknown>>;readonly flipY?:boolean}
+export function surfaceClassAtlases399(source:SurfaceAtlasSource399|null|undefined){
+ const raw=source?.userData['genesisSolidSurfaceSourceVISSURF1'] as Partial<SurfaceMineralAtlas39>|undefined;
+ const hd=source?.userData['genesisAqua1ClassAtlas'] as {width?:number;height?:number;mask?:Uint8Array}|undefined;
+ const candidate=(width:unknown,height:unknown,mask:unknown,reliefRgba?:Uint8Array|null):SurfaceMineralAtlas39|null=>
+  typeof width==='number'&&typeof height==='number'&&mask instanceof Uint8Array&&surfaceAtlasStride39(width,height,mask.length)!==null
+   ?{width,height,surfaceClassMask:mask,reliefRgba}:null;
+ const base=candidate(raw?.width,raw?.height,raw?.surfaceClassMask,raw?.reliefRgba);
+ const detail=candidate(hd?.width,hd?.height,hd?.mask);
+ const displayed=detail&&base&&detail.width===base.width&&detail.height===base.height&&detail.surfaceClassMask===base.surfaceClassMask?base:detail??base;
+ return {base,displayed,flipY:source?.flipY===true};
+}
+export function surfaceMineralSamplerFromSource399(source:SurfaceAtlasSource399|null|undefined,vegetation=false){
+ const {base,displayed,flipY}=surfaceClassAtlases399(source);
+ if(!displayed)return null;
+ const sample=createSurfaceMineralSampler39(displayed,vegetation,flipY)!;
+ if(!base||base===displayed||!base.reliefRgba)return sample;
+ const optical=createSurfaceMineralSampler39(base,false,flipY)!;
+ return (x:number,y:number,z:number):SurfaceMineralSample39|null=>{
+  const a=sample(x,y,z);return a?{...a,relief:optical(x,y,z)?.relief??.5}:null;
  };
 }
 const fade=(t:number)=>t*t*t*(t*(t*6-15)+10);

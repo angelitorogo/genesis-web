@@ -94,5 +94,9 @@ export function attachTerrainChunks398(terrain:Mesh398,layout:SurfaceTerrainLayo
   }catch{restore();plan=null;}
  };
  return {update,dispose(){if(disposed)return;disposed=true;if(frame&&typeof cancelAnimationFrame!=='undefined')cancelAnimationFrame(frame);if(timer!==undefined)clearTimeout(timer);restore();
-  for(const m of meshes.values()){terrain.remove(m);m.geometry.dispose();}meshes.clear();bounds.clear();contactMaterial?.dispose();contactMaterial=null;plan=null;delete terrain.userData['surfaceChunks398'];}};
+  for(const m of meshes.values()){terrain.remove(m);
+   // These views borrow canonical attributes; Three otherwise deletes the
+   // underlying GPU buffers when disposing a view of the same attribute.
+   for(const name of Object.keys(m.geometry.attributes))m.geometry.deleteAttribute(name);
+   m.geometry.dispose();}meshes.clear();bounds.clear();contactMaterial?.dispose();contactMaterial=null;plan=null;delete terrain.userData['surfaceChunks398'];}};
 }

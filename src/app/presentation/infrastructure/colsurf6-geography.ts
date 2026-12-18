@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
 import {surfaceHydrologyAt39,type SurfaceHydrologyLocation39} from './surface-hydrology-39';
-import {surfaceAtlasStride39} from './surface-global-geology-39';
+import {surfaceClassAtlases399,surfaceAtlasStride39} from './surface-global-geology-39';
 
 export interface Colsurf6Geography {
   readonly source:'CANONICAL_SURFACE_ATLAS';
@@ -46,21 +46,25 @@ export function colsurf6GeographyAtDirection(
   const latitude=Math.asin(clamp(dir.y,-1,1));
   const longitude=Math.atan2(dir.z,-dir.x);
   const u=((longitude/(2*Math.PI))%1+1)%1;
-  const v=clamp(.5+latitude/Math.PI,0,.999999);
+  const geometricV=.5+latitude/Math.PI;
+  const v=clamp(map?.flipY?1-geometricV:geometricV,0,.999999);
   const width=atlas.width-1,height=atlas.height;
   const x=Math.min(width-1,Math.floor(u*width));
   const y=Math.min(height-1,Math.floor(v*height));
-  const stride=surfaceAtlasStride39(atlas.width,height,atlas.surfaceClassMask!.length)!;
-  const index=(row:number,col:number)=>row*stride+((col%width)+width)%width;
-  const kind=atlas.surfaceClassMask![index(y,x)]!;
+  const classes=surfaceClassAtlases399(map).displayed!;
+  const classWidth=classes.width-1,classHeight=classes.height;
+  const cx=Math.min(classWidth-1,Math.floor(u*classWidth)),cy=Math.min(classHeight-1,Math.floor(v*classHeight));
+  const stride=surfaceAtlasStride39(classes.width,classHeight,classes.surfaceClassMask.length)!;
+  const index=(row:number,col:number)=>row*stride+((col%classWidth)+classWidth)%classWidth;
+  const kind=classes.surfaceClassMask[index(cy,cx)]!;
   if(kind<1||kind>6)return null; // 5=vegetated land, 6=volcanic land; both are solid.
   // Es un indicador de proximidad a la costa orbital, no una distancia física.
   let opposite=0,total=0;
   for(let dy=-4;dy<=4;dy+=2){
-    const yy=y+dy;if(yy<0||yy>=height)continue;
+    const yy=cy+Math.round(dy*classHeight/height);if(yy<0||yy>=classHeight)continue;
     for(let dx=-4;dx<=4;dx+=2){
       if(!dx&&!dy)continue;
-      const neighbor=atlas.surfaceClassMask![index(yy,x+dx)]!;
+      const neighbor=classes.surfaceClassMask[index(yy,cx+Math.round(dx*classWidth/width))]!;
       opposite+=Number((kind===1)!==(neighbor===1));total++;
     }
   }
@@ -87,7 +91,7 @@ export function colsurf6GeographyAtDirection(
   const surfaceClass=kind===1?'LIQUID':kind===2?'ICE':kind===4?'DESERT':'LAND';
   return Object.freeze({
     source:'CANONICAL_SURFACE_ATLAS',surfaceClass,
-    hydrology39:surfaceHydrologyAt39({width:atlas.width,height,mask:atlas.surfaceClassMask!},x/width,(y+.5)/height),
+    hydrology39:surfaceHydrologyAt39({width:classes.width,height:classHeight,mask:classes.surfaceClassMask},cx/classWidth,(cy+.5)/classHeight),
     shoreProximity01:total>0?clamp(opposite/total):0,
     localCloudCoverageFraction01:cloudOpacity,
     mineralTintHex:toHex(atlas.rgba[offset]!,atlas.rgba[offset+1]!,atlas.rgba[offset+2]!),

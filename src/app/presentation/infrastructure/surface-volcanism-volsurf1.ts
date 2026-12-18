@@ -1,4 +1,4 @@
-import {createSurfaceMineralSampler39,surfaceAtlasStride39,type SurfaceGeologyProfile39,type SurfaceMineralSample39,type SurfaceMineralAtlas39} from './surface-global-geology-39';
+import {createSurfaceMineralSampler39,surfaceClassAtlases399,type SurfaceGeologyProfile39,type SurfaceMineralSample39} from './surface-global-geology-39';
 
 /** Visual reconstruction, never a new measured volcano or geological event.
  * Body-fixed kilometres; the orbital class-6 atlas is the authority. */
@@ -23,15 +23,10 @@ export function volsurf1Eligible(p:SurfaceGeologyProfile39|undefined,mask:Uint8A
  * The retained HD class atlas shares the refined albedo's exact geography.
  * This adapter is scoped to volcanism; no existing hydrology is rewritten. */
 export function volsurf1Atlas(source:{readonly userData:Readonly<Record<string,unknown>>;readonly flipY?:boolean}|null|undefined){
- if(!source)return null;
- const base=source.userData['genesisSolidSurfaceSourceVISSURF1'] as Partial<SurfaceMineralAtlas39>|undefined;
- const hd=source.userData['genesisAqua1ClassAtlas'] as {width?:number;height?:number;mask?:Uint8Array}|undefined;
- const candidate=(w:unknown,h:unknown,m:unknown):SurfaceMineralAtlas39|null=>
-  typeof w==='number'&&typeof h==='number'&&m instanceof Uint8Array&&surfaceAtlasStride39(w,h,m.length)!==null?{width:w,height:h,surfaceClassMask:m}:null;
- const atlas=candidate(hd?.width,hd?.height,hd?.mask)??candidate(base?.width,base?.height,base?.surfaceClassMask);
- if(!atlas)return null;
- const sample=createSurfaceMineralSampler39(atlas,true)!;
- return {mask:atlas.surfaceClassMask,sample:(x:number,y:number,z:number)=>sample(x,source.flipY?-y:y,z)};
+ const {displayed,flipY}=surfaceClassAtlases399(source);
+ if(!displayed)return null;
+ const sample=createSurfaceMineralSampler39(displayed,true,flipY)!;
+ return {mask:displayed.surfaceClassMask,sample};
 }
 /** Shared optical eligibility and heat potential, also used by the map.
  * These are visual reconstruction weights, not a measured lava coverage. */

@@ -2,7 +2,7 @@ import {volsurf1Province,volsurf1Heat,volsurf1TerrainProvince,volsurf1Atlas} fro
 import type {SystemScenePlanetSurfacePresentationSnapshot} from '../system/system-scene-planet-surface-presentation';
 import type {SystemSceneMoonPresentationV1} from '../system/system-scene-moon-presentation';
 import {createLunarOrbitalSampler39} from '../scientific-body-preview/surface-lunar-orbital-39';
-import {surfaceGeologyProfile39,sampleSurfaceGeology39,createSurfaceMineralSampler39,surfaceAtlasStride39,type SurfaceMineralAtlas39,type SurfaceGeologyProfile39} from '../infrastructure/surface-global-geology-39';
+import {surfaceGeologyProfile39,sampleSurfaceGeology39,surfaceMineralSamplerFromSource399,surfaceClassAtlases399,type SurfaceGeologyProfile39} from '../infrastructure/surface-global-geology-39';
 import {elevationAtlasHF3,geographicElevationHF3,type LocalWaterContact396} from './environment-elevation-hf3-396';
 import {riverDirectionSample395,type RiverNetwork395} from '../infrastructure/surface-rivers-39-5';
 import {surfaceCoordinate39,surfaceDirection39,type SurfaceCoordinate39} from '../surface-scene/surface-coordinates-39';
@@ -45,30 +45,14 @@ export function canonicalSurfaceGeology396(p:EnvironmentPlanetVisual396|undefine
   activity01:mp.sourceGeologicalActivityIndex01,volcanism01:m.presentationVolcanicCoverage01,ice01:m.presentationIceCoverage01,liquid01:m.presentationLiquidCoverage01,
   pressurePa:m.presentationAtmospherePresent?null:0,temperatureK:mp.sourceEstimatedSurfaceTemperatureKelvin,style:m.surfaceStyle,moon:true,lunarOrbitalSampler39}),undefined,m);
 }
-function readAtlas(map:EnvironmentAtlasSource396|null):SurfaceMineralAtlas39|null{
- const raw=map?.userData['genesisSolidSurfaceSourceVISSURF1'] as Partial<SurfaceMineralAtlas39>|undefined;
- if(!raw||typeof raw.width!=='number'||typeof raw.height!=='number'||!(raw.surfaceClassMask instanceof Uint8Array)||surfaceAtlasStride39(raw.width,raw.height,raw.surfaceClassMask.length)===null)return null;
- return {width:raw.width,height:raw.height,surfaceClassMask:raw.surfaceClassMask,reliefRgba:raw.reliefRgba};
-}
 /** Per active preview/world. No persistent cache, no access to private VIDA.
  * The atlas and D.3 sampler are the same ones already used for the surface. */
 export function createEnvironmentWorld396(facts:EnvironmentFacts396,profile:SurfaceGeologyProfile39,map:EnvironmentAtlasSource396|null){
- const atlas=readAtlas(map),minerals=atlas?createSurfaceMineralSampler39(atlas):null;
+ const {base:atlas,displayed}=surfaceClassAtlases399(map),minerals=surfaceMineralSamplerFromSource399(map,true);
  const volcanicAtlas=profile.lunar39?null:volsurf1Atlas(map);
  const lunar=profile.lunar39?.orbital,river=map?.userData['genesisRiverNetwork395'] as Pick<RiverNetwork395,'sample'>|undefined;
  const hydro=elevationAtlasHF3(map?.userData['genesisAqua1ClassAtlas'],atlas?{width:atlas.width,height:atlas.height,mask:atlas.surfaceClassMask}:null,map?.flipY??false);
- const stride=atlas?surfaceAtlasStride39(atlas.width,atlas.height,atlas.surfaceClassMask.length):null;
  const uv=(d:Direction396):readonly [number,number]=>[((Math.atan2(d[2],-d[0])/(2*Math.PI)%1)+1)%1,.5+Math.asin(Math.max(-1,Math.min(1,d[1])))/Math.PI];
- // Same UV interpolation and polar convergence as the canonical mineral sampler.
- const vegetationAt=(u:number,v:number):number|null=>{
-  if(!atlas||stride===null)return null;
-  const span=atlas.width-1,h=atlas.height,at=(x:number,y:number)=>Number(atlas.surfaceClassMask[Math.min(h-1,Math.max(0,y))*stride+((x%span)+span)%span]===5);
-  const tx=u*span,ty=Math.max(0,Math.min(h-1,v*h-.5)),ix=Math.floor(tx),iy=Math.floor(ty),fx=tx-ix,fy=ty-iy;
-  const sample=(at(ix,iy)*(1-fx)+at(ix+1,iy)*fx)*(1-fy)+(at(ix,iy+1)*(1-fx)+at(ix+1,iy+1)*fx)*fy;
-  const dist=Math.min(v,1-v)*h;if(dist>=1)return sample;
-  let pole=0;for(let i=0;i<span;i++)pole+=at(i,v<.5?0:h-1);pole/=span;
-  const t=dist*dist*(3-2*dist);return pole*(1-t)+sample*t;
- };
  function geography(c:SurfaceCoordinate39,full=true,contact?:LocalWaterContact396):RegionalGeography396{
   const d=surfaceDirection39(c),[x,y,z]=d,[u,v]=uv(d),a=minerals?.(x,y,z)??null;
   const l=lunar?.(x,y,z),g=sampleSurfaceGeology39(profile,x,y,z,a);
@@ -80,7 +64,7 @@ export function createEnvironmentWorld396(facts:EnvironmentFacts396,profile:Surf
   if(!hydro?.hasWater&&!contact&&liquid!==null&&liquid>.5)elevation={elevationMeters:null,elevationReference:'UNKNOWN',waterKind:'UNRESOLVED'};
   if(hyd?.shore!=null||contact)liquid=elevation.waterKind==='LAND'?0:1;
   if(elevation.waterKind==='RIVER')liquid=1;
-  if(atlas&&minerals){
+  if(displayed&&minerals){
    // Continuous weighted neighbourhood on the sphere, not longitude bands.
    // Sample only the existing mask; local lakes and coasts remain authoritative.
    if(full){
@@ -101,7 +85,7 @@ export function createEnvironmentWorld396(facts:EnvironmentFacts396,profile:Surf
     stream=river?(r?clamp(1-r.distance/(r.halfWidth+1.2)):0):facts.persistentWater===false?0:null;
    }
    // class 5 is the existing selected vegetation, never new vegetation.
-   vegetation=vegetationAt(u,v);
+   vegetation=a?.vegetation??null;
   }
   // Lunar D.3 water is an optical coverage proxy. No physical shoreline or
   // ocean depth can be inferred from it; those values remain unknown.

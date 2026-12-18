@@ -1,3 +1,4 @@
+import {spatialRocks399} from './surface-spatial-rocks-399';
 import {resourceIdentity398,surfaceResourceCache398} from './surface-resource-cache-398';
 /** GENESIS COLSURF.6G — parche local físicamente apoyado en la MISMA superficie
  * del planeta o de la luna. Sin capas de horizonte, placas transparentes ni cintas flotantes.
@@ -20,7 +21,7 @@ import {applyRoadGradeHF7,roadGradeFieldHF7,type RoadGradeRunHF7,type RoadGradeP
 import {urbanArcHF5,urbanAngleHF5,urbanRoadHalfWidthHF5,urbanVisibleArcsHF5,type UrbanDirectionHF5} from './surface-urban-network-hf5-39';
 import {urbanReliefHeightHF4R2,type UrbanReliefFieldHF7} from './surface-urban-relief-hf4r2-39';
 import {surfaceLunarNormals39} from './surface-lunar-normal-39';
-import {sampleSurfaceGeology39,geologyHeightScene39,surfaceGeologyVisualGain39,createSurfaceMineralSampler39,surfaceGeologySettlementBlend39,lunarSphereTop39,lunarUnwrapLongitude39,lunarDryDatumEnabled39,lunarBodyDatum39,lunarLocalDatum39,lunarSignedHeightScene39,type LunarSettlementDatum39,type SurfaceMineralAtlas39} from './surface-global-geology-39';
+import {sampleSurfaceGeology39,geologyHeightScene39,surfaceGeologyVisualGain39,surfaceMineralSamplerFromSource399,surfaceGeologySettlementBlend39,lunarSphereTop39,lunarUnwrapLongitude39,lunarDryDatumEnabled39,lunarBodyDatum39,lunarLocalDatum39,lunarSignedHeightScene39,type LunarSettlementDatum39} from './surface-global-geology-39';
 import {aqua1Geography,aqua1Water,type Aqua1Geography,type Aqua1Water} from './colsurf-aqua1-water';
 import {aqua1BedHeight,aqua1Classify} from './colsurf-aqua1-field';
 import {colsurf6SampleTerrain,type Colsurf6TerrainFieldInput,type Colsurf6TerrainFieldSample} from './colsurf6-heightfield';
@@ -112,7 +113,7 @@ export function attachColsurf6NativePatch(
      candidateGeometry.boundingBox=nativeGeometry.boundingBox?.clone()??null;
    }
  }
- const disposeProxy=()=>{proxy.geometry=nativeGeometry;candidateGeometry?.dispose();candidateGeometry=null;rayIndex=null;lastCandidates=null;proxyMaterial.dispose();};
+ const disposeProxy=()=>{proxy.geometry=nativeGeometry;if(candidateGeometry){for(const name of Object.keys(candidateGeometry.attributes))candidateGeometry.deleteAttribute(name);candidateGeometry.dispose();}candidateGeometry=null;rayIndex=null;lastCandidates=null;proxyMaterial.dispose();};
  const raycaster=new THREE.Raycaster();
  const down=new THREE.Vector3(0,-1,0).transformDirection(site.matrixWorld);
  const originY=radius*.45;
@@ -246,13 +247,13 @@ export function attachColsurf6NativePatch(
      return ((p*(1-tx)+q*tx)*(1-tz)+(r*(1-tx)+s*tx)*tz);
    return probeHeight(x*footprint,z*footprint)??nativeGrid[Math.floor(GRID/2)]![Math.floor(GRID/2)]??0;
  };
- // In a regular moon the native globe is a coarse inscribed sphere. Its
+ // In a regular dry natural body the native globe is a coarse inscribed sphere. Its
  // triangle edges must not be inherited as artificial ridges. Reconstruct the
  // analytic base only if ALL native vertices lie on a common sphere. Fade
  // back to the real geometry at the patch boundary and built footprints.
  const dryLunarDatum39=!aqua&&environment.moon&&lunarDryDatumEnabled39(environment.globalGeology39);
  let lunarSphereRadius39:number|null=null;
- if(environment.moon&&environment.globalGeology39?.lunar39&&!aqua){
+ if(!aqua&&(environment.moon&&environment.globalGeology39?.lunar39||!environment.moon&&naturalRegion39&&environment.globalGeology39)){
    const pos=surface.geometry.getAttribute('position');
    if(pos&&pos.count>0){
      let min=Infinity,max=0;
@@ -347,13 +348,15 @@ export function attachColsurf6NativePatch(
  let maxRelief=0;
  const worldGeology=environment.globalGeology39;
  const naturalLunar39=environment.moon&&!!worldGeology?.lunar39;
- const lunarUnwrap39=naturalLunar39&&!aqua&&originalMaterial.map?.wrapS===THREE.RepeatWrapping;
+ const anchorUV399=new THREE.Vector3(0,nativeBaseAt39(0,0),0).applyMatrix4(siteToSurface);
+ // The local disk has a continuous longitude branch unless it encloses a pole.
+ const polarDistance399=Math.acos(Math.min(1,Math.abs(anchorUV399.y)/Math.max(1e-12,anchorUV399.length())));
+ const localUnwrap399=!environment.moon&&naturalRegion39&&!aqua&&!riverNetwork395&&polarDistance399>Math.asin(Math.min(.999,outer*footprint/radius))+.005;
+ const lunarUnwrap39=(naturalLunar39||localUnwrap399)&&!aqua&&originalMaterial.map?.wrapS===THREE.RepeatWrapping;
  const lunarReferenceU39=lunarUnwrap39?UV(new THREE.Vector3(0,nativeBaseAt39(0,0),0).applyMatrix4(siteToSurface))[0]:0;
  const visualReliefGain39=worldGeology?surfaceGeologyVisualGain39(worldGeology):1;
  const geologyDirection=new THREE.Vector3();
- const rawAtlas39=originalMaterial.map?.userData?.['genesisSolidSurfaceSourceVISSURF1'] as Partial<SurfaceMineralAtlas39>|undefined;
- const mineralSampler39=worldGeology&&rawAtlas39&&typeof rawAtlas39.width==='number'&&typeof rawAtlas39.height==='number'&&rawAtlas39.surfaceClassMask instanceof Uint8Array
-   ?createSurfaceMineralSampler39({width:rawAtlas39.width,height:rawAtlas39.height,surfaceClassMask:rawAtlas39.surfaceClassMask,reliefRgba:rawAtlas39.reliefRgba}):null;
+ const mineralSampler39=worldGeology?surfaceMineralSamplerFromSource399(originalMaterial.map):null;
  const volcanoAtlasV1=worldGeology&&!environment.moon?volsurf1Atlas(originalMaterial.map):null;
  const volcanicWorldV1=volsurf1Eligible(worldGeology,volcanoAtlasV1?.mask,environment.moon)&&!!volcanoAtlasV1;
  const volcanicKmV1:number[]=[],volcanicContextV1:number[]=[];
@@ -827,7 +830,7 @@ export function attachColsurf6NativePatch(
  // HF2R3: only the dry reconstructed lunar lighting basis changes.
  // Positions, UVs, colors, index topology and contact triangles stay exact.
  // Do not touch the normals of an aquatic bed or planetary mesh.
- if(naturalLunar39&&!aqua){
+ if((naturalLunar39||naturalRegion39&&!!worldGeology)&&!aqua&&!riverLevels395){
    const pos=geometry.getAttribute('position');
    geometry.setAttribute('normal',new THREE.BufferAttribute(surfaceLunarNormals39(pos.array,indices),3));
  }else geometry.computeVertexNormals();
@@ -912,10 +915,20 @@ export function attachColsurf6NativePatch(
  const rocks:THREE.InstancedMesh[]=[];
  let totalRocks=0;
  const up=new THREE.Vector3(0,1,0);
+ // The canonical catalogue is scoped to natural dry reconstructions. Keep
+ // built enclaves, small gravel and water exclusions on the approved path.
+ const rockCentre399=new THREE.Vector3().applyMatrix4(siteToSurface);
+ const rockRadius399=lunarSphereRadius39??rockCentre399.length();
+ const rockCap399=Math.asin(Math.min(.999,Math.min(outer*.72,192)*footprint/radius));
+ const persistentRocks399=!supportOnly39&&naturalRegion39&&worldGeology&&!aqua&&!riverNetwork395&&rockCap399<=.045&&lunarSphereRadius39!==null&&rockRadius399>0
+   ?spatialRocks399(worldGeology.seed,rockCentre399.x,rockCentre399.y,rockCentre399.z,rockCap399):null;
  for(let group=0;!supportOnly39&&group<batches.length;group++){
    const batch=batches[group]!;
    for(let variant=0;variant<2;variant++){
-     const g=colsurf6iOrganicRockGeometry(seed,batch.family,batch.lod,variant);
+     const stable399=batch.family==='OUTCROP'&&persistentRocks399!==null;
+     const candidates399=stable399?persistentRocks399!.filter(c=>c.variant===variant&&c.far===(batch.lod==='FAR')):null;
+     const rockSeed399=stable399?worldGeology!.seed:seed;
+     const g=colsurf6iOrganicRockGeometry(rockSeed399,batch.family,batch.lod,variant);
      const baseRockColorHF1=tint.clone().lerp(rockTint,batch.family==='OUTCROP'?.60:.49);
      if(cryosurfRockWeightHF1>0)baseRockColorHF1.lerp(cryoRockTintHF1,batch.family==='OUTCROP'?.92:.86);
      const mat=new THREE.MeshStandardMaterial({
@@ -923,7 +936,8 @@ export function attachColsurf6NativePatch(
        vertexColors:true,roughness:cryosurfRockWeightHF1>0?.985:.96,metalness:cryosurfRockWeightHF1>0?.005:.015,side:THREE.FrontSide,
      });
      if(cryosurfRockWeightHF1>0)bindCryosurf1SolidMaterial(mat,cryosurfRockWeightHF1);
-     const limit=Math.ceil(batch.count/2);
+     const limit=candidates399?.length??Math.ceil(batch.count/2);
+     if(limit===0){g.dispose();mat.dispose();continue;}
      const mesh=new THREE.InstancedMesh(g,mat,limit);
      mesh.name=`COLSURF.6I ${batch.family} ${batch.lod} ${variant}`;
      mesh.userData['colsurf6iRockField']=true;
@@ -932,46 +946,59 @@ export function attachColsurf6NativePatch(
      const slopeRotation=new THREE.Quaternion(),yawRotation=new THREE.Quaternion();
      const scale=new THREE.Vector3(),position=new THREE.Vector3();
      let placed=0;
+     const ids399:number[]=[];
      for(let i=0;i<limit;i++){
-       const index=i*2+variant;
+       const candidate399=candidates399?.[i];
+       const index=candidate399?.id??i*2+variant;
        const salt=group*101+variant*31;
        // El 70 % de las rocas pertenece a acumulaciones geológicas; el resto
        // ocupa zonas abiertas. La semilla global modifica ambos patrones.
-       const cluster=colsurf6iRockHash(seed,index+salt,211)<(naturalLunar39 ? .45 : .70);
-       const clusterIndex=Math.floor(colsurf6iRockHash(seed,index+salt,251)*13);
-       const ca=colsurf6iRockHash(seed,clusterIndex,271)*Math.PI*2;
+       const cluster=colsurf6iRockHash(rockSeed399,index+salt,211)<(naturalLunar39 ? .45 : .70);
+       const clusterIndex=Math.floor(colsurf6iRockHash(rockSeed399,index+salt,251)*13);
+       const ca=colsurf6iRockHash(rockSeed399,clusterIndex,271)*Math.PI*2;
        const near=batch.lod==='NEAR';
-       const cr=near?10+Math.sqrt(colsurf6iRockHash(seed,clusterIndex,281))*29*distributionScale
-         :20*distributionScale+Math.sqrt(colsurf6iRockHash(seed,clusterIndex,281))*Math.min(145,outer*.52);
+       const cr=near?10+Math.sqrt(colsurf6iRockHash(rockSeed399,clusterIndex,281))*29*distributionScale
+         :20*distributionScale+Math.sqrt(colsurf6iRockHash(rockSeed399,clusterIndex,281))*Math.min(145,outer*.52);
        const maxDistance=Math.min(outer*.73,near?38:192);
        const minDistance=batch.family==='GRAVEL'?3:batch.family==='COBBLE'?6:12;
-       if(maxDistance<=minDistance)continue;
-       const r=minDistance+Math.sqrt(colsurf6iRockHash(seed,index+salt,301))*(maxDistance-minDistance);
-       const angle=colsurf6iRockHash(seed,index+salt,331)*Math.PI*2;
-       const x=cluster?cr*Math.cos(ca)+(colsurf6iRockHash(seed,index+salt,341)-.5)*24*distributionScale:r*Math.cos(angle);
-       const z=cluster?cr*Math.sin(ca)+(colsurf6iRockHash(seed,index+salt,351)-.5)*24*distributionScale:r*Math.sin(angle);
+       if(!stable399&&maxDistance<=minDistance)continue;
+       const r=minDistance+Math.sqrt(colsurf6iRockHash(rockSeed399,index+salt,301))*(maxDistance-minDistance);
+       const angle=colsurf6iRockHash(rockSeed399,index+salt,331)*Math.PI*2;
+       let x=cluster?cr*Math.cos(ca)+(colsurf6iRockHash(rockSeed399,index+salt,341)-.5)*24*distributionScale:r*Math.cos(angle);
+       let z=cluster?cr*Math.sin(ca)+(colsurf6iRockHash(rockSeed399,index+salt,351)-.5)*24*distributionScale:r*Math.sin(angle);
+       if(candidate399){
+         const point399=new THREE.Vector3(candidate399.x,candidate399.y,candidate399.z).multiplyScalar(rockRadius399).applyMatrix4(surfaceToSite395);
+         x=point399.x/footprint;z=point399.z/footprint;
+       }
        const distance=Math.hypot(x,z);
        if(distance>=outer*.72||distance<minDistance||
-           (near&&distance>45)||(!near&&distance<23*distributionScale))continue;
+           (!stable399&&((near&&distance>45)||(!near&&distance<23*distributionScale))))continue;
        if(urbanKeepHF4R2(x,z)<.5)continue;
        const f=terrainAt(x,z);
        const geologyChance=naturalLunar39
          ?clamp((batch.family==='GRAVEL' ? .52 : batch.family==='COBBLE' ? .24 : .08)+f.rock*.52+f.slope*.15-f.sediment*.13,0,1)
          :clamp(.34+f.rock*.56+f.slope*.16-f.sediment*.22,0,1);
-       if(f.road>.24||colsurf6iRockHash(seed,index+salt,361)>geologyChance)continue;
+       if(f.road>.24||colsurf6iRockHash(rockSeed399,index+salt,361)>geologyChance)continue;
        const contact=sampleSurfaceAt(x*footprint,z*footprint);
        if(!contact)continue; // Jamás inventar una altura cuando falla el apoyo.
        if(aqua&&aqua.level(x*footprint,z*footprint)-contact.height>footprint*2.5)continue;
        if(riverNetwork395&&riverBankClearance395(x*footprint,z*footprint)<0)continue;
        const sizeValue=(batch.min+(batch.max-batch.min)*
-         Math.pow(colsurf6iRockHash(seed,index+salt,391),naturalLunar39?2.3:1.5))*(naturalLunar39?(batch.family==='OUTCROP' ? .60 : .73):1);
-       scale.set(footprint*sizeValue*(.86+colsurf6iRockHash(seed,index+salt,401)*.24),
-         footprint*sizeValue*(.62+colsurf6iRockHash(seed,index+salt,411)*.20),
-         footprint*sizeValue*(.88+colsurf6iRockHash(seed,index+salt,421)*.24));
+         Math.pow(colsurf6iRockHash(rockSeed399,index+salt,391),naturalLunar39?2.3:1.5))*(naturalLunar39?(batch.family==='OUTCROP' ? .60 : .73):1);
+       scale.set(footprint*sizeValue*(.86+colsurf6iRockHash(rockSeed399,index+salt,401)*.24),
+         footprint*sizeValue*(.62+colsurf6iRockHash(rockSeed399,index+salt,411)*.20),
+         footprint*sizeValue*(.88+colsurf6iRockHash(rockSeed399,index+salt,421)*.24));
        // Adaptación ligera a la pendiente: nunca poner piedras de canto.
        const normal=contact.normal.clone().lerp(up,.35).normalize();
        slopeRotation.setFromUnitVectors(up,normal);
-       yawRotation.setFromAxisAngle(up,colsurf6iRockHash(seed,index+salt,441)*Math.PI*2);
+       let heading399=0;
+       if(candidate399){
+         // Same body-fixed tangent reference in both overlapping parcels.
+         const axis399=Math.abs(candidate399.y)>.99999?new THREE.Vector3(1,0,0):up;
+         const east399=new THREE.Vector3().crossVectors(axis399,new THREE.Vector3(candidate399.x,candidate399.y,candidate399.z)).transformDirection(surfaceToSite395);
+         heading399=Math.atan2(east399.x,east399.z);
+       }
+       yawRotation.setFromAxisAngle(up,heading399+colsurf6iRockHash(rockSeed399,index+salt,441)*Math.PI*2);
        quaternion.copy(slopeRotation).multiply(yawRotation);
        let minY=Infinity;
        for(let v=0;v<points.count;v++){
@@ -983,15 +1010,17 @@ export function attachColsurf6NativePatch(
        // adicional para que nunca se vea luz por debajo de la piedra.
        position.set(x*footprint,contact.height-minY-scale.y*.09,z*footprint);
        transform.compose(position,quaternion,scale);mesh.setMatrixAt(placed,transform);
-       const shade=.85+.27*colsurf6iRockHash(seed,index+salt,461);
+       const shade=.85+.27*colsurf6iRockHash(rockSeed399,index+salt,461);
        const instanceColorHF1=cryosurfRockWeightHF1>0
-         ?cryoRockInstanceTintHF1.clone().multiplyScalar(.88+.10*colsurf6iRockHash(seed,index+salt,461))
+         ?cryoRockInstanceTintHF1.clone().multiplyScalar(.88+.10*colsurf6iRockHash(rockSeed399,index+salt,461))
          :new THREE.Color(shade,shade*.99,shade*.97);
        mesh.setColorAt(placed,instanceColorHF1);
+       if(candidate399)ids399.push(candidate399.id);
        placed++;
      }
-     if(placed===0){g.dispose();mat.dispose();continue;}
+     if(placed===0){mesh.dispose();g.dispose();mat.dispose();continue;}
      mesh.count=placed;
+     if(stable399)mesh.userData['spatialRockIds399']=ids399;
      mesh.instanceMatrix.needsUpdate=true;
      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
      mesh.computeBoundingSphere();
@@ -1025,7 +1054,7 @@ export function attachColsurf6NativePatch(
      if(site.userData['colsurf6TerrainDiagnostics']===diagnostics)
        delete site.userData['colsurf6TerrainDiagnostics'];
      geometry.dispose();terrain.material.dispose();cleanRiverGround395?.dispose();
-     for(const rock of rocks){rock.geometry.dispose();(rock.material as THREE.Material).dispose();}
+     for(const rock of rocks){rock.dispose();rock.geometry.dispose();(rock.material as THREE.Material).dispose();}
    },
  });
 }
