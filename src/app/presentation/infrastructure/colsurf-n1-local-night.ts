@@ -1,3 +1,4 @@
+import {hf4RingDisc,hf4ProjectedSolidAngle,hf4PhysicalRaySurvives,hf4LocalIllumination,hf4OpticalStarState,hf4HostReflectionTransmission,type HF4RingBand,type HF4RingPlane} from './colsurf-ringvis1-hf4-optics';
 import type {SurfaceOrbitalObserver39} from './surface-orbital-light-39';
 import {bindColsurfDysonAtmosphereHF18,colsurfDysonAtmosphereHF18} from './colsurf-dyson-atmosphere-hf18';
 import {planetSkyOpacityHF14,EARTH_RADIUS_AU_HF14,type PlanetSkyPoint} from './colsurf-hf14-planet-sky';
@@ -54,9 +55,13 @@ interface HF11R1SkyVisual {
   readonly resources:readonly {dispose():void}[];
   /** Optional real host-planet layers, bounded separately from the solid globe. */
   readonly coreExtentRadius?:number;
+  readonly solidInscribedRadiusHF4?:number;
+  readonly naturalRingsHF4?:{readonly bands:readonly HF4RingBand[];readonly object:THREE.Object3D};
   readonly optionalSkyLayers?:readonly {object:THREE.Object3D;extentRadius:number;enabled?:()=>boolean;stableRingHF1?:boolean}[];
   readonly updateHostAtmosphereHF1?:(density:number,night:number,elevation:number,background:THREE.Color)=>void;
   readonly updateOptics?:(lights:readonly HF9Light[],camera:THREE.Camera,observer?:SurfaceOrbitalObserver39)=>void;
+  /** Optional optical detail, based on the placed globe, not its rings. */
+  readonly updateDetailHF3?:(projectedDiameterPixels:number)=>void;
 }
 export interface ColsurfN1Moon {
   readonly id:string;
@@ -90,7 +95,10 @@ export interface HF11R3MoonRenderState {
   readonly horizonHF11R4?:string;
 }
 export interface ColsurfN1NightBinding {
+  /** Canonical HF11R4/R5 estimate, independent of local optical eclipses. */
   reflectionHF11R4():HF11R4Reflection|null;
+  /** Effective terrain/sky/cloud reflection after HF4R1 optical attenuation. */
+  effectiveReflectionHF4():HF11R4Reflection|null;
   localSourcesHF11R4():readonly ColsurfN1Source[];
   directDiagnosticHF11R4():string;
   eclipseDiagnosticHF14?():readonly {label:string;value:string}[];
@@ -419,6 +427,7 @@ export function attachColsurfN1LocalNight(
   const planetshineFill=new THREE.HemisphereLight(0xffffff,0x444444,0);
   planetshineFill.name='COLSURF.N2.HF11R5 relleno cromático del anfitrión';
   if(environment.moon)scene.add(planetshine,planetshine.target,planetshineFill);
+  let referenceReflectionHF4:HF11R4Reflection|null=null;
   let reflection:HF11R4Reflection|null=null;
   let localSources:readonly ColsurfN1Source[]=[];
   let directDiagnostic='No evaluada';
@@ -456,6 +465,55 @@ export function attachColsurfN1LocalNight(
   let disposed=false;
   let previousElevation:number|undefined;
   let lastDiagnosticSignature:string|null=null;
+  const ensureMoonHF4=(moon:ColsurfN1Moon):MoonMesh=>{
+    let instance=moons.get(moon.id);
+    if(instance)return instance;
+    if(moon.createVisual){
+      instance=moon.createVisual();
+    }else if(moon.presentation){
+      // Misma geología y atlas procedurales de la ficha, a LOD bajo.
+      const actual=createSystemSceneMoonRenderableV1(moon.presentation,null,null,{width:128,height:64});
+      const optionalSkyLayers:{object:THREE.Object3D;extentRadius:number}[]=[];
+      for(const layer of actual.root.children){
+        if(!(layer instanceof THREE.Mesh)||layer.name.includes('surface'))continue;
+        layer.geometry.computeBoundingSphere();
+        const bound=layer.geometry.boundingSphere;
+        if(bound)optionalSkyLayers.push({object:layer,extentRadius:(bound.radius+bound.center.length())*Math.max(layer.scale.x,layer.scale.y,layer.scale.z)});
+      }
+      instance={object:actual.root,nativeRadius:Math.max(1e-8,moon.presentation.presentationRadiusScene),resources:actual.resources,optionalSkyLayers};
+    }else{
+      const geometry=new THREE.SphereGeometry(1,32,20);
+      const material=new THREE.MeshStandardMaterial({color:moon.colorHex,roughness:.92,metalness:0});
+      instance={object:new THREE.Mesh(geometry,material),nativeRadius:1,resources:[geometry,material]};
+    }
+    instance.object.name='COLSURF.N1 luna orbital '+moon.id;
+    instance.object.traverse(obj=>{
+      obj.frustumCulled=false;
+      // La bruma del suelo sólo se aplica al terreno. Un astro a la
+      // distancia de la bóveda no debe desaparecer por el far de esa niebla.
+      if(obj instanceof THREE.Mesh){
+        const materials=Array.isArray(obj.material)?obj.material:[obj.material];
+        for(const material of materials){
+          if(material instanceof THREE.MeshStandardMaterial)material.fog=false;
+        }
+      }
+    });
+    instance.lighting=hf9BindLunarMaterial(instance.object);
+    if(!topographicOcclusionHF15R1)instance.horizon=hf11r5BindHorizon(instance.object);
+    scene.add(instance.object);
+    moons.set(moon.id,instance);
+    return instance;
+  };
+  // Single projection contract used by both the eclipse and the actual mesh.
+  const projectionHF4=(moon:ColsurfN1Moon,instance:MoonMesh,near:number,skyDistance:number)=>{
+    const layers=instance.optionalSkyLayers??[];
+    const angle=moon.visualAngularRadiusRadians??moon.angularRadiusRadians;
+    return moon.id==='host-planet'&&layers.some(layer=>layer.stableRingHF1)
+      ?hostSkyProjectionHF1(near,skyDistance,angle,instance.nativeRadius,instance.coreExtentRadius??instance.nativeRadius,
+        layers.map(layer=>({extentRadius:layer.extentRadius,stableRingHF1:layer.stableRingHF1===true,enabled:layer.enabled?.()!==false})))
+      :hf11r1HostSkyProjection(near,skyDistance,angle,instance.nativeRadius,
+        instance.coreExtentRadius??instance.nativeRadius,layers.map(layer=>layer.enabled?.()===false?0:layer.extentRadius));
+  };
   const update=(viewCamera:THREE.Camera,sources:readonly ColsurfN1Source[],
     moonList:readonly ColsurfN1Moon[],viewportHeightPx=720,dysonSky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY,planetList:readonly PlanetSkyPoint[]=[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4:readonly OrbitalNightFillSource39[]=[] )=>{
     if(!(viewCamera instanceof THREE.PerspectiveCamera))return;
@@ -479,11 +537,23 @@ export function attachColsurfN1LocalNight(
     const activeHorizonHF15=observerHorizonHF15??horizonHF16;
     const parentRadius=host?.hostRadiusEarth??moonList.find(m=>m.hostRadiusEarth!==undefined)?.hostRadiusEarth;
     const observerEarth=parentRadius&&parentRadius>0?(observer?observer.clone().multiplyScalar(parentRadius):normal.clone().multiplyScalar(parentRadius)):undefined;
+    // HOSTVIS can cap the requested angle to fit stable ring volumes. Resolve
+    // the same projection before any visibility decisions, not one frame later.
+    const hostInstance=host?.createVisual&&Number.isFinite(host.angularRadiusRadians)&&host.angularRadiusRadians>0&&
+      Number.isFinite(host.directionWorld.lengthSq())&&host.directionWorld.lengthSq()>1e-12?ensureMoonHF4(host):undefined;
+    const hostProjection=host&&hostInstance?projectionHF4(host,hostInstance,camera.near,skyDistance):null;
     const bodies=moonList.map(m=>({id:m.id,direction:m.directionWorld,
       physicalAngle:m.angularRadiusRadians,
-      // The un-magnified HF9 sphere uses tan(angle) for its projected scale.
-      visualAngle:m.visualAngularRadiusRadians??(m.createVisual?m.angularRadiusRadians:Math.asin(Math.min(.999999,Math.tan(Math.min(.35,m.angularRadiusRadians))))),
+      visualAngle:m===host&&hostInstance?hf4ProjectedSolidAngle(hostProjection,hostInstance.solidInscribedRadiusHF4??hostInstance.nativeRadius):
+        m.visualAngularRadiusRadians??(m.createVisual?m.angularRadiusRadians:Math.asin(Math.min(.999999,Math.tan(Math.min(.35,m.angularRadiusRadians))))),
       distance:(m.distancePlanetRadii??NaN)*(m.hostRadiusEarth??parentRadius??NaN)}));
+    const ringNormal=host?.orientationWorldHF12?new THREE.Vector3(0,1,0).applyQuaternion(host.orientationWorldHF12):undefined;
+    const hostRing=hostInstance?.naturalRingsHF4;
+    const physicalPlane:HF4RingPlane|undefined=host&&hostRing&&ringNormal&&observer?{
+      centre:observer.clone().negate(),normal:ringNormal,bands:hostRing.bands}:undefined;
+    const ringIndex=hostInstance?.optionalSkyLayers?.findIndex(layer=>layer.object===hostRing?.object)??-1;
+    const visualPlane:HF4RingPlane|undefined=host&&hostRing&&ringNormal&&hostProjection&&ringIndex>=0&&hostProjection.included[ringIndex]?{
+      centre:host.directionWorld.clone().normalize().multiplyScalar(hostProjection.distance/hostProjection.scale),normal:ringNormal,bands:hostRing.bands}:undefined;
     const opticalRadii=sources.map(source=>hf14VisualStarRadius(source.angularRadiusRadians??SOLAR_RADIUS_AU,
       colsurfN2HF5OpticalFloorPixels(source.weight01),referenceFovHF14,referenceViewportHF14));
     // Site-space silhouette is invariant under body spin and camera motion.
@@ -491,16 +561,31 @@ export function attachColsurfN1LocalNight(
     const inverseSiteHF16=_rotation.clone().invert();
     const localDiscHF16=(disc:HF14Disc):HF14Disc=>({...disc,
       direction:new THREE.Vector3(disc.direction.x,disc.direction.y,disc.direction.z).applyQuaternion(inverseSiteHF16)});
+    // Real calibrated bodies use physical illumination; legacy previews with
+    // incomplete geometry retain the existing HF14 optical fallback.
+    const physicalLightingHF4=moonList.some(m=>m.createVisual!==undefined||m.presentation!==undefined);
     const eclipses=hf14Snapshot(sources,bodies,normal,opticalRadii,observerEarth,
       activeHorizonHF15?(star,occluders,transmission)=>hf16DiscVisibility(localDiscHF16(star),
-        occluders.map(localDiscHF16),activeHorizonHF15,transmission):undefined);
-    localSources=sources.map((source,index)=>{const eclipse=eclipses[index];return eclipse?{...source,
-      transmission01:eclipse.transmission,directTransmissionHF14:eclipse.directTransmission,
-      horizonTransmissionHF16:eclipse.horizonTransmissionHF16,
-      // Vacuum: no astronomical twilight or independent diffuse eclipse
-      // mask; use the same visible part of the disc as the direct channel.
-      ...(!sky.hasAtmosphere&&eclipse.horizonTransmissionHF16!==undefined?{
-        horizonDiffuseHF16:eclipse.horizonTransmissionHF16,diffuseTransmissionHF16:eclipse.directTransmission}:{})}:source;});
+        occluders.map(localDiscHF16),activeHorizonHF15,transmission):undefined,physicalLightingHF4);
+    const physicalRings=eclipses.map(e=>{
+      const star=e?.physicalDiscHF4;
+      if(!star||!physicalPlane||!host?.hostRadiusEarth)return null;
+      return hf4RingDisc(physicalPlane,star,star.distance/host.hostRadiusEarth,ray=>hf4PhysicalRaySurvives(ray,star,e.physicalOccludersHF4??[]));
+    });
+    const directRings=eclipses.map((e,i)=>{
+      const star=e?.physicalDiscHF4;
+      if(!star||!physicalPlane||!host?.hostRadiusEarth||!activeHorizonHF15||e.physicalHorizonHF4?.available===1)return physicalRings[i];
+      return hf4RingDisc(physicalPlane,star,star.distance/host.hostRadiusEarth,ray=>{
+        if(!hf4PhysicalRaySurvives(ray,star,e.physicalOccludersHF4??[]))return false;
+        const local=new THREE.Vector3(ray.x,ray.y,ray.z).applyQuaternion(inverseSiteHF16);
+        return Math.asin(clamp(local.y,-1,1))>=activeHorizonHF15.elevationAt(Math.atan2(local.x,local.z));
+      });
+    });
+    localSources=sources.map((source,index)=>{
+      const eclipse=eclipses[index];if(!eclipse)return source;
+      return {...source,...hf4LocalIllumination(eclipse,source.transmission01,
+        physicalRings[index]?.transmission??1,directRings[index]?.transmission??1,!sky.hasAtmosphere)};
+    });
     const directGain=(source:ColsurfN1Source)=>source.physicallyResolved===false?0:source.weight01*colsurfN2DirectStarTransmission(normal,source);
     directDiagnostic=localSources.filter(source=>source.physicallyResolved!==false&&source.weight01>0).map((source,i)=>
       `${source.sourceStarId??i+1}: ${source.sourceStarColorHex??'#ffffff'} · ${(100*directGain(source)*(source.directTransmissionHF14??source.transmission01??1)).toFixed(2)} %`).join(' · ')||'Sin fuentes resueltas';
@@ -533,8 +618,28 @@ export function attachColsurfN1LocalNight(
     const physicalWeights=hf11r4PhysicalWeights(resolved.map(s=>s.weight01));
     const reflectedPower=reflectedLights.map((light,i)=>({...light,gain:(physicalWeights[i]??0)*light.transmission}));
     const hostElevation=host?(host.horizonHF11R3?.elevation??Math.asin(clamp(normal.dot(host.directionWorld.clone().normalize()),-1,1))):0;
-    reflection=host?.reflectionHF11R4?hf11r5Reflection(host.angularRadiusRadians,hostElevation,
+    referenceReflectionHF4=host?.reflectionHF11R4?hf11r5Reflection(host.angularRadiusRadians,hostElevation,
       host.directionWorld.clone().negate(),host.reflectionHF11R4.albedo,host.reflectionHF11R4.color,reflectedPower):null;
+    // HF4R1-HF2: preserve the entire canonical estimate (including its
+    // original colour and visual lift) for HF14. Only the effective local
+    // render state is attenuated, and both are rebuilt on every update.
+    reflection=referenceReflectionHF4;
+    // HF4R1: preserve physical Lambert reflection and the actual host's
+    // illumination. Only the amplified local planetshine follows the host's
+    // reconciled apparent eclipse, independently for each illuminating star.
+    if(host?.reflectionHF11R4&&reflection&&reflection.visual01>0){
+      const hostBody=bodies.find(b=>b.id===host.id);
+      const factors=reflectedPower.map((_,i)=>{
+        const source=resolved[i];
+        return source?hf4HostReflectionTransmission(eclipses[sources.indexOf(source)],source,hostBody):1;
+      });
+      if(factors.some(factor=>factor<1)){
+        const visual=hf11r5Reflection(host.angularRadiusRadians,hostElevation,host.directionWorld.clone().negate(),
+          host.reflectionHF11R4.albedo,host.reflectionHF11R4.color,
+          reflectedPower.map((light,i)=>({...light,gain:light.gain*factors[i]!})));
+        reflection={...reflection,visual01:visual.visual01,color:visual.color};
+      }
+    }
     const reflectedGains=hf11r5ReflectionLights(reflection?.visual01??0);
     planetshine.intensity=reflectedGains.directional;
     planetshineFill.intensity=reflectedGains.hemisphere;
@@ -555,6 +660,8 @@ export function attachColsurfN1LocalNight(
       planetshine.target.position.copy(sitePosition);
     }
     eclipseRows=()=>{
+      const visualRings=eclipses.map((e,i)=>e&&visualPlane?hf4RingDisc(visualPlane,{id:e.id,direction:sources[i]!,angularRadius:e.visualRadius,distance:e.distance},
+      host?.hostRadiusEarth&&host.distancePlanetRadii&&hostProjection?e.distance/host.hostRadiusEarth*(hostProjection.distance/hostProjection.scale)/host.distancePlanetRadii:Infinity):null);
       const pct=(v:number)=>`${(100*v).toFixed(2)} %`;
       const baseline=localSources.reduce((sum,source)=>sum+directGain(source),0);
       const remaining=localSources.reduce((sum,source)=>sum+directGain(source)*(source.directTransmissionHF14??source.transmission01??1),0);
@@ -564,22 +671,37 @@ export function attachColsurfN1LocalNight(
       if(remaining>0)chroma.multiplyScalar(1/remaining);
       return [{label:'Luz directa original (ganancia)',value:pct(baseline)},
         {label:'Luz directa restante (ganancia)',value:pct(remaining)},
-        {label:'Reducción por eclipse',value:baseline>0?pct(1-remaining/baseline):'Sin luz directa sobre el horizonte'},
+        {label:'Reducción por ocultaciones',value:baseline>0?pct(1-remaining/baseline):'Sin luz directa sobre el horizonte'},
         {label:'Color directo combinado',value:remaining>0?'#'+chroma.getHexString():'Sin contribución'},
-        {label:'Luz reflejada visual',value:pct(reflection?.visual01??0)},
-        {label:'Relleno orbital HF4a (ganancia visual)',value:pct(orbitalFillHF4.intensity)},
-        {label:'Exposición difusa / directa HF7',value:pct(1-darkness)},
+        {label:'Luz reflejada visual de referencia',value:pct(referenceReflectionHF4?.visual01??0)},
+        {label:'Luz reflejada visual efectiva',value:pct(reflection?.visual01??0)},
+        {label:'Relleno orbital (ganancia visual)',value:pct(orbitalFillHF4.intensity)},
+        {label:'Exposición difusa / directa',value:pct(1-darkness)},
         {label:'Estrellas con luz directa',value:String(localSources.filter(s=>directGain(s)*(s.directTransmissionHF14??s.transmission01??1)>1e-8).length)},
-        {label:'Estrellas eclipsadas (óptica)',value:String(eclipses.filter(e=>e&&e.transmission<1-1e-8).length)},
+        {label:'Estrellas eclipsadas (óptica)',value:String(eclipses.filter(e=>e&&e.optical.transmission<1-1e-8).length)},
         ...eclipses.flatMap((e,i)=>e?[{label:`${e.id} · eclipse físico`,value:e.physicalCalibrated?pct(1-e.physical.transmission):`${pct(1-e.physical.transmission)} (aprox.; distancia/radio sin calibrar)`},
           {label:`${e.id} · eclipse visual`,value:pct(1-e.optical.transmission)},
           {label:`${e.id} · estado`,value:({NONE:'Sin eclipse',CONTACT:'Contacto',PARTIAL:'Parcial',ANNULAR:'Anular',TOTAL:'Total'} as const)[e.optical.kind]},
-          {label:`${e.id} · transmisión directa`,value:pct(e.directTransmission)},
-          {label:`${e.id} · disco sobre relieve HF16`,value:e.horizonTransmissionHF16===undefined?'Horizonte anterior':pct(e.horizonTransmissionHF16)},
+          {label:`${e.id} · transmisión directa`,value:pct(localSources[i]?.directTransmissionHF14??1)},
+          {label:`${e.id} · disco visual sobre relieve`,value:e.horizonTransmissionHF16===undefined?'Horizonte anterior':pct(e.horizonTransmissionHF16)},
           {label:`${e.id} · luz original`,value:pct(directGain(localSources[i]!))},
-          {label:`${e.id} · luz restante`,value:pct(directGain(localSources[i]!)*e.directTransmission)},
+          {label:`${e.id} · luz restante`,value:pct(directGain(localSources[i]!)*(localSources[i]?.directTransmissionHF14??1))},
           {label:`${e.id} · elevación / color`,value:`${((colsurfN1StellarAltitude(normal,sources[i]!)??0)*180/Math.PI).toFixed(2)}° · ${sources[i]!.sourceStarColorHex??'No disponible'}`},
           {label:`${e.id} · ocultadores`,value:e.optical.occultors.map(id=>id.startsWith('star:')?(sources[Number(id.slice(5))]?.sourceStarId??id):moonList.find(m=>m.id===id)?.label??id).join(', ')||'Ninguno'},
+          {label:`${e.id} · transmisión anular visual (aprox.)`,value:visualRings[i]?pct(visualRings[i]!.transmission):'Sin anillos proyectados'},
+          {label:`${e.id} · región anular`,value:visualRings[i]?({outside:'Exterior',gap:'Separación',band:'Banda',parallel:'Trayectoria paralela (no resuelta)'} as const)[visualRings[i]!.centre.region]:'Sin anillos proyectados'},
+          {label:`${e.id} · densidad óptica central`,value:visualRings[i]?visualRings[i]!.centre.tau.toFixed(3):'No aplicable'},
+          {label:`${e.id} · transmisión anular física (reconstrucción)`,value:physicalRings[i]?pct(physicalRings[i]!.transmission):'No evaluada'},
+          {label:`${e.id} · disco físico sobre relieve`,value:e.physicalHorizonHF4?pct(e.physicalHorizonHF4.available):'No calibrado'},
+          {label:`${e.id} · transmisión atmosférica visual`,value:pct(sky.hasAtmosphere ? .88-.22*(1-smooth(-.025,.16,colsurfN1StellarAltitude(normal,sources[i]!)??0)):1)},
+          {label:`${e.id} · disco enviado al renderizador`,value:solarDiscs.get(i+':'+(sources[i]!.sourceStarId??String(i)))?.core.visible?'Sí (sujeto a profundidad y transparencia)':'No'},
+          {label:`${e.id} · opacidad del halo antes de composición`,value:pct(solarDiscs.get(i+':'+(sources[i]!.sourceStarId??String(i)))?.halo.material.opacity??0)},
+          {label:`${e.id} · modelo de iluminación`,value:e.physicalDiscHF4?'Geometría física limitada por la silueta visual':'Aproximación óptica heredada'},
+          {label:`${e.id} · causa de atenuación`,value:[e.optical.transmission<1-1e-8?'Ocultación por disco sólido':null,
+            (e.horizonTransmissionHF16??1)<1?'Horizonte o relieve':null,
+            (visualRings[i]?.transmission??1)<1-1e-8?'Material anular':null,
+            sky.hasAtmosphere?'Atmósfera local':null,
+            !colsurfN1IsDirectionInFrustum(camera,new THREE.Vector3(sources[i]!.x,sources[i]!.y,sources[i]!.z))?'Fuera del campo de visión':null].filter(Boolean).join(' · ')||'Sin ocultación calculada'},
           {label:`${e.id} · radios físico / óptico`,value:`${(e.physicalRadius*180/Math.PI).toFixed(5)}° / ${(e.visualRadius*180/Math.PI).toFixed(5)}°`}]:[])];
     };
     if(scene.background instanceof THREE.Color)scene.background.copy(daySky).lerp(nightSky,darkness);
@@ -637,7 +759,6 @@ export function attachColsurfN1LocalNight(
       // Submission is not visibility: opaque topography in the final pass
       // masks the disk and its optical fringe per pixel, regardless of clock
       // direction. Do not switch off the enlarged disk at physical contact.
-      sun.core.visible=topographicOcclusionHF15R1||altitude>-radius;
 
       sun.core.position.copy(cameraPosition).addScaledVector(direction,skyDistance);
       sun.halo.position.copy(sun.core.position);
@@ -651,7 +772,10 @@ export function attachColsurfN1LocalNight(
       // La PSF mínima permite ver estrellas reales sin moverlas de dirección.
       sun.core.scale.set(presentation.renderedDiameter,presentation.renderedDiameter,1);
       // HF13: the optical profile changes neither the solid disc nor any light.
-      const eclipse=localSources[index]?.transmission01??1;
+      // Do not consume the physical illumination factor here. The solid
+      // globe and the alpha-composited rings mask the sprites in later passes.
+      const opticalStateHF4=hf4OpticalStarState(eclipses[index],altitude>-radius,topographicOcclusionHF15R1);
+      const eclipse=opticalStateHF4.haloTransmission;
       // Keep the halo/glare extent cap in the same unzoomed reference frame
       // as the core, rather than shrinking the optical layers during zoom.
       const worldPerPixel=presentation.renderedDiameter/presentation.renderedPixels*camera.zoom;
@@ -661,9 +785,9 @@ export function attachColsurfN1LocalNight(
       sun.outerHalo.scale.set(optics.outerDiameter,optics.outerDiameter,1);
       sun.glare.scale.set(optics.glareDiameter,optics.glareDiameter,1);
       sun.halo.visible=optics.innerOpacity>0;sun.outerHalo.visible=optics.outerOpacity>0;sun.glare.visible=optics.glareOpacity>0;
-      // Total optical eclipse suppresses the apparent photosphere; partial
+      // Total optical eclipse or explicit zero transmission suppresses the apparent photosphere; partial
       // contacts continue to use the established occulting globe composition.
-      if(eclipse<=0)sun.core.visible=false;
+      sun.core.visible=opticalStateHF4.coreVisible;
       // Ayuda a detectar soles físicamente alineados: dos astros casi
       // colineales no deben desplazarse artificialmente para separarlos.
       let nearestOtherStarDegrees:number|null=null;
@@ -838,7 +962,7 @@ export function attachColsurfN1LocalNight(
     camera.updateWorldMatrix(true,false);
     const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const desired=new Set(moonList.map(m=>m.id));
-    for(const [id,moon] of moons){if(!desired.has(id))moon.object.visible=false;}
+    for(const [id,moon] of moons){if(!desired.has(id)){moon.object.visible=false;moon.updateDetailHF3?.(0);}}
     for(const moon of moonList){
       const record=(active:boolean,inFrame:boolean,reason:string,illumination:string):void=>{
         if(moon.id==='host-planet'){
@@ -857,7 +981,7 @@ export function attachColsurfN1LocalNight(
       const opticalElevation=moon.horizonHF11R3?.elevation??Math.asin(clamp(normal.dot(moon.directionWorld.clone().normalize()),-1,1));
       if(!Number.isFinite(moon.angularRadiusRadians)||moon.angularRadiusRadians<=0||!Number.isFinite(moon.directionWorld.lengthSq())||moon.directionWorld.lengthSq()<1e-12||
         (!topographicOcclusionHF15R1&&!physicalVisible&&!hf11r5OpticalHorizon(opticalElevation,Math.PI/2-1e-6))){
-        const old=moons.get(moon.id);if(old)old.object.visible=false;
+        const old=moons.get(moon.id);if(old){old.object.visible=false;old.updateDetailHF3?.(0);}
         record(false,false,Number.isFinite(opticalElevation)&&opticalElevation< -Math.PI/2+1e-6?'Ocultación física y visual por el horizonte':'Geometría no válida','No evaluada');continue;
       }
       // Frustum/depth reales de la cámara eliminan cuerpos fuera del campo.
@@ -867,42 +991,7 @@ export function attachColsurfN1LocalNight(
         const conservativeExtent=Math.asin(Math.min(.999999,2*Math.sin(Math.min(Math.PI/2,angle))));
         if(!hf11r5OpticalHorizon(opticalElevation,conservativeExtent))continue;
       }
-      if(!instance){
-        if(moon.createVisual){
-          instance=moon.createVisual();
-        }else if(moon.presentation){
-          // Misma geología y atlas procedurales de la ficha, a LOD bajo.
-          const actual=createSystemSceneMoonRenderableV1(moon.presentation,null,null,{width:128,height:64});
-          const optionalSkyLayers:{object:THREE.Object3D;extentRadius:number}[]=[];
-          for(const layer of actual.root.children){
-            if(!(layer instanceof THREE.Mesh)||layer.name.includes('surface'))continue;
-            layer.geometry.computeBoundingSphere();
-            const bound=layer.geometry.boundingSphere;
-            if(bound)optionalSkyLayers.push({object:layer,extentRadius:(bound.radius+bound.center.length())*Math.max(layer.scale.x,layer.scale.y,layer.scale.z)});
-          }
-          instance={object:actual.root,nativeRadius:Math.max(1e-8,moon.presentation.presentationRadiusScene),resources:actual.resources,optionalSkyLayers};
-        }else{
-          const geometry=new THREE.SphereGeometry(1,32,20);
-          const material=new THREE.MeshStandardMaterial({color:moon.colorHex,roughness:.92,metalness:0});
-          instance={object:new THREE.Mesh(geometry,material),nativeRadius:1,resources:[geometry,material]};
-        }
-        instance.object.name='COLSURF.N1 luna orbital '+moon.id;
-        instance.object.traverse(obj=>{
-          obj.frustumCulled=false;
-          // La bruma del suelo sólo se aplica al terreno. Un astro a la
-          // distancia de la bóveda no debe desaparecer por el far de esa niebla.
-          if(obj instanceof THREE.Mesh){
-            const materials=Array.isArray(obj.material)?obj.material:[obj.material];
-            for(const material of materials){
-              if(material instanceof THREE.MeshStandardMaterial)material.fog=false;
-            }
-          }
-        });
-        instance.lighting=hf9BindLunarMaterial(instance.object);
-        if(!topographicOcclusionHF15R1)instance.horizon=hf11r5BindHorizon(instance.object);
-        scene.add(instance.object);
-        moons.set(moon.id,instance);
-      }
+      if(!instance)instance=ensureMoonHF4(moon);
       const lunarLights=moon.id==='host-planet'?reflectedLights:hf9LunarLights(sources,moon.centrePlanetRadiiWorld,moon.hostRadiusEarth);
       const altitude=moon.horizonHF11R3?.elevation??Math.asin(clamp(normal.dot(moon.directionWorld.clone().normalize()),-1,1));
       const observerDirection=moon.directionWorld.clone().negate();
@@ -917,14 +1006,9 @@ export function attachColsurfN1LocalNight(
       let extent=instance.coreExtentRadius??instance.nativeRadius;
       if(moon.createVisual||moon.visualAngularRadiusRadians!==undefined){
         const layers=instance.optionalSkyLayers??[];
-        const angle=moon.visualAngularRadiusRadians??moon.angularRadiusRadians;
-        const projection=moon.id==='host-planet'&&layers.some(layer=>layer.stableRingHF1)
-          ?hostSkyProjectionHF1(camera.near,skyDistance,angle,instance.nativeRadius,instance.coreExtentRadius??instance.nativeRadius,
-            layers.map(layer=>({extentRadius:layer.extentRadius,stableRingHF1:layer.stableRingHF1===true,enabled:layer.enabled?.()!==false})))
-          :hf11r1HostSkyProjection(camera.near,skyDistance,angle,instance.nativeRadius,
-            instance.coreExtentRadius??instance.nativeRadius,layers.map(layer=>layer.enabled?.()===false?0:layer.extentRadius));
+        const projection=moon===host&&hostInstance?hostProjection:projectionHF4(moon,instance,camera.near,skyDistance);
         // Full-volume placement: no far-plane slices through blue shells or rings.
-        if(!projection){instance.object.visible=false;
+        if(!projection){instance.object.visible=false;instance.updateDetailHF3?.(0);
           record(false,false,'Error de proyección: volumen sólido fuera de límites near/far',illumination);continue;}
         if(projection.included.some((included,i)=>!included&&layers[i]?.enabled?.()!==false))reason='Proyección activa · capa secundaria degradada';
         layers.forEach((layer,i)=>{layer.object.visible=projection.included[i]===true&&layer.enabled?.()!==false;if(layer.object.visible)extent=Math.max(extent,layer.extentRadius);});
@@ -944,7 +1028,7 @@ export function attachColsurfN1LocalNight(
       const visualExtent=Math.asin(clamp(extent*instance.object.scale.x/distance,0,.999999));
       if(instance.horizon)hf11r5UpdateHorizon(instance.horizon,cameraPosition,normal);
       if(!topographicOcclusionHF15R1&&!hf11r5OpticalHorizon(altitude,visualExtent)){
-        instance.object.visible=false;
+        instance.object.visible=false;instance.updateDetailHF3?.(0);
         record(false,false,'Envolvente visual bajo el horizonte',illumination);continue;
       }
       if(!physicalVisible)reason+=' · limbo magnificado (sin visibilidad física)';
@@ -952,6 +1036,12 @@ export function attachColsurfN1LocalNight(
       // not their artificial distance or the size of the projected globe.
       const sphere=new THREE.Sphere(instance.object.position.clone(),extent*instance.object.scale.x);
       const inFrame=frustum.intersectsSphere(sphere);
+      if(instance.updateDetailHF3){
+        const coreRadius=(instance.coreExtentRadius??instance.nativeRadius)*instance.object.scale.x;
+        const coreInFrame=frustum.intersectsSphere(new THREE.Sphere(instance.object.position,coreRadius));
+        const pixels=coreInFrame?coreRadius/Math.max(distance,coreRadius*1.05)*referenceViewportHF14*camera.zoom/Math.tan(THREE.MathUtils.degToRad(camera.fov)/2):0;
+        instance.updateDetailHF3(pixels);
+      }
       skyDraws.push({id:moon.id,distancePlanetRadii:moon.distancePlanetRadii??Infinity,object:instance.object,
         direction:moon.directionWorld,visualAngle:visualExtent,inFrame,renderDistance:distance,renderRadius:extent*instance.object.scale.x});
       if(moon.id==='host-planet')record(true,inFrame,reason,illumination);
@@ -987,7 +1077,7 @@ export function attachColsurfN1LocalNight(
     // Update no altera campos de cámara ni modifica la semilla/persistencia.
   };
   const _rotation=new THREE.Quaternion();
-  return Object.freeze({update,orbitalObserverHF1b:()=>orbitalObserverHF1b,reflectionHF11R4:()=>reflection,localSourcesHF11R4:()=>localSources,directDiagnosticHF11R4:()=>directDiagnostic,eclipseDiagnosticHF14:()=>eclipseRows(),
+  return Object.freeze({update,orbitalObserverHF1b:()=>orbitalObserverHF1b,reflectionHF11R4:()=>referenceReflectionHF4,effectiveReflectionHF4:()=>reflection,localSourcesHF11R4:()=>localSources,directDiagnosticHF11R4:()=>directDiagnostic,eclipseDiagnosticHF14:()=>eclipseRows(),
     renderHF11R4:(renderer:THREE.WebGLRenderer,camera:THREE.Camera,localOrbitalRoots39:readonly THREE.Object3D[] = [])=>{
       const background:THREE.Object3D[]=[stars,...planetPointsHF14.values()];
       for(const sun of solarDiscs.values())background.push(sun.outerHalo,sun.halo,sun.glare,sun.core);
@@ -1015,7 +1105,7 @@ export function attachColsurfN1LocalNight(
     }
     moons.clear();
     skyDraws.length=0;
-    reflection=null;localSources=[];eclipseRows=()=>[];
+    referenceReflectionHF4=null;reflection=null;localSources=[];eclipseRows=()=>[];
     orbitalNightFill.dispose();orbitalNightHemi.dispose();planetshine.dispose();planetshineFill.dispose();
     moonRenderStatesHF11R3.clear();
     for(const c of cloudMaterials){c.material.opacity=c.opacity;c.material.color.copy(c.color);}

@@ -204,6 +204,8 @@ import { GIANT_ATMOSPHERE_FINE_SEGMENTS_VISCATM1C,
   giantAtmosphereFineShellRequiredVISCATM1c,
 } from './system-scene-giant-atmosphere-geometry-viscatm1c';
 
+import {GasvisProgressiveAtlasHF3,gasvisCanonicalSeedHF3,gasvisCloudMaterialHF3} from './system-scene-giant-atmosphere-progressive-gasvis1-hf3';
+import {gasvisHighWidthHF3} from './system-scene-giant-atmosphere-native-gasvis1-hf3';
 import {
   buildSystemSceneGiantAtmosphereTextureV1,
   type SystemSceneGiantAtmosphereTextureData,
@@ -2520,6 +2522,7 @@ class ThreeSystemSceneRuntime
   private readonly infrastructureVisualBindings386: Array<{bodyId:string;radius:number;visual:Vida38InfrastructureVisual386}> = [];
 
   /** VIS-3D.1: at most one near-camera planet carries extra GPU texture maps. */
+  private gasvisHighHF3:{id:string;atlas:GasvisProgressiveAtlasHF3}|null=null;
   private detailedPlanetTexture: {
     id: string;
     detailWidth: number;
@@ -7625,6 +7628,7 @@ class ThreeSystemSceneRuntime
 
   private clearFrameObjects():
     void {
+    this.releaseGasvisHighHF3();
     // 38.9: release snapshot identity lookups together with scene resources.
     this.lightingTargets389 = [];
     this.orbvis1r7PhysicalDay = Number.NaN;
@@ -8488,6 +8492,7 @@ class ThreeSystemSceneRuntime
   }
 
   private releasePlanetaryLodGpuLODGRP1(): void {
+    this.releaseGasvisHighHF3();
     for (const entry of this.planetaryLodInstalledLODGRP1) {
       entry.material.map=entry.originalMap;
       entry.material.roughnessMap=entry.originalRoughness;
@@ -8711,6 +8716,13 @@ class ThreeSystemSceneRuntime
     ) ? closestPlanet!.id : groupGiant ? groupStatusLODGRP1.hostId : null;
     this.updateGiantAtmosphereFineGeometryVISCATM1c(geometryFocus);
 
+    // HF3 is an overlay of the approved 256/512 LOD. In a prepared LODGRP
+    // group it upgrades ONLY the visible host, never its moons or all bodies.
+    const highCandidate = groupHoldsLodLODGRP1
+      ? groupStatusLODGRP1.phase==='HIGH'&&closestPlanet?.id===groupStatusLODGRP1.hostId?closestPlanet:null
+      : candidate;
+    this.updateGasvisHighHF3(highCandidate);
+
     // 38.7x: the same microstructure atlas as the fiche for a single nearby
     // asteroid/comet/TNO/captured body. At distance the canonical light LOD
     // continues unchanged; no atlas is generated for unseen bodies.
@@ -8735,6 +8747,37 @@ class ThreeSystemSceneRuntime
       this.releaseFocusedMinorBodyAtlas387x();
       if (closestMinor !== null) this.installFocusedMinorBodyAtlas387x(closestMinor.id);
     }
+  }
+
+  private releaseGasvisHighHF3():void {
+    this.gasvisHighHF3?.atlas.dispose();this.gasvisHighHF3=null;
+  }
+
+  private updateGasvisHighHF3(candidate:{id:string;projectedDiameter:number;binding:SystemSceneBodyLodBindingV1}|null):void {
+    const body=candidate?this.bodySnapshotById.get(candidate.id):null;
+    const material=candidate?.binding.mesh.material;
+    if(!candidate||body?.kind!=='planet'||body.giantAtmosphere===null||!(material instanceof THREE.MeshStandardMaterial)){
+      this.releaseGasvisHighHF3();return;
+    }
+    if(this.gasvisHighHF3?.id!==candidate.id)this.releaseGasvisHighHF3();
+    const group=this.planetaryLodGroupLODGRP1;
+    const budget=group.cacheStats;
+    const remaining=group.isHigh?budget.activeBudget-budget.activeBytes:Infinity;
+    // Reserve room for both CPU atlas layers; never expand a saturated group.
+    const cap=remaining>=16*1024*1024?2048:remaining>=4*1024*1024?1024:0;
+    if(!this.gasvisHighHF3){
+      if(!gasvisHighWidthHF3(candidate.projectedDiameter,0,Math.min(cap,this.renderer.capabilities.maxTextureSize)))return;
+      const detailed=this.detailedPlanetTexture;
+      const grouped=this.planetaryLodInstalledLODGRP1.find(entry=>entry.material===material);
+      // Resolve the original canonical seed, not the generic solid atlas seed.
+      const source=detailed?.id===candidate.id?detailed.originalMap:grouped?.originalMap??material.map;
+      const seed=gasvisCanonicalSeedHF3(source);
+      if(seed===undefined)return;
+      const cloud=detailed?.id===candidate.id?detailed.cloudMaterial:grouped?.cloudMaterial??
+        gasvisCloudMaterialHF3(this.giantAtmosphereShellsVISCATM1c.get(candidate.id)?.map(shell=>shell.mesh)??[]);
+      this.gasvisHighHF3={id:candidate.id,atlas:new GasvisProgressiveAtlasHF3(body.giantAtmosphere,seed,material,cloud,()=>this.wakePlanetaryLodFrameLODGRP1())};
+    }
+    this.gasvisHighHF3.atlas.update(candidate.projectedDiameter,this.renderer,cap);
   }
 
   private updateGiantAtmosphereFineGeometryVISCATM1c(id: string | null): void {
@@ -9036,6 +9079,7 @@ class ThreeSystemSceneRuntime
   }
 
   private releaseDetailedPlanetTexture(): void {
+    this.releaseGasvisHighHF3();
     const previous = this.detailedPlanetTexture;
     if (previous === null) return;
     previous.material.map = previous.originalMap;
@@ -9979,8 +10023,12 @@ export function createSystemScenePlanetAppearanceV1(
   installSolidSurfaceDebugShaderVISSURF5c(material, surfaceRenderModeVISSURF5c);
 
   const overlays: THREE.Object3D[] = [];
+  const implicitDeepEnvelopeOptics = planet.giantAtmosphere !== null;
 
-  const cloudLayer = !showPlanetOpticalLayerVISSURF5c(surfaceRenderModeVISSURF5c, 'CLOUDS') ? null :
+  // GASVIS.1-HF3-HF1: for non-rocky planets the visible atmosphere is already
+  // encoded in the cloud-top texture itself. Keeping extra optical shells in
+  // fiche and scientific scene produces an artificial halo around the body.
+  const cloudLayer = implicitDeepEnvelopeOptics || !showPlanetOpticalLayerVISSURF5c(surfaceRenderModeVISSURF5c, 'CLOUDS') ? null :
     cloudLayerMeshOrNull(
       planet,
       semanticSurface,
@@ -10005,7 +10053,7 @@ export function createSystemScenePlanetAppearanceV1(
     );
   }
 
-  const atmosphere = !showPlanetOpticalLayerVISSURF5c(surfaceRenderModeVISSURF5c, 'ATMOSPHERE') ? null :
+  const atmosphere = implicitDeepEnvelopeOptics || !showPlanetOpticalLayerVISSURF5c(surfaceRenderModeVISSURF5c, 'ATMOSPHERE') ? null :
     atmosphereLayerMeshOrNull(
       planet,
       atmosphereOptics,

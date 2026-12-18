@@ -16,15 +16,15 @@ check('Soles indexados por su identidad física',night.includes("const key=index
 check('Todos los soles se procesan, no solo el principal',night.includes('sources.forEach((source,index)=>{'));
 check('Su dirección física determina proyección',night.includes('sun.core.position.copy(cameraPosition).addScaledVector(direction,skyDistance)'));
 check('No se alteran los vectores orbitales',night.includes('new THREE.Vector3(source.x,source.y,source.z)'));
-check('HF15R1: horizonte geométrico para iluminación y fallback; relieve para disco',night.includes('sun.core.visible=topographicOcclusionHF15R1||altitude>-radius')&&night.includes('colsurfN2DirectStarTransmission(normal,source)'));
+check('HF15R1: horizonte geométrico para iluminación y fallback; relieve para disco',night.includes('hf4OpticalStarState(eclipses[index],altitude>-radius,topographicOcclusionHF15R1)')&&night.includes('colsurfN2DirectStarTransmission(normal,source)'));
 check('Conserva las estrellas de fondo',night.includes('stars.position.copy(cameraPosition)'));
 check('Conserva el modelo de fases de luna',night.includes('colsurfN1MoonAboveHorizon(normal,moon)'));
 check('Conserva las balizas locales',night.includes('for(const beacon of beacons)beacon.intensity=1.15*darkness'));
 check('Conserva el relleno nocturno de HF3',night.includes('lamp.intensity=.0015*darkness'));
 check('Utiliza el tamaño angular físico como entrada',night.includes('physicalAngularRadius:number'));
 check('Transformación angular de perspectiva',night.includes('camera.getEffectiveFOV()'));
-check('PSF mínima medida en píxeles',night.includes('worldPerPixel*2.75'));
-check('Mantiene el tamaño físico cuando ya es resoluble',night.includes('Math.max(physicalDiameter,worldPerPixel*2.75)'));
+check('PSF mínima medida en píxeles',night.includes('referenceWorldPerPixel*Math.max(2.75,opticalFloorPx)'));
+check('Mantiene el tamaño físico cuando ya es resoluble',night.includes('Math.max(physicalDiameter,referenceWorldPerPixel*Math.max(2.75,opticalFloorPx))'));
 check('Tamaño aplicado solo a los sprites, no a direcciones',night.includes('sun.core.scale.set(presentation.renderedDiameter'));
 check('La posición del sol sigue el marco celeste',night.includes('sun.halo.position.copy(sun.core.position)'));
 check('Viewport real desde la superficie colonial',preview.includes('this.canvasRef.nativeElement.clientHeight'));

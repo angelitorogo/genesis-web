@@ -1,10 +1,11 @@
 import type { SystemSceneSnapshot } from './system-scene-snapshot';
-/** ORBVIS.2-HF1: half the ORBVIS.2 visual diameter for deep-envelope hosts.
- * Giants were already at 1/4; mini-Neptunes were previously unscaled.
+/** ORBVIS.2-HF1-HF1: all moons around deep-envelope hosts use the same reduced
+ * visual diameter contract in ORBVIS.2. Mini-Neptunes were still larger than
+ * gas/ice giant moons, causing visual inconsistency in ficha and scene.
  * Context-specific; never scientific. */
 export function orbvis2MoonScale(regime:string|null|undefined):number {
   if(regime==='GAS_GIANT'||regime==='ICE_GIANT')return .125;
-  if(regime==='MINI_NEPTUNE')return .5;
+  if(regime==='MINI_NEPTUNE')return .125;
   return 1;
 }
 /** Applied AFTER orbital layout and before renderer consumers (including R8). */

@@ -1,3 +1,4 @@
+import {hf4RingBands} from '../infrastructure/colsurf-ringvis1-hf4-optics';
 import {environmentKey398,rememberRasters398,validRasters398} from '../environment/environment-cache-398';
 import {surfaceResourceCache398} from '../infrastructure/surface-resource-cache-398';
 import {prewarmMaterial398} from '../infrastructure/surface-material-cache-398';
@@ -91,6 +92,7 @@ import { createV2BodyLightBinding, v2SmallBodyDayNightProfile } from '../system/
 import { installSystemSceneUrbanNightHF4g } from '../system/system-scene-urban-night-hf4g';
 import { updatePreviewStellarLightBindingVISSURF6,suppressPreviewStellarLightHF4hR4,installPreviewMoonNightHF4hR4 } from './scientific-body-preview-stellar-binding-vissurf6';
 
+import {GasvisProgressiveAtlasHF3,gasvisCanonicalSeedHF3,gasvisCloudMaterialHF3,gasvisPreviewDiameterHF3} from '../system/system-scene-giant-atmosphere-progressive-gasvis1-hf3';
 import {
   createSystemScenePlanetAppearanceV1,
   type SystemScenePlanetTextureDimensionsV1,
@@ -2017,6 +2019,7 @@ export class ScientificBodyPreview
     ResizeObserver | null =
       null;
 
+  private gasvisPreviewHF3:{mesh:THREE.Mesh;atlas:GasvisProgressiveAtlasHF3}|null=null;
   private resources:
     { dispose(): void }[] =
       [];
@@ -3314,6 +3317,13 @@ export class ScientificBodyPreview
     );
     sphere.scale.setScalar(radius);
     spinPivot.add(sphere);
+    if(planet.giantAtmosphere!==null){
+      const seed=gasvisCanonicalSeedHF3(appearance.material.map);
+      if(seed!==undefined){
+        const atlas=new GasvisProgressiveAtlasHF3(planet.giantAtmosphere,seed,appearance.material,gasvisCloudMaterialHF3(appearance.overlays));
+        this.gasvisPreviewHF3={mesh:sphere,atlas};this.resources.push(atlas);
+      }
+    }
     if(this.model.kind===ScientificBodyPreviewKind.PLANET&&this.model.primary.planetId===planet.planetId){
       this.surfaceMesh39=sphere;
       const world=surfaceWorld39(this.model);
@@ -4441,6 +4451,10 @@ export class ScientificBodyPreview
           const sources=this.previewStellarSources()??[];
           for(const support of this.remoteColonySupportsHF3)support.update(sources);
         }
+        if(this.gasvisPreviewHF3){
+          const {mesh,atlas}=this.gasvisPreviewHF3;
+          atlas.update(this.colonyNightN1?0:gasvisPreviewDiameterHF3(mesh,this.camera,this.renderer.domElement.clientHeight||this.renderer.domElement.height),this.renderer);
+        }
         if(this.colonyNightN1){
           const roots39=this.surfaceOrbitalVisible39()?Array.from(new Set(this.artificialSatelliteBindings
             .filter(binding=>binding.orbitPivot.parent?.visible)
@@ -4485,6 +4499,9 @@ export class ScientificBodyPreview
         SCIENTIFIC_PREVIEW_PLANET_TEXTURE_BALANCED,
       );
 
+    const seedHF3=gasvisCanonicalSeedHF3(appearance.material.map);
+    const gasvisHostHF3=planet.giantAtmosphere!==null&&seedHF3!==undefined
+      ?new GasvisProgressiveAtlasHF3(planet.giantAtmosphere,seedHF3,appearance.material,gasvisCloudMaterialHF3(appearance.overlays)):null;
     const hostSnowHF4=this.attachPreviewSnowHF4(appearance.material,planet);
     const geometry=new THREE.SphereGeometry(1,128,80);
     const opticalGeometries:THREE.BufferGeometry[]=[];
@@ -4591,8 +4608,10 @@ export class ScientificBodyPreview
         binding.lightColorsView?.[i]?.set(light?.colorHex??'#ffffff');
       }
     };
-    return {object,nativeRadius:coreExtentRadius,coreExtentRadius,optionalSkyLayers,updateOptics,updateHostAtmosphereHF1:hostAtmosphereHF1.update,
-      resources:[{dispose:()=>restoreSurfaceOrbitalLights39(hostEmission39)},...(hostSnowHF4?[hostSnowHF4]:[]),geometry,...opticalGeometries,appearance.material,...appearance.resources,...(rings?.resources??[]),...(orbital39?.resources??[])]};
+    return {object,nativeRadius:coreExtentRadius,coreExtentRadius,solidInscribedRadiusHF4:Math.min(shape.x,shape.y,shape.z),optionalSkyLayers,updateOptics,updateHostAtmosphereHF1:hostAtmosphereHF1.update,
+      ...(rings&&planet.ring?{naturalRingsHF4:{object:rings.group,bands:hf4RingBands(scientificRingPresentation(planet.ring),rings.bandSpecs)}}:{}),
+      ...(gasvisHostHF3?{updateDetailHF3:(pixels:number)=>{if(this.renderer)gasvisHostHF3.update(pixels,this.renderer);}}:{}),
+      resources:[...(gasvisHostHF3?[gasvisHostHF3]:[]),{dispose:()=>restoreSurfaceOrbitalLights39(hostEmission39)},...(hostSnowHF4?[hostSnowHF4]:[]),geometry,...opticalGeometries,appearance.material,...appearance.resources,...(rings?.resources??[]),...(orbital39?.resources??[])]};
   }
   private colonyHostPlanetHF11R1():ScientificPlanetPreviewVisual|null{
     return this.model.kind===ScientificBodyPreviewKind.MOON?this.model.hostPlanet:
@@ -4717,7 +4736,8 @@ export class ScientificBodyPreview
     const host=this.colonyProjectedMoonsN2.find(m=>m.id==='host-planet');
     const geom=this.colonyHostGeometryHF11R3,horizon=host?.horizonHF11R3;
     const render=this.colonyNightN1?.moonRenderStateHF11R3('host-planet');
-    const reflection=this.colonyNightN1?.reflectionHF11R4();
+    const referenceReflectionHF4=this.colonyNightN1?.reflectionHF11R4();
+    const reflection=this.colonyNightN1?.effectiveReflectionHF4();
     const degrees=(rad:number)=>`${(rad*180/Math.PI).toFixed(2)}°`;
     const labels={ABOVE:'Disco sobre el horizonte',PARTIAL:'Disco parcialmente visible',TANGENT:'Tangente al horizonte',BELOW:'Bajo el horizonte'};
     const rows=[
@@ -4740,7 +4760,8 @@ export class ScientificBodyPreview
       {label:'Recorte visual',value:render?.horizonHF11R4??'No disponible'},
       {label:'Tránsitos / ocultaciones',value:render?.compositionHF11R4??'No disponible'},
       {label:'Luz reflejada relativa (aprox.)',value:reflection?`${(100*reflection.physical01).toFixed(4)} %`:'No disponible'},
-      {label:'Luz reflejada visual',value:reflection?`${(100*reflection.visual01).toFixed(2)} %`:'No disponible'},
+      {label:'Luz reflejada visual de referencia',value:referenceReflectionHF4?`${(100*referenceReflectionHF4.visual01).toFixed(2)} %`:'No disponible'},
+      {label:'Luz reflejada visual efectiva',value:reflection?`${(100*reflection.visual01).toFixed(2)} %`:'No disponible'},
       {label:'Ganancia direccional / hemisférica',value:reflection?`${hf11r5ReflectionLights(reflection.visual01).directional.toFixed(4)} / ${hf11r5ReflectionLights(reflection.visual01).hemisphere.toFixed(4)}`:'No disponible'},
       {label:'Fase reflectante ponderada',value:reflection?`${(100*reflection.phase01).toFixed(2)} %`:'No disponible'},
       {label:'Fuentes directas (ganancia relativa)',value:this.colonyNightN1?.directDiagnosticHF11R4()??'No disponible'},
@@ -5153,6 +5174,7 @@ export class ScientificBodyPreview
 
     this.resources =
       [];
+    this.gasvisPreviewHF3=null;
     this.localMoonBindings =
       [];
     this.localSpinBindings =

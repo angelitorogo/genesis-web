@@ -92,8 +92,8 @@ const night=read(dir+'colsurf-n1-local-night.ts'),terrain=read(dir+'colvis3-nati
 check(terrain.includes('const meshes:(THREE.Mesh|undefined)[]=[surface,planetPatchTerrain,landscapeTerrain]')&&terrain.includes('surfaceVisibleNativeEdges39(p,ix,nativeCut.radius,nativeCut.centreY)')&&terrain.includes('if(waterMesh)meshes.push(waterMesh);')&&terrain.includes('builder.edge(a,b);builder.edge(b,c);builder.edge(c,a)'),'Mallas reales de producción y sustitución del globo por agua cuando procede');
 check(terrain.includes('colvis3BuildHF16Horizon({x:0,y:eyeY,z:0},colonySite,surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh,nativeCut39)'),'Integración real del terreno y agua en el perfil HF16');
 check(terrain.includes('if(horizonHF16!==undefined)return horizonHF16;')&&preview.includes('this.colonySurfaceContextT7e?.horizonHF16()'),'Perfil fijo cacheado conectado al visor');
-check(night.includes('hf16DiscVisibility(localDiscHF16(star)')&&night.includes('horizonTransmissionHF16:eclipse.horizonTransmissionHF16'),'Conexión HF16 → HF14 → fuentes');
-check(night.includes('!sky.hasAtmosphere&&eclipse.horizonTransmissionHF16!==undefined'),'Crepúsculo atmosférico conservado');
+check(night.includes('hf16DiscVisibility(localDiscHF16(star)')&&night.includes('...hf4LocalIllumination(eclipse,source.transmission01,'),'Conexión HF16 → HF14 → fuentes');
+check(night.includes('directRings[index]?.transmission??1,!sky.hasAtmosphere)'),'Crepúsculo atmosférico conservado');
 check(night.includes('const reflectedLights=host?hostLights(host,sources):[]'),'Planetshine conservado');
 console.log(`GENESIS HF16: ${n} comprobaciones geométricas, numéricas, de consumidores con dobles e integración estática correctas.`);
 

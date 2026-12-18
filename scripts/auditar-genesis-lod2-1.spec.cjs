@@ -31,7 +31,7 @@ for(const current of [null,512,1024]) {
 }
 check('diámetro inválido',()=>assert.throws(()=>focused(NaN,null),RangeError));
 check('anchura previa inválida',()=>assert.throws(()=>focused(350,4096),RangeError));
-check('preserva versión científica del generador',()=>assert.equal(version,3));
+check('versión de caché visual GASVIS HF2',()=>assert.equal(version,4));
 check('candidato con histéresis global sigue limitado a uno',()=>{
   assert(scene.includes('closestPlanet.projectedDiameter >= (previous?.id === closestPlanet.id ? 210 : 300)'));
   assert(scene.includes('this.installDetailedPlanetTexture(candidate.id, candidate.binding, detailWidth)'));

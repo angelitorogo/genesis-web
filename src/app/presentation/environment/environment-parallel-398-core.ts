@@ -1,3 +1,5 @@
+import {buildGasvisNativeAtlasHF3,type GasvisNativeRequestHF3} from '../system/system-scene-giant-atmosphere-native-gasvis1-hf3';
+import type {SystemSceneGiantAtmosphereTextureData} from '../system/system-scene-giant-atmosphere-texture';
 import {canonicalSurfaceGeology396,createEnvironmentWorld396,environmentOrigin398,type EnvironmentWorld396,type EnvironmentAtlasSource396,type EnvironmentPlanetVisual396,type EnvironmentMoonVisual396} from './environment-world-396';
 import type {EnvironmentFacts396} from './regional-environment-396';
 import {riverSampler398,type RiverNetwork395} from '../infrastructure/surface-rivers-39-5';
@@ -27,9 +29,10 @@ export function restoreEnvironment398(input:EnvironmentInput398){
  return profile?createEnvironmentWorld396(input.facts,profile,source):null;
 }
 export type MapRasters398=Readonly<Record<EnvironmentMap396,ReturnType<typeof mapPixels396>>>;
-export type Job398={kind:'map'|'snow';input:EnvironmentInput398}|{kind:'terrain';input:TerrainInput398}|{kind:'atlas';input:PerfAtlasJob39}|{kind:'material';seed:number;moon:boolean};
-export type Result398={kind:'map';rasters:MapRasters398}|{kind:'snow';pixels:Uint8Array}|{kind:'terrain';plan:TerrainPlan398}|{kind:'atlas';result:PerfAtlasResult39}|{kind:'material';terrain:Uint8Array;mineral:Uint8Array};
+export type Job398={kind:'gasvis';input:GasvisNativeRequestHF3}|{kind:'map'|'snow';input:EnvironmentInput398}|{kind:'terrain';input:TerrainInput398}|{kind:'atlas';input:PerfAtlasJob39}|{kind:'material';seed:number;moon:boolean};
+export type Result398={kind:'gasvis';atlas:SystemSceneGiantAtmosphereTextureData}|{kind:'map';rasters:MapRasters398}|{kind:'snow';pixels:Uint8Array}|{kind:'terrain';plan:TerrainPlan398}|{kind:'atlas';result:PerfAtlasResult39}|{kind:'material';terrain:Uint8Array;mineral:Uint8Array};
 export async function executeEnvironment398(job:Job398):Promise<Result398>{
+ if(job.kind==='gasvis')return {kind:'gasvis',atlas:buildGasvisNativeAtlasHF3(job.input)};
  if(job.kind==='terrain')return {kind:'terrain',plan:terrainPlan398(job.input)};
  if(job.kind==='atlas')return {kind:'atlas',result:runAtlasJobPERF1(job.input)};
  if(job.kind==='material')return {kind:'material',terrain:colvis3ColonyTerrainAtlasT7k(job.seed,job.moon,512),mineral:colsurf4r6MineralAtlas(job.seed,job.moon,256)};
@@ -41,5 +44,5 @@ export async function executeEnvironment398(job:Job398):Promise<Result398>{
 }
 
 export function resultTransfers398(result:Result398):ArrayBuffer[]{
- switch(result.kind){case 'terrain':return terrainTransfers398(result.plan);case 'map':return Object.values(result.rasters).map(r=>r.rgba.buffer as ArrayBuffer);case 'snow':return [result.pixels.buffer as ArrayBuffer];case 'material':return [result.terrain.buffer as ArrayBuffer,result.mineral.buffer as ArrayBuffer];case 'atlas':return [...(result.result.shore?[result.result.shore.buffer as ArrayBuffer]:[]),...(result.result.albedo?[result.result.albedo.buffer as ArrayBuffer]:[])];}
+ switch(result.kind){case 'gasvis':return [result.atlas.albedoRgba.buffer as ArrayBuffer,...(result.atlas.upperHazeRgba?[result.atlas.upperHazeRgba.buffer as ArrayBuffer]:[])];case 'terrain':return terrainTransfers398(result.plan);case 'map':return Object.values(result.rasters).map(r=>r.rgba.buffer as ArrayBuffer);case 'snow':return [result.pixels.buffer as ArrayBuffer];case 'material':return [result.terrain.buffer as ArrayBuffer,result.mineral.buffer as ArrayBuffer];case 'atlas':return [...(result.result.shore?[result.result.shore.buffer as ArrayBuffer]:[]),...(result.result.albedo?[result.result.albedo.buffer as ArrayBuffer]:[])];}
 }

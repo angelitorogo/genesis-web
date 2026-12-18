@@ -4,6 +4,8 @@ type Slot={worker:Worker;task:Task|null;idleSince:number};
 const queue:Task[]=[],slots:Slot[]=[];let serial=0,timer:ReturnType<typeof setInterval>|undefined;
 export const environmentParallelStats398={completed:0,cancelled:0,fallback:0,queueMs:0,workerMs:0};
 const jobBytes398=(job:Job398):number=>{
+ // Reserve the expected output too: 16 MiB for a 2048 two-layer atlas.
+ if(job.kind==='gasvis')return job.input.width*job.input.width*(job.input.atmosphere.presentationUpperHaze01>0.06?4:2)+8192;
  if(job.kind==='terrain')return job.input.positions.byteLength+job.input.indices.byteLength+job.input.attributes.reduce((n,a)=>n+a.data.byteLength,0);
  if(job.kind==='atlas')return (job.input.atlas?.mask.byteLength??0)+(job.input.display?.byteLength??0)+(job.input.restore?.byteLength??0);
  if(job.kind==='material')return 1024;

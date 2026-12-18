@@ -69,8 +69,11 @@ try{
  // spy. The new star layers may not be rendered on top of the opaque terrain.
  class Node{constructor(name=''){this.name=name;this.children=[];this.parent=null;this.visible=true;}add(...nodes){for(const x of nodes){x.parent?.remove(x);this.children.push(x);x.parent=this;}}remove(...nodes){for(const x of nodes){const i=this.children.indexOf(x);if(i>=0){this.children.splice(i,1);x.parent=null;}}}}
  class Scene extends Node{constructor(){super();this.background=null;}}
+ class PerspectiveCamera{};class Vector3{};class Matrix4{};class Sphere{};
+ const threeSpy={Scene,PerspectiveCamera,Vector3,Matrix4,Sphere},orbitalDepth={};
+ vm.runInNewContext(ts.transpileModule(read(dir+'surface-orbital-depth-39.ts'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports:orbitalDepth,require:name=>name==='three'?threeSpy:(()=>{throw Error(name)})()});
  const exports={};const compositorSource=read(dir+'colsurf-n2-hf11r4-sky-compositor.ts');
- vm.runInNewContext(ts.transpileModule(compositorSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:name=>name==='three'?{Scene}:name==='./colsurf-n2-hf11r4-optics'?compiled('colsurf-n2-hf11r4-optics'):name==='./colsurf-n2-hf11r5-optics'?compiled('colsurf-n2-hf11r5-optics'):(()=>{throw Error(name)})()});
+ vm.runInNewContext(ts.transpileModule(compositorSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:name=>name==='three'?threeSpy:name==='./colsurf-n2-hf11r4-optics'?compiled('colsurf-n2-hf11r4-optics'):name==='./colsurf-n2-hf11r5-optics'?compiled('colsurf-n2-hf11r5-optics'):name==='./surface-orbital-depth-39'?orbitalDepth:(()=>{throw Error(name)})()});
  const scene=new Scene(),background=['firmament','outerHalo','innerHalo','glare','core'].map(x=>new Node(x)),planet=new Node('host'),terrain=new Node('relief'),original={color:0};
  scene.background=original;scene.add(...background,planet,terrain);
  const calls=[],renderer={autoClear:true,localClippingEnabled:false,info:{autoReset:true,reset(){}},clearDepth(){calls.push('depth');},render(s){calls.push(s.children.map(o=>o.name).join(','));}};
@@ -80,10 +83,10 @@ try{
  const night=read(dir+'colsurf-n1-local-night.ts'),preview=read('presentation/scientific-body-preview/scientific-body-preview.ts');
  check(night.includes('nativeSurfaceHF15R1?:THREE.Mesh')&&night.includes('topographicOcclusionHF15R1=nativeSurfaceHF15R1!==undefined')&&preview.includes('this.colonyLightingHF10!==null,entry.surfaceMesh'),'Superficie nativa conectada en producción');
  check(!night.includes('sun.horizon')&&!night.includes('sun.opticalHorizon')&&!night.includes('clippingPlanes')&&!night.includes('hf11r4BindHorizon(core)'),'No hay planos artificiales en el disco y las capas');
- check(night.includes('sun.core.visible=topographicOcclusionHF15R1||altitude>-radius')&&night.includes('eclipse,topographicOcclusionHF15R1)'),'Sin culling ni fade geométrico prematuro cuando existe terreno');
- check(night.includes('if(eclipse<=0)sun.core.visible=false')&&night.includes('const eclipse=localSources[index]?.transmission01??1'),'Totalidad HF14 conserva su supresión óptica');
+ check(night.includes('hf4OpticalStarState(eclipses[index],altitude>-radius,topographicOcclusionHF15R1)')&&night.includes('eclipse,topographicOcclusionHF15R1)'),'Sin culling ni fade geométrico prematuro cuando existe terreno');
+ check(night.includes('sun.core.visible=opticalStateHF4.coreVisible')&&night.includes('const eclipse=opticalStateHF4.haloTransmission'),'Totalidad HF14 conserva su supresión óptica');
  check(night.includes('if(!topographicOcclusionHF15R1)instance.horizon=hf11r5BindHorizon(instance.object)')&&night.includes('hf11r5UpdateHorizon(instance.horizon,cameraPosition,normal)'),'Planetas/lunas: plano HF11R5 únicamente sin relieve nativo');
- check(night.includes('background.push(sun.outerHalo,sun.halo,sun.glare,sun.core)')&&night.includes('compositor.render(renderer,scene,camera,background,skyDraws)'),'Orden óptico de producción');
+ check(night.includes('background.push(sun.outerHalo,sun.halo,sun.glare,sun.core)')&&night.includes('compositor.render(renderer,scene,camera,background,skyDraws,localOrbitalRoots39)'),'Orden óptico de producción');
  check(night.includes('colsurfN1EvaluateDaylight(normal,localSources')&&night.includes('colsurfN2HF6CloudLightRGB(localSources')&&night.includes('planetshine.intensity=reflectedGains.directional'),'Iluminación, nubes y planetshine conservados');
  for(const f of [dir+'colsurf-n1-local-night.ts',dir+'colsurf-n2-hf13-stellar-optics.ts',dir+'colsurf-n2-hf15r1-topographic-horizon.spec.ts','presentation/scientific-body-preview/scientific-body-preview.ts']){
   const ast=ts.createSourceFile(f,read(f),ts.ScriptTarget.ES2022,true,ts.ScriptKind.TS);check(ast.parseDiagnostics.length===0,'Sintaxis '+f);

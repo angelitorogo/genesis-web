@@ -1,7 +1,7 @@
 import { buildSystemSceneGiantAtmospherePresentationV1 } from './system-scene-giant-atmosphere-presentation';
 import { buildSystemSceneGiantAtmosphereTextureV1 } from './system-scene-giant-atmosphere-texture';
 import { refineGiantAtmosphereMultiresVISCATM1, giantAtmosphereFocusWidthVISCATM1 } from './system-scene-giant-atmosphere-multires-viscatm1';
-import { refinePlanetRgbaTextureV1 } from './system-scene-planet-texture-refinement';
+import { gasvisSeedForFamilyHF2, gasvisRefinementErrorHF2, gasvisEqualBytesHF2 } from './system-scene-giant-atmosphere-gasvis1-hf2.test-support';
 
 const presentation = (planetType: 'GAS_GIANT' | 'ICE_GIANT' | 'MINI_NEPTUNE') =>
   buildSystemSceneGiantAtmospherePresentationV1({
@@ -26,20 +26,6 @@ const atlas = (regime: 'GAS_GIANT' | 'ICE_GIANT' | 'MINI_NEPTUNE', id = 'giant-7
   buildSystemSceneGiantAtmosphereTextureV1({
     systemIdentity: 'V3-GAL-8/SYS-6', planetId: id, atmosphere: presentation(regime),
   });
-
-const energy = (rgba: Uint8Array, width: number): number => {
-  let total = 0;
-  let count = 0;
-  for (let y = 24; y < width / 2 - 24; y += 5) {
-    for (let x = 3; x < width - 12; x += 7) {
-      const i = (y * width + x) * 4;
-      total += Math.abs(rgba[i]! - rgba[i + 4]!) +
-        Math.abs(rgba[i]! - rgba[i + width * 4]!);
-      count += 2;
-    }
-  }
-  return total / count;
-};
 
 const seamSafe = (rgba: Uint8Array, width: number): boolean => {
   for (let y = 0; y < width / 2; y++) {
@@ -72,38 +58,34 @@ describe('GENESIS VISCATM.1 — atmósferas multirresolución', () => {
       const b = refineGiantAtmosphereMultiresVISCATM1(
         gas.albedoRgba, 256, 128, size, gas.seedUint32, science, 'CLOUD_TOPS',
       );
-      expect(a).toEqual(b);
+      expect(gasvisEqualBytesHF2(a,b)).toBe(true);
       expect(a.length).toBe(size * size * 2);
       expect(seamSafe(a, size)).toBe(true);
     }
-    expect(gas.albedoRgba).toEqual(original);
+    expect(gasvisEqualBytesHF2(gas.albedoRgba,original)).toBe(true);
   });
 
-  it('aumenta el microdetalle en 1024 respecto a la interpolación gaseosa antigua', () => {
-    const gas = atlas('ICE_GIANT');
-    const science = presentation('ICE_GIANT');
-    const old = refinePlanetRgbaTextureV1(gas.albedoRgba, 256, 128, 1024, gas.seedUint32, 'GAS');
-    const next = refineGiantAtmosphereMultiresVISCATM1(
-      gas.albedoRgba, 256, 128, 1024, gas.seedUint32, science, 'CLOUD_TOPS',
-    );
-    expect(energy(next, 1024)).toBeGreaterThan(energy(old, 1024) * 1.08);
+  it('añade detalle medible solo en una familia bandeada, sin inventar estructuras en una lisa', () => {
+    const science=presentation('ICE_GIANT');
+    for (const family of ['STRONG_BANDS','SMOOTH'] as const) {
+      const gas=buildSystemSceneGiantAtmosphereTextureV1({systemIdentity:'viscatm/hf2',planetId:'p',atmosphere:science,visualSeedUint32:gasvisSeedForFamilyHF2(science,family)});
+      const next=refineGiantAtmosphereMultiresVISCATM1(gas.albedoRgba,256,128,1024,gas.seedUint32,science,'CLOUD_TOPS');
+      const error=gasvisRefinementErrorHF2(gas.albedoRgba,256,next,1024);
+      expect(error.max).toBeLessThanOrEqual(family==='SMOOTH'?1:9);
+      expect(error.alphaMax).toBe(0);
+      if(family==='STRONG_BANDS')expect(error.changed).toBeGreaterThan(100);
+      else expect(error.changed).toBe(0);
+    }
   });
 
   it('mantiene el patrón global y la paleta sin sustituir la identidad procedural', () => {
     const gas = atlas('GAS_GIANT');
     const science = presentation('GAS_GIANT');
-    const old = refinePlanetRgbaTextureV1(gas.albedoRgba, 256, 128, 1024, gas.seedUint32, 'GAS');
-    const next = refineGiantAtmosphereMultiresVISCATM1(
-      gas.albedoRgba, 256, 128, 1024, gas.seedUint32, science, 'CLOUD_TOPS',
-    );
-    let meanDifference = 0;
-    let count = 0;
-    for (let i = 0; i < old.length; i += 4 * 43) {
-      meanDifference += Math.abs(old[i]! - next[i]!);
-      count++;
-    }
-    expect(meanDifference / count).toBeLessThan(22);
-    expect(meanDifference / count).toBeGreaterThan(1);
+    const next = refineGiantAtmosphereMultiresVISCATM1(gas.albedoRgba,256,128,1024,gas.seedUint32,science,'CLOUD_TOPS');
+    const error=gasvisRefinementErrorHF2(gas.albedoRgba,256,next,1024);
+    expect(error.mean).toBeLessThan(4);
+    expect(error.max).toBeLessThanOrEqual(9);
+    expect(error.alphaMax).toBe(0);
   });
 
   it('no añade niebla donde antes había transparencia y conserva alpha sin alteración en albedo', () => {
@@ -120,11 +102,11 @@ describe('GENESIS VISCATM.1 — atmósferas multirresolución', () => {
       new Uint8Array(empty.length), 256, 128, 512,
       giant.seedUint32, science, 'UPPER_HAZE',
     );
-    for (let i = 3; i < zero.length; i += 4) expect(zero[i]).toBe(0);
+    expect(zero.every((value,i)=>i%4!==3||value===0)).toBe(true);
     const main = refineGiantAtmosphereMultiresVISCATM1(
       giant.albedoRgba, 256, 128, 512, giant.seedUint32, science, 'CLOUD_TOPS',
     );
-    for (let i = 3; i < main.length; i += 4) expect(main[i]).toBe(255);
+    expect(main.every((value,i)=>i%4!==3||value===255)).toBe(true);
   });
 
   it('distingue gigantes gaseosos, helados y minineptunos sin información biológica', () => {

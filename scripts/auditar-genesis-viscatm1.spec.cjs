@@ -20,7 +20,7 @@ const sysDir = path.join(root,'src/app/presentation/system');
 const { buildSystemSceneGiantAtmosphereTextureV1 } = require(path.join(sysDir,'system-scene-giant-atmosphere-texture.ts'));
 const { buildSystemSceneGiantAtmospherePresentationV1 } = require(path.join(sysDir,'system-scene-giant-atmosphere-presentation.ts'));
 const { refineGiantAtmosphereMultiresVISCATM1, giantAtmosphereFocusWidthVISCATM1 } = require(path.join(sysDir,'system-scene-giant-atmosphere-multires-viscatm1.ts'));
-const { refinePlanetRgbaTextureV1 } = require(path.join(sysDir,'system-scene-planet-texture-refinement.ts'));
+const { gasvisSeedForFamilyHF2, gasvisRefinementErrorHF2 } = require(path.join(sysDir,'system-scene-giant-atmosphere-gasvis1-hf2.test-support.ts'));
 const sceneSource = fs.readFileSync(path.join(sysDir,'system-scene.ts'), 'utf8');
 function atmosphere(kind){
   const gas=kind==='GAS_GIANT';
@@ -45,7 +45,6 @@ function generate(kind, id='g-8'){
  });
 }
 function seam(rgba,width){for(let y=0;y<width/2;y++){const left=y*width*4,right=left+(width-1)*4;for(let c=0;c<4;c++)assert.equal(rgba[left+c],rgba[right+c]);}}
-function detailEnergy(p,width){let total=0,count=0;for(let y=24;y<width/2-24;y+=5)for(let x=3;x<width-12;x+=7){let i=(y*width+x)*4;total+=Math.abs(p[i]-p[i+4])+Math.abs(p[i]-p[i+width*4]);count+=2;}return total/count;}
 for(const regime of ['GAS_GIANT','ICE_GIANT','MINI_NEPTUNE']){
   const atmosphereInput=atmosphere(regime);
   const original=generate(regime);
@@ -68,10 +67,13 @@ for(const regime of ['GAS_GIANT','ICE_GIANT','MINI_NEPTUNE']){
   }
 }
 const ice=generate('ICE_GIANT');
-const old=refinePlanetRgbaTextureV1(ice.albedoRgba,256,128,1024,ice.seedUint32,'GAS');
-const next=refineGiantAtmosphereMultiresVISCATM1(ice.albedoRgba,256,128,1024,ice.seedUint32,atmosphere('ICE_GIANT'),'CLOUD_TOPS');
-check('microdetalle efectivo',()=>assert(detailEnergy(next,1024)>detailEnergy(old,1024)*1.08));
-check('identidad cromática conservada',()=>{let sum=0,n=0;for(let i=0;i<old.length;i+=4*43){sum+=Math.abs(old[i]-next[i]);n++;}assert(sum/n<22 && sum/n>1);});
+for(const family of ['STRONG_BANDS','SMOOTH']){
+ const atm=atmosphere('ICE_GIANT');
+ const base=buildSystemSceneGiantAtmosphereTextureV1({systemIdentity:'viscatm/hf2',planetId:'p',atmosphere:atm,visualSeedUint32:gasvisSeedForFamilyHF2(atm,family)});
+ const next=refineGiantAtmosphereMultiresVISCATM1(base.albedoRgba,256,128,1024,base.seedUint32,atm,'CLOUD_TOPS');
+ const error=gasvisRefinementErrorHF2(base.albedoRgba,256,next,1024);
+ check(family+' detalle compatible',()=>{assert(error.max<=(family==='SMOOTH'?1:9));assert(error.mean<4);assert.equal(error.alphaMax,0);if(family==='STRONG_BANDS')assert(error.changed>100);else assert.equal(error.changed,0);});
+}
 const zero=new Uint8Array(256*128*4);
 const transparent=refineGiantAtmosphereMultiresVISCATM1(zero,256,128,512,ice.seedUint32,atmosphere('ICE_GIANT'),'UPPER_HAZE');
 check('sin nubes inventadas',()=>{for(let i=3;i<transparent.length;i+=4)assert.equal(transparent[i],0);});

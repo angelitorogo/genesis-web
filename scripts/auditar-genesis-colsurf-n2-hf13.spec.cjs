@@ -59,7 +59,7 @@ try{
  check(night.includes('sun.outerHalo.position.copy(sun.core.position)')&&night.includes('sun.glare.position.copy(sun.core.position)'),'Anclaje común sin reloj independiente');
  check(!night.includes('sun.opticalHorizon')&&!night.includes('sprite.material.clippingPlanes')&&!night.includes('hf11r4BindHorizon(core)')&&night.includes('eclipse,topographicOcclusionHF15R1)'),'HF15R1: disco y óptica sin planos artificiales; relieve en el compositor');
  check(night.includes('background.push(sun.outerHalo,sun.halo,sun.glare,sun.core)'),'Integración en compositor del fondo, no overlay global');
- check(night.includes('const eclipse=localSources[index]?.transmission01??1')&&night.includes('if(eclipse<=0)sun.core.visible=false'),'Eclipse existente');
+ check(night.includes('const eclipse=opticalStateHF4.haloTransmission')&&night.includes('sun.core.visible=opticalStateHF4.coreVisible'),'Eclipse existente');
  check(night.includes('sunGlareTexture.dispose()')&&night.includes('sun.outerHalo.material.dispose();sun.glare.material.dispose()'),'Liberación de recursos');
  console.log(`GENESIS COLSURF.N2-HF13: ${checks}/${checks} comprobaciones numéricas, de textura y de integración estática correctas.`);
  console.log('Pendiente: Vitest/Three.js real, Angular y WebGL.');

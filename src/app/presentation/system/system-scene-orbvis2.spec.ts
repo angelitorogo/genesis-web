@@ -37,13 +37,13 @@ describe('ORBVIS.2 presentation contracts',()=>{
   });
   it('applies precisely one visual factor only to deep-envelope host moons and retains the original orbit references',()=>{
     const original=fixture(),scaled=orbvis2ScaleSceneMoons(original);
-    expect(scaled.moons.map(m=>m.radiusScene)).toEqual([.5,.5,4,2]);
-    expect(scaled.moons.map(m=>m.visualPresentation.presentationRadiusScene)).toEqual([.5,.5,4,2]);
+    expect(scaled.moons.map(m=>m.radiusScene)).toEqual([.5,.5,4,.5]);
+    expect(scaled.moons.map(m=>m.visualPresentation.presentationRadiusScene)).toEqual([.5,.5,4,.5]);
     expect(scaled.moons.map(m=>m.visualPresentation.sourceRadiusEarth)).toEqual([.3,.3,.3,.3]);
     expect(original.moons.map(m=>m.radiusScene)).toEqual([4,4,4,4]);
     expect(scaled.orbits).toBe(original.orbits);expect(scaled.motions).toBe(original.motions);
     expect(scaled.planets).toBe(original.planets);expect(orbvis2ScaleSceneMoons(scaled)).toBe(scaled);
-    expect(scaled.moons.map(m=>m.visualScaleORBVIS2)).toEqual([.125,.125,undefined,.5]);
+    expect(scaled.moons.map(m=>m.visualScaleORBVIS2)).toEqual([.125,.125,undefined,.125]);
     expect(scaled.moons[2]).toBe(original.moons[2]);
     expect(orbvis2MoonScale(undefined)).toBe(1);
     expect(orbvis2MoonScale(null)).toBe(1);
@@ -52,12 +52,12 @@ describe('ORBVIS.2 presentation contracts',()=>{
     }
     expect(orbvis2MoonScale('GAS_GIANT')/.25).toBe(.5);
     expect(orbvis2MoonScale('ICE_GIANT')/.25).toBe(.5);
-    expect(orbvis2MoonScale('MINI_NEPTUNE')).toBe(.5);
+    expect(orbvis2MoonScale('MINI_NEPTUNE')).toBe(.125);
     const source={id:'A',center:[100,0,0] as const,radius:3};
     const before=eclipseTransmissionR8([0,0,0],source,[{id:'m',center:[50,0,0],radius:original.moons[0]!.radiusScene}]);
     const after=eclipseTransmissionR8([0,0,0],source,[{id:'m',center:[50,0,0],radius:scaled.moons[0]!.radiusScene}]);
     expect(after.transmission).toBeGreaterThan(before.transmission);
-    for(const [index,oldFactor] of [[0,.25],[1,.25],[3,1]] as const) {
+    for(const [index,oldFactor] of [[0,.25],[1,.25],[3,.25]] as const) {
       const comparisonSource={...source,radius:6};
       const previous=eclipseTransmissionR8([0,0,0],comparisonSource,[{id:'m',center:[50,0,0],radius:original.moons[index]!.radiusScene*oldFactor}]);
       const current=eclipseTransmissionR8([0,0,0],comparisonSource,[{id:'m',center:[50,0,0],radius:scaled.moons[index]!.radiusScene}]);

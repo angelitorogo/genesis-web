@@ -23,11 +23,11 @@ const { buildSystemSceneGiantAtmospherePresentationV1: present } = require(path.
 const { buildSystemSceneGiantAtmosphereTextureV1: texture } = require(path.join(dir, 'system-scene-giant-atmosphere-texture.ts'));
 const { refineGiantAtmosphereMultiresVISCATM1: refine,
   GIANT_ATMOSPHERE_DETAIL_VERSION_VISCATM1: version } = require(path.join(dir, 'system-scene-giant-atmosphere-multires-viscatm1.ts'));
-const { refinePlanetRgbaTextureV1: interpolate } = require(path.join(dir, 'system-scene-planet-texture-refinement.ts'));
+const {gasvisSeedForFamilyHF2,gasvisRefinementErrorHF2}=require(path.join(dir,'system-scene-giant-atmosphere-gasvis1-hf2.test-support.ts'));
 const { GIANT_ATMOSPHERE_FINE_SEGMENTS_VISCATM1C: segments,
   giantAtmosphereFineShellRequiredVISCATM1c: needFine } = require(path.join(dir, 'system-scene-giant-atmosphere-geometry-viscatm1c.ts'));
-const scene = fs.readFileSync(path.join(dir, 'system-scene.ts'), 'utf8');
-const fiche = fs.readFileSync(path.join(root, 'src/app/presentation/scientific-body-preview/scientific-body-preview.ts'), 'utf8');
+const scene = fs.readFileSync(path.join(dir, 'system-scene.ts'), 'utf8').replace(/\r\n/g, '\n');
+const fiche = fs.readFileSync(path.join(root, 'src/app/presentation/scientific-body-preview/scientific-body-preview.ts'), 'utf8').replace(/\r\n/g, '\n');
 function input(kind) {
   return present({ planetType: kind, massEarth: kind === 'GAS_GIANT' ? 260 : 18,
     radiusEarth: kind === 'GAS_GIANT' ? 10.5 : 4, densityGramsPerCubicCentimeter: 1.1,
@@ -39,15 +39,7 @@ function input(kind) {
     ],
   });
 }
-function energy(p, w) {
-  let sum = 0, n = 0;
-  for (let y = 22; y < w / 2 - 22; y += 4) for (let x = 3; x < w - 8; x += 7) {
-    const i = (y * w + x) * 4;
-    sum += Math.abs(p[i] - p[i + 4]) + Math.abs(p[i] - p[i + w * 4]); n += 2;
-  }
-  return sum / n;
-}
-check('versión de caché visual', () => assert.equal(version, 3));
+check('versión de caché visual', () => assert.equal(version, 4));
 check('resolución de malla cercana', () => {
   assert(segments.widthSegments >= 128 && segments.heightSegments >= 96);
   assert(Math.PI * Math.PI * 800 / (4 * segments.widthSegments ** 2) < 0.11);
@@ -86,14 +78,14 @@ check('sin cambios en el sombreado de sólidos', () => {
 const performances = [];
 for (const kind of ['GAS_GIANT','ICE_GIANT','MINI_NEPTUNE']) {
   const atm = input(kind);
-  const x = { systemIdentity: 'GAL/G0', planetId: kind, atmosphere: atm };
+  const x = { systemIdentity: 'GAL/G0', planetId: kind, atmosphere: atm, visualSeedUint32:gasvisSeedForFamilyHF2(atm,'STRONG_BANDS') };
   const base = texture(x);
   const t0 = performance.now();
   const high = texture({ ...x, width: 1024, height: 512 });
   performances.push([kind, Math.round(performance.now() - t0)]);
   const focused = refine(base.albedoRgba, 256, 128, 1024, base.seedUint32, atm, 'CLOUD_TOPS');
-  const old = interpolate(base.albedoRgba, 256, 128, 1024, base.seedUint32, 'GAS');
-  check(`${kind} detalle espacial medible`, () => assert(energy(high.albedoRgba, 1024) > energy(old, 1024) * 1.3));
+  const error=gasvisRefinementErrorHF2(base.albedoRgba,256,high.albedoRgba,1024);
+  check(`${kind} detalle espacial medible y acotado`, () => {assert(error.changed>100);assert(error.max<=9);assert(error.mean<4);assert.equal(error.alphaMax,0);});
   check(`${kind} atlas único ficha/escena`, () => assert.deepEqual(high.albedoRgba, focused));
   check(`${kind} determinismo`, () => assert.deepEqual(focused, refine(base.albedoRgba,256,128,1024,base.seedUint32,atm,'CLOUD_TOPS')));
   check(`${kind} alpha original`, () => { for(let i=3; i<focused.length;i+=4) assert.equal(focused[i], 255); });
