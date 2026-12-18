@@ -1,3 +1,4 @@
+import {stellarVisualIdentitySURF2,type StellarVisualIdentitySURF2} from '../system/system-scene-stellar-visual-surf2';
 import {planetEnvironmentFacts396,moonEnvironmentFacts396,sceneSnowStarDirectionHF4} from '../environment/environment-facts-396';
 import type {EnvironmentFacts396} from '../environment/regional-environment-396';
 import { compactPreviewStellarSourcesORBVIS3 } from '../scientific-body-preview/compact-preview-stellar-light-orbvis3';
@@ -201,6 +202,7 @@ export interface ScientificPlanetStarLightSourceV1 {
   /** HF13: read-only optical identity from the scientific scene. */
   readonly sourceStarvisFamily?: SystemSceneBodySnapshot['starvisFamily'];
   readonly sourceStarvisGlareScale?: number;
+  readonly sourceStarvisVisualSURF2?: StellarVisualIdentitySURF2;
   readonly sourceCompactKind?: SystemSceneBodySnapshot['compactHostKind'];
   /** ORBVIS.3: real source identity with inspection-only energy, not measured luminosity. */
   readonly presentationOnlyORBVIS3?: boolean;
@@ -1181,7 +1183,7 @@ function resolvePreviewStellarLightSourcesVISSURF6(
  * This function does not read biology, colonies or civilization tiers.
  */
 export function buildPreviewStellarLightSourcesVISSURF6(
-  stars: readonly {
+  stars: readonly ({
     readonly id: string;
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     readonly sourceLuminositySolar?: number | null;
@@ -1190,7 +1192,7 @@ export function buildPreviewStellarLightSourcesVISSURF6(
     readonly starvisFamily?: SystemSceneBodySnapshot['starvisFamily'];
     readonly starvisGlareScale?: number;
     readonly compactHostKind?: SystemSceneBodySnapshot['compactHostKind'];
-  }[],
+  } & Partial<StellarVisualIdentitySURF2>)[],
   planetPosition: { readonly x: number; readonly y: number; readonly z: number },
   orbitalHomeStarIds: ReadonlySet<string>,
 ): readonly ScientificPlanetStarLightSourceV1[] {
@@ -1213,6 +1215,7 @@ export function buildPreviewStellarLightSourcesVISSURF6(
         sourceStarvisFamily:star.starvisFamily,
         sourceStarvisGlareScale:star.starvisGlareScale,
         sourceCompactKind:star.compactHostKind,
+        sourceStarvisVisualSURF2:stellarVisualIdentitySURF2(star),
       };
     })
     .sort((a, b) => b.flux - a.flux)
@@ -1237,6 +1240,7 @@ export function buildPreviewStellarLightSourcesVISSURF6(
     ...(entry.sourceStarvisFamily ? {sourceStarvisFamily:entry.sourceStarvisFamily}:{}),
     ...(entry.sourceStarvisGlareScale !== undefined ? {sourceStarvisGlareScale:entry.sourceStarvisGlareScale}:{}),
     ...(entry.sourceCompactKind ? {sourceCompactKind:entry.sourceCompactKind}:{}),
+    ...(entry.sourceStarvisVisualSURF2 ? {sourceStarvisVisualSURF2:entry.sourceStarvisVisualSURF2}:{}),
   })));
 }
 

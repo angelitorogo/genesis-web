@@ -1,3 +1,4 @@
+import {stellarVisualIdentitySURF2} from '../system/system-scene-stellar-visual-surf2';
 import type { ScientificPlanetStarLightSourceV1 } from '../scientific/scientific-body-preview';
 import type { SystemSceneSnapshot, SystemSceneBodySnapshot } from '../system/system-scene-snapshot';
 import { orbvis1r7Sources, orbvis1r7BodyContributions } from '../system/system-scene-multistellar-light-orbvis1r7';
@@ -52,6 +53,7 @@ export function compactPreviewStellarSourcesORBVIS3(
     const length = Math.hypot(dx, dy, dz);
     const profile = stellarLightPresentationSTARVIS2R3({colorHex:star.colorHex,
       family:star.starvisFamily,effectiveTemperatureKelvin:star.sourceEffectiveTemperatureKelvin});
+    const visualSURF2=stellarVisualIdentitySURF2(star);
     const color = star.compactHostKind === undefined ? profile.colorHex :
       star.compactHostKind === 'STELLAR_MASS_BLACK_HOLE' ? '#FFD4A3' : '#BCDFFF';
     return Object.freeze({x:length>1e-12?dx/length:1, y:length>1e-12?dy/length:0, z:length>1e-12?dz/length:0,

@@ -23,6 +23,7 @@ export interface EnvironmentFacts396 {
 }
 export interface RegionalGeography396 {
  readonly elevationMeters:number|null;readonly elevationReference?:ElevationReference396;readonly waterKind?:WaterKind396;readonly slope01:number|null;readonly crater01:number|null;
+ readonly volcanicProvince01?:number|null;readonly lavaPotential01?:number|null;readonly volcanicTerrain01?:number|null;
  readonly volcanic01:number|null;readonly liquid01:number|null;readonly ice01:number|null;readonly desert01:number|null;
  readonly vegetation01:number|null;readonly coast01:number|null;readonly coastalBoundary?:boolean;readonly inlandWater01:number|null;readonly river01:number|null;
 }
@@ -31,6 +32,7 @@ export interface RegionalSample396 extends SurfaceCoordinate39 {
  readonly irradiationEarth:number|null;readonly exposureRelative:number|null;readonly humidity01:number|null;readonly aridity01:number|null;
  readonly waterInfluence01:number|null;readonly coast01:number|null;readonly river01:number|null;readonly continentality01:number|null;
  readonly tidalScaleMeters:number|null;readonly tidalPotentialM2S2:number|null;readonly intertidalPotential:boolean|null;
+ readonly volcanicProvince01?:number|null;readonly lavaPotential01?:number|null;readonly volcanicTerrain01?:number|null;
  readonly geothermal01:number|null;readonly subsurfacePotential:boolean|null;readonly region:string;readonly weights:readonly {label:string;weight:number}[];
  readonly biome:string|null;readonly biomes:readonly {label:string;weight:number}[];
  readonly snow01?:number|null;readonly frost01?:number|null;readonly existingIce01?:number|null;
@@ -150,7 +152,7 @@ export function sampleEnvironment396(f:EnvironmentFacts396,c:SurfaceCoordinate39
  const result:RegionalSample396={...coord,elevationMeters:elev,...(g.elevationReference?{elevationReference:g.elevationReference}:{}),...(g.waterKind?{waterKind:g.waterKind}:{}),temperatureK:temperature,globalReferenceK:base,localTemperatureResolved:localResolved,minimumK:temperature!==null&&range!==null?Math.max(1,temperature-range):null,maximumK:temperature!==null&&range!==null?temperature+range:null,
   irradiationEarth:irr,exposureRelative:exposure,humidity01:humidity,aridity01:humidity===null?null:1-humidity,waterInfluence01:water,coast01:coast,river01:river,
   continentality01:coast===null?null:1-coast,tidalScaleMeters:tide.scale,tidalPotentialM2S2:tide.potential,intertidalPotential:intertidal,geothermal01:geothermal,subsurfacePotential:f.subsurfacePotential,
-  ...snow,region,weights,biome:biomes[0]?.label??null,biomes,niches:[],reconstruction:ENVIRONMENT_VERSION_396};
+  ...snow,...(g.volcanicProvince01===undefined?{}:{volcanicProvince01:unit(g.volcanicProvince01),lavaPotential01:unit(g.lavaPotential01)}),...(g.volcanicTerrain01===undefined?{}:{volcanicTerrain01:unit(g.volcanicTerrain01)}),region,weights,biome:biomes[0]?.label??null,biomes,niches:[],reconstruction:ENVIRONMENT_VERSION_396};
  const niches=[...new Set((f.biology??[]).filter(s=>compatibleHabitat396(s.habitat,result,f)===true&&(s.nutrition!=='PHOTOSYNTHETIC'||(irr!==null&&irr>0))).map(s=>s.habitat))];
  return {...result,niches};
 }

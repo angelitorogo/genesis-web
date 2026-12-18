@@ -4,6 +4,9 @@ import {resourceIdentity398,surfaceResourceCache398} from './surface-resource-ca
  * El material del parche se reconcilia posteriormente con el del globo.
  */
 import * as THREE from 'three';
+import {sampleVolsurf1,volsurf1Eligible,volsurf1Weight,volsurf1Atlas,type Volsurf1Sample} from './surface-volcanism-volsurf1';
+import {bindVolsurf1} from './surface-volcanism-material-volsurf1';
+import {bindCryosurf1SolidMaterial} from './surface-cryosurf1-material';
 import {beachEligibilityHF8,bindBeachHF8} from './colsurf-beach-hf8-396';
 import {bindSnowGroundHF5,snowWorldForMaterialHF5} from '../environment/environment-snow-material-hf4-396';
 import {snowMorphologyAtUVHF6} from '../environment/environment-snow-local-hf5-396';
@@ -333,8 +336,12 @@ export function attachColsurf6NativePatch(
  const volcanicTint39=new THREE.Color('#6e6764');
  const rockTint=new THREE.Color('#b1a89d');
  const sedimentTint=new THREE.Color(environment.moon&&environment.globalGeology39?.lunar39?'#b5afa4':'#e4c5a0');
+ const cryoRockTintHF1=new THREE.Color('#d6dee6');
+ const cryoRockInstanceTintHF1=new THREE.Color('#eef5ff');
  // A high global ice fraction must never paint a locally ice-free atlas cell.
  const ice=environment.localGeographyClassCOLSURF6!==undefined?environment.localGeographyClassCOLSURF6==='ICE':environment.iceCoverage01>.65;
+ const cryosurfFrozenWorldHF1=!environment.moon&&(environment.localGeographyClassCOLSURF6==='ICE'||environment.surfaceStyle.toLowerCase().includes('icy')||environment.surfaceStyle.toLowerCase().includes('ice')||environment.iceCoverage01>=.65)&&environment.temperatureKelvin!==null&&Number.isFinite(environment.temperatureKelvin)&&environment.temperatureKelvin>0&&environment.temperatureKelvin<=180;
+ const cryosurfRockWeightHF1=cryosurfFrozenWorldHF1?(environment.localGeographyClassCOLSURF6==='ICE'?1:.82):0;
  const isDesert=environment.localGeographyClassCOLSURF6==='DESERT';
  const local=new THREE.Vector3(),onBody=new THREE.Vector3();
  let maxRelief=0;
@@ -347,6 +354,10 @@ export function attachColsurf6NativePatch(
  const rawAtlas39=originalMaterial.map?.userData?.['genesisSolidSurfaceSourceVISSURF1'] as Partial<SurfaceMineralAtlas39>|undefined;
  const mineralSampler39=worldGeology&&rawAtlas39&&typeof rawAtlas39.width==='number'&&typeof rawAtlas39.height==='number'&&rawAtlas39.surfaceClassMask instanceof Uint8Array
    ?createSurfaceMineralSampler39({width:rawAtlas39.width,height:rawAtlas39.height,surfaceClassMask:rawAtlas39.surfaceClassMask,reliefRgba:rawAtlas39.reliefRgba}):null;
+ const volcanoAtlasV1=worldGeology&&!environment.moon?volsurf1Atlas(originalMaterial.map):null;
+ const volcanicWorldV1=volsurf1Eligible(worldGeology,volcanoAtlasV1?.mask,environment.moon)&&!!volcanoAtlasV1;
+ const volcanicKmV1:number[]=[],volcanicContextV1:number[]=[];
+ let volcanicVerticesV1=0,volcanicHotVerticesV1=0,volcanicMaxWeightV1=0;
  // Same body-fixed datum for colonial, natural and support-only patches.
  // Precompute natural elevation at the real confirmed anchors once, rather
  // than re-evaluating the geological catalogue for each site per vertex.
@@ -359,7 +370,7 @@ export function attachColsurf6NativePatch(
    }
  }
  const lunarDatum39=dryLunarDatum39&&worldGeology?lunarBodyDatum39(worldGeology,lunarDatums39):0;
- type TerrainSample39=Colsurf6TerrainFieldSample&{rawElevationMetersHF6?:number;worldBlend?:number;iceWeight?:number;desertWeight?:number;volcanicWeight?:number;primaryCrater01?:number};
+ type TerrainSample39=Colsurf6TerrainFieldSample&{rawElevationMetersHF6?:number;worldBlend?:number;iceWeight?:number;desertWeight?:number;volcanicWeight?:number;primaryCrater01?:number;volsurfV1?:Volsurf1Sample|null;volsurfClearanceV1?:number};
  // The canonical field uses the body-space direction of the native surface,
  // not the tangent patch's x/z coordinates or its settlement seed.
  const terrainAt=(x:number,z:number):TerrainSample39=>{
@@ -391,7 +402,15 @@ export function attachColsurf6NativePatch(
    // roads, blend out before the regional landscape. Outside the settlement
    // all elevations and geological weights come from the same world field.
    const legacy=colonyBlend<1?colsurf6SampleTerrain(x,z,field):null;
-   return {height:(legacy&&!dryLunarDatum39?legacy.height*(1-colonyBlend):0)+canonicalHeight*boundary*clearance,
+   const volcanoMinerals=volcanicWorldV1?volcanoAtlasV1!.sample(geologyDirection.x,geologyDirection.y,geologyDirection.z):null;
+   const volcano=volcanicWorldV1?sampleVolsurf1(worldGeology,volcanoMinerals,geologyDirection.x,geologyDirection.y,geologyDirection.z,global.slope):null;
+   // Keep the entire wet-world elevation datum unchanged, regardless of
+   // whether a particular parcel happens to contain water. On dry worlds
+   // the edifice is part of the actual contact mesh.
+   const volcanoHeight=volcano&&!aquaCandidate&&!riverNetwork395
+     ?geologyHeightScene39(Math.min(volcano.heightMeters,Math.max(0,worldGeology.radiusKm*1000*.025/visualReliefGain39-global.elevationMeters)),worldGeology,radius)*visualReliefGain39/(footprint*radialCos)*boundary*clearance:0;
+   return {height:(legacy&&!dryLunarDatum39?legacy.height*(1-colonyBlend):0)+canonicalHeight*boundary*clearance+volcanoHeight,
+     ...(volcanicWorldV1?{volsurfV1:volcano,volsurfClearanceV1:clearance}:{}),
      rock:legacy?legacy.rock*(1-colonyBlend)+global.rock*colonyBlend:global.rock,
      sediment:legacy?legacy.sediment*(1-colonyBlend)+global.sediment*colonyBlend:global.sediment,
      road:(legacy?.road??0)*(1-colonyBlend),
@@ -400,7 +419,7 @@ export function attachColsurf6NativePatch(
      ...(global.primaryCrater01===undefined?{}:{primaryCrater01:global.primaryCrater01}),
      rawElevationMetersHF6:global.elevationMeters,worldBlend:colonyBlend,iceWeight:(ice?1:0)*(1-colonyBlend)+(atlas?.ice??worldGeology.ice01)*colonyBlend,
      desertWeight:(isDesert?1:0)*(1-colonyBlend)+(atlas?.desert??0)*colonyBlend,
-     volcanicWeight:(atlas?.volcanic??worldGeology.volcanism01)*colonyBlend};
+     volcanicWeight:(volcanicWorldV1?(volcanoMinerals?.volcanic??0):(atlas?.volcanic??worldGeology.volcanism01))*colonyBlend};
  };
  const heightAt=(x:number,z:number,edge=false,sample?:Colsurf6TerrainFieldSample):number=>{
    const terrain=sample??terrainAt(x,z);
@@ -429,7 +448,7 @@ export function attachColsurf6NativePatch(
    const keep=shore!==undefined&&shore>=0?1:urbanKeepHF4R2(x,z);
    const shaped=keep===1?h:{...h,height:urbanReliefHeightHF4R2(h.height,keep,shore)};
    const y=aqua&&shore!==undefined?aqua1BedHeight(aqua.level(x*footprint,z*footprint),shore,shaped.height,footprint):heightAt(x,z,edge,shaped);
-   return {h,shore,shaped,y};
+   return {h,shore,shaped,y,keep};
  };
  // A longitudinal water datum is reconstructed once per local river node,
  // from centreline terrain, independently of the transverse bed vertices.
@@ -618,7 +637,7 @@ export function attachColsurf6NativePatch(
  const blendTintScratchPERF1=new THREE.Color(),layerScratchPERF1=new THREE.Color();
  let gradedVerticesHF7=0;
  const put=(x:number,z:number,edge=false):void=>{
-   const {h,shore,shaped,y:raw}=groundAt395(x,z,edge);
+   const {h,shore,shaped,y:raw,keep}=groundAt395(x,z,edge);
    maxRelief=Math.max(maxRelief,shaped.height);
    let y=raw,riverLocal395=false;
    if(riverNetwork395&&riverLevels395&&aquaCandidate){
@@ -749,6 +768,25 @@ export function attachColsurf6NativePatch(
      const nivalReliefHF6=h.rawElevationMetersHF6===undefined?undefined:{rawElevationMeters:h.rawElevationMetersHF6,shore:shore??null,slope01:h.slope,ice01:materialIce,desert01:materialDesert,volcanic01:h.volcanicWeight??0};
      snowGroundHF4.push(dry?snowLocalHF5(u,v,nivalReliefHF6,influence)*clamp((1-smooth(.05,.4,built))*(1-smooth(.1,.4,materialIce))*(1-smooth(.15,.55,h.volcanicWeight??0))):0);
    }
+   if(volcanicWorldV1&&!supportOnly39){
+     // Coordinates use the canonical body sphere, never the parcel seed.
+     // Even zero-weight vertices get continuous coordinates at the boundary.
+     const volcano=h.volsurfV1;
+     // Use the same undisplaced body direction even on zero-weight vertices.
+     if(!volcano)geologyDirection.set(x*footprint,baseAt(x,z),z*footprint).applyMatrix4(siteToSurface);
+     const km=volcano?0:worldGeology!.radiusKm/Math.max(1e-12,geologyDirection.length());
+     const offset=(worldGeology!.seed>>>0)%8191;
+     volcanicKmV1.push((volcano?.xKm??geologyDirection.x*km)+offset,(volcano?.yKm??geologyDirection.y*km)-offset*.73,(volcano?.zKm??geologyDirection.z*km)+offset*.41);
+     const xx=x*footprint,zz=z*footprint;
+     const road=runsHF7.length?roadGradeHF7(xx,zz)?.weight??0:0;
+     const city=cityGradeHF7.some(c=>Math.hypot(xx-c.p.x,zz-c.p.z)<c.extent*1.35);
+     const clearance=Math.min(h.volsurfClearanceV1??0,keep,1-smooth(.04,.40,Math.max(h.road,road,city?1:0)));
+     const volcanicShore=shore??aquaCandidate?.shore(xx,zz);
+     const snowKeepV1=snowLocalHF5&&(volcano?.heat??0)===0?1-clamp(snowGroundHF4[snowGroundHF4.length-1]??0):1;
+     const weight=volsurf1Weight(volcano,clearance,influence,(!aquaCandidate||(volcanicShore!==undefined&&volcanicShore<-.18))&&!riverLocal395)*snowKeepV1;
+     if(weight>0){volcanicVerticesV1++;volcanicMaxWeightV1=Math.max(volcanicMaxWeightV1,weight);if((volcano?.heat??0)>0)volcanicHotVerticesV1++;}
+     volcanicContextV1.push(weight,volcano?.heat??0,volcano?.slope??0,volcano?.vent??0);
+   }
    colors.push(layer.r,layer.g,layer.b);
  };
  put(0,0,false);
@@ -796,6 +834,7 @@ export function attachColsurf6NativePatch(
  const material=new THREE.MeshStandardMaterial({map:cleanRiverGround395??originalMaterial.map,color:0xffffff,
    roughness:.96,metalness:0,side:THREE.DoubleSide,vertexColors:true});
  if(beachVerticesHF8.length){geometry.setAttribute('beachHF8',new THREE.Float32BufferAttribute(beachVerticesHF8,2));bindBeachHF8(material);}
+ if(volcanicVerticesV1){geometry.setAttribute('volsurfKm',new THREE.Float32BufferAttribute(volcanicKmV1,3));geometry.setAttribute('volsurfContext',new THREE.Float32BufferAttribute(volcanicContextV1,4));bindVolsurf1(material);}
  if(snowLocalHF5){geometry.setAttribute('snowGroundHF4',new THREE.Float32BufferAttribute(snowGroundHF4,1));bindSnowGroundHF5(material);}
  const terrain=new THREE.Mesh(geometry,material);
  terrain.name='GENESIS COLSURF.6G suelo local 3D conforme al atlas orbital';
@@ -877,10 +916,13 @@ export function attachColsurf6NativePatch(
    const batch=batches[group]!;
    for(let variant=0;variant<2;variant++){
      const g=colsurf6iOrganicRockGeometry(seed,batch.family,batch.lod,variant);
+     const baseRockColorHF1=tint.clone().lerp(rockTint,batch.family==='OUTCROP'?.60:.49);
+     if(cryosurfRockWeightHF1>0)baseRockColorHF1.lerp(cryoRockTintHF1,batch.family==='OUTCROP'?.92:.86);
      const mat=new THREE.MeshStandardMaterial({
-       color:tint.clone().lerp(rockTint,batch.family==='OUTCROP'?.60:.49),
-       vertexColors:true,roughness:.96,metalness:.015,side:THREE.FrontSide,
+       color:baseRockColorHF1,
+       vertexColors:true,roughness:cryosurfRockWeightHF1>0?.985:.96,metalness:cryosurfRockWeightHF1>0?.005:.015,side:THREE.FrontSide,
      });
+     if(cryosurfRockWeightHF1>0)bindCryosurf1SolidMaterial(mat,cryosurfRockWeightHF1);
      const limit=Math.ceil(batch.count/2);
      const mesh=new THREE.InstancedMesh(g,mat,limit);
      mesh.name=`COLSURF.6I ${batch.family} ${batch.lod} ${variant}`;
@@ -942,7 +984,10 @@ export function attachColsurf6NativePatch(
        position.set(x*footprint,contact.height-minY-scale.y*.09,z*footprint);
        transform.compose(position,quaternion,scale);mesh.setMatrixAt(placed,transform);
        const shade=.85+.27*colsurf6iRockHash(seed,index+salt,461);
-       mesh.setColorAt(placed,new THREE.Color(shade,shade*.99,shade*.97));
+       const instanceColorHF1=cryosurfRockWeightHF1>0
+         ?cryoRockInstanceTintHF1.clone().multiplyScalar(.88+.10*colsurf6iRockHash(seed,index+salt,461))
+         :new THREE.Color(shade,shade*.99,shade*.97);
+       mesh.setColorAt(placed,instanceColorHF1);
        placed++;
      }
      if(placed===0){g.dispose();mat.dispose();continue;}
@@ -958,7 +1003,8 @@ export function attachColsurf6NativePatch(
  disposeProxy();
  let disposed=false;
  const diagnostics=Object.freeze({status:'ACTIVE' as const,maxReliefFootprints:maxRelief,
-   rockCount:totalRocks,supportSamples,foundationLiftFootprints:foundationLift/footprint,rockFamilies:rocks.length});
+   rockCount:totalRocks,supportSamples,foundationLiftFootprints:foundationLift/footprint,rockFamilies:rocks.length,
+   ...(volcanicWorldV1?{volcanicVerticesV1,volcanicHotVerticesV1,volcanicMaxWeightV1}:{} )});
  if(!supportOnly39)site.userData['colsurf6TerrainDiagnostics']=diagnostics;
  if(aqua&&!supportOnly39){
    const shoreSamples=[aqua.shore(0,0)];

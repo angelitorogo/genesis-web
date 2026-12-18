@@ -1,3 +1,4 @@
+import {volsurf1Province,volsurf1Heat,volsurf1TerrainProvince,volsurf1Atlas} from '../infrastructure/surface-volcanism-volsurf1';
 import type {SystemScenePlanetSurfacePresentationSnapshot} from '../system/system-scene-planet-surface-presentation';
 import type {SystemSceneMoonPresentationV1} from '../system/system-scene-moon-presentation';
 import {createLunarOrbitalSampler39} from '../scientific-body-preview/surface-lunar-orbital-39';
@@ -53,6 +54,7 @@ function readAtlas(map:EnvironmentAtlasSource396|null):SurfaceMineralAtlas39|nul
  * The atlas and D.3 sampler are the same ones already used for the surface. */
 export function createEnvironmentWorld396(facts:EnvironmentFacts396,profile:SurfaceGeologyProfile39,map:EnvironmentAtlasSource396|null){
  const atlas=readAtlas(map),minerals=atlas?createSurfaceMineralSampler39(atlas):null;
+ const volcanicAtlas=profile.lunar39?null:volsurf1Atlas(map);
  const lunar=profile.lunar39?.orbital,river=map?.userData['genesisRiverNetwork395'] as Pick<RiverNetwork395,'sample'>|undefined;
  const hydro=elevationAtlasHF3(map?.userData['genesisAqua1ClassAtlas'],atlas?{width:atlas.width,height:atlas.height,mask:atlas.surfaceClassMask}:null,map?.flipY??false);
  const stride=atlas?surfaceAtlasStride39(atlas.width,atlas.height,atlas.surfaceClassMask.length):null;
@@ -103,7 +105,13 @@ export function createEnvironmentWorld396(facts:EnvironmentFacts396,profile:Surf
   }
   // Lunar D.3 water is an optical coverage proxy. No physical shoreline or
   // ocean depth can be inferred from it; those values remain unknown.
-  return {...elevation,slope01:g?.slope??null,crater01:g?.primaryCrater01??g?.crater??null,volcanic01:g?.volcanic??null,
+  // Same class-6 authority as VOLSURF.1; do not repurpose the existing
+  // geothermal/biome proxy, temperature, snow or reference elevation.
+  const volcanicMinerals=volcanicAtlas?.sample(x,y,z);
+  const province=volsurf1Province(volcanicMinerals);
+  const volcanicProvince01=province===null?null:liquid!==null&&liquid>.5?0:province;
+  const volcanicTerrain01=volsurf1TerrainProvince(profile,volcanicMinerals);
+  return {...elevation,volcanicTerrain01:liquid!==null&&liquid>.5?0:volcanicTerrain01,volcanicProvince01,lavaPotential01:volcanicProvince01===null||volcanicTerrain01===null?null:Math.min(volcanicProvince01,volcanicTerrain01)*volsurf1Heat(profile),slope01:g?.slope??null,crater01:g?.primaryCrater01??g?.crater??null,volcanic01:g?.volcanic??null,
    liquid01:liquid,ice01:ice,desert01:a?.desert??null,vegetation01:vegetation,coast01:coast,coastalBoundary,inlandWater01:inland,river01:stream};
  }
  // An equal-area latitude quadrature anchors the altitude anomaly to the

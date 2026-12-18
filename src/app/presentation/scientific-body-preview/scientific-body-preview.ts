@@ -3229,6 +3229,7 @@ export class ScientificBodyPreview
       title: planet.title,
       colorHex: planet.baseColorHex,
       radiusScene: radius,
+      physicalRadiusEarthCOLVIS1: planet.radiusEarth,
       position: Object.freeze({ x: 0, y: 0, z: 0 }),
       orbitId: null,
       motionContributions: Object.freeze([]),

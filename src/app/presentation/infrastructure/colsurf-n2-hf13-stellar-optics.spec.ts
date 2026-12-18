@@ -120,6 +120,38 @@ describe('GENESIS COLSURF.N2-HF13 · óptica estelar localizada',()=>{
       expect(t.glare().position.equals(t.core().position)).toBe(true);
     }finally{t.binding.dispose();}
   });
+  it('STARVIS.SURF.1 conserva halo y destellos fuera del disco grande sin modificar su radio ni el eclipse',()=>{
+    const t=setup();try{
+      const star={...source('A','#ff8050',1,new THREE.Vector3(0,.8,-.6)),
+        angularRadiusRadians:.09,sourceStarvisFamily:'M' as const};
+      t.binding.update(t.camera,[star],[],836);
+      const core=t.core(),inner=t.inner(),outer=t.outer(),glare=t.glare(),diameter=core.scale.x;
+      expect(diameter).toBeCloseTo(colsurfN1StellarDiscPresentation(t.camera,colsurfN1SkyDistance(t.camera),.09,836,colsurfN2HF5OpticalFloorPixels(1)).renderedDiameter,12);
+      expect(inner.scale.x/diameter).toBeGreaterThanOrEqual(2.4-1e-10);
+      expect(outer.scale.x/diameter).toBeGreaterThanOrEqual(3.8-1e-10);
+      expect(glare.scale.x/diameter).toBeGreaterThanOrEqual(4.8-1e-10);
+      const alpha=(sprite:THREE.Sprite,radialCore:number,vertical=false)=>{
+        const map=sprite.material.map as THREE.DataTexture;
+        const {width,height}=map.image;
+        const data=map.image.data as Uint8Array;
+        const offset=radialCore*diameter/sprite.scale.x*.5;
+        const x=Math.floor(width*(.5+(vertical?0:offset))),y=Math.floor(height*(.5+(vertical?offset:0)));
+        return x>=0&&x<width&&y>=0&&y<height?data[(y*width+x)*4+3]!/255*sprite.material.opacity:0;
+      };
+      expect(alpha(core,1.15)).toBe(0);
+      expect(alpha(inner,1.15)+alpha(outer,1.15)).toBeGreaterThan(.1);
+      expect(alpha(glare,1.5,true)).toBeGreaterThan(.05);
+      const scales=[inner.scale.x,outer.scale.x,glare.scale.x];
+      t.camera.zoom=2;t.camera.updateProjectionMatrix();
+      t.binding.update(t.camera,[star],[],836);
+      expect(core.scale.x).toBeCloseTo(diameter,12);
+      [inner,outer,glare].forEach((layer,i)=>expect(layer.scale.x).toBeCloseTo(scales[i]!,12));
+      t.binding.update(t.camera,[{...star,transmission01:0}],[],836);
+      expect([core,inner,outer,glare].every(o=>!o.visible)).toBe(true);
+      t.binding.update(t.camera,[star],[],836);
+      expect([core,inner,outer,glare].every(o=>o.visible)).toBe(true);
+    }finally{t.binding.dispose();}
+  });
   it('libera las capas y la textura de cada inspección sin afectar las demás',()=>{
     const a=setup(),b=setup(),star=source('A','#ffffff',1,new THREE.Vector3(0,1,0));
     a.binding.update(a.camera,[star],[]);b.binding.update(b.camera,[star],[]);

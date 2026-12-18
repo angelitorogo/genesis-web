@@ -84,7 +84,7 @@ check(r2.compactAccretionLightSTARVIS2R2(extreme.STELLAR_MASS_BLACK_HOLE,0.2,fal
 const integrations=[
   ['system-scene-snapshot.ts','starPhotosphereRadiusScene: maximumVisibleStarRadiusScene'],
   ['system-scene-multihost-composition.ts','starPhotosphereRadiusScene: localStarRadius'],
-  ['system-scene.ts','stellarGlowSTARVIS2R2'],
+  ['system-scene-stellar-visual-surf2.ts','stellarGlowSTARVIS2R2'],
   ['system-scene.ts','compactVisualTimeSTARVIS2R4'],
   ['system-scene.ts','star.compactHostHasOrbitingPlanets !== false'],
   ['system-compact-host-scene.ts','compactAccretionLightSTARVIS2R2'],

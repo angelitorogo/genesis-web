@@ -68,6 +68,8 @@ export interface SurfaceGeologyProfile39 {
  readonly radiusKm:number; readonly reliefMeters:number; readonly erosion01:number;
  readonly activity01:number; readonly volcanism01:number; readonly ice01:number;
  readonly craterChance01:number; readonly temperatureK:number|null;
+ /** VOLSURF.1-HF1: confirmed volcanic planet type, not a colour heuristic. */
+ readonly volcanicHostVOLSURF1?:true;
  readonly lunar39?:Readonly<{style:string;surfaceLiquid01?:number|null;orbital?:LunarOrbitalSampler39}>;
 }
 export interface SurfaceGeologySample39 {
@@ -102,6 +104,7 @@ export function surfaceGeologyProfile39(i:SurfaceGeologyInputs39):SurfaceGeology
  return Object.freeze({version:SURFACE_GEOLOGY_VERSION_39,seed:textSeed(JSON.stringify([SURFACE_GEOLOGY_SEED_VERSION_39,i.identity,i.variant])),
   radiusKm,reliefMeters,erosion01:erosion,activity01:activity,volcanism01:volcanic,ice01:ice,
   craterChance01:clamp((i.moon?.86:.40)*(1-.72*erosion)*(1-.40*activity)),temperatureK:temperature,
+  ...(!i.moon&&style==='VOLCANIC'?{volcanicHostVOLSURF1:true as const}:{}),
   ...(i.moon?{lunar39:Object.freeze({style,surfaceLiquid01:known(i.liquid01)?liquid:null,...(i.lunarOrbitalSampler39?{orbital:i.lunarOrbitalSampler39}:{})})}:{})});
 }
 function hash(x:number,y:number,z:number,seed:number):number{
@@ -118,6 +121,7 @@ export interface SurfaceMineralSample39 {
  readonly ice:number;readonly desert:number;readonly volcanic:number;readonly liquid:number;
  /** D.4c optical relief proxy, not measured elevation. */
  readonly relief:number;
+ readonly vegetation?:number;
 }
 /** The compositor emits a duplicate longitude seam column; old fixtures can
  * also have compact masks. The two formats must never be confused. */
@@ -125,18 +129,20 @@ export function surfaceAtlasStride39(width:number,height:number,length:number):n
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2)return null;
  return length===width*height?width:length===(width-1)*height?width-1:null;
 }
-export function createSurfaceMineralSampler39(a:SurfaceMineralAtlas39):((x:number,y:number,z:number)=>SurfaceMineralSample39|null)|null{
+export function createSurfaceMineralSampler39(a:SurfaceMineralAtlas39,includeVegetationVOLSURF1=false):((x:number,y:number,z:number)=>SurfaceMineralSample39|null)|null{
  const {width:w,height:h,surfaceClassMask:mask,reliefRgba:relief}=a,span=w-1;
  const stride=surfaceAtlasStride39(w,h,mask.length);if(stride===null)return null;
  const validRelief=relief instanceof Uint8Array&&relief.length===w*h*4;
  const at=(x:number,y:number):SurfaceMineralSample39=>{
   const col=((x%span)+span)%span,row=clamp(y,0,h-1),k=mask[row*stride+col]!;
   return {ice:Number(k===2),desert:Number(k===4),volcanic:Number(k===6),liquid:Number(k===1),
-   relief:validRelief?relief![(row*w+col)*4]!/255:.5};
+   relief:validRelief?relief![(row*w+col)*4]!/255:.5,
+   ...(includeVegetationVOLSURF1?{vegetation:Number(k===5)}:{})};
  };
  const lerp=(p:SurfaceMineralSample39,q:SurfaceMineralSample39,t:number):SurfaceMineralSample39=>({
   ice:mix(p.ice,q.ice,t),desert:mix(p.desert,q.desert,t),volcanic:mix(p.volcanic,q.volcanic,t),
-  liquid:mix(p.liquid,q.liquid,t),relief:mix(p.relief,q.relief,t)});
+  liquid:mix(p.liquid,q.liquid,t),relief:mix(p.relief,q.relief,t),
+  ...(includeVegetationVOLSURF1?{vegetation:mix(p.vegetation??0,q.vegetation??0,t)}:{})});
  const pole=(row:number)=>{let value=at(0,row);for(let col=1;col<span;col++)value=lerp(value,at(col,row),1/(col+1));return value;};
  const south=pole(0),north=pole(h-1);
  return (x,y,z)=>{
@@ -152,7 +158,8 @@ export function createSurfaceMineralSampler39(a:SurfaceMineralAtlas39):((x:numbe
   const interpolate=(a:number,b:number,c:number,d:number)=>mix(mix(a,b,fx),mix(c,d,fx),fy);
   const material=(k:number)=>interpolate(Number(k0===k),Number(k1===k),Number(k2===k),Number(k3===k));
   const sample:SurfaceMineralSample39={ice:material(2),desert:material(4),volcanic:material(6),liquid:material(1),
-   relief:validRelief?interpolate(relief![(r0*w+c0)*4]!/255,relief![(r0*w+c1)*4]!/255,relief![(r1*w+c0)*4]!/255,relief![(r1*w+c1)*4]!/255):.5};
+   relief:validRelief?interpolate(relief![(r0*w+c0)*4]!/255,relief![(r0*w+c1)*4]!/255,relief![(r1*w+c0)*4]!/255,relief![(r1*w+c1)*4]!/255):.5,
+   ...(includeVegetationVOLSURF1?{vegetation:material(5)}:{})};
   // Blend the atlas' rows into one canonical pole value. All longitudes
   // converge to the same material; no separate polar texture seam.
   const polarDistance=Math.min(v,1-v)*h;

@@ -24,7 +24,7 @@ export function attachTerrainChunks398(terrain:Mesh398,layout:SurfaceTerrainLayo
  const geometry=terrain.geometry,position=geometry.getAttribute('position'),index=geometry.getIndex(),material=terrain.material;
  if(!(position instanceof THREE.BufferAttribute)||!(position.array instanceof Float32Array)||!index||index.count<60000||geometry.groups.length||geometry.drawRange.start!==0||geometry.drawRange.count<index.count||Object.keys(geometry.morphAttributes).length)return null;
  const attributes:TerrainAttribute398[]=[];
- const tolerances:Readonly<Record<string,number>>={normal:.025,uv:.00025,color:.012,snowGroundHF4:.012,beachHF8:.012};
+ const tolerances:Readonly<Record<string,number>>={normal:.025,uv:.00025,color:.012,snowGroundHF4:.012,beachHF8:.012,volsurfKm:.12,volsurfContext:.012};
  if(coarseAllowed)for(const [name,attr] of Object.entries(geometry.attributes)){
   if(name==='position')continue;
   const tolerance=tolerances[name];if(tolerance===undefined||!(attr instanceof THREE.BufferAttribute)||!(attr.array instanceof Float32Array)){coarseAllowed=false;break;}

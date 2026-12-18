@@ -5,6 +5,9 @@
  */
 import type {LocalWaterContact396} from '../environment/environment-elevation-hf3-396';
 import * as THREE from 'three';
+import {bindVolsurf1} from './surface-volcanism-material-volsurf1';
+import {buildCryosurfMask1} from './surface-cryosurf1';
+import {bindCryosurf1} from './surface-cryosurf1-material';
 import {bindBeachHF8} from './colsurf-beach-hf8-396';
 import {attachSurfaceRimSealHF9} from './surface-rim-seal-three-hf9-396';
 import {bindSnowGroundHF5} from '../environment/environment-snow-material-hf4-396';
@@ -243,6 +246,18 @@ export function attachColvis3NativeTerrainT7i(
     uColsurf4MoonT7l:{value:legacyMoonDetail?1:0},
   };
 
+  // One local optical mask, shared by the visible globe, detailed patch,
+  // chunk views and HF9 rim. Never modify the orbital material or map.
+  const cryosurfData1=planetPatch&&!moon?buildCryosurfMask1(geology,original.map):null;
+  const cryosurfMask1=cryosurfData1?new THREE.DataTexture(cryosurfData1.data,cryosurfData1.width,cryosurfData1.height,THREE.RedFormat,THREE.UnsignedByteType):null;
+  if(cryosurfMask1&&cryosurfData1){
+    cryosurfMask1.name='GENESIS CRYOSURF.1 máscara óptica de hielo';
+    cryosurfMask1.colorSpace=THREE.NoColorSpace;
+    cryosurfMask1.flipY=cryosurfData1.flipY;
+    cryosurfMask1.wrapS=THREE.RepeatWrapping;cryosurfMask1.wrapT=THREE.ClampToEdgeWrapping;
+    cryosurfMask1.minFilter=THREE.LinearFilter;cryosurfMask1.magFilter=THREE.LinearFilter;
+    cryosurfMask1.generateMipmaps=false;cryosurfMask1.unpackAlignment=1;cryosurfMask1.needsUpdate=true;
+  }
   const decorated=original.clone();
   // In surface mode the distant native globe must not display painted rivers either.
   if(planetPatch?.terrain.material.map)decorated.map=planetPatch.terrain.material.map;
@@ -597,6 +612,10 @@ export function attachColvis3NativeTerrainT7i(
     // Rebind after the final material replacement, before local snow.
     if(planetPatch.terrain.geometry.hasAttribute('beachHF8'))bindBeachHF8(alignedMaterial);
     if(planetPatch.terrain.geometry.hasAttribute('snowGroundHF4'))bindSnowGroundHF5(alignedMaterial);
+    if(planetPatch.terrain.geometry.hasAttribute('volsurfContext'))bindVolsurf1(alignedMaterial);
+    // Bind after the final clone and the snow/volcano material callbacks.
+    // The mask excludes liquid, vegetation and volcanic classes.
+    if(cryosurfMask1){bindCryosurf1(decorated,cryosurfMask1);bindCryosurf1(alignedMaterial,cryosurfMask1);}
     // Seal the actual polygon, outside the existing native cut, after all
     // final material attributes and callbacks have been installed.
     if(planetPatch.outerRingOffset39!==undefined&&planetPatch.outerSectors39!==undefined){
@@ -936,6 +955,7 @@ export function attachColvis3NativeTerrainT7i(
       decorated.dispose();
       texture.dispose();
       mineralTexture.dispose();
+      cryosurfMask1?.dispose();
     },
   };
   return Object.freeze(context);

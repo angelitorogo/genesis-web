@@ -5,7 +5,7 @@ export const ENVIRONMENT_MAPS_396=[
  {id:'biomes',label:'Regiones y biomas'},{id:'temperature',label:'Temperatura media (°C)'},{id:'variability',label:'Amplitud térmica estimada (°C)'},
  {id:'humidity',label:'Humedad potencial (índice %)'},{id:'aridity',label:'Aridez (índice %)'},{id:'elevation',label:'Elevación geográfica (m estimados)'},
  {id:'irradiation',label:'Irradiación media (S⊕)'},{id:'tides',label:'Potencial mareal regional (m²/s²)'},{id:'tidalScale',label:'Escala mareal teórica (m; no altura real)'},{id:'intertidal',label:'Costa intermareal potencial'},
- {id:'niches',label:'Hábitats VIDA compatibles'},{id:'snow',label:'Cobertura nival potencial (%)'}] as const;
+ {id:'niches',label:'Hábitats VIDA compatibles'},{id:'snow',label:'Cobertura nival potencial (%)'},{id:'volcanism',label:'Provincias volcánicas (índice %)'}] as const;
 export type EnvironmentMap396=typeof ENVIRONMENT_MAPS_396[number]['id'];
 export const ENVIRONMENT_MAP_WIDTH_396=256,ENVIRONMENT_MAP_HEIGHT_396=128;
 type RGB=readonly [number,number,number];
@@ -30,7 +30,7 @@ export const indexLabel396=(n:number|null)=>displayNumber396(percent396(n),1,' %
 function mapValueLabel396(key:EnvironmentMap396,n:number|null):string{
  switch(key){
   case 'temperature':case 'variability':return displayNumber396(n,1,' °C');
-  case 'humidity':case 'aridity':case 'snow':return displayNumber396(n,1,' %');
+  case 'humidity':case 'aridity':case 'snow':case 'volcanism':return displayNumber396(n,1,' %');
   case 'elevation':return displayNumber396(n,0,' m');
   case 'irradiation':return displayNumber396(n,3,' S⊕');
   case 'tides':return displayNumber396(n,3,' m²/s²');
@@ -44,6 +44,7 @@ function value(s:RegionalSample396,key:EnvironmentMap396):number|null{
  case 'humidity':return percent396(s.humidity01);case 'aridity':return percent396(s.aridity01);case 'elevation':return s.elevationMeters;case 'irradiation':return s.irradiationEarth;
  case 'tides':return s.tidalPotentialM2S2;case 'tidalScale':return s.tidalScaleMeters;case 'intertidal':return s.intertidalPotential===null?null:Number(s.intertidalPotential);
  case 'snow':return percent396(s.snow01??null);
+ case 'volcanism':return percent396(s.volcanicProvince01??null);
  case 'niches':return s.region==='Sin cartografía'?null:s.niches.length;case 'biomes':return null;}
 }
 export type EnvironmentMapSampler396=Pick<EnvironmentWorld396,'sample'>;
@@ -70,7 +71,7 @@ export function mapPixels396(grid:EnvironmentGrid396,key:EnvironmentMap396,biolo
  const {samples,width,height}=grid,values=samples.map(s=>s&&(key!=='niches'||biologyKnown)?value(s,key):null);
  let min:number|null=null,max:number|null=null;
  for(const n of values){if(n===null||!Number.isFinite(n))continue;min=min===null?n:Math.min(min,n);max=max===null?n:Math.max(max,n);}
- const percent=key==='humidity'||key==='aridity'||key==='snow',fixed=percent||key==='intertidal';const lo=fixed?0:min,hi=percent?100:fixed?1:max;
+ const percent=key==='humidity'||key==='aridity'||key==='snow'||key==='volcanism',fixed=percent||key==='intertidal';const lo=fixed?0:min,hi=percent?100:fixed?1:max;
  const rgba=new Uint8ClampedArray(width*height*4),legend=new Map<string,RGB>(),areas=new Map<string,number>();let area=0;
  for(let i=0;i<samples.length;i++){
   const s=samples[i],n=values[i],row=Math.floor(i/width);let color:RGB=UNKNOWN;
@@ -78,7 +79,7 @@ export function mapPixels396(grid:EnvironmentGrid396,key:EnvironmentMap396,biolo
    color=blend(s);const label=s.biome??s.region;legend.set(label,palette[label]??UNKNOWN);
    const weight=Math.cos((90-(row+.5)*180/height)*Math.PI/180);areas.set(label,(areas.get(label)??0)+weight);area+=weight;
   }else if(n!==null&&n!==undefined&&Number.isFinite(n)&&lo!==null&&hi!==null){const t=hi===lo?.5:Math.min(1,Math.max(0,(n-lo)/(hi-lo)));
-   color=key==='snow'?mix([55,82,112],[244,249,255],t):key==='intertidal'?(n>0?[64,211,197]:[105,119,131]):t<.5?mix([42,85,157],[225,225,172],t*2):mix([225,225,172],[192,57,38],(t-.5)*2);
+   color=key==='volcanism'?mix([52,57,65],[234,83,27],t):key==='snow'?mix([55,82,112],[244,249,255],t):key==='intertidal'?(n>0?[64,211,197]:[105,119,131]):t<.5?mix([42,85,157],[225,225,172],t*2):mix([225,225,172],[192,57,38],(t-.5)*2);
   }
   rgba.set([Math.round(color[0]),Math.round(color[1]),Math.round(color[2]),255],i*4);
  }
@@ -101,6 +102,8 @@ export function environmentRows396(s:RegionalSample396){
  {label:'Cobertura nival potencial',value:indexLabel396(s.snow01??null)},{label:'Escarcha de agua potencial',value:indexLabel396(s.frost01??null)},{label:'Hielo superficial existente (máscara reconstruida)',value:indexLabel396(s.existingIce01??null)},
  {label:'Humedad potencial (no relativa)',value:indexLabel396(s.humidity01)},{label:'Aridez',value:indexLabel396(s.aridity01)},
  {label:'Continentalidad (índice)',value:indexLabel396(s.continentality01)},{label:'Influencia costera (índice)',value:indexLabel396(s.coast01)},{label:'Influencia hídrica',value:indexLabel396(s.waterInfluence01)},{label:'Influencia fluvial',value:indexLabel396(s.river01)},
+ ...(s.volcanicProvince01===undefined?[]:[{label:'Provincia volcánica (máscara reconstruida)',value:indexLabel396(s.volcanicProvince01)},{label:'Potencial de incandescencia (reconstrucción visual, no cobertura de lava)',value:indexLabel396(s.lavaPotential01??null)}]),
+ ...(s.volcanicTerrain01===undefined?[]:[{label:'Terreno volcánico local (incluye coladas antiguas)',value:indexLabel396(s.volcanicTerrain01)}]),
  {label:'Influencia geotérmica potencial',value:indexLabel396(s.geothermal01)},{label:'Escala mareal teórica de equilibrio (no altura de agua)',value:format(s.tidalScaleMeters,3,' m')},
  {label:'Potencial mareal regional',value:format(s.tidalPotentialM2S2,2,' m²/s²')},{label:'Región intermareal potencial',value:s.intertidalPotential===null?'No resuelta':s.intertidalPotential?'Potencial, no inundación confirmada':'No indicada por esta aproximación'},
  {label:'Regiones secundarias',value:s.weights.slice(1,4).map(w=>`${w.label} (${indexLabel396(w.weight)})`).join(' · ')||'Sin otra región dominante'},

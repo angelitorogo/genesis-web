@@ -21,8 +21,10 @@ try{
  for(const identity of variants)for(const d of [.003,.01,.1,1,1.8])for(const w of [.00001,.001,.02,.1,.3,.7,1]){
   const input=Object.freeze({...identity,weight01:w});
   const evaluate=(alt=.4,atm=1,eclipse=1)=>optics(input,d,10,.012,840,alt,.005,atm,eclipse);
-  const full=evaluate(),cap=Math.max(d*1.35,Math.min(20*Math.tan(.22),.012*840*.34));
-  for(const key of ['innerDiameter','outerDiameter','glareDiameter'])check(full[key]>=d&&full[key]<=cap+1e-10,'Envolvente óptica acotada sin tocar disco');
+  const full=evaluate(),cap=Math.min(20*Math.tan(.22),.012*840*.34);
+  const brown=identity.sourceStarvisFamily==='BROWN_DWARF',giant=['RGB','AGB','SUPERGIANT'].includes(identity.sourceStarvisFamily);
+  for(const [key,min] of [['innerDiameter',brown?1.8:giant?2.8:2.4],['outerDiameter',brown?2.8:giant?4.2:3.8],['glareDiameter',brown?3.2:4.8]])
+   check(full[key]>=d*min-1e-10&&full[key]<=Math.max(d*min,cap)+1e-10,'Envolvente óptica acotada con faldón exterior al disco');
   for(const key of ['innerOpacity','outerOpacity','glareOpacity']){
    check(full[key]>=0&&full[key]<=1,'Opacidad finita y acotada');
    close(evaluate(.4,.6,.4)[key],full[key]*.24,'Transmisiones ópticas independientes');
@@ -51,9 +53,39 @@ try{
  check(alpha(160,160)>alpha(164,150),'Destello diagonal');
  check(alpha(128,238)<alpha(128,190),'Difuminado radial');
  for(let i=0;i<size;i++)for(const [x,y] of [[i,0],[0,i],[i,size-1],[size-1,i]])check(alpha(x,y)===0,'Bordes transparentes');
+ // STARVIS.SURF.1: sample real texture pixels outside the rendered core.
+ // A bare sprite size alone is insufficient: the useful alpha must extend
+ // beyond the disc even when the previous viewport budget was exhausted.
+ const vm=require('node:vm');
+ const nightSource=fs.readFileSync(path.join(app,dir+'colsurf-n1-local-night.ts'),'utf8');
+ const sf=ts.createSourceFile('night.ts',nightSource,ts.ScriptTarget.Latest,true);
+ const find=name=>{let result;function visit(n){if((ts.isVariableDeclaration(n)||ts.isFunctionDeclaration(n))&&n.name?.getText(sf)===name)result=n;ts.forEachChild(n,visit);}visit(sf);assert.ok(result,name);return result.getText(sf);};
+ class DataTexture{constructor(data,width,height){this.image={data,width,height};}}
+ const context={THREE:{DataTexture,RGBAFormat:1,SRGBColorSpace:'srgb',LinearFilter:1,LinearMipmapLinearFilter:2}};
+ vm.runInNewContext(ts.transpileModule('const '+find('clamp')+';const '+find('smooth')+';'+find('sunTexture')+';globalThis.halo=sunTexture(true).image;globalThis.core=sunTexture(false).image;', {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
+ const sample=(data,width,height,diameter,layer,radial,vertical=false)=>{
+  const offset=radial*diameter/layer/2,x=Math.floor(width*(.5+(vertical?0:offset))),y=Math.floor(height*(.5+(vertical?offset:0)));
+  return x>=0&&x<width&&y>=0&&y<height?data[(y*width+x)*4+3]/255:0;
+ };
+ const h=context.halo,c=context.core;
+ for(const d of [1.8,2.4,4,8])for(const family of ['M','G','O','RGB','BROWN_DWARF']){
+  const p=optics({weight01:1,sourceStarvisFamily:family},d,10,.012,836,.5,.09,1,1);
+  close(sample(c.data,c.width,c.height,d,d,1.15),0,'Sin fotosfera exterior');
+  const exterior=sample(h.data,h.width,h.height,d,p.innerDiameter,1.15)*p.innerOpacity+sample(h.data,h.width,h.height,d,p.outerDiameter,1.15)*p.outerOpacity;
+  const beam=sample(a,size,size,d,p.glareDiameter,1.5,true)*p.glareOpacity;
+  check(exterior>(family==='BROWN_DWARF'?.035:.10),'Halo visible fuera de la fotosfera');
+  check(beam>(family==='BROWN_DWARF'?.025:.05),'Destello visible fuera de la fotosfera');
+ }
+ const d=1.8,p=optics({weight01:1,sourceStarvisFamily:'M'},d,10,.012,836,.5,.09,1,1);
+ const oldCap=Math.max(d*1.35,Math.min(20*Math.tan(.22),.012*836*.34));
+ const oldR=1.15*d/oldCap,oldHalo=(Math.exp(-oldR*oldR*6.8)*Math.max(0,1-oldR*oldR))*(.69+.39);
+ const newHalo=sample(h.data,h.width,h.height,d,p.innerDiameter,1.15)*p.innerOpacity+sample(h.data,h.width,h.height,d,p.outerDiameter,1.15)*p.outerOpacity;
+ check(newHalo>oldHalo*2,'Reproduce y corrige la compresión óptica anterior');
+ console.log('STARVIS.SURF.1: contribución alfa exterior a 1.15 radios, antes='+oldHalo.toFixed(4)+' después='+newHalo.toFixed(4));
  const read=f=>fs.readFileSync(path.join(app,f),'utf8');
  const night=read(dir+'colsurf-n1-local-night.ts'),scene=read('presentation/system/system-scene.ts'),model=read('presentation/scientific/scientific-body-preview.ts');
- check(scene.includes('of STARVIS_DIFFRACTION_BEAMS')&&scene.includes('drawDiffractionBeam(context, center, angle, length, width, opacity, blur)'),'Perfil compartido con STARVIS');
+ const artwork=read('presentation/system/system-scene-stellar-artwork-surf2.ts');
+ check(artwork.includes('of STARVIS_DIFFRACTION_BEAMS')&&artwork.includes('drawDiffractionBeam(context, center, angle, length, width, opacity, blur)'),'Perfil compartido con STARVIS');
  check(model.includes('sourceCompactKind:star.compactHostKind')&&model.includes('sourceStarvisFamily:star.starvisFamily'),'Identidad óptica nativa');
  check(night.includes('sun.core.scale.set(presentation.renderedDiameter')&&night.includes('colsurfN2HF5OpticalFloorPixels(source.weight01)'),'Disco HF5 intacto');
  check(night.includes('sun.outerHalo.position.copy(sun.core.position)')&&night.includes('sun.glare.position.copy(sun.core.position)'),'Anclaje común sin reloj independiente');

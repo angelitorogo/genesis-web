@@ -48,10 +48,12 @@ check('Solo Estrellas recibe revisión nueva',index.includes("category==='stars'
 check('La migración detecta fragmentos antiguos',store.includes("sourceRevision.includes('compact-identity-starvis2r1-v2')"));
 check('El catálogo se reindexa desde la cola',read('src/app/presentation/genesis-archive/38-bis/genesis-universal-archive-autoindex-38-bis-b6.ts').includes('enqueueMissingStarsStarcat1'));
 const system=read(paths[7]),compact=read(paths[8]);
-check('El shader mantiene geometría esférica',system.includes('stellarPhotosphereMaterial(')&&system.includes('vWorldNormal'));
+const artwork=read("src/app/presentation/system/system-scene-stellar-artwork-surf2.ts");
+const canonical=read("src/app/presentation/system/system-scene-stellar-visual-surf2.ts");
+check('El shader mantiene geometría esférica',system.includes('stellarPhotosphereMaterial(')&&artwork.includes('vWorldNormal'));
 check('Color visual no reescribe dato científico',system.includes('stellarPresentationColorSTARVIS2R1(star.colorHex'));
-check('Brillos mínimos positivos',system.includes('upgradedOptics.minCoronaOpacity')&&system.includes('upgradedOptics.minBloomOpacity')&&system.includes('upgradedOptics.minGlareOpacity'));
-check('Protección orbital de sprites conservada',system.includes('star.starvisOpticalBudgetScene * 2'));
+check('Brillos mínimos positivos',canonical.includes('upgradedOptics.minCoronaOpacity')&&canonical.includes('upgradedOptics.minBloomOpacity')&&canonical.includes('upgradedOptics.minGlareOpacity'));
+check('Protección orbital de sprites conservada',canonical.includes('star.starvisOpticalBudgetScene * 2'));
 check('Modelos compactos reutilizados del laboratorio',system.includes('createCompactHostLaboratoryVisual('));
 check('Contrato de reloj compacto explícito y solo visual (STARVIS.2R2)',
   ((system.includes('compactSceneTimeSTARVIS2R2(') &&

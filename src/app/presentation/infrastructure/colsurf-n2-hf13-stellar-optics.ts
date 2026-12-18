@@ -29,9 +29,14 @@ export function hf13StellarOptics(source:HF13OpticalIdentity,discDiameter:number
   const blackHole=source.sourceCompactKind==='STELLAR_MASS_BLACK_HOLE';
   const floor=stellarGlareFloorSTARVIS2R4(source.sourceStarvisFamily);
   const identity=clamp(source.sourceStarvisGlareScale??1,.25,1.3);
-  const cap=Math.max(discDiameter*1.35,Math.min(2*distance*Math.tan(.22),worldPerPixel*viewportHeight*.34));
+  // STARVIS.SURF.1: a viewport cap alone can squeeze the useful alpha of
+  // the radial glow and diffraction beam INSIDE a large stellar disc.
+  // Retain the former budget for small stars, but reserve a bounded optical
+  // skirt proportional to the *rendered* photosphere for each layer.
+  const cap=Math.min(2*distance*Math.tan(.22),worldPerPixel*viewportHeight*.34);
   const apparent=Math.sqrt(w);
-  const extent=(factor:number)=>Math.max(discDiameter,Math.min(cap,discDiameter*factor*(.65+.35*apparent)));
+  const extent=(factor:number,minimum:number)=>Math.max(discDiameter*minimum,
+    Math.min(cap,discDiameter*factor*(.65+.35*apparent)));
   // HF15R1: the actual topographic silhouette owns optical coverage. A
   // geometric fade would suppress the halo before the depressed horizon or
   // impose an artificial first/last contact. Keep it only for bindings with
@@ -42,9 +47,9 @@ export function hf13StellarOptics(source:HF13OpticalIdentity,discDiameter:number
   const strength=Math.pow(w,.45)*transmission*(blackHole?0:1);
   const compactBoost=compact&&compact.glareOpacity>0?compact.glareOpacity/.84:1;
   return {
-    innerDiameter:extent(brown?2.7:giant?4.1:3.5),
-    outerDiameter:extent(brown?5.0:giant?9.0:8.0),
-    glareDiameter:extent(brown?5.5:compact&&compact.glareDiameter>0?Math.min(11,compact.glareDiameter*.45):giant?9.0:9.5),
+    innerDiameter:extent(brown?2.7:giant?4.1:3.5,brown?1.8:giant?2.8:2.4),
+    outerDiameter:extent(brown?5.0:giant?9.0:8.0,brown?2.8:giant?4.2:3.8),
+    glareDiameter:extent(brown?5.5:compact&&compact.glareDiameter>0?Math.min(11,compact.glareDiameter*.45):giant?9.0:9.5,brown?3.2:4.8),
     innerOpacity:clamp(strength*(brown?.40:giant?.72:.69)),
     outerOpacity:clamp(strength*(brown?.20:giant?.46:.39)),
     glareOpacity:clamp(strength*identity*compactBoost*(brown?.40:Math.max(.70,floor.glareOpacity)),0,.95),

@@ -12,7 +12,8 @@ const contract = read(source + 'system-scene-stellar-solid-depth-starvis2r5k.ts'
 const spec = read(source + 'system-scene-stellar-solid-depth-starvis2r5k.spec.ts');
 const legacySpec = read(source + 'system-scene-stellar-depth-occlusion-starvis2r5g.spec.ts');
 const star = scene.slice(scene.indexOf('  private addStar('), scene.indexOf('  private addPlanet('));
-const shader = scene.slice(scene.indexOf('function stellarPhotosphereMaterial('), scene.indexOf('function stellarSpriteMaterial('));
+const artwork=read(source+'system-scene-stellar-artwork-surf2.ts');
+const shader = artwork.slice(artwork.indexOf('function stellarPhotosphereMaterial('), artwork.indexOf('function stellarSpriteMaterial('));
 const lod = scene.slice(scene.indexOf('  private updateBodyLod('), scene.indexOf('  private assertAlive('));
 let passed = 0;
 function check(name, fn) {
@@ -20,7 +21,7 @@ function check(name, fn) {
   console.log(`  ✓ ${name}`);
 }
 check('fotosfera: se usa el contrato R5k en el material real', () => {
-  assert(scene.includes("from './system-scene-stellar-solid-depth-starvis2r5k'"));
+  assert(artwork.includes("from './system-scene-stellar-solid-depth-starvis2r5k'"));
   assert(shader.includes('...STELLAR_SOLID_PHOTOSPHERE_DEPTH_STARVIS2R5K'));
 });
 check('fotosfera: profundidad sólida con material opaco', () => {
@@ -53,8 +54,8 @@ check('se mantiene el grupo estelar con una única fotosfera', () => {
 });
 check('corona, glare, bloom y aureola se mantienen independientes', () => {
   for (const part of ['      corona,', '      glare,', '      bloom,', '      aureole,']) assert(star.includes(part),part);
-  assert(scene.includes('blending:\n      THREE.AdditiveBlending'));
-  assert(scene.includes('function stellarSpriteMaterial('));
+  assert(artwork.includes('THREE.AdditiveBlending'));
+  assert(artwork.includes('function stellarSpriteMaterial('));
 });
 check('los compactos conservan el renderizador original del laboratorio', () => {
   assert(star.includes('if (star.compactHostKind !== undefined)'));

@@ -1,3 +1,6 @@
+import {bindStellarExteriorOpticsSURF2HF1} from './system-scene-stellar-exterior-optics-surf2-hf1';
+import {bindVolsurfOrbitalHF3} from '../infrastructure/surface-volcanism-orbital-material-hf3';
+import {buildVolsurfOrbitalAtlasHF3,VOLSURF_ORBITAL_RADIANCE_SCALE_HF3} from '../infrastructure/surface-volcanism-orbital-volsurf1-hf3';
 import {attachSnowMaterialHF4} from '../environment/environment-snow-material-hf4-396';
 import {canonicalSurfaceGeology396,createEnvironmentWorld396} from '../environment/environment-world-396';
 import {sceneSnowStarDirectionHF4} from '../environment/environment-facts-396';
@@ -9,7 +12,9 @@ import { createSystemSceneDysonVisual, type SystemSceneDysonVisual } from './sys
 import { v2PhysicalPositionAu } from './system-scene-v2-comet-stellar-flux';
 import { applyStellarOpticalLayerORBVIS1R3, bindStellarOpticalLayerORBVIS1R3, stellarPointEnergyORBVIS1R3, stellarPointWeightORBVIS1R3, stellarSceneUnitsPerPixelORBVIS1R3, stellarSphereTransmissionORBVIS1R3, type StellarOpticalLayerORBVIS1R3 } from './system-scene-stellar-optics-orbvis1r3';
 import { freeDollyAnchor, preferFreeDollyAnchor, type FreeDollyAnchor, type FreeDollyResolution } from './system-scene-free-dolly-orbvis1';
-import { STARVIS_DIFFRACTION_BEAMS } from './system-scene-stellar-diffraction-profile';
+import { stellarCanonicalOpticsSURF2 } from './system-scene-stellar-visual-surf2';
+import { stellarPhotosphereMaterial, stellarSpriteMaterial, stellarDiffractionColor, createRadialGlowTexture, createStellarGlareTexture } from './system-scene-stellar-artwork-surf2';
+export { stellarPhotosphereMaterial, createRadialGlowTexture, createStellarGlareTexture } from './system-scene-stellar-artwork-surf2';
 import { ViscorbSystemLocalPresentationV1, viscorbOrbitGeometryRadiiV1 } from './viscorb-system-local-presentation';
 import { viscorbStellarViewDirectionV1 } from './viscorb-stellar-frame';
 import { AtmosphereGas } from '../../domain/planetary/atmosphere-gas';
@@ -55,8 +60,7 @@ import { systemSceneColonySiteMarkerPresentationT7t,
   systemSceneColonySiteMarkerWorldDiameterT7t } from './system-scene-colony-sites-t7t';
 import { installVida38ColonialRadialOcclusion386c4 } from '../infrastructure/vida38-colonial-radial-occlusion-38-6c4';
 import { createVida38InfrastructureSurfaceVisual386, vida38MoonVisibleInfrastructurePlans386c2, type Vida38InfrastructureVisual386 } from '../infrastructure/vida38-infrastructure-render-38-6';
-import {stellarPresentationColorSTARVIS2R1,stellarOpticsSTARVIS2R1} from './system-scene-stellar-calibration-starvis2r1';
-import {stellarGlowSTARVIS2R2} from './system-scene-stellar-calibration-starvis2r2';
+import {stellarPresentationColorSTARVIS2R1} from './system-scene-stellar-calibration-starvis2r1';
 import {stellarLightPresentationSTARVIS2R3} from './system-scene-starvis2r3-contract';
 import { createEclipseBindingR8, updateEclipseBindingR8, eclipsePointWeightsR8, type EclipseBindingR8 } from './system-scene-eclipse-binding-orbvis1r8';
 import { EclipseIndexR8, eclipseTransmissionR8, type EclipseSphereR8, type EclipseRingR8 } from './system-scene-eclipses-orbvis1r8';
@@ -64,8 +68,7 @@ import { usesPhysicalMultistellarLightingORBVIS1R7, orbvis1r7Sources, orbvis1r7B
 import {compactHostVisualLightReferenceSTARVIS2R5l, orbitalHostDisplayFluxSTARVIS2R5l, secondaryOrbitalLightFluxSTARVIS2R5l, orbitalHomeLightingIndexSTARVIS2R5l} from './system-scene-orbital-host-light-starvis2r5l';
 import {compactBlackHoleDiskTimeSTARVIS2R5} from './system-scene-starvis2r5-contract';
 import {compactEnergeticTierSTARVIS2R4,compactVisualTimeSTARVIS2R4,
-  stellarGlareFloorSTARVIS2R4,stellarHostChromaMixSTARVIS2R4} from './system-scene-starvis2r4-contract';
-import { STELLAR_SOLID_PHOTOSPHERE_DEPTH_STARVIS2R5K } from './system-scene-stellar-solid-depth-starvis2r5k';
+  stellarHostChromaMixSTARVIS2R4} from './system-scene-starvis2r4-contract';
 import { createCompactHostLaboratoryVisual, orientCompactBlackHoleToCamera } from './system-compact-host-laboratory-visual';
 import { installBlackHoleBackdropLensingSTARVIS2R5m, type BackdropBlackHoleLensingSTARVIS2R5m,
   type IsolatedBlackHoleLensSTARVIS2R5m } from './system-scene-black-hole-background-lensing-starvis2r5m';
@@ -5367,50 +5370,14 @@ class ThreeSystemSceneRuntime
       },
     );
 
-    const opticalRadiusScene =
-      star.opticalRadiusScene ?? star.radiusScene;
-    const optics =
-      stellarOpticalProfile(
-        star,
-      );
-    const visualColor = stellarPresentationColorSTARVIS2R1(star.colorHex,
-      star.starvisFamily,star.sourceEffectiveTemperatureKelvin);
-    const upgradedOptics = stellarOpticsSTARVIS2R1(star.starvisFamily);
-    const r2Optics = stellarGlowSTARVIS2R2(star.starvisFamily);
-    const r4Optics = stellarGlareFloorSTARVIS2R4(star.starvisFamily);
-    const starvisOpticalScale = Math.max(star.starvisOpticalScale ?? 1,
-      star.starvisFamily==='BROWN_DWARF'?0.70:star.starvisFamily==='WHITE_DWARF'?0.75:0.78);
-    const starvisGlareScale = Math.max(0.85,star.starvisGlareScale ?? 1);
-    // STARVIS.2R2: orbital safety acts on the photosphere, never on artwork.
-    // The previous cap could hide the entire halo INSIDE a large RGB/AGB
-    // photosphere whenever the host had a nearby planet. Keep a restrained
-    // optical skirt around the solid disc; it is additive, not collision mass.
-    const starvisDiameter = (scale: number): number => {
-      const desired = opticalRadiusScene * scale * starvisOpticalScale *
-        upgradedOptics.diameterMultiplier * r2Optics.diameterMultiplier;
-      const giantVisual = star.starvisFamily === 'RGB' || star.starvisFamily === 'AGB' ||
-        star.starvisFamily === 'SUPERGIANT';
-      const visualMinimum = star.radiusScene * Math.max(
-        giantVisual ? 4.35 : 3.1, r4Optics.minimumDiameterToRadius);
-      const opticalBudget = star.starvisOpticalBudgetScene === undefined
-        ? Number.POSITIVE_INFINITY
-        : Math.max(visualMinimum, star.starvisOpticalBudgetScene * 2);
-      return Math.max(visualMinimum, Math.min(desired, opticalBudget));
-    };
-
-
+    const optics = stellarCanonicalOpticsSURF2(star);
+    const visualColor = optics.visualColor;
 
     const coronaMaterial =
       stellarSpriteMaterial(
         this.starHaloTexture,
         visualColor,
-        Math.max(
-          upgradedOptics.minCoronaOpacity, r2Optics.minimumCoronaOpacity,
-          r4Optics.coronaOpacity,
-          optics.coronaOpacity * (star.starvisFamily === 'BROWN_DWARF' ? 0.58 :
-            star.starvisFamily === 'WHITE_DWARF' ? 0.78 :
-            star.starvisFamily === 'M' ? 0.92 : 1),
-        ),
+        optics.coronaOpacity,
       );
 
     const corona =
@@ -5419,7 +5386,7 @@ class ThreeSystemSceneRuntime
       );
 
     const coronaDiameter =
-      starvisDiameter(optics.coronaDiameterScale);
+      optics.coronaDiameter;
 
     corona.scale.set(
       coronaDiameter,
@@ -5433,12 +5400,7 @@ class ThreeSystemSceneRuntime
       stellarSpriteMaterial(
         this.starBloomTexture,
         visualColor,
-        Math.max(
-          upgradedOptics.minBloomOpacity, r2Optics.minimumBloomOpacity,
-          r4Optics.bloomOpacity,
-          optics.bloomOpacity * (star.starvisFamily === 'BROWN_DWARF' ? 0.62 :
-            star.starvisFamily === 'WHITE_DWARF' ? 0.82 : 1),
-        ),
+        optics.bloomOpacity,
       );
 
     const bloom =
@@ -5447,7 +5409,7 @@ class ThreeSystemSceneRuntime
       );
 
     const bloomDiameter =
-      starvisDiameter(optics.bloomDiameterScale);
+      optics.bloomDiameter;
 
     bloom.scale.set(
       bloomDiameter,
@@ -5461,7 +5423,7 @@ class ThreeSystemSceneRuntime
       stellarSpriteMaterial(
         this.starBloomTexture,
         visualColor,
-        Math.max(0.34,optics.aureoleOpacity),
+        optics.aureoleOpacity,
       );
 
     const aureole =
@@ -5470,7 +5432,7 @@ class ThreeSystemSceneRuntime
       );
 
     const aureoleDiameter =
-      starvisDiameter(optics.aureoleDiameterScale);
+      optics.aureoleDiameter;
 
     aureole.scale.set(
       aureoleDiameter,
@@ -5480,16 +5442,13 @@ class ThreeSystemSceneRuntime
     aureole.name =
       `${star.label} aureole`;
 
-    const glareScale = Math.max(0.72, starvisGlareScale);
-
     const glareMaterial =
       stellarSpriteMaterial(
         this.starGlareTexture,
         star.starvisFamily === 'BROWN_DWARF'
           ? visualColor
           : stellarDiffractionColor(visualColor, optics.energy01),
-        Math.max(upgradedOptics.minGlareOpacity,r2Optics.minimumGlareOpacity,
-          r4Optics.glareOpacity,optics.glareOpacity * glareScale),
+        optics.glareOpacity,
       );
 
     const glare =
@@ -5498,12 +5457,18 @@ class ThreeSystemSceneRuntime
       );
 
     glare.scale.set(
-      starvisDiameter(optics.glareDiameterScale) * glareScale,
-      starvisDiameter(optics.glareDiameterScale) * glareScale,
+      optics.glareDiameter,
+      optics.glareDiameter,
       1,
     );
     glare.name =
       `${star.label} diffraction glare`;
+
+    // A view-facing optical plane can cross the sphere's silhouette off-axis.
+    // Mask only its own disk; all exterior artwork and depth tests stay intact.
+    for (const layer of [corona, bloom, aureole, glare]) {
+      bindStellarExteriorOpticsSURF2HF1(layer, photosphere, 1);
+    }
 
     const visualIlluminator = stellarLightPresentationSTARVIS2R3({
       colorHex: star.colorHex, family: star.starvisFamily,
@@ -9555,6 +9520,7 @@ export interface SystemScenePlanetTextureResourceV1 {
     THREE.DataTexture;
   readonly emissiveTexture:
     THREE.DataTexture | null;
+  readonly volsurfThermalScaleHF3?:number;
   readonly nightLightsTexture:
     THREE.DataTexture | null;
   readonly urbanNightDisplayTextureHF4g?:THREE.DataTexture|null;
@@ -9905,7 +9871,7 @@ export function createSystemScenePlanetAppearanceV1(
       const emissiveTexture =
       textureResource.emissiveTexture;
 
-    if (emissiveTexture !== null) {
+    if (emissiveTexture !== null && textureResource.volsurfThermalScaleHF3 === undefined) {
       materialOptions.emissive =
         0xffffff;
       materialOptions.emissiveIntensity =
@@ -10015,6 +9981,12 @@ export function createSystemScenePlanetAppearanceV1(
     lightBinding,
     textureResource.urbanNightDisplayTextureHF4g??textureResource.nightLightsTexture,
   );
+
+  // Thermal emission must be composed AFTER the stellar night/eclipses mask.
+  // The atlas is owned by textureLease, not the material or LOD group.
+  if(textureResource.emissiveTexture!==null&&textureResource.volsurfThermalScaleHF3!==undefined){
+    bindVolsurfOrbitalHF3(material,textureResource.emissiveTexture,textureResource.volsurfThermalScaleHF3);
+  }
 
   // Diagnostic mode is opt-in only, never persisted. The default scene is unchanged.
   const surfaceRenderModeVISSURF5c = planet.surfaceEnvironment?.solidSurfaceAvailable === true
@@ -10237,16 +10209,34 @@ function createSystemScenePlanetTextureResourceV1(
         systemScenePlanetSurfaceTextureSeedV1(systemIdentity, planet.id);
   }
 
-  const emissiveTexture =
-    semanticSurface?.emissiveRgba === null ||
-    semanticSurface?.emissiveRgba === undefined
-      ? null
-      : createRgbaDataTexture(
-          imageWidth,
-          imageHeight,
-          refine(semanticSurface.emissiveRgba, semanticSurface.width, semanticSurface.height, 'EMISSION'),
-          'GENESIS cached volcanism 25.11',
-        );
+  // VOLSURF.1-HF3: reuse the existing emissive resource budget. The body
+  // profile is identical to the one used by surface exploration; the atlas
+  // is fixed at 256x128, even when the colour map is refined on zoom.
+  const volcanicActivityHF3=planet.surfaceEnvironment?.volcanismIndex01??0;
+  const thermalEligibleHF3=planet.giantAtmosphere===null&&
+    planet.surfaceEnvironment?.solidSurfaceAvailable===true&&volcanicActivityHF3>.58&&
+    !!semanticSurface?.surfaceClassMask;
+  const volcanicProfileHF3=thermalEligibleHF3&&planet.physicalRadiusEarthCOLVIS1!==undefined
+    ?canonicalSurfaceGeology396({planetId:planet.id,
+      surfaceVisualVariantUint32:visualSeeds?.surfaceTextureSeedUint32??systemScenePlanetSurfaceTextureSeedV1(systemIdentity,planet.id),
+      radiusEarth:planet.physicalRadiusEarthCOLVIS1,
+      opticalSurfaceGravityMetersPerSecondSquared:planet.opticalSurfaceGravityMetersPerSecondSquared,
+      surface:planet.surfaceEnvironment,giantAtmosphere:planet.giantAtmosphere,surfaceStyle:planet.surfaceStyle},undefined,surfaceTexture):null;
+  const thermalSourceHF3=detailedSolidSurface?{flipY:surfaceTexture.flipY,userData:{...surfaceTexture.userData,
+    genesisAqua1ClassAtlas:{width:detailedSolidSurface.width,height:detailedSolidSurface.height,mask:detailedSolidSurface.classMask}}}:surfaceTexture;
+  const thermalAtlasHF3=volcanicProfileHF3?buildVolsurfOrbitalAtlasHF3(volcanicProfileHF3,thermalSourceHF3):null;
+  const emissiveTexture = thermalAtlasHF3
+    ?createRgbaDataTexture(thermalAtlasHF3.width,thermalAtlasHF3.height,thermalAtlasHF3.rgba,'GENESIS VOLSURF.1-HF3 thermal radiance')
+    :volcanicProfileHF3||semanticSurface?.emissiveRgba==null
+      ?null
+      :createRgbaDataTexture(imageWidth,imageHeight,
+        refine(semanticSurface.emissiveRgba,semanticSurface.width,semanticSurface.height,'EMISSION'),
+        'GENESIS cached volcanism 25.11');
+  if(thermalAtlasHF3&&emissiveTexture)emissiveTexture.colorSpace=THREE.NoColorSpace;
+  // If a legacy visual fixture has no physical radius, preserve its original
+  // emission map and intensity but still remove the erroneous night mask.
+  const volsurfThermalScaleHF3=thermalAtlasHF3?VOLSURF_ORBITAL_RADIANCE_SCALE_HF3*1.35:
+    thermalEligibleHF3&&emissiveTexture!==null?(.45+volcanicActivityHF3*.9):undefined;
 
   const canonicalNightLightsAtlas = planet.visualCivilizationTier &&
     semanticSurface?.nightLandMask &&
@@ -10361,6 +10351,7 @@ function createSystemScenePlanetTextureResourceV1(
     semanticSurface,
     surfaceTexture,
     emissiveTexture,
+    volsurfThermalScaleHF3,
     nightLightsTexture,
     urbanNightDisplayTextureHF4g,
     cloudTexture,
@@ -10903,381 +10894,6 @@ function assignPlanetLightBindingView(
   return compressedSum;
 }
 
-export function stellarPhotosphereMaterial(
-  star:
-    SystemSceneBodySnapshot,
-  visualColorHex:string,
-): THREE.ShaderMaterial {
-
-  const rgb =
-    parseDisplayHexColor(
-      visualColorHex,
-    );
-
-  const baseColor =
-    new THREE.Color(
-      rgb.red / 255,
-      rgb.green / 255,
-      rgb.blue / 255,
-    );
-
-  const hotColor =
-    baseColor.clone().lerp(
-      new THREE.Color(1, 1, 1),
-      0.12,
-    );
-
-  const seed =
-    Array.from(
-      `${star.id}:${star.label}:${star.colorHex}`,
-    ).reduce(
-      (accumulator, character) =>
-        accumulator + character.charCodeAt(0),
-      0,
-    ) / 997;
-
-  const opticalRadiusScene =
-    star.opticalRadiusScene ??
-    star.radiusScene;
-
-  const surfaceEnergy =
-    clamp01(
-      (opticalRadiusScene - 0.12) / (0.96 - 0.12),
-    );
-
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uBaseColor: { value: baseColor },
-      uHotColor: { value: hotColor },
-      uSeed: { value: seed },
-      uSurfaceEnergy: { value: surfaceEnergy },
-    },
-    vertexShader: `
-      varying vec3 vWorldPosition;
-      varying vec3 vWorldNormal;
-      varying vec3 vObjectNormal;
-      void main() {
-        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-        vWorldPosition = worldPosition.xyz;
-        vWorldNormal = normalize(mat3(modelMatrix) * normal);
-        vObjectNormal = normalize(normal);
-        gl_Position = projectionMatrix * viewMatrix * worldPosition;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uBaseColor;
-      uniform vec3 uHotColor;
-      uniform float uSeed;
-      uniform float uSurfaceEnergy;
-      varying vec3 vWorldPosition;
-      varying vec3 vWorldNormal;
-      varying vec3 vObjectNormal;
-
-      // STARVIS.2R3: spatial, seam-free photospheric granulation. Using
-      // atan/asin introduced view-dependent meridian bands near the silhouette.
-      float waveField(vec3 p) {
-        float a=sin(dot(p,vec3(7.11,3.73,5.91))+uSeed*3.7);
-        float b=sin(dot(p,vec3(-4.83,9.07,2.29))+uSeed*5.1);
-        float c=sin(dot(p,vec3(11.13,-6.27,8.57))+uSeed*8.0);
-        return clamp(0.5+0.18*a+0.12*b+0.08*c,0.0,1.0);
-      }
-
-      void main() {
-        vec3 objectNormal = normalize(vObjectNormal);
-        vec3 viewDir = normalize(cameraPosition - vWorldPosition);
-        float mu = max(dot(normalize(vWorldNormal), viewDir), 0.0);
-        float limb = pow(1.0 - mu, 1.85);
-        float centerGlow = pow(mu, 0.62);
-        float pattern = clamp(waveField(objectNormal), 0.0, 1.0);
-        float cellular = 0.5 + 0.5 * sin(dot(objectNormal,vec3(14.73,-11.39,9.71)) + uSeed * 11.0);
-        float granulation = clamp(pattern * 0.78 + cellular * 0.22, 0.0, 1.0);
-        // STARVIS.2R4: stellar edge stays bright and in the host hue,
-        // never a grey/black limb from multiplying a dark base twice.
-        vec3 deep = uBaseColor * (0.92 + 0.05 * uSurfaceEnergy);
-        vec3 mid = mix(deep, uBaseColor, 0.60 + 0.18 * granulation);
-        vec3 bright = mix(uBaseColor, uHotColor, 0.35 + 0.22 * granulation + 0.10 * uSurfaceEnergy);
-        vec3 color = mix(mid, bright, centerGlow * (0.40 + 0.20 * uSurfaceEnergy) + granulation * 0.22);
-        color += uHotColor * limb * (0.10 + 0.12 * uSurfaceEnergy);
-        float intensity = 0.88 + centerGlow * (0.18 + 0.05 * uSurfaceEnergy) + granulation * 0.10;
-        // STARVIS.2R5k: one genuinely opaque stellar disk writes its own
-        // depth. Do not fade its alpha: the same-color limb gradient and the
-        // additive exterior corona/bloom provide the desired optical softness.
-        color = mix(uBaseColor * 1.04, color, smoothstep(0.0,0.32,mu));
-        gl_FragColor = vec4(color * intensity, 1.0);
-      }
-    `,
-    ...STELLAR_SOLID_PHOTOSPHERE_DEPTH_STARVIS2R5K,
-    toneMapped: false,
-  });
-}
-
-function stellarSpriteMaterial(
-  texture:
-    THREE.Texture,
-
-  color:
-    THREE.ColorRepresentation,
-
-  opacity:
-    number,
-): THREE.SpriteMaterial {
-
-  return new THREE.SpriteMaterial({
-    map:
-      texture,
-    color,
-    transparent:
-      true,
-    opacity,
-    blending:
-      THREE.AdditiveBlending,
-    depthWrite:
-      false,
-    toneMapped:
-      false,
-  });
-}
-
-interface StellarOpticalProfile {
-  readonly energy01:
-    number;
-
-  readonly coronaDiameterScale:
-    number;
-
-  readonly bloomDiameterScale:
-    number;
-
-  readonly aureoleDiameterScale:
-    number;
-
-  readonly glareDiameterScale:
-    number;
-
-  readonly coronaOpacity:
-    number;
-
-  readonly bloomOpacity:
-    number;
-
-  readonly aureoleOpacity:
-    number;
-
-  readonly glareOpacity:
-    number;
-}
-
-function stellarOpticalProfile(
-  star:
-    SystemSceneBodySnapshot,
-): StellarOpticalProfile {
-
-  const rgb =
-    parseDisplayHexColor(
-      star.colorHex,
-    );
-
-  const luminance =
-    (
-      0.2126 *
-        rgb.red +
-      0.7152 *
-        rgb.green +
-      0.0722 *
-        rgb.blue
-    ) /
-    255;
-
-  const blueBias =
-    clamp01(
-      0.5 +
-      (
-        rgb.blue -
-        rgb.red
-      ) /
-        510,
-    );
-
-  const opticalRadiusScene =
-    star.opticalRadiusScene ??
-    star.radiusScene;
-
-  const sizeEnergy =
-    clamp01(
-      (
-        opticalRadiusScene -
-        0.16
-      ) /
-      (
-        0.46 -
-        0.16
-      ),
-    );
-
-  const massEnergy =
-    clamp01(
-      (
-        star.lightIntensity -
-        1.2
-      ) /
-      (
-        3.4 -
-        1.2
-      ),
-    );
-
-  const energy01 =
-    clamp01(
-      0.14 +
-      0.24 *
-        luminance +
-      0.18 *
-        blueBias +
-      0.20 *
-        sizeEnergy +
-      0.24 *
-        massEnergy,
-    );
-
-  return Object.freeze({
-    energy01,
-    coronaDiameterScale:
-      2 *
-      (
-        4.9 +
-        3.9 *
-          energy01
-      ),
-    bloomDiameterScale:
-      2 *
-      (
-        3.05 +
-        2.05 *
-          energy01
-      ),
-    aureoleDiameterScale:
-      2 *
-      (
-        1.95 +
-        1.05 *
-          energy01
-      ),
-    glareDiameterScale:
-      2 *
-      (
-        9.2 +
-        8.6 *
-          energy01
-      ),
-    coronaOpacity:
-      0.16 +
-      0.16 *
-        energy01,
-    bloomOpacity:
-      0.30 +
-      0.26 *
-        energy01,
-    aureoleOpacity:
-      0.36 +
-      0.28 *
-        energy01,
-    glareOpacity:
-      0.58 +
-      0.22 *
-        energy01,
-  });
-}
-
-function stellarDiffractionColor(
-  stellarColorHex:
-    string,
-
-  energy01:
-    number,
-): THREE.Color {
-
-  const stellar =
-    new THREE.Color(
-      stellarColorHex,
-    );
-
-  return stellar.lerp(
-    new THREE.Color(
-      0xffffff,
-    ),
-    0.34 +
-      0.18 *
-        energy01,
-  );
-}
-
-function parseDisplayHexColor(
-  colorHex:
-    string,
-): {
-  readonly red:
-    number;
-
-  readonly green:
-    number;
-
-  readonly blue:
-    number;
-} {
-
-  const normalized =
-    colorHex.startsWith(
-      '#',
-    )
-      ? colorHex.slice(
-          1,
-        )
-      : colorHex;
-
-  if (
-    normalized.length !==
-      6
-  ) {
-    return Object.freeze({
-      red: 255,
-      green: 255,
-      blue: 255,
-    });
-  }
-
-  const value =
-    Number.parseInt(
-      normalized,
-      16,
-    );
-
-  if (
-    !Number.isFinite(
-      value,
-    )
-  ) {
-    return Object.freeze({
-      red: 255,
-      green: 255,
-      blue: 255,
-    });
-  }
-
-  return Object.freeze({
-    red:
-      value >>
-        16 &
-      0xff,
-    green:
-      value >>
-        8 &
-      0xff,
-    blue:
-      value &
-      0xff,
-  });
-}
-
 function clampValue(
   value:
     number,
@@ -11310,122 +10926,6 @@ function clamp01(
       value,
     ),
   );
-}
-
-export function createRadialGlowTexture(
-  kind:
-    'broad' |
-    'compact',
-): THREE.CanvasTexture {
-
-  const size =
-    256;
-
-  const canvas =
-    document.createElement(
-      'canvas',
-    );
-
-  canvas.width =
-    size;
-  canvas.height =
-    size;
-
-  const context =
-    canvas.getContext(
-      '2d',
-    );
-
-  if (
-    context ===
-    null
-  ) {
-    throw new Error(
-      'Unable to create stellar glow texture.',
-    );
-  }
-
-  const center =
-    size /
-    2;
-
-  const gradient =
-    context.createRadialGradient(
-      center,
-      center,
-      0,
-      center,
-      center,
-      center,
-    );
-
-  if (
-    kind ===
-    'compact'
-  ) {
-    gradient.addColorStop(
-      0,
-      'rgba(255,255,255,0.96)',
-    );
-    gradient.addColorStop(
-      0.12,
-      'rgba(255,255,255,0.82)',
-    );
-    gradient.addColorStop(
-      0.30,
-      'rgba(255,255,255,0.34)',
-    );
-    gradient.addColorStop(
-      0.58,
-      'rgba(255,255,255,0.075)',
-    );
-    gradient.addColorStop(
-      1,
-      'rgba(255,255,255,0)',
-    );
-  } else {
-    gradient.addColorStop(
-      0,
-      'rgba(255,255,255,0.70)',
-    );
-    gradient.addColorStop(
-      0.16,
-      'rgba(255,255,255,0.36)',
-    );
-    gradient.addColorStop(
-      0.40,
-      'rgba(255,255,255,0.12)',
-    );
-    gradient.addColorStop(
-      0.72,
-      'rgba(255,255,255,0.025)',
-    );
-    gradient.addColorStop(
-      1,
-      'rgba(255,255,255,0)',
-    );
-  }
-
-  context.fillStyle =
-    gradient;
-  context.fillRect(
-    0,
-    0,
-    size,
-    size,
-  );
-
-  const texture =
-    new THREE.CanvasTexture(
-      canvas,
-    );
-
-  texture.colorSpace =
-    THREE.SRGBColorSpace;
-  texture.needsUpdate =
-    true;
-
-  return texture;
 }
 
 function createSelectionRingTexture():
@@ -11526,188 +11026,6 @@ function createSelectionRingTexture():
     true;
 
   return texture;
-}
-
-export function createStellarGlareTexture():
-  THREE.CanvasTexture {
-
-  const size =
-    512;
-
-  const canvas =
-    document.createElement(
-      'canvas',
-    );
-
-  canvas.width =
-    size;
-  canvas.height =
-    size;
-
-  const context =
-    canvas.getContext(
-      '2d',
-    );
-
-  if (
-    context ===
-    null
-  ) {
-    throw new Error(
-      'Unable to create stellar diffraction texture.',
-    );
-  }
-
-  const center =
-    size /
-    2;
-
-  const centralGlow =
-    context.createRadialGradient(
-      center,
-      center,
-      0,
-      center,
-      center,
-      54,
-    );
-
-  centralGlow.addColorStop(
-    0,
-    'rgba(255,255,255,0.95)',
-  );
-  centralGlow.addColorStop(
-    0.18,
-    'rgba(255,255,255,0.42)',
-  );
-  centralGlow.addColorStop(
-    0.55,
-    'rgba(255,255,255,0.08)',
-  );
-  centralGlow.addColorStop(
-    1,
-    'rgba(255,255,255,0)',
-  );
-
-  context.fillStyle =
-    centralGlow;
-  context.fillRect(
-    center -
-      54,
-    center -
-      54,
-    108,
-    108,
-  );
-
-  for (const [angle, length, width, opacity, blur] of STARVIS_DIFFRACTION_BEAMS) {
-    drawDiffractionBeam(context, center, angle, length, width, opacity, blur);
-  }
-
-  const texture =
-    new THREE.CanvasTexture(
-      canvas,
-    );
-
-  texture.colorSpace =
-    THREE.SRGBColorSpace;
-  texture.needsUpdate =
-    true;
-
-  return texture;
-}
-
-function drawDiffractionBeam(
-  context:
-    CanvasRenderingContext2D,
-
-  center:
-    number,
-
-  angleRadians:
-    number,
-
-  halfLength:
-    number,
-
-  lineWidth:
-    number,
-
-  opacity:
-    number,
-
-  blurPixels:
-    number,
-): void {
-
-  context.save();
-  context.translate(
-    center,
-    center,
-  );
-  context.rotate(
-    angleRadians,
-  );
-
-  const gradient =
-    context.createLinearGradient(
-      -halfLength,
-      0,
-      halfLength,
-      0,
-    );
-
-  gradient.addColorStop(
-    0,
-    'rgba(255,255,255,0)',
-  );
-  gradient.addColorStop(
-    0.34,
-    `rgba(255,255,255,${opacity * 0.18})`,
-  );
-  gradient.addColorStop(
-    0.485,
-    `rgba(255,255,255,${opacity * 0.72})`,
-  );
-  gradient.addColorStop(
-    0.5,
-    `rgba(255,255,255,${opacity})`,
-  );
-  gradient.addColorStop(
-    0.515,
-    `rgba(255,255,255,${opacity * 0.72})`,
-  );
-  gradient.addColorStop(
-    0.66,
-    `rgba(255,255,255,${opacity * 0.18})`,
-  );
-  gradient.addColorStop(
-    1,
-    'rgba(255,255,255,0)',
-  );
-
-  context.strokeStyle =
-    gradient;
-  context.lineWidth =
-    lineWidth;
-  context.lineCap =
-    'round';
-  context.shadowColor =
-    `rgba(255,255,255,${opacity * 0.72})`;
-  context.shadowBlur =
-    blurPixels;
-
-  context.beginPath();
-  context.moveTo(
-    -halfLength,
-    0,
-  );
-  context.lineTo(
-    halfLength,
-    0,
-  );
-  context.stroke();
-  context.restore();
 }
 
 function rotateOrbitPoint(

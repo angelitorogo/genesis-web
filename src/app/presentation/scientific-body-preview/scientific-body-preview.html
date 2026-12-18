@@ -109,6 +109,7 @@
       }
       @if (environmentLayer396()==='elevation') {<p>Elevación estimada: 0 m en la superficie del mar; referencia propia del relieve en cuerpos secos. Los lagos, ríos y fondos sin cota física resuelta no tienen una altura inventada. Gris oscuro: sin datos.</p>}
       @if (environmentLayer396()==='snow') {<p>Acumulación nival potencial según el clima medio, no espesor ni nevada observada. El hielo preexistente y la escarcha se indican por separado en la consulta local.</p>}
+      @if (environmentLayer396()==='volcanism') {<p>Provincia volcánica según la máscara del globo. Naranja: máxima pertenencia a la provincia; no indica porcentaje de lava líquida. Consulta el potencial de incandescencia al seleccionar un punto.</p>}
       @if (environmentLegend396(); as legend) {
         @if (!legend.available) {<p>Esta capa no está resuelta para este cuerpo.</p>}
         @else if (environmentLayer396()==='biomes') {
@@ -116,7 +117,7 @@
             <span><i [style.background]="item.color"></i>{{item.label}} @if(item.coverage!==null){ · {{(item.coverage*100).toFixed(1)}} % estimado}</span>
           }</div>
         } @else if (environmentLayer396()==='intertidal') {<p>Turquesa: región potencial; gris medio: no indicada; gris oscuro: sin resolver. No es mapa de inundación.</p>}
-        @else {<div class="environment-gradient396" [class.environment-snow-gradient-hf4]="environmentLayer396()==='snow'"></div><p>{{legend.minLabel}} — {{legend.maxLabel}} · gris oscuro: sin datos</p>}
+        @else {<div class="environment-gradient396" [class.environment-snow-gradient-hf4]="environmentLayer396()==='snow'" [class.environment-volsurf-gradient]="environmentLayer396()==='volcanism'"></div><p>{{legend.minLabel}} — {{legend.maxLabel}} · gris oscuro: sin datos</p>}
       }
       @if(environmentPointRows396().length){
         <dl class="environment-rows396">@for (item of environmentPointRows396(); track item.label) {<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>

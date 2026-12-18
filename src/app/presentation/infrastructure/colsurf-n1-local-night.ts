@@ -1,3 +1,5 @@
+import {createSurfaceStarResourcesSURF2,createSurfaceStarVisualSURF2,type SurfaceStarResourcesSURF2,type SurfaceStarVisualSURF2} from './colsurf-starvis-surf2';
+import type {StellarVisualIdentitySURF2} from '../system/system-scene-stellar-visual-surf2';
 import {hf4RingDisc,hf4ProjectedSolidAngle,hf4PhysicalRaySurvives,hf4LocalIllumination,hf4OpticalStarState,hf4HostReflectionTransmission,type HF4RingBand,type HF4RingPlane} from './colsurf-ringvis1-hf4-optics';
 import type {SurfaceOrbitalObserver39} from './surface-orbital-light-39';
 import {bindColsurfDysonAtmosphereHF18,colsurfDysonAtmosphereHF18} from './colsurf-dyson-atmosphere-hf18';
@@ -35,6 +37,7 @@ export interface ColsurfN1Source extends HF13OpticalIdentity {
   /** Dirección procedente del sistema, no del fondo procedural. */
   readonly sourceStarId?:string;
   readonly sourceStarColorHex?:string;
+  readonly sourceStarvisVisualSURF2?:StellarVisualIdentitySURF2;
   readonly sourceRadiusSolar?:number|null;
   readonly sourceLuminositySolar?:number|null;
   readonly compactFieldORBVIS3?:boolean;
@@ -157,11 +160,23 @@ export function colsurfN1StellarAltitude(normal:THREE.Vector3,
 function sunTexture(glow:boolean):THREE.DataTexture{
   const size=128;
   const data=new Uint8Array(size*size*4);
+  // STARVIS.SURF.1: match the broad orbital corona's radial stops. The
+  // earlier exponential concentrated almost all additive radiance at the
+  // centre; the orbital-style skirt has a softer, longer exterior tail.
+  // This is optical artwork only: keep the HF5/HF16 solid core unchanged.
+  const radialStops=[[0,.70],[.16,.36],[.40,.12],[.72,.025],[1,0]] as const;
+  const haloAlpha=(r:number):number=>{
+    if(r>=1)return 0;
+    for(let i=1;i<radialStops.length;i++){
+      const a=radialStops[i-1]!,b=radialStops[i]!;
+      if(r<=b[0])return a[1]+(b[1]-a[1])*(r-a[0])/(b[0]-a[0]);
+    }
+    return 0;
+  };
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const dx=(x+.5-size/2)/(size/2),dy=(y+.5-size/2)/(size/2);
     const r=Math.hypot(dx,dy);
-    const opacity=glow?Math.exp(-r*r*6.8)*Math.max(0,1-r*r):
-      1-smooth(.82,.995,r);
+    const opacity=glow?haloAlpha(r):1-smooth(.82,.995,r);
     const i=(y*size+x)*4;
     data[i]=255;data[i+1]=255;data[i+2]=255;
     data[i+3]=Math.round(clamp(opacity)*255);
@@ -176,7 +191,8 @@ function sunTexture(glow:boolean):THREE.DataTexture{
 }
 
 interface SunDisplay {
-  readonly core:THREE.Sprite;
+  readonly core:THREE.Sprite|SurfaceStarVisualSURF2['core'];
+  readonly canonical?:SurfaceStarVisualSURF2;
   readonly halo:THREE.Sprite;
   readonly outerHalo:THREE.Sprite;
   readonly glare:THREE.Sprite;
@@ -364,6 +380,7 @@ export function attachColsurfN1LocalNight(
   sunGlareTexture.minFilter=THREE.LinearMipmapLinearFilter;
   sunGlareTexture.generateMipmaps=true;sunGlareTexture.needsUpdate=true;
   const solarDiscs=new Map<string,SunDisplay>();
+  let canonicalResourcesSURF2:SurfaceStarResourcesSURF2|undefined;
   const dysonDiscs=new Map<string,{layers:readonly ColsurfDysonLayer[];projection:ColsurfDysonProjection;direction:THREE.Vector3;sprite:THREE.Sprite;atmosphereHF18?:ReturnType<typeof bindColsurfDysonAtmosphereHF18>}>();
   const removeDyson=(key:string)=>{
     const old=dysonDiscs.get(key);if(!old)return;
@@ -731,6 +748,7 @@ export function attachColsurfN1LocalNight(
     // normal de la colonia rota con el planeta. La salida y la puesta quedan
     // ligadas al MISMO tiempo y dirección que el terminador, sin animación fake.
     const desiredSolarIds=new Set<string>();
+    const hasCanonicalStarsSURF2=sources.some(s=>s.sourceStarvisVisualSURF2!==undefined);
     const solarDiagnostics:Array<{id:string;elevationDegrees:number;physicalPixels:number;
       renderedPixels:number;inCamera:boolean;weight01:number;
       nearestOtherStarDegrees:number|null}>=[];
@@ -746,10 +764,25 @@ export function attachColsurfN1LocalNight(
       desiredSolarIds.add(key);
       let sun=solarDiscs.get(key);
       if(!sun){
-        sun=makeSolarDisc(key,source.sourceStarColorHex??'#fff3df');
+        const identity=source.sourceStarvisVisualSURF2;
+        if(identity&&source.sourceCompactKind===undefined){
+          canonicalResourcesSURF2??=createSurfaceStarResourcesSURF2();
+          const canonical=createSurfaceStarVisualSURF2(identity,canonicalResourcesSURF2);
+          canonical.core.name='COLSURF.N1R1 disco estelar '+key;
+          canonical.halo.name='COLSURF.N1R1 halo estelar '+key;
+          canonical.outerHalo.name='COLSURF.N2.HF13 halo exterior '+key;
+          canonical.glare.name='COLSURF.N2.HF13 destellos '+key;
+          canonical.bloom.name='COLSURF.STARVIS.SURF.2 brillo fotosférico '+key;
+          scene.add(...canonical.objects);
+          sun={...canonical,canonical,intrinsicColor:new THREE.Color(identity.colorHex)};
+        }else sun=makeSolarDisc(key,source.sourceStarColorHex??'#fff3df');
         solarDiscs.set(key,sun);
       }
-      const rank=(starRank.get(index)??index)*4;
+      const opticalRankSURF2=starRank.get(index)??index;
+      const rank=opticalRankSURF2*6;
+      // Preserve the projection, but place ranked stars on distinct sky depths
+      // when the new solid photosphere is present. No physical distance changes.
+      const starSkyDistanceSURF2=hasCanonicalStarsSURF2?skyDistance*Math.pow(.72,opticalRankSURF2):skyDistance;
       sun.outerHalo.renderOrder=rank+1;sun.halo.renderOrder=rank+2;sun.glare.renderOrder=rank+3;sun.core.renderOrder=rank+4;
       const altitude=Math.asin(clamp(normal.dot(direction),-1,1));
       const radius=clamp(source.angularRadiusRadians??SOLAR_RADIUS_AU,.0004,.09);
@@ -760,17 +793,18 @@ export function attachColsurfN1LocalNight(
       // masks the disk and its optical fringe per pixel, regardless of clock
       // direction. Do not switch off the enlarged disk at physical contact.
 
-      sun.core.position.copy(cameraPosition).addScaledVector(direction,skyDistance);
+      if(hasCanonicalStarsSURF2) sun.core.position.copy(cameraPosition).addScaledVector(direction,starSkyDistanceSURF2);
+      else sun.core.position.copy(cameraPosition).addScaledVector(direction,skyDistance);
       sun.halo.position.copy(sun.core.position);
       sun.outerHalo.position.copy(sun.core.position);
       sun.glare.position.copy(sun.core.position);
       const presentation=colsurfN1StellarDiscPresentation(
-        camera,skyDistance,radius,viewportHeightPx,
+        camera,starSkyDistanceSURF2,radius,viewportHeightPx,
         colsurfN2HF5OpticalFloorPixels(source.weight01));
       // Una secundaria pequeña podía proyectarse con menos de un píxel:
       // seguía iluminando la escena, pero su disco no generaba fragmentos.
       // La PSF mínima permite ver estrellas reales sin moverlas de dirección.
-      sun.core.scale.set(presentation.renderedDiameter,presentation.renderedDiameter,1);
+      if(!sun.canonical) sun.core.scale.set(presentation.renderedDiameter,presentation.renderedDiameter,1);
       // HF13: the optical profile changes neither the solid disc nor any light.
       // Do not consume the physical illumination factor here. The solid
       // globe and the alpha-composited rings mask the sprites in later passes.
@@ -779,12 +813,19 @@ export function attachColsurfN1LocalNight(
       // Keep the halo/glare extent cap in the same unzoomed reference frame
       // as the core, rather than shrinking the optical layers during zoom.
       const worldPerPixel=presentation.renderedDiameter/presentation.renderedPixels*camera.zoom;
-      const optics=hf13StellarOptics(source,presentation.renderedDiameter,skyDistance,worldPerPixel,
+      const optics=hf13StellarOptics(source,presentation.renderedDiameter,starSkyDistanceSURF2,worldPerPixel,
         Number.isFinite(viewportHeightPx)&&viewportHeightPx>1?viewportHeightPx:720,altitude,radius,attenuation,eclipse,topographicOcclusionHF15R1);
-      sun.halo.scale.set(optics.innerDiameter,optics.innerDiameter,1);
-      sun.outerHalo.scale.set(optics.outerDiameter,optics.outerDiameter,1);
-      sun.glare.scale.set(optics.glareDiameter,optics.glareDiameter,1);
-      sun.halo.visible=optics.innerOpacity>0;sun.outerHalo.visible=optics.outerOpacity>0;sun.glare.visible=optics.glareOpacity>0;
+      if(sun.canonical){
+        sun.canonical.update(presentation.renderedDiameter,presentation.renderedPixels,
+          presentation.renderedDiameter/presentation.renderedPixels,
+          opticalStateHF4.coreVisible,attenuation,optics.transmission,haze,rank,
+          sky.hasAtmosphere&&scene.background instanceof THREE.Color?scene.background:undefined);
+      }else{
+        sun.halo.scale.set(optics.innerDiameter,optics.innerDiameter,1);
+        sun.outerHalo.scale.set(optics.outerDiameter,optics.outerDiameter,1);
+        sun.glare.scale.set(optics.glareDiameter,optics.glareDiameter,1);
+        sun.halo.visible=optics.innerOpacity>0;sun.outerHalo.visible=optics.outerOpacity>0;sun.glare.visible=optics.glareOpacity>0;
+      }
       // Total optical eclipse or explicit zero transmission suppresses the apparent photosphere; partial
       // contacts continue to use the established occulting globe composition.
       sun.core.visible=opticalStateHF4.coreVisible;
@@ -809,15 +850,17 @@ export function attachColsurfN1LocalNight(
         weight01:Number(source.weight01.toFixed(4)),
         nearestOtherStarDegrees:nearestOtherStarDegrees===null?null:
           Number(nearestOtherStarDegrees.toFixed(3))});
-      const orange=new THREE.Color('#e8a36f');
-      sun.core.material.color.copy(sun.intrinsicColor).lerp(orange,haze*.49);
-      sun.halo.material.color.copy(sun.intrinsicColor).lerp(orange,haze*.70);
-      sun.outerHalo.material.color.copy(sun.halo.material.color);
-      sun.glare.material.color.copy(sun.intrinsicColor).lerp(orange,haze*.49);
-      sun.core.material.opacity=.99*attenuation;
-      sun.halo.material.opacity=optics.innerOpacity;
-      sun.outerHalo.material.opacity=optics.outerOpacity;
-      sun.glare.material.opacity=optics.glareOpacity;
+      if(sun.core instanceof THREE.Sprite){
+        const orange=new THREE.Color('#e8a36f');
+        sun.core.material.color.copy(sun.intrinsicColor).lerp(orange,haze*.49);
+        sun.halo.material.color.copy(sun.intrinsicColor).lerp(orange,haze*.70);
+        sun.outerHalo.material.color.copy(sun.halo.material.color);
+        sun.glare.material.color.copy(sun.intrinsicColor).lerp(orange,haze*.49);
+        sun.core.material.opacity=.99*attenuation;
+        sun.halo.material.opacity=optics.innerOpacity;
+        sun.outerHalo.material.opacity=optics.outerOpacity;
+        sun.glare.material.opacity=optics.glareOpacity;
+      }
       // Only a verified Dyson host gets an overlay. A change to the async
       // inventory replaces just this sprite, without restarting inspection.
       const layers=source.sourceStarId===undefined?undefined:dysonSky.get(source.sourceStarId);
@@ -834,7 +877,16 @@ export function attachColsurfN1LocalNight(
       }
       const sprite=dyson.sprite;
       sprite.position.copy(sun.core.position);
-      const diameter=presentation.renderedDiameter*dyson.projection.extentInStars;
+      let diameter=presentation.renderedDiameter*dyson.projection.extentInStars;
+      if(sun.canonical){
+        // The photosphere now writes depth. Put the verified Dyson projection
+        // on its observer-facing side, preserving its angular footprint.
+        const viewDirection=camera.getWorldDirection(new THREE.Vector3());
+        const cos=Math.max(.15,direction.dot(viewDirection));
+        const factor=Math.max(.2,1-(presentation.renderedDiameter*.51)/(starSkyDistanceSURF2*cos));
+        sprite.position.copy(cameraPosition).addScaledVector(direction,starSkyDistanceSURF2*factor);
+        diameter*=factor;
+      }
       sprite.scale.set(diameter,diameter,1);
       // The sprite uses the star's in-world projection basis, not camera roll.
       const q=camera.getWorldQuaternion(new THREE.Quaternion());
@@ -855,6 +907,7 @@ export function attachColsurfN1LocalNight(
     for(const [id,sun] of solarDiscs){
       if(desiredSolarIds.has(id))continue;
       sun.core.visible=false;sun.halo.visible=false;sun.outerHalo.visible=false;sun.glare.visible=false;
+      if(sun.canonical){scene.remove(...sun.canonical.objects);sun.canonical.dispose();solarDiscs.delete(id);}
     }
 
     for(const key of dysonDiscs.keys())if(!desiredSolarIds.has(key))removeDyson(key);
@@ -1080,7 +1133,10 @@ export function attachColsurfN1LocalNight(
   return Object.freeze({update,orbitalObserverHF1b:()=>orbitalObserverHF1b,reflectionHF11R4:()=>referenceReflectionHF4,effectiveReflectionHF4:()=>reflection,localSourcesHF11R4:()=>localSources,directDiagnosticHF11R4:()=>directDiagnostic,eclipseDiagnosticHF14:()=>eclipseRows(),
     renderHF11R4:(renderer:THREE.WebGLRenderer,camera:THREE.Camera,localOrbitalRoots39:readonly THREE.Object3D[] = [])=>{
       const background:THREE.Object3D[]=[stars,...planetPointsHF14.values()];
-      for(const sun of solarDiscs.values())background.push(sun.outerHalo,sun.halo,sun.glare,sun.core);
+      for(const sun of solarDiscs.values()){
+        if(sun.canonical)background.push(...sun.canonical.objects);
+        else background.push(sun.outerHalo,sun.halo,sun.glare,sun.core);
+      }
       for(const dyson of dysonDiscs.values())background.push(dyson.sprite);
       // Hidden bodies remain hidden in the terrain pass. Avoid a per-body
       // pass if its enclosing sphere is outside the camera frustum.
@@ -1091,10 +1147,11 @@ export function attachColsurfN1LocalNight(
     for(const beacon of beacons)site.remove(beacon);
     starGeometry.dispose();starMaterial.dispose();
     for(const sun of solarDiscs.values()){
+      if(sun.canonical){scene.remove(...sun.canonical.objects);sun.canonical.dispose();continue;}
       scene.remove(sun.core,sun.halo,sun.outerHalo,sun.glare);
       sun.core.material.dispose();sun.halo.material.dispose();sun.outerHalo.material.dispose();sun.glare.material.dispose();
     }
-    solarDiscs.clear();
+    solarDiscs.clear();canonicalResourcesSURF2?.dispose();
     for(const sprite of planetPointsHF14.values()){scene.remove(sprite);sprite.material.dispose();}
     planetPointsHF14.clear();
     for(const key of dysonDiscs.keys())removeDyson(key);
