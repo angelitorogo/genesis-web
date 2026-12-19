@@ -1,5 +1,5 @@
 /** 38.bis · Confirmed-science public catalogue. Exploration history remains separate. */
-export const GENESIS_UNIVERSAL_ARCHIVE_REVISION_38BIS = 'GENESIS/38.bis/scientific-confirmed/v2';
+export const GENESIS_UNIVERSAL_ARCHIVE_REVISION_38BIS = 'GENESIS/38.bis/scientific-confirmed/v4-namegen1-hf1';
 
 export const UNIVERSAL_ARCHIVE_CATEGORIES_38BIS = Object.freeze([
   {id:'galaxies',label:'Galaxias',description:'Galaxias científicamente confirmadas en este universo.'},
@@ -120,6 +120,8 @@ export interface UniversalArchiveRow38Bis {
   readonly galaxyIndex:string;
   readonly subtype:string;
   readonly sortTitle:string;
+  /** Original astronomical title, for search only; never used as an identity. */
+  readonly historicalTitle?:string;
   readonly title:string;
   readonly subtitle:string;
   readonly cells:Readonly<Record<string,string>>;

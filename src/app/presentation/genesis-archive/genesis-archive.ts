@@ -47,6 +47,7 @@ export class GenesisArchive implements OnInit {
 
 
   ngOnInit():void {
+    this.destroy.onDestroy(()=>this.facade.detachArchfast2());
     combineLatest([this.route.paramMap,this.route.queryParamMap])
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe(([params,q]:[ParamMap,ParamMap])=>{

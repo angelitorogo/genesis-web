@@ -1,3 +1,4 @@
+import { namegen1SpeciesName } from '../../domain/nomenclature/namegen1-biology';
 /** 38.bis-a5 — READ-ONLY public source attribution for a confirmed lunar colony.
  * The source VID A.9 row is fetched and digest-validated independently. If a
  * historical digest differs, the same VIDA.8 witness used by Archive 38.bis-a3
@@ -42,7 +43,7 @@ export function verifiedMoonColonyProvenance38BisA5(
   const founder=source.ecosystem.species.find(s=>s.id===colony.origin.founderSpeciesId);
   if(!founder || !founder.proceduralName?.trim())return null;
   const id=source.identity;
-  return Object.freeze({speciesName:founder.proceduralName,planetName:planetName.trim(),
+  return Object.freeze({speciesName:namegen1SpeciesName(source.bodyStorageKey,founder),planetName:planetName.trim(),
     planetRoute:Object.freeze(['/system',id.galaxyIndex,id.sectorKey,
       id.galacticObjectIndex,'planet',id.bodyIndex]),
     historical:decision.status==='HISTORICALLY_RECONCILED'});

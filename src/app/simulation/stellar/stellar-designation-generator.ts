@@ -1,3 +1,4 @@
+import { namegen1SystemName } from '../../domain/nomenclature/namegen1';
 import {
   type SystemLocator,
 } from '../../domain/generation/procedural-locator';
@@ -147,12 +148,18 @@ export class StellarDesignationGenerator {
     );
   }
 
+  /** Original linguistic root for search aliases only, never an identity. */
+  static historicalName(generationKey:UniverseGenerationKey,locator:SystemLocator):string {
+    return this.generateV1(generationKey,locator,true).name;
+  }
+
   private static generateV1(
     generationKey:
       UniverseGenerationKey,
 
     locator:
       SystemLocator,
+    historical=false,
   ): StellarDesignation {
 
     const systemSeed =
@@ -240,7 +247,7 @@ export class StellarDesignationGenerator {
       `-SYS-${seedHex}`;
 
     return new StellarDesignation(
-      name,
+      historical?name:namegen1SystemName(generationKey.universeSeed.normalizedValue, name, locator),
       proceduralCode,
     );
   }

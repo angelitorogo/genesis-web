@@ -1,3 +1,12 @@
+import {archiveOnlyBiologyRevisionArchfast3} from './genesis-universal-archive-archfast3';
+import type {ArchivePerformanceModeArchfast3} from '../../runtime/galaxy-catalog-worker-protocol-archfast3';
+import {GalaxyArchiveReadArchfast3,archiveBatchBoundsArchfast3} from '../../galaxy-knowledge-catalog/galaxy-knowledge-archive-read-archfast3';
+import type {ArchiveDirtyJob38BisB6} from './genesis-universal-archive-dirty-38-bis-b6';
+import {archiveResumeBatchesArchfast2,ArchiveWorkPausedArchfast2} from './genesis-universal-archive-archfast2';
+import {archiveNamegen1ProjectorHF3} from './genesis-universal-archive-namegen1-hf3';
+import {GalaxyDesignationGenerator} from '../../../simulation/universe/galaxy-designation-generator';
+import {namegen1HistoricalPublicAlias} from '../../../simulation/nomenclature/namegen1-hf1-alias';
+import { namegen1SpeciesName, namegen1LocalBiologicalName } from '../../../domain/nomenclature/namegen1-biology';
 /** 38.bis · Read-only adapter from existing galactic catalogues to a disposable
  * global IndexedDB index. All source categories retain their original knowledge
  * policy; VIDA.8 is projected only from validated CT-0 confirmed VIDA.9 rows.
@@ -143,8 +152,9 @@ function archiveRowId(scope:string,category:UniversalArchiveIndexedCategory38Bis
   galaxyIndex:string,id:string):string {return JSON.stringify([scope,category,galaxyIndex,id]);}
 
 function wrapRow(scope:string,category:UniversalArchiveIndexedCategory38Bis,
-  galaxyIndex:string,row:GalaxyKnowledgeCatalogRow):UniversalArchiveRow38Bis {
+  galaxyIndex:string,row:GalaxyKnowledgeCatalogRow,key?:UniverseGenerationKey):UniversalArchiveRow38Bis {
   const title=row.title.trim()||'Sin designación';
+  const alias=row.historicalTitle??(key?namegen1HistoricalPublicAlias(key,title):title);
   const subtype=category==='stars' ? (row.cells['compactType']&&row.cells['compactType']!=='—'
     ?row.cells['compactType']:row.cells['evolution']??'ALL')
     : category==='civilizations'
@@ -152,6 +162,7 @@ function wrapRow(scope:string,category:UniversalArchiveIndexedCategory38Bis,
     : category==='extremes' ? universalArchiveExtremeFamily38Bis(row.cells['family']??'') : 'ALL';
   return Object.freeze({id:archiveRowId(scope,category,galaxyIndex,row.id),scope,category,
     galaxyIndex,subtype,sortTitle:universalArchiveSearchKey38Bis(title)+'\u0000'+row.id,
+    ...(alias!==title?{historicalTitle:universalArchiveSearchKey38Bis(alias)}:{}),
     title,subtitle:row.subtitle??'',cells:Object.freeze({...row.cells} as Record<string,string>),
     ...(row.sortNumbers?{sortNumbers:Object.freeze({...row.sortNumbers})}:{}),
     actions:Object.freeze(row.actions.map(action=>Object.freeze({label:action.label,
@@ -166,15 +177,18 @@ export function projectColonyRow(scope:string,category:UniversalArchiveIndexedCa
   founder?:UniversalArchiveVerifiedFounder38Bis,
   originIssue?:ArchiveColonyOriginIssue38Bis,
   historical=false,drift?:UniversalArchiveRow38Bis['colonyDigestDrift'],
-  hostPlanetName?:string):UniversalArchiveRow38Bis {
+  hostPlanetName?:string,key?:UniverseGenerationKey):UniversalArchiveRow38Bis {
   const chosen=colony??colonies[0]!;
   const count=colonies.length;
   const colonyOrdinal=colony?colonies.findIndex(entry=>entry.id===colony.id)+1:0;
   const population=archiveColonialPopulation38BisT7(colony?[colony]:colonies);
-  const title=colony?`${label} · Colonia ${colonyOrdinal}`:label;
+  const colonyName=colony?namegen1LocalBiologicalName(record.bodyStorageKey,record.colonization?.colonies?.findIndex(c=>c.id===colony.id)??colonyOrdinal-1,'colony'):null;
+  const title=colony?`${label} · Colonia ${colonyOrdinal}${colonyName?' · '+colonyName:''}`:label;
+  const alias=key?namegen1HistoricalPublicAlias(key,title):title;
   const id=archiveRowId(scope,category,galaxyIndex,record.bodyStorageKey+(colony?'|'+colony.id:''));
   return Object.freeze({id,scope,category,galaxyIndex,
     subtype:record.identity.kind,sortTitle:universalArchiveSearchKey38Bis(title)+'\u0000'+id,
+    ...(alias!==title?{historicalTitle:universalArchiveSearchKey38Bis(alias)}:{}),
     title,subtitle:colony?'Colonia tecnológica':`${count} ${count===1?'colonia verificada':'colonias verificadas'}`,
     ...(colony?{colonyOriginTier:colony.origin.tier,
       ...(founder?{colonyFounder:founder}:{colonyOriginIssue:originIssue??'NOT_DIAGNOSED'}),
@@ -217,6 +231,7 @@ export class GenesisUniversalArchiveIndex38Bis {
     readonly expiresAt:number;
     readonly known:readonly KnownDiscovery[];
     readonly revision:string;
+    readonly read:GalaxyArchiveReadArchfast3;
     readonly biological:Map<'public'|'all',Readonly<{count:number;revision:string}>>;
   }|null=null;
 
@@ -296,6 +311,41 @@ export class GenesisUniversalArchiveIndex38Bis {
     return Object.freeze(result);
   }
 
+  /** Bulk sort projection: read confirmed systems once and validate biology in
+   * bounded multi-key batches. Same public semantics as the visible-page path. */
+  private async enrichArchiveBiologyBulkArchfast3(key:UniverseGenerationKey,galaxyIndex:string,
+    rows:readonly UniversalArchiveRow38Bis[]):Promise<readonly UniversalArchiveRow38Bis[]> {
+    if(!rows.some(r=>r.category==='planets'||r.category==='moons'))return rows;
+    const repository=this.repository.discoveryRepository;
+    const known=repository.getKnownDiscoveriesInGalaxy
+      ?await repository.getKnownDiscoveriesInGalaxy(key,BigInt(galaxyIndex))
+      :(await repository.getKnownDiscoveries(key)).filter(d=>d.locator.galaxyIndex===BigInt(galaxyIndex));
+    const confirmed=confirmedSystems38Bis(known);
+    const repo=new DexieVida9BiologyExplorationRepository(this.sourceDb);
+    const result:UniversalArchiveRow38Bis[]=[];
+    for(let offset=0;offset<rows.length;offset+=128){
+      const batch=rows.slice(offset,offset+128);
+      const locators=batch.map(archivePageBiologyLocator38BisB1);
+      const keys=locators.flatMap(l=>l&&confirmed.has(l.systemStorageKey)?[l.bodyStorageKey]:[]);
+      const records=keys.length?await repo.getManyValidatedArchfast3(key.universeSeed.serialize(),key.generatorVersionCode,keys):new Map<string,Vida9BiologyRecord|null>();
+      for(let i=0;i<batch.length;i++){
+        const row=batch[i]!,locator=locators[i];
+        if(!locator){result.push(row);continue;}
+        const record=confirmed.has(locator.systemStorageKey)?records.get(locator.bodyStorageKey)??null:null;
+        const validColonies=validatedColonies38Bis(record);
+        let life='No evaluable',colonies='No evaluable',civilization='No evaluable';
+        if(record&&validColonies!==null){
+          life=archiveObservedLife38BisB1(record);colonies=validColonies.length>0?'Sí':'No';
+          if(record.nativeCivilizationPresent===record.intelligence.civilizationPresent&&
+            record.nativeCivilizationPresent===(record.intelligence.civilization!=null))civilization=record.nativeCivilizationPresent?'Sí':'No';
+        }
+        result.push(Object.freeze({...row,cells:Object.freeze({...row.cells,life,colonies,civilization})}));
+      }
+      if(offset%1024===0)await yieldArchiveUi38Bis();
+    }
+    return Object.freeze(result);
+  }
+
   private readonly sorting38BisT3=new Map<string,Promise<void>>();
 
   /** Builds a persisted sort from confirmed read-models, deduplicating a UI
@@ -303,7 +353,8 @@ export class GenesisUniversalArchiveIndex38Bis {
   ensureSort38BisT3(key:UniverseGenerationKey,galaxyIndex:string,
     category:UniversalArchiveIndexedCategory38Bis,field:string,galaxyTitle:string,
     sharedRows?:readonly UniversalArchiveRow38Bis[],
-    preparedProject?:(rows:readonly UniversalArchiveRow38Bis[])=>Promise<readonly UniversalArchiveRow38Bis[]>):Promise<void> {
+    preparedProject?:(rows:readonly UniversalArchiveRow38Bis[])=>Promise<readonly UniversalArchiveRow38Bis[]>,
+    claim?:ArchiveDirtyJob38BisB6):Promise<void> {
     const scope=archive38BisScope(key);
     const identity=JSON.stringify([scope,galaxyIndex,category,field]);
     const pending=this.sorting38BisT3.get(identity);
@@ -315,7 +366,7 @@ export class GenesisUniversalArchiveIndex38Bis {
       return rows;
     };
     const task=this.store.ensureSortField(scope,category,galaxyIndex,field,
-      preparedProject??project,sharedRows);
+      preparedProject??project,sharedRows,claim);
     this.sorting38BisT3.set(identity,task);
     void task.finally(()=>{if(this.sorting38BisT3.get(identity)===task)this.sorting38BisT3.delete(identity);})
       .catch(()=>undefined);
@@ -327,16 +378,19 @@ export class GenesisUniversalArchiveIndex38Bis {
    * computed once, without changing the independently committed column format. */
   async ensureUsedSortsArchfast1(key:UniverseGenerationKey,galaxyIndex:string,
     category:UniversalArchiveIndexedCategory38Bis,galaxyTitle:string,
-    onField?:(field:string,done:number,total:number)=>Promise<void>|void):Promise<void> {
+    onField?:(field:string,done:number,total:number)=>Promise<void>|void,
+    shouldContinue?:()=>Promise<boolean>,claim?:ArchiveDirtyJob38BisB6):Promise<void> {
     const scope=archive38BisScope(key);
     const fields=await this.store.usedSortFields38BisT3(scope,category);
     if(fields.length===0)return;
     const outdated=await this.store.outdatedSortFieldsArchfast1(scope,category,galaxyIndex,fields);
     if(outdated.length===0)return;
+    if(shouldContinue && !(await shouldContinue()))return;
     const sourceRows=await this.store.sortSourceRowsArchfast1(scope,category,galaxyIndex);
     let biologyRows:Promise<readonly UniversalArchiveRow38Bis[]>|null=null;
     let galaxyRows:readonly UniversalArchiveRow38Bis[]|null=null;
     for(let i=0;i<outdated.length;i++){
+      if(shouldContinue && !(await shouldContinue()))return;
       const field=outdated[i]!;
       await onField?.(field,i,outdated.length);
       const project=async():Promise<readonly UniversalArchiveRow38Bis[]>=>{
@@ -345,13 +399,13 @@ export class GenesisUniversalArchiveIndex38Bis {
           return galaxyRows;
         }
         if(['life','colonies','civilization'].includes(field)){
-          biologyRows??=this.enrichVisibleBiologyB1(key,sourceRows);
+          biologyRows??=claim?this.enrichArchiveBiologyBulkArchfast3(key,galaxyIndex,sourceRows):this.enrichVisibleBiologyB1(key,sourceRows);
           return biologyRows;
         }
         return sourceRows;
       };
       await this.ensureSort38BisT3(key,galaxyIndex,category,field,galaxyTitle,
-        sourceRows,project);
+        sourceRows,project,claim);
       // Yield between independent transactions; never freeze the 3D scene.
       if(i%3===2)await new Promise<void>(resolve=>setTimeout(resolve,0));
     }
@@ -359,14 +413,17 @@ export class GenesisUniversalArchiveIndex38Bis {
 
   ensure(key:UniverseGenerationKey,galaxyIndex:string,category:UniversalArchiveIndexedCategory38Bis,
     onProgress?:(info:string)=>void,force=false,consolidate=false,
-    onIndexedPages?:(completed:number,total:number)=>Promise<void>|void):Promise<UniversalArchiveSection38Bis> {
+    onIndexedPages?:(completed:number,total:number)=>Promise<void>|void,
+    claim?:ArchiveDirtyJob38BisB6,shouldContinue?:()=>Promise<boolean>,mode:ArchivePerformanceModeArchfast3='balanced'):Promise<UniversalArchiveSection38Bis> {
     const id=JSON.stringify([archive38BisScope(key),galaxyIndex,category]);
     const existing=this.pending.get(id);
     if(existing)return existing;
-    const promise=this.ensureFresh(key,galaxyIndex,category,onProgress,force,consolidate,onIndexedPages).catch(async error=>{
+    const promise=this.ensureFresh(key,galaxyIndex,category,onProgress,force,consolidate,onIndexedPages,claim,shouldContinue,mode).catch(async error=>{
+      if(error instanceof ArchiveWorkPausedArchfast2){this.invalidateArchiveFastGalaxy(key,galaxyIndex);throw error;}
       // Store the failed attempt independently of the last fully published section.
-      try{await this.store.checkpoint(archive38BisScope(key),category,galaxyIndex,'base','ERROR');}
+      try{await this.store.checkpoint(archive38BisScope(key),category,galaxyIndex,'base','ERROR',claim);}
       catch{ /* A checkpoint must never replace the original indexing error. */ }
+      this.invalidateArchiveFastGalaxy(key,galaxyIndex);
       throw error;
     });
     this.pending.set(id,promise);
@@ -377,7 +434,8 @@ export class GenesisUniversalArchiveIndex38Bis {
   private async ensureFresh(key:UniverseGenerationKey,galaxyIndex:string,
     category:UniversalArchiveIndexedCategory38Bis,onProgress?:(info:string)=>void,force=false,
     consolidate=false,
-    onIndexedPages?:(completed:number,total:number)=>Promise<void>|void):Promise<UniversalArchiveSection38Bis> {
+    onIndexedPages?:(completed:number,total:number)=>Promise<void>|void,
+    claim?:ArchiveDirtyJob38BisB6,shouldContinue?:()=>Promise<boolean>,mode:ArchivePerformanceModeArchfast3='balanced'):Promise<UniversalArchiveSection38Bis> {
     const galaxy=BigInt(galaxyIndex),scope=archive38BisScope(key);
     const repository=this.repository.discoveryRepository;
     const state=await repository.getState(key,new GalaxyLocator(galaxy));
@@ -391,7 +449,7 @@ export class GenesisUniversalArchiveIndex38Bis {
     const originalRevision=savedSnapshot?.revision??galaxyKnowledgeRevision(galaxy,known);
     if(consolidate&&!savedSnapshot){
       this.archiveFastSnapshot={identity,expiresAt:Date.now()+90_000,known,
-        revision:originalRevision,biological:new Map()};
+        revision:originalRevision,read:new GalaxyArchiveReadArchfast3(known,mode),biological:new Map()};
     }
     // T3: los criterios booleanos de planeta/luna dependen de VIDA.9 confirmado.
     const biological=category==='planets'||category==='moons'||
@@ -439,8 +497,22 @@ export class GenesisUniversalArchiveIndex38Bis {
       category==='stars'?'compact-identity-starvis2r1-v2':'-'].join('|');
     await this.store.open();
     const saved=await this.store.sections.get([scope,category,galaxyIndex]);
-    if(!force && saved?.sourceRevision===revision)return saved;
-    await this.store.checkpoint(scope,category,galaxyIndex,'base','RUNNING');
+    if(!force){
+      // Scientific confirmation and the complete current knowledge fingerprint
+      // were checked above. Reuse earlier name-only revisions before invoking
+      // any expensive catalogue/VIDA generation. Existing current rows also
+      // allow recovering certified sort keys left behind by NAMEGEN.1.
+      const biologyOnly=saved&&archiveOnlyBiologyRevisionArchfast3(category,saved.sourceRevision,revision)
+        ?await this.store.advanceBiologyRevisionArchfast3(scope,category,galaxyIndex,revision,claim):null;
+      if(biologyOnly)return biologyOnly;
+      const restored=await this.store.recoverNamegen1FragmentHF3(scope,category,galaxyIndex,
+        revision,GalaxyDesignationGenerator.generate(key,galaxy).name,archiveNamegen1ProjectorHF3(key),claim);
+      if(restored||saved?.sourceRevision===revision){
+        await this.store.clearArchiveBatchesArchfast2(scope,category,galaxyIndex,claim);
+        return restored??saved!;
+      }
+    }
+    await this.store.checkpoint(scope,category,galaxyIndex,'base','RUNNING',claim);
     onProgress?.(`Indexando galaxia ${galaxyIndex} · ${category}`);
     let rows:UniversalArchiveRow38Bis[];
     let complete=true;
@@ -478,20 +550,65 @@ export class GenesisUniversalArchiveIndex38Bis {
       const descriptor=this.catalog.describe(catalogCategory,null);
       const requestQuery:GalaxyKnowledgeCatalogQuery={category:catalogCategory,subtype:null,
         sortKey:descriptor.defaultSortKey,direction:'asc',page:1,pageSize:SOURCE_PAGE_SIZE};
-      rows=[];
-      let totalPages=1;
-      for(let page=1;page<=totalPages;page++){
-        const result=await this.catalog.query({generationKey:key,galaxyIndex:galaxy,galaxyState:state,
-          query:{...requestQuery,page},scientificOnly:true});
+      // Checkpoints contain only already authorized, wrapped catalogue rows.
+      // The exact science/biology/name revision must match before reuse.
+      const batches=await this.store.archiveBatchesArchfast2(scope,category,galaxyIndex);
+      const candidate=force?null:archiveResumeBatchesArchfast2(batches,scope,category,galaxyIndex,revision);
+      const resumed=candidate?.pageSize===SOURCE_PAGE_SIZE?candidate:null;
+      if(!resumed && batches.length)await this.store.clearArchiveBatchesArchfast2(scope,category,galaxyIndex,claim);
+      rows=resumed?.rows??[];
+      let totalPages=resumed?.totalPages??1;
+      let totalItems=resumed?.totalItems??-1;
+      let firstPage=resumed?.nextPage??1;
+      let batchStart=rows.length;
+      let batchComplete=true;
+      complete=resumed?.complete??true;
+      if(resumed)await onIndexedPages?.(firstPage-1,totalPages);
+      const bulk=this.catalog.queryArchiveBatchArchfast3?.bind(this.catalog);
+      const read=consolidate&&this.archiveFastSnapshot?.identity===identity&&this.archiveFastSnapshot.read.mode===mode
+        ?this.archiveFastSnapshot.read:new GalaxyArchiveReadArchfast3(known,mode);
+      for(let page=firstPage;page<=totalPages;page++){
+        const request={generationKey:key,galaxyIndex:galaxy,galaxyState:state,
+          query:{...requestQuery,page},scientificOnly:true};
+        const result=bulk?await bulk(request,page,read):await this.catalog.query(request);
+        let lastPage=page;
+        let reportedTotalPages=result.kind==='page'?result.page.totalPages:0;
+        if(bulk){
+          try{const bounds=archiveBatchBoundsArchfast3(page,result);
+            lastPage=bounds.lastPage;reportedTotalPages=bounds.totalPages;}
+          catch(error){await this.store.clearArchiveBatchesArchfast2(scope,category,galaxyIndex,claim);throw error;}
+        }
         if(result.kind!=='page')throw new Error(`38.bis: catálogo de ${category} no conectado`);
-        totalPages=result.page.totalPages;
-        if(result.page.knowledgeComplete===false)complete=false;
+        if(totalItems>=0 && (reportedTotalPages!==totalPages||result.page.totalItems!==totalItems)){
+          await this.store.clearArchiveBatchesArchfast2(scope,category,galaxyIndex,claim);
+          throw new Error('El catálogo cambió durante la reanudación; se verificará de nuevo.');
+        }
+        totalPages=reportedTotalPages;totalItems=result.page.totalItems;
+        if(!bulk&&(result.page.page!==page||result.page.pageSize!==SOURCE_PAGE_SIZE||
+          result.page.items.length!==Math.min(SOURCE_PAGE_SIZE,Math.max(0,totalItems-(page-1)*SOURCE_PAGE_SIZE)))){
+          await this.store.clearArchiveBatchesArchfast2(scope,category,galaxyIndex,claim);
+          throw new Error('Paginación científica incoherente; se verificará de nuevo.');
+        }
+        if(result.page.knowledgeComplete===false){complete=false;batchComplete=false;}
         if(totalPages>1&&result.page.items.length===0)throw new Error('38.bis: paginación incompleta');
-        rows.push(...result.page.items.map(row=>wrapRow(scope,category,galaxyIndex,row)));
+        rows.push(...result.page.items.map(row=>wrapRow(scope,category,galaxyIndex,row,key)));
+        page=lastPage; // same durable page numbers as ARCHFAST.2
+        if(totalPages>=12 && (page%12===0||page===totalPages) && rows.length>batchStart){
+          await this.store.saveArchiveBatchArchfast2({id:JSON.stringify([scope,category,galaxyIndex,firstPage]),
+            scope,category,galaxyIndex,sourceRevision:revision,firstPage,lastPage:page,totalPages,totalItems,pageSize:SOURCE_PAGE_SIZE,
+            complete:batchComplete,rows:rows.slice(batchStart)},claim);
+          batchStart=rows.length;firstPage=page+1;batchComplete=true;
+        }
         if(onIndexedPages && (page===totalPages||page%12===0))
           await onIndexedPages(page,totalPages);
-        if(page%12===0){onProgress?.(`${category}: galaxia ${galaxyIndex}, página ${page}/${totalPages}`);
+        if(page%12===0){
+          if(page<totalPages&&shouldContinue&&!(await shouldContinue()))throw new ArchiveWorkPausedArchfast2();
+          onProgress?.(`${category}: galaxia ${galaxyIndex}, página ${page}/${totalPages}`);
           await yieldArchiveUi38Bis();}
+      }
+      if(rows.length!==totalItems||new Set(rows.map(row=>row.id)).size!==rows.length){
+        await this.store.clearArchiveBatchesArchfast2(scope,category,galaxyIndex,claim);
+        throw new Error('Las páginas no forman un catálogo completo; se verificará de nuevo.');
       }
     }
     const section:UniversalArchiveSection38Bis=Object.freeze({scope,category,galaxyIndex,
@@ -502,7 +619,7 @@ export class GenesisUniversalArchiveIndex38Bis {
         advanced:rows.filter(r=>r.subtype==='ADVANCED').length,
         veryAdvanced:rows.filter(r=>r.subtype==='VERY_ADVANCED').length}}:{}),
     });
-    await this.store.publish(section,rows);
+    await this.store.publish(section,rows,claim);
     return section;
   }
 
@@ -564,7 +681,7 @@ export class GenesisUniversalArchiveIndex38Bis {
           if(!species)continue;
           // The productive repository has already checked the full VIDA.9 digest.
           found.push(Object.freeze({id:bodyKey,systemKey,planetName:designation.planetName,
-            systemName:designation.systemName,speciesName:species.proceduralName,
+            systemName:designation.systemName,speciesName:namegen1SpeciesName(record.bodyStorageKey,species),historicalSpeciesName:species.proceduralName,
             speciesId:species.id,lineage:CIVILIZATION_LINEAGE_LABELS[civilization.lineage]??'No clasificado',
             tier:civilization.tier,locator:Object.freeze({galaxyIndex:identity.galaxyIndex,
               sectorKey:identity.sectorKey,galacticObjectIndex:identity.galacticObjectIndex,
@@ -581,12 +698,13 @@ export class GenesisUniversalArchiveIndex38Bis {
       const l=entry.locator;
       const base=['/system',l.galaxyIndex,l.sectorKey,l.galacticObjectIndex,'planet',l.bodyIndex];
       const row:GalaxyKnowledgeCatalogRow={id:entry.id,title:entry.speciesName,
+        ...(entry.historicalSpeciesName?{historicalTitle:entry.historicalSpeciesName}:{}),
         subtitle:CIVILIZATION_TIER_LABELS[entry.tier],
         cells:{planet:entry.planetName,system:entry.systemName,
           tier:CIVILIZATION_TIER_LABELS[entry.tier],lineage:entry.lineage},
         actions:[{label:'Ver especie',route:[...base,'species',entry.speciesId]},
           {label:'Ver planeta',route:base}]};
-      results.push(wrapRow(scope,'civilizations',galaxy.toString(),row));
+      results.push(wrapRow(scope,'civilizations',galaxy.toString(),row,key));
     }
     return {rows:results,complete};
   }
@@ -704,8 +822,8 @@ export class GenesisUniversalArchiveIndex38Bis {
               }catch{ /* Never expose an unverified origin locator. */ }
               if(designation?.trim() && species.proceduralName?.trim()){
                 founder=Object.freeze({id:source.bodyStorageKey,galaxyIndex:galIndex,
-                  name:`${species.proceduralName} · ${designation}`,
-                  speciesName:species.proceduralName,planetName:designation,
+                  name:`${namegen1SpeciesName(source.bodyStorageKey,species)} · ${designation}`,
+                  speciesName:namegen1SpeciesName(source.bodyStorageKey,species),planetName:designation,
                   tier:origin.tier,route:archiveBodyRoute(source)});
                 foundersByColony.set(colony.id,founder);
               } else {issue='PUBLIC_DESIGNATION_UNAVAILABLE';historical=false;}
@@ -713,12 +831,12 @@ export class GenesisUniversalArchiveIndex38Bis {
           }
           results.get('colonies')!.push(projectColonyRow(
             scope,'colonies',galIndex,record,body,system,colonies,colony,founder,
-            issue==='VERIFIED'?undefined:issue,historical,drift,hostPlanetName));
+            issue==='VERIFIED'?undefined:issue,historical,drift,hostPlanetName,key));
         }
         const category=i.kind==='MOON'?'colonized-moons':'colonized-planets';
         const commonFounder=archiveSharedFounderA6(colonies.map(item=>item.id),foundersByColony);
         results.get(category)!.push(projectColonyRow(scope,category,galIndex,record,
-          body,system,colonies,undefined,commonFounder??undefined,undefined,false,undefined,hostPlanetName));
+          body,system,colonies,undefined,commonFounder??undefined,undefined,false,undefined,hostPlanetName,key));
       }
       if(offset%240===0||offset+24>=candidates.length){
         onProgress?.(`Colonias: ${Math.min(offset+24,candidates.length)}/${candidates.length} registros candidatos`);

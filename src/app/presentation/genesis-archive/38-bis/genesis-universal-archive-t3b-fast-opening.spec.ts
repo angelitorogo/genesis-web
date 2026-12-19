@@ -8,7 +8,7 @@ import {UniverseGenerationKey} from '../../../domain/generation/universe-generat
 import {UniverseSeed} from '../../../domain/universe/universe-seed';
 import {GeneratorVersion} from '../../../domain/generation/generator-version';
 import {GenesisUniversalArchiveFacade38Bis} from './genesis-universal-archive-38-bis.facade';
-import {GenesisUniversalArchiveIndex38Bis} from './genesis-universal-archive-38-bis.index';
+import {GenesisUniversalArchiveIndex38Bis,archive38BisScope} from './genesis-universal-archive-38-bis.index';
 import {UNIVERSAL_ARCHIVE_CATEGORIES_38BIS,
   type UniversalArchiveSection38Bis} from './genesis-universal-archive-38-bis.model';
 import {archiveVisibleFragmentChanged38BisT3b} from './genesis-universal-archive-t3b-update-policy';
@@ -78,23 +78,26 @@ describe('38.bis-T3b — apertura por metadatos y actualización solo CONFIRMED'
 
   it('recupera los 225 fragmentos en una sola lectura y sin verificar ciencia ni ordenaciones',async()=>{
     const key=new UniverseGenerationKey(UniverseSeed.parse(seed),GeneratorVersion.V3);
+    const scope=archive38BisScope(key);
     const galaxies=Array.from({length:15},(_,n)=>({index:String(n),title:'Galaxia '+n,stateCode:5}));
     const categories=UNIVERSAL_ARCHIVE_CATEGORIES_38BIS
       .filter(c=>c.id!=='galaxies'&&c.id!=='sectors').map(c=>c.id);
     expect(categories).toHaveLength(15);
     const sections=galaxies.flatMap(g=>categories.map(c=>({
-      scope:'scope-test',category:c,galaxyIndex:g.index,count:0,
+      scope,category:c,galaxyIndex:g.index,count:0,
       sourceRevision:'revision-conservada',indexedAtEpochMs:1,knowledgeComplete:true,
     } as UniversalArchiveSection38Bis)));
     expect(sections).toHaveLength(225);
-    const openingSnapshot38BisT3b=vi.fn(async()=>({
-      progress:{sections,sortRevisions:[],checkpoints:[]},jobs:[],
+    // NAMEGEN.1: el universo ya está migrado; no hay fragmentos pendientes.
+    const enqueueNamegen1Migration=vi.fn(async (_now:number,_scope:string)=>0);
+    const openingSnapshot38BisT3b=vi.fn(async (_scope:string)=>({
+      progress:{sections,sortRevisions:[],checkpoints:[]},jobs:[],paused:false,
     }));
     const progressFor=vi.fn();
     const knowledgeJobsFor38BisT3=vi.fn();
     const sectionsFor=vi.fn();
     const ensure=vi.fn();
-    const store={openingSnapshot38BisT3b,progressFor,knowledgeJobsFor38BisT3,sectionsFor,
+    const store={enqueueNamegen1Migration,openingSnapshot38BisT3b,progressFor,knowledgeJobsFor38BisT3,sectionsFor,
       page:vi.fn(async()=>({items:[],total:0,page:1,pageSize:25,totalPages:1}))};
     const index={knownGalaxies:vi.fn(async()=>galaxies),store,ensure,
       ensureSort38BisT3:vi.fn(),enrichVisibleBiologyB1:vi.fn(async(_key:unknown,items:readonly unknown[])=>items)};
@@ -110,7 +113,13 @@ describe('38.bis-T3b — apertura por metadatos y actualización solo CONFIRMED'
     expect(facade.state()).toBe('ready');
     expect(facade.indexProgressStored()).toBe(225);
     expect(facade.page()?.total).toBe(0);
+    expect(enqueueNamegen1Migration).toHaveBeenCalledTimes(1);
+    expect(enqueueNamegen1Migration).toHaveBeenCalledWith(expect.any(Number),scope);
     expect(openingSnapshot38BisT3b).toHaveBeenCalledTimes(1);
+    expect(openingSnapshot38BisT3b).toHaveBeenCalledWith(scope);
+    expect(enqueueNamegen1Migration.mock.invocationCallOrder[0]!).toBeLessThan(
+      openingSnapshot38BisT3b.mock.invocationCallOrder[0]!);
+    expect(store.page).toHaveBeenCalledTimes(1);
     expect(progressFor).not.toHaveBeenCalled();
     expect(knowledgeJobsFor38BisT3).not.toHaveBeenCalled();
     expect(sectionsFor).not.toHaveBeenCalled();

@@ -27,7 +27,11 @@ describe('38.bis — Archivo GENESIS universal',()=>{
     selectedUniverseRef:signal('PUBLIC-REF'),indexedGalaxies:signal(0),
     sections:signal([]),category,busy:signal(false),progress:signal(''),
     indexProgress,indexProgressStored,indexProgressTotal,progressDetails,
+    globalIndexProgressArchfast3HF1:signal({completed:0,total:0,percent:0,label:'0 %'}),
     sortIndexStats38BisT3:signal({valid:0,stale:0}),dirtyJobCount38BisT3:signal(0),
+    modeArchfast3:signal('balanced'),rateLabelArchfast3:signal(''),setModeArchfast3:vi.fn(async()=>undefined),
+    pausedArchfast2:signal(false),setPausedArchfast2:vi.fn(async()=>undefined),
+    submittingArchfast2:signal(false),manualPlanPendingArchfast2:signal(false),detachArchfast2:vi.fn(),
     updateJobsArchfast1,
     page,selectedGalaxy:signal(null),selectedSubtype:signal(null),
     direction:signal('asc'),pageNumber:signal(1),pageSize:signal(25),
@@ -42,10 +46,24 @@ describe('38.bis — Archivo GENESIS universal',()=>{
   beforeEach(()=>{
     state.set('empty');category.set(null);page.set(null);indexProgress.set([]);
     updateJobsArchfast1.set([]);
+    stub.globalIndexProgressArchfast3HF1.set({completed:0,total:0,percent:0,label:'0 %'});
     stub.sortKey.set('name');stub.direction.set('asc');
     stub.load.mockClear();progressDetails.mockClear();
     TestBed.configureTestingModule({imports:[GenesisArchive],providers:[provideRouter([]),
       {provide:GenesisUniversalArchiveFacade38Bis,useValue:stub}]});
+  });
+  it('permite pausar y reanudar sin iniciar otro plan manual',()=>{
+    state.set('ready');stub.dirtyJobCount38BisT3.set(3);
+    const fixture=TestBed.createComponent(GenesisArchive);fixture.detectChanges();
+    const root=fixture.nativeElement as HTMLElement;
+    (root.querySelector('[data-testid="archive-pause"]') as HTMLButtonElement).click();
+    expect(stub.setPausedArchfast2).toHaveBeenCalledWith(true);
+    stub.pausedArchfast2.set(true);fixture.detectChanges();
+    expect((root.querySelector('[data-testid="archive-reindex"]') as HTMLButtonElement).disabled).toBe(true);
+    (root.querySelector('[data-testid="archive-resume"]') as HTMLButtonElement).click();
+    expect(stub.setPausedArchfast2).toHaveBeenCalledWith(false);
+    fixture.destroy();expect(stub.detachArchfast2).toHaveBeenCalled();
+    stub.pausedArchfast2.set(false);stub.dirtyJobCount38BisT3.set(0);
   });
   it('ofrece regresar a Home incluso con Archivo vacío y conserva la navegación al cargar datos',()=>{
     const fixture=TestBed.createComponent(GenesisArchive);
@@ -77,6 +95,27 @@ describe('38.bis — Archivo GENESIS universal',()=>{
     expect(element.querySelector('[data-category="stars"]')).toBeTruthy();
     expect(element.querySelector('[data-category="sectors"]')).toBeNull();
     expect(element.textContent).toContain('Pendiente de indexar');
+  });
+  it('ARCHFAST.3-HF1 muestra el porcentaje global junto al estado y lo actualiza al pausar y finalizar',()=>{
+    state.set('ready');
+    stub.progress.set('Actualizaciones en segundo plano: 56 pendiente(s).');
+    stub.globalIndexProgressArchfast3HF1.set({completed:3,total:4,percent:75,label:'75 %'});
+    const fixture=TestBed.createComponent(GenesisArchive);fixture.detectChanges();
+    const root=fixture.nativeElement as HTMLElement;
+    const meter=root.querySelector<HTMLElement>('[data-testid="archive-global-progress"]')!;
+    const bar=meter.querySelector<HTMLProgressElement>('progress')!;
+    expect(meter.parentElement?.textContent).toContain('Actualizaciones en segundo plano');
+    expect(bar.value).toBe(75);expect(meter.textContent).toContain('75 %');
+    stub.pausedArchfast2.set(true);fixture.detectChanges();
+    expect(bar.getAttribute('aria-valuetext')).toContain('En pausa');
+    expect(bar.value).toBe(75);
+    stub.pausedArchfast2.set(false);
+    stub.progress.set('Índices científicos y ordenaciones actualizados.');
+    stub.globalIndexProgressArchfast3HF1.set({completed:4,total:4,percent:100,label:'100 %'});
+    fixture.detectChanges();expect(bar.value).toBe(100);expect(meter.textContent).toContain('100 %');
+    stub.globalIndexProgressArchfast3HF1.set({completed:0,total:0,percent:0,label:'0 %'});
+    fixture.detectChanges();expect(root.querySelector('[data-testid="archive-global-progress"]')).toBeNull();
+    stub.progress.set('');
   });
   it('muestra el panel 38.bis-b4 con contadores obtenidos de la fachada',()=>{
     state.set('ready');

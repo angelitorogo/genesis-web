@@ -1,6 +1,6 @@
 import {publishGenesisKnowledgeCommit38BisB6} from './genesis-knowledge-commits-38-bis-b6';
 import type { GenesisIndexedDb } from '../indexed-db/genesis-indexed-db';
-import { VIDA9_REVISION, vida9DigestForRecord, type Vida9BiologyRecord } from '../../../domain/life/vida9-biology-exploration';
+import { VIDA9_REVISION, vida9DigestForRecord, type Vida9BiologyRecord, type Vida9BiologyStoredEntity } from '../../../domain/life/vida9-biology-exploration';
 
 /** Single source of truth, independent of pre-VIDA9 revision rows and observations. */
 export class DexieVida9BiologyExplorationRepository {
@@ -81,7 +81,24 @@ export class DexieVida9BiologyExplorationRepository {
   async get(seed:string,version:number,bodyStorageKey:string):Promise<Vida9BiologyRecord|null>{
     await this.db.openDatabase();
     const row=await this.db.privateBiologicalRecordsVIDA9.get([seed,version,bodyStorageKey]);
-    if(!row)return null;
+    return row?this.validateStoredArchfast3(seed,version,bodyStorageKey,row):null;
+  }
+
+  /** Bounded callers supply only already-authorized body keys. A corrupt row is
+   * individually unavailable, never silently promoted to negative evidence. */
+  async getManyValidatedArchfast3(seed:string,version:number,bodyStorageKeys:readonly string[]):Promise<ReadonlyMap<string,Vida9BiologyRecord|null>>{
+    await this.db.openDatabase();
+    const keys=[...new Set(bodyStorageKeys)];
+    const stored=await this.db.privateBiologicalRecordsVIDA9.bulkGet(keys.map(k=>[seed,version,k] as const));
+    const result=new Map<string,Vida9BiologyRecord|null>();
+    for(let i=0;i<keys.length;i++){
+      const key=keys[i]!,row=stored[i];
+      try{result.set(key,row?this.validateStoredArchfast3(seed,version,key,row):null);}
+      catch{result.set(key,null);}
+    }
+    return result;
+  }
+  private validateStoredArchfast3(seed:string,version:number,bodyStorageKey:string,row:Vida9BiologyStoredEntity):Vida9BiologyRecord {
     let record:Vida9BiologyRecord;
     try { record=JSON.parse(row.payloadJson) as Vida9BiologyRecord; }
     catch { throw Error('VIDA.9 stored biological record is not valid JSON; no overwrite'); }

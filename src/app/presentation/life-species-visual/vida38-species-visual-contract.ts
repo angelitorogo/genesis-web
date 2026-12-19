@@ -1,3 +1,4 @@
+import { namegen1SpeciesName } from '../../domain/nomenclature/namegen1-biology';
 /**
  * Fase 38.1 — contrato de representación visual de una especie VIDA.6/9.
  *
@@ -178,7 +179,7 @@ export function vida38SpeciesVisualContractFromConfirmedV1(
   return Object.freeze({
     revision: VIDA38_SPECIES_VISUAL_REVISION,
     speciesId: species.id,
-    speciesName: species.proceduralName,
+    speciesName: namegen1SpeciesName(confirmedRecord.bodyStorageKey,species),
     variantSeedUint32: hash32(identity),
     appearanceFingerprint: hash32(appearancePayload).toString(16).padStart(8, '0'),
     provenance: Object.freeze({

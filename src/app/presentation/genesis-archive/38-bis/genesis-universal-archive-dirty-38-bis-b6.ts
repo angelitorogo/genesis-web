@@ -12,6 +12,13 @@ export interface ArchiveDirtyJob38BisB6 {
   readonly galaxyIndex:string;
   readonly category:UniversalArchiveIndexedCategory38Bis;
   readonly status:ArchiveDirtyStatus38BisB6;
+  /** Manual verification/sort intent does not itself invalidate a published fragment. */
+  readonly verificationOnly?:boolean;
+  readonly priority?:number;
+  readonly manualRequested?:boolean;
+  /** Distinguishes a resumed claim from the previous abandoned attempt. */
+  readonly claimEpoch?:number;
+  readonly claimToken?:string;
   /** ARCHFAST.1: persisted, diagnostic-only maintenance progress. */
   readonly phase?:'FRAGMENT'|'SORTS';
   readonly currentField?:string;
@@ -19,6 +26,8 @@ export interface ArchiveDirtyJob38BisB6 {
   readonly totalSorts?:number;
   readonly completedPages?:number;
   readonly totalPages?:number;
+  readonly ratePagesPerSecondArchfast3?:number;
+  readonly pageSampleAtArchfast3?:number;
   /** Incremented on every new notification. A running job cannot erase it. */
   readonly serial:number;
   readonly attempts:number;
@@ -60,6 +69,8 @@ export function archiveDirtyJob38BisB6(
 ):ArchiveDirtyJob38BisB6 {
   return Object.freeze({id:archiveDirtyJobId38BisB6(scope,event.galaxyIndex,category),
     scope,universeSeed:event.universeSeed,generatorVersionCode:event.generatorVersionCode,
-    galaxyIndex:event.galaxyIndex,category,status:'PENDING' as const,
-    serial:(old?.serial??0)+1,attempts:0,updatedAtEpochMs:now,startedAtEpochMs:null});
+    galaxyIndex:event.galaxyIndex,category,status:old?.status==='RUNNING'?'RUNNING' as const:'PENDING' as const,
+    serial:(old?.serial??0)+1,attempts:0,updatedAtEpochMs:now,
+    startedAtEpochMs:old?.status==='RUNNING'?old.startedAtEpochMs:null,
+    claimEpoch:old?.claimEpoch,claimToken:old?.claimToken,priority:old?.priority,manualRequested:old?.manualRequested});
 }

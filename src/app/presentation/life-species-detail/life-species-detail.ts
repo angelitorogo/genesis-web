@@ -1,3 +1,4 @@
+import { namegen1SpeciesName, namegen1LocalBiologicalName } from '../../domain/nomenclature/namegen1-biology';
 import {speciesDistribution396} from '../environment/environment-species-396';
 import {speciesHabitat396} from '../environment/regional-environment-396';
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
@@ -49,7 +50,7 @@ function indiceNatural(valor:string|null):bigint|null {
       <main data-testid="vida9-ficha-especie">
         <header>
           <small class="ceja">FICHA BIOLÓGICA · ESPECIE</small>
-          <h1>{{especie()?.proceduralName ?? 'Ficha de especie'}}</h1>
+          <h1>{{especie() ? nombreEspecie(especie()!.id) : 'Ficha de especie'}}</h1>
           <a class="volver" [routerLink]="rutaRegreso()" [queryParams]="parametrosOrigen()" [fragment]="esLuna ? undefined : 'planet-section-vida'">← Volver a la ficha del cuerpo</a>
         </header>
         @if (facade.state().kind === 'loading') {
@@ -61,7 +62,7 @@ function indiceNatural(valor:string|null):bigint|null {
             <section>
               <h2>Clasificación y hábitat</h2>
               <div class="grid">
-                <div class="dato"><span>Nombre</span><strong>{{e.proceduralName}}</strong></div>
+                <div class="dato"><span>Nombre</span><strong>{{nombreEspecie(e.id)}}</strong></div>
                 <div class="dato"><span>Grupo</span><strong>{{etiqueta(e.group)}}</strong></div>
                 <div class="dato"><span>Hábitat</span><strong>{{etiqueta(e.habitat)}}</strong></div>
                 <div class="dato"><span>Alimentación</span><strong>{{etiqueta(e.nutrition)}}</strong></div>
@@ -132,7 +133,7 @@ function indiceNatural(valor:string|null):bigint|null {
                   <ul class="lista">@for (rasgo of inteligencia.cognitionTraits; track rasgo) {<li>{{etiqueta(rasgo)}}</li>}</ul>
                 }
                 @if (ficha.civilization; as civ) {
-                  <p><strong>Civilización: {{etiqueta(civ.tier)}}</strong></p>
+                  <p><strong>Civilización {{nombreCivilizacion()}} · {{etiqueta(civ.tier)}}</strong></p>
                   <div class="grid">
                     <div class="dato"><span>Tradición de gobierno</span><strong>{{etiqueta(civ.culture.governingTradition)}}</strong></div>
                     <div class="dato"><span>Enfoque cultural</span><strong>{{etiqueta(civ.culture.culturalFocus)}}</strong></div>
@@ -140,7 +141,7 @@ function indiceNatural(valor:string|null):bigint|null {
                   </div>
                   <h2>Tecnologías</h2><ul class="lista">@for (tecnologia of civ.technology; track tecnologia) {<li>{{etiqueta(tecnologia)}}</li>}</ul>
                   <h2>Asentamientos</h2><ul class="lista">@for (sitio of civ.settlementPatterns; track sitio.id) {
-                    <li>{{etiqueta(sitio.builtForm)}} · {{etiqueta(sitio.habitat)}} · {{etiqueta(sitio.purpose)}} · escala {{etiqueta(sitio.scale).toLocaleLowerCase('es-ES')}}</li>
+                    <li>{{nombreAsentamiento($index)}} · {{etiqueta(sitio.builtForm)}} · {{etiqueta(sitio.habitat)}} · {{etiqueta(sitio.purpose)}} · escala {{etiqueta(sitio.scale).toLocaleLowerCase('es-ES')}}</li>
                   }</ul>
                 } @else {<p class="info">Esta especie es inteligente, pero no ha desarrollado una civilización.</p>}
               </section>
@@ -277,7 +278,14 @@ export class LifeSpeciesDetailPage implements OnInit {
   });
   nombreEspecie(id:string):string {
     if (!this.conocimiento())return 'Especie no disponible';
-    return this.registro()?.ecosystem.species.find(e=>e.id===id)?.proceduralName??'Especie no disponible';
+    const record=this.registro(), species=record?.ecosystem.species.find(e=>e.id===id);
+    return record&&species?namegen1SpeciesName(record.bodyStorageKey,species):'Especie no disponible';
+  }
+  nombreCivilizacion():string {
+    const record=this.registro();return record?namegen1LocalBiologicalName(record.bodyStorageKey,0,'civilization')??'':'';
+  }
+  nombreAsentamiento(index:number):string {
+    const record=this.registro();return (record?namegen1LocalBiologicalName(record.bodyStorageKey,index,'settlement'):null)??`Asentamiento ${index+1}`;
   }
   readonly rutaRegreso=computed(():readonly string[]=>{
     const m=this.facade.model();

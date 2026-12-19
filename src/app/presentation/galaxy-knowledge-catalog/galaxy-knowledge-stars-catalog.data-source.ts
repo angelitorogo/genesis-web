@@ -230,7 +230,23 @@ export class GalaxyKnowledgeStarsCatalogDataSource {
     const identity=JSON.stringify([request.generationKey.universeSeed.serialize(),
       request.generationKey.generatorVersionCode,request.galaxyIndex.toString()]);
     let rows:readonly ConfirmedStarCatalogRecord[];
-    if(this.hot?.identity===identity&&this.hot.expires>Date.now())rows=this.hot.rows;
+    if(request.archiveReadArchfast3){
+      const read=request.archiveReadArchfast3;
+      rows=await read.read('stars',async()=>{
+        const locators=await this.confirmedSystems(request.generationKey,request.galaxyIndex,read.known);
+        const revision=galaxyKnowledgeRevision(request.galaxyIndex,locators);
+        if(this.hot?.identity===identity&&this.hot.revision===revision)return this.hot.rows;
+        const seen=this.invalidationSerial;
+        const taskKey=identity+'|'+revision;
+        let pending=this.inflight.get(taskKey);
+        if(!pending){pending=this.build(request.generationKey,request.galaxyIndex,locators);this.inflight.set(taskKey,pending);}
+        try{
+          const result=await pending;
+          if(seen===this.invalidationSerial)this.hot={identity,revision,rows:result,expires:Date.now()+30_000};
+          return result;
+        }finally{if(this.inflight.get(taskKey)===pending)this.inflight.delete(taskKey);}
+      });
+    }else if(this.hot?.identity===identity&&this.hot.expires>Date.now())rows=this.hot.rows;
     else {
       const locatorRecords=await this.confirmedSystems(request.generationKey,request.galaxyIndex);
       const revision=galaxyKnowledgeRevision(request.galaxyIndex,locatorRecords);
@@ -254,7 +270,7 @@ export class GalaxyKnowledgeStarsCatalogDataSource {
     const subtype=request.query.subtype;
     const selected=this.views.resolve(rows,
       galaxyKnowledgeCatalogViewKey(subtype,request.query.sortKey,request.query.direction,request.query.search),
-      row=>matchesSubtype(row,subtype)&&catalogNameMatches(row.designation,request.query.search),
+      row=>matchesSubtype(row,subtype)&&catalogNameMatches(row.designation,request.query.search,request.generationKey),
       (a,b)=>compareStarsCatalog(a,b,request.query.sortKey,request.query.direction));
     const totalItems=selected.length,totalPages=Math.max(1,Math.ceil(totalItems/request.query.pageSize));
     const page=Math.min(Math.max(1,request.query.page),totalPages),start=(page-1)*request.query.pageSize;
@@ -262,11 +278,11 @@ export class GalaxyKnowledgeStarsCatalogDataSource {
       pageSize:request.query.pageSize,items:Object.freeze(selected.slice(start,start+request.query.pageSize).map(projectStarCatalogRowStarcat1))})});
   }
 
-  private async confirmedSystems(key:UniverseGenerationKey,galaxy:bigint):Promise<readonly KnownDiscovery[]> {
+  private async confirmedSystems(key:UniverseGenerationKey,galaxy:bigint,known?:readonly KnownDiscovery[]):Promise<readonly KnownDiscovery[]> {
     const repository=this.repositories.discoveryRepository;
-    const candidates=repository.getKnownDiscoveriesInGalaxy
+    const candidates=known??(repository.getKnownDiscoveriesInGalaxy
       ?await repository.getKnownDiscoveriesInGalaxy(key,galaxy,DiscoveryTargetType.SYSTEM.code)
-      :(await repository.getKnownDiscoveries(key));
+      :(await repository.getKnownDiscoveries(key)));
     const unique=new Map<string,KnownDiscovery>();
     for(const discovery of candidates as readonly KnownDiscovery[]){
       if(!(discovery.locator instanceof SystemLocator)||discovery.locator.galaxyIndex!==galaxy||

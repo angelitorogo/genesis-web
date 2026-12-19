@@ -12,6 +12,7 @@ import { GalaxyKnowledgePlanetsMoonsCatalogDataSource } from './galaxy-knowledge
 import { GalaxyKnowledgeGalacticObjectsCatalogDataSource } from './galaxy-knowledge-galactic-objects-catalog.data-source';
 import { GalaxyKnowledgeMinorBodiesCatalogDataSource } from './galaxy-knowledge-minor-bodies-catalog.data-source';
 import { GalaxyKnowledgeCivilizationsCatalogDataSource } from './galaxy-knowledge-civilizations-catalog.data-source';
+import {archiveBatchRequestArchfast3,type GalaxyArchiveReadArchfast3} from './galaxy-knowledge-archive-read-archfast3';
 import { GALAXY_KNOWLEDGE_CATALOG_PAGE_CACHE_CAT1 } from '../runtime/galaxy-knowledge-catalog-page-cache.runtime';
 
 export interface GalaxyKnowledgeCatalogDataSource {
@@ -23,6 +24,8 @@ export interface GalaxyKnowledgeCatalogDataSource {
   query(
     request: GalaxyKnowledgeCatalogDataRequest,
   ): Promise<GalaxyKnowledgeCatalogDataResult>;
+  queryArchiveBatchArchfast3?(request:GalaxyKnowledgeCatalogDataRequest,firstPage:number,
+    read:GalaxyArchiveReadArchfast3):Promise<GalaxyKnowledgeCatalogDataResult>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -86,6 +89,12 @@ export class PendingGalaxyKnowledgeCatalogDataSource implements GalaxyKnowledgeC
     request: GalaxyKnowledgeCatalogDataRequest,
   ): Promise<GalaxyKnowledgeCatalogDataResult> {
     return this.pageCache.resolve(request, () => this.queryUncached(request));
+  }
+
+  /** Bulk scan bypasses CAT1 UI page cache and its repeated IDB transactions. */
+  queryArchiveBatchArchfast3(request:GalaxyKnowledgeCatalogDataRequest,firstPage:number,
+    read:GalaxyArchiveReadArchfast3):Promise<GalaxyKnowledgeCatalogDataResult>{
+    return this.queryUncached({...archiveBatchRequestArchfast3(request,firstPage),archiveReadArchfast3:read});
   }
 
   private async queryUncached(

@@ -1,3 +1,4 @@
+import { namegen1GalaxyName } from '../../domain/nomenclature/namegen1';
 import {
   GalaxyLocator,
 } from '../../domain/generation/procedural-locator';
@@ -168,6 +169,11 @@ export class GalaxyDesignationGenerator {
     );
   }
 
+  /** Original linguistic root for search aliases only, never an identity. */
+  static historicalName(generationKey:UniverseGenerationKey,galaxyIndex:bigint):string {
+    return this.generateV1(generationKey,galaxyIndex,frozenPhysicalSourceKey(generationKey),true).name;
+  }
+
   private static generateV1(
     generationKey:
       UniverseGenerationKey,
@@ -177,6 +183,7 @@ export class GalaxyDesignationGenerator {
 
     physicalKey:
       UniverseGenerationKey,
+    historical=false,
   ): GalaxyDesignation {
 
     const galaxySeed =
@@ -265,7 +272,7 @@ export class GalaxyDesignationGenerator {
       `-${seedHex}`;
 
     return new GalaxyDesignation(
-      name,
+      historical?name:namegen1GalaxyName(generationKey.universeSeed.normalizedValue, name, galaxyIndex),
       proceduralCode,
     );
   }

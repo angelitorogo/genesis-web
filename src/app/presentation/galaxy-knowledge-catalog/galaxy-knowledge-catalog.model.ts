@@ -1,3 +1,5 @@
+import {namegen1HistoricalPublicAlias} from '../../simulation/nomenclature/namegen1-hf1-alias';
+import { namegen1HistoricalAlias } from '../../domain/nomenclature/namegen1';
 import { type KnownDiscoveryState } from '../../domain/discovery/discovery-state';
 import { type UniverseGenerationKey } from '../../domain/generation/universe-generation-key';
 import { parseCatalogAtmosphereFilter, type CatalogAtmosphereFilter } from './galaxy-knowledge-atmosphere-filter';
@@ -6,6 +8,9 @@ export const GALAXY_KNOWLEDGE_CATALOG_PAGE_SIZES = Object.freeze([25, 50, 100] a
 
 export type GalaxyKnowledgeCatalogPageSize =
   typeof GALAXY_KNOWLEDGE_CATALOG_PAGE_SIZES[number];
+
+/** Internal archive batches never appear in the catalogue page-size selector. */
+export type GalaxyKnowledgeCatalogReadSize = GalaxyKnowledgeCatalogPageSize | 1200;
 
 export type GalaxyKnowledgeCatalogDirection = 'asc' | 'desc';
 
@@ -55,7 +60,7 @@ export interface GalaxyKnowledgeCatalogQuery {
   readonly category: GalaxyKnowledgeCatalogCategory;
   readonly subtype: string | null;
   readonly page: number;
-  readonly pageSize: GalaxyKnowledgeCatalogPageSize;
+  readonly pageSize: GalaxyKnowledgeCatalogReadSize;
   readonly sortKey: string;
   readonly direction: GalaxyKnowledgeCatalogDirection;
   /** Optional name/designation search within the active known category. */
@@ -73,6 +78,7 @@ export interface GalaxyKnowledgeCatalogAction {
 export interface GalaxyKnowledgeCatalogRow {
   readonly id: string;
   readonly title: string;
+  readonly historicalTitle?:string;
   readonly subtitle?: string | null;
   readonly cells: Readonly<Partial<Record<string, string>>>;
   readonly actions: readonly GalaxyKnowledgeCatalogAction[];
@@ -83,7 +89,7 @@ export interface GalaxyKnowledgeCatalogRow {
 export interface GalaxyKnowledgeCatalogPage {
   readonly totalItems: number;
   readonly page: number;
-  readonly pageSize: GalaxyKnowledgeCatalogPageSize;
+  readonly pageSize: GalaxyKnowledgeCatalogReadSize;
   readonly totalPages: number;
   readonly items: readonly GalaxyKnowledgeCatalogRow[];
   /** False while VIDA.9 confirmed biological records are still being indexed. */
@@ -97,6 +103,8 @@ export interface GalaxyKnowledgeCatalogPage {
 }
 
 export interface GalaxyKnowledgeCatalogDataRequest {
+  /** Private Archive-only context, tied to the exact persisted discovery revision. */
+  readonly archiveReadArchfast3?: import('./galaxy-knowledge-archive-read-archfast3').GalaxyArchiveReadArchfast3;
   /** b7: scientific list mode; do not treat exploration progress as confirmed knowledge. */
   readonly scientificOnly?: boolean;
   readonly generationKey: UniverseGenerationKey;
@@ -239,11 +247,12 @@ export function normalizeCatalogNameQuery(value: string | null | undefined): str
 }
 
 /** Matches public names only; accents/case are ignored, not the discovery boundary. */
-export function catalogNameMatches(name: string, search: string | null | undefined): boolean {
+export function catalogNameMatches(name: string, search: string | null | undefined, key?:UniverseGenerationKey): boolean {
   if (!search) return true;
   const fold = (value: string): string => value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/gu, '')
     .toLocaleLowerCase('es');
-  return fold(name).includes(fold(search));
+  const term=fold(search);
+  return fold(name).includes(term) || fold(key?namegen1HistoricalPublicAlias(key,name):namegen1HistoricalAlias(name)).includes(term);
 }

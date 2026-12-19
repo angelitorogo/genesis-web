@@ -1,3 +1,4 @@
+import { GalacticObjectDesignationGenerator } from '../../simulation/galactic-object/galactic-object-designation-generator';
 import {
   DiscoveryState,
   type DiscoveryStateValue,
@@ -315,6 +316,8 @@ export interface ArchiveGalacticObjectRenderDescriptor {
 }
 
 export interface ArchiveGalacticObjectCardModel {
+  /** Confirmed NAMEGEN.1 designation; the title remains the scientific classification. */
+  readonly properName?: string;
   readonly coarseFamily:
     GalacticObjectScientificSurveyFamily;
 
@@ -363,6 +366,17 @@ export class ArchiveGalacticObjectCardAssembler {
   private constructor() {}
 
   static build(
+    generationKey: UniverseGenerationKey,
+    locator: GalacticObjectLocator,
+    resultKind: ExplorationLocatedResultKind,
+    observedState: DiscoveryStateValue,
+  ): ArchiveGalacticObjectCardModel {
+    const card=this.buildScientificCard(generationKey,locator,resultKind,observedState);
+    if(observedState.code < DiscoveryState.CONFIRMED.code) return card;
+    return Object.freeze({...card,properName:GalacticObjectDesignationGenerator.generate(generationKey,locator)});
+  }
+
+  private static buildScientificCard(
     generationKey:
       UniverseGenerationKey,
 

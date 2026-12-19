@@ -29,9 +29,37 @@
           {{ facade.indexedGalaxies() }} galaxias confirmadas
           @if (facade.busy()) { · Indexando en segundo plano… }
         </div>
-        <button type="button" data-testid="archive-reindex" (click)="refreshIndex()" [disabled]="facade.busy()">Actualizar índice</button>
+        <label>RITMO DE INDEXACIÓN
+          <select data-testid="archive-performance-mode" [value]="facade.modeArchfast3()" (change)="facade.setModeArchfast3($any($event.target).value)">
+            <option value="background">Segundo plano</option>
+            <option value="balanced">Equilibrado</option>
+            <option value="maximum">Máximo rendimiento</option>
+          </select>
+        </label>
+        <button type="button" data-testid="archive-reindex" (click)="refreshIndex()" [disabled]="facade.submittingArchfast2() || facade.manualPlanPendingArchfast2() || facade.pausedArchfast2()">Actualizar índice</button>
+        @if (facade.pausedArchfast2()) {
+          <button type="button" data-testid="archive-resume" (click)="facade.setPausedArchfast2(false)">Reanudar indexación</button>
+        } @else if (facade.dirtyJobCount38BisT3() || facade.busy()) {
+          <button type="button" data-testid="archive-pause" (click)="facade.setPausedArchfast2(true)">Pausar indexación</button>
+        }
       </div>
-      @if (facade.progress()) {<p class="archive-progress" role="status">{{facade.progress()}}</p>}
+      @if (facade.rateLabelArchfast3()) {<p class="archive-progress" role="status">{{facade.rateLabelArchfast3()}}</p>}
+      @if (facade.progress() || facade.globalIndexProgressArchfast3HF1().total > 0) {
+        <div class="archive-global-progress" [class.archive-global-progress--paused]="facade.pausedArchfast2()">
+          @if (facade.progress()) {<p class="archive-progress" role="status">{{facade.progress()}}</p>}
+          @if (facade.globalIndexProgressArchfast3HF1(); as globalProgress) {
+            @if (globalProgress.total > 0) {
+              <div class="archive-global-progress__meter" data-testid="archive-global-progress"
+                [attr.title]="globalProgress.completed + ' / ' + globalProgress.total + ' unidades completadas. Fragmentos y ordenaciones solicitadas; no es una estimación del tiempo restante.'">
+                <progress data-testid="archive-global-progress-bar" max="100" [value]="globalProgress.percent"
+                  aria-label="Progreso global de indexación" [attr.aria-valuetext]="globalProgress.label +
+                    (facade.pausedArchfast2() ? ' · En pausa' : '')"></progress>
+                <strong data-testid="archive-global-progress-percent">{{globalProgress.label}}</strong>
+              </div>
+            }
+          }
+        </div>
+      }
       @if (facade.error()) {<p class="archive-warning" role="alert">{{facade.error()}}</p>}
 
       <details class="archive-index-checkpoints" data-testid="archive-index-progress">

@@ -35,6 +35,14 @@ describe('38.bis — IndexedDB real: índice global atómico y paginación',()=>
     const descending=await db.page(query({descending:true}));
     expect(descending.items.map(r=>r.title)).toEqual(['Elízia','Astra','Asti']);
   });
+  it('busca una raíz histórica distinta del nombre visible sin duplicar filas',async()=>{
+    await db.publish(section('0',2),[
+      {...row('a','0','Veloran'),historicalTitle:'gliaroria'},
+      {...row('b','0','Sethram'),historicalTitle:'gliaroria'},
+    ]);
+    expect((await db.page(query({search:'Gliaroria'}))).items.map(r=>r.id)).toEqual(['b','a']);
+    expect((await db.page(query({search:'Veloran'}))).items.map(r=>r.id)).toEqual(['a']);
+  });
   it('filtra por nivel de civilización con un índice compuesto y conserva galaxia',async()=>{
     await db.publish(section('0',2),[row('a','0','Civ A','PRIMITIVE'),row('b','0','Civ B','ADVANCED')]);
     await db.publish(section('1',1),[row('c','1','Civ C','VERY_ADVANCED')]);

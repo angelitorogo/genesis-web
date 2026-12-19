@@ -1,3 +1,4 @@
+import { GalacticObjectDesignationGenerator } from '../../simulation/galactic-object/galactic-object-designation-generator';
 import { inject, Injectable } from '@angular/core';
 
 import { DiscoveryState, type DiscoveryStateValue } from '../../domain/discovery/discovery-state';
@@ -127,7 +128,7 @@ export class GalaxyKnowledgeGalacticObjectsCatalogDataSource {
       return Object.freeze({ kind: 'not-connected' });
     }
 
-    const discoveries = await this.loadKnownGalacticObjects(request.generationKey, request.galaxyIndex);
+    const discoveries = request.archiveReadArchfast3 ? await request.archiveReadArchfast3.read('object-discoveries',()=>request.archiveReadArchfast3!.known.filter(d=>d.locator instanceof GalacticObjectLocator)) : await this.loadKnownGalacticObjects(request.generationKey, request.galaxyIndex);
     const scientificDiscoveries = request.scientificOnly ? confirmedScientificDiscoveries38BisB7(discoveries) : discoveries;
     const known = scientificDiscoveries.filter((discovery): discovery is KnownDiscovery & { readonly locator: GalacticObjectLocator } =>
       discovery.locator instanceof GalacticObjectLocator,
@@ -140,7 +141,7 @@ export class GalaxyKnowledgeGalacticObjectsCatalogDataSource {
           this.clusterRecords(request.generationKey, request.galaxyIndex, known),
           galaxyKnowledgeCatalogViewKey(subtype, request.query.sortKey, request.query.direction, request.query.search ?? null),
           record => matchesSubtype(record.subtype, subtype)
-            && catalogNameMatches(record.title, request.query.search),
+            && catalogNameMatches(record.title, request.query.search, request.generationKey),
           (left, right) => compareClusterRecords(left, right, request.query.sortKey, request.query.direction),
         );
         return page(records, request, clusterRow);
@@ -151,7 +152,7 @@ export class GalaxyKnowledgeGalacticObjectsCatalogDataSource {
           this.nebulaRecords(request.generationKey, request.galaxyIndex, known),
           galaxyKnowledgeCatalogViewKey(subtype, request.query.sortKey, request.query.direction, request.query.search ?? null),
           record => matchesSubtype(record.subtype, subtype)
-            && catalogNameMatches(record.title, request.query.search),
+            && catalogNameMatches(record.title, request.query.search, request.generationKey),
           (left, right) => compareNebulaRecords(left, right, request.query.sortKey, request.query.direction),
         );
         return page(records, request, nebulaRow);
@@ -162,7 +163,7 @@ export class GalaxyKnowledgeGalacticObjectsCatalogDataSource {
           this.extremeRecords(request.generationKey, request.galaxyIndex, known),
           galaxyKnowledgeCatalogViewKey(subtype, request.query.sortKey, request.query.direction, request.query.search ?? null),
           record => matchesSubtype(record.subtype, subtype)
-            && catalogNameMatches(record.title, request.query.search),
+            && catalogNameMatches(record.title, request.query.search, request.generationKey),
           (left, right) => compareExtremeRecords(left, right, request.query.sortKey, request.query.direction),
         );
         return page(records, request, extremeRow);
@@ -396,7 +397,7 @@ function clusterRecord(
     locator: discovery.locator,
     discovery,
     subtype,
-    title: subtype === null ? 'Cúmulo estelar sin clasificar' : clusterSubtypeLabel(subtype),
+    title: namegen1ObjectTitle(generationKey, discovery, subtype === null ? 'Cúmulo estelar sin clasificar' : clusterSubtypeLabel(subtype)),
     stellarCount,
     massSolar,
     ageGyr,
@@ -426,7 +427,7 @@ function nebulaRecord(
     locator: discovery.locator,
     discovery,
     subtype,
-    title: subtype === null ? 'Nebulosa sin clasificar' : nebulaSubtypeLabel(subtype),
+    title: namegen1ObjectTitle(generationKey, discovery, subtype === null ? 'Nebulosa sin clasificar' : nebulaSubtypeLabel(subtype)),
     radiusPc,
     massSolar,
     temperatureK,
@@ -445,11 +446,11 @@ function extremeRecord(
     locator: discovery.locator,
     discovery,
     subtype,
-    title: subtype === null
+    title: namegen1ObjectTitle(generationKey, discovery, subtype === null
       ? discovery.state.code < DiscoveryState.DISCOVERED.code
         ? 'Fuente extrema detectada'
         : 'Fuente extrema en caracterización'
-      : definition!.label,
+      : definition!.label),
     family: definition === null ? null : extremeFamilyLabel(definition.family),
     semanticKind: definition === null ? null : extremeSemanticKindLabel(definition.semanticKind),
   });
@@ -833,4 +834,10 @@ function compareLocator(left: GalacticObjectLocator, right: GalacticObjectLocato
 
 function compareBigInt(left: bigint, right: bigint): number {
   return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/** NAMEGEN.1: proper name plus the existing public classification. */
+function namegen1ObjectTitle(key: UniverseGenerationKey, discovery: KnownDiscovery & {readonly locator: GalacticObjectLocator}, label: string): string {
+  return discovery.state.code < DiscoveryState.CONFIRMED.code ? label :
+    `${GalacticObjectDesignationGenerator.generate(key, discovery.locator)} · ${label}`;
 }

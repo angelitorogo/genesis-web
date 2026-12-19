@@ -1,0 +1,348 @@
+{
+  "biologicalSyntheticNames": 70000,
+  "galaxies": 11,
+  "systems": 64855,
+  "objects": 19609,
+  "syntheticRanks": 1000000,
+  "reserved": 4999,
+  "retained": 4988,
+  "oldDistinct": 41149,
+  "oldDuplicateGroups": 17036,
+  "oldExcess": 23706,
+  "newCollisions": 0,
+  "perGalaxy": [
+    {
+      "index": 0,
+      "name": "Elixisis",
+      "systems": 4758,
+      "objects": 1559
+    },
+    {
+      "index": 1,
+      "name": "Elisoune",
+      "systems": 4435,
+      "objects": 1367
+    },
+    {
+      "index": 2,
+      "name": "Ilyzenia",
+      "systems": 5673,
+      "objects": 1806
+    },
+    {
+      "index": 3,
+      "name": "Naevaa",
+      "systems": 280,
+      "objects": 105
+    },
+    {
+      "index": 4,
+      "name": "Darea",
+      "systems": 4774,
+      "objects": 1442
+    },
+    {
+      "index": 5,
+      "name": "Elimonaris",
+      "systems": 12458,
+      "objects": 3683
+    },
+    {
+      "index": 6,
+      "name": "Aeria",
+      "systems": 15326,
+      "objects": 4345
+    },
+    {
+      "index": 7,
+      "name": "Keltala",
+      "systems": 5304,
+      "objects": 1640
+    },
+    {
+      "index": 8,
+      "name": "Kaquiion",
+      "systems": 3452,
+      "objects": 1093
+    },
+    {
+      "index": 9,
+      "name": "Oriphium",
+      "systems": 2918,
+      "objects": 809
+    },
+    {
+      "index": 10,
+      "name": "Veletheth",
+      "systems": 5477,
+      "objects": 1760
+    }
+  ],
+  "gliaroria": null,
+  "examples": [
+    {
+      "root": "Nunos",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:2:-73014444053:0",
+          "name": "Nunos-Sadisovajutu"
+        },
+        {
+          "owner": "s:2:12884901903:0",
+          "name": "Nunos-Sadigusobohe"
+        },
+        {
+          "owner": "s:5:21474836477:0",
+          "name": "Nunos-Sabivofavuda"
+        },
+        {
+          "owner": "s:6:-8589934577:1",
+          "name": "Nunos-Sakohoradupe"
+        }
+      ]
+    },
+    {
+      "root": "Pavara",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:4:-51539607550:0",
+          "name": "Pavara-Sahavuloveli"
+        },
+        {
+          "owner": "s:5:-30064771061:1",
+          "name": "Pavara-Sabihuhimula"
+        },
+        {
+          "owner": "s:5:68719476692:0",
+          "name": "Pavara-Sabiderebida"
+        },
+        {
+          "owner": "s:5:141733920735:0",
+          "name": "Pavara-Sabipamudihe"
+        }
+      ]
+    },
+    {
+      "root": "Qualaen",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:0:-30:1",
+          "name": "Qualaen"
+        },
+        {
+          "owner": "s:1:-12884901909:1",
+          "name": "Qualaen-Sajalojipegu"
+        },
+        {
+          "owner": "s:6:-244813135863:0",
+          "name": "Qualaen-Sakoribepehe"
+        },
+        {
+          "owner": "s:6:-154618822566:0",
+          "name": "Qualaen-Sakosiforali"
+        }
+      ]
+    },
+    {
+      "root": "Triraen",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:0:51539607557:0",
+          "name": "Triraen"
+        },
+        {
+          "owner": "s:2:73014444020:0",
+          "name": "Triraen-Sadisotulitu"
+        },
+        {
+          "owner": "s:2:115964117017:0",
+          "name": "Triraen-Sadizebumetu"
+        },
+        {
+          "owner": "s:5:-55834574847:0",
+          "name": "Triraen-Sabiramuloda"
+        }
+      ]
+    },
+    {
+      "root": "Aiakos",
+      "count": 6,
+      "examples": [
+        {
+          "owner": "s:4:-141733920811:0",
+          "name": "Aiakos-Sahatugufada"
+        },
+        {
+          "owner": "s:6:-111669149758:0",
+          "name": "Aiakos-Sakobalosohe"
+        },
+        {
+          "owner": "s:6:47244640260:1",
+          "name": "Aiakos-Sakoletuneti"
+        },
+        {
+          "owner": "s:6:124554051556:0",
+          "name": "Aiakos-Sakobadojili"
+        }
+      ]
+    },
+    {
+      "root": "Bereria",
+      "count": 6,
+      "examples": [
+        {
+          "owner": "s:1:-85899345893:0",
+          "name": "Bereria-Sajakolalahe"
+        },
+        {
+          "owner": "s:2:240518168563:0",
+          "name": "Bereria-Sadipolojeda"
+        },
+        {
+          "owner": "s:6:-124554051632:0",
+          "name": "Bereria-Sakobaduteda"
+        },
+        {
+          "owner": "s:6:73014444085:0",
+          "name": "Bereria-Sakotivojatu"
+        }
+      ]
+    },
+    {
+      "root": "Cuken",
+      "count": 6,
+      "examples": [
+        {
+          "owner": "s:4:115964117012:0",
+          "name": "Cuken-Sahalorerali"
+        },
+        {
+          "owner": "s:6:-300647710731:1",
+          "name": "Cuken-Sasuhegovebo"
+        },
+        {
+          "owner": "s:6:-231928234024:0",
+          "name": "Cuken-Sakorimesohe"
+        },
+        {
+          "owner": "s:6:-38654705666:1",
+          "name": "Cuken-Sakodaguzagu"
+        }
+      ]
+    },
+    {
+      "root": "Cusara",
+      "count": 6,
+      "examples": [
+        {
+          "owner": "s:1:4294967317:0",
+          "name": "Cusara-Sajalonelahe"
+        },
+        {
+          "owner": "s:5:47244640320:0",
+          "name": "Cusara-Sabirajafehe"
+        },
+        {
+          "owner": "s:6:249108103098:0",
+          "name": "Cusara-Sasudoponihe"
+        },
+        {
+          "owner": "s:6:335007449011:0",
+          "name": "Cusara-Sasubomotili"
+        }
+      ]
+    },
+    {
+      "root": "Daenaum",
+      "count": 6,
+      "examples": [
+        {
+          "owner": "s:0:-8589934588:0",
+          "name": "Daenaum"
+        },
+        {
+          "owner": "s:2:-176093659135:1",
+          "name": "Daenaum-Sadidubamepe"
+        },
+        {
+          "owner": "s:5:313532612576:0",
+          "name": "Daenaum-Sabimavovipo"
+        },
+        {
+          "owner": "s:6:30064771074:0",
+          "name": "Daenaum-Sakodadiruhe"
+        }
+      ]
+    },
+    {
+      "root": "Draeraa",
+      "count": 6,
+      "examples": [
+        {
+          "owner": "s:0:-55834574846:1",
+          "name": "Draeraa"
+        },
+        {
+          "owner": "s:4:-73014444049:0",
+          "name": "Draeraa-Sahajafevuda"
+        },
+        {
+          "owner": "s:5:64424509433:0",
+          "name": "Draeraa-Sabiranalali"
+        },
+        {
+          "owner": "s:6:-94489280496:0",
+          "name": "Draeraa-Sakogonaluli"
+        }
+      ]
+    },
+    {
+      "root": "Glioleria",
+      "count": 6,
+      "examples": [
+        {
+          "owner": "s:0:-38654705697:0",
+          "name": "Glioleria"
+        },
+        {
+          "owner": "s:0:17179869172:0",
+          "name": "Glioleria-Safeteda"
+        },
+        {
+          "owner": "s:2:-30064771059:0",
+          "name": "Glioleria-Sadipahugali"
+        },
+        {
+          "owner": "s:5:128849018910:0",
+          "name": "Glioleria-Sabipapodili"
+        }
+      ]
+    },
+    {
+      "root": "Glupheria",
+      "count": 6,
+      "examples": [
+        {
+          "owner": "s:1:-163208757291:0",
+          "name": "Glupheria-Sajazinabapo"
+        },
+        {
+          "owner": "s:1:167503724563:1",
+          "name": "Glupheria-Sajajobupebo"
+        },
+        {
+          "owner": "s:5:-115964117008:1",
+          "name": "Glupheria-Sabiguvinibo"
+        },
+        {
+          "owner": "s:5:335007449131:0",
+          "name": "Glupheria-Sabihizikeli"
+        }
+      ]
+    }
+  ]
+}

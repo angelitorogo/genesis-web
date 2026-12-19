@@ -30,8 +30,8 @@ export class GalaxyKnowledgeCivilizationsCatalogDataSource {
     const census=await this.index.read(request.generationKey,request.galaxyIndex);
     const term=request.query.search;
     const filtered=census.entries.filter(entry=>(tier===null||entry.tier===tier) &&
-      (!term || [entry.speciesName,entry.planetName,entry.systemName,entry.lineage,
-        CIVILIZATION_TIER_LABELS[entry.tier]].some(v=>catalogNameMatches(v,term))));
+      (!term || [entry.speciesName,entry.historicalSpeciesName??'',entry.planetName,entry.systemName,entry.lineage,
+        CIVILIZATION_TIER_LABELS[entry.tier]].some(v=>catalogNameMatches(v,term,request.generationKey))));
     const sortKey=request.query.sortKey;
     const direction=request.query.direction==='desc'?-1:1;
     const collator=new Intl.Collator('es',{sensitivity:'base',numeric:true});
@@ -53,6 +53,7 @@ function toRow(entry:KnownGalacticCivilization):GalaxyKnowledgeCatalogRow{
   const l=entry.locator;
   const base=['/system',l.galaxyIndex,l.sectorKey,l.galacticObjectIndex,'planet',l.bodyIndex];
   return Object.freeze({id:entry.id,title:entry.speciesName,
+    ...(entry.historicalSpeciesName?{historicalTitle:entry.historicalSpeciesName}:{}),
     subtitle:CIVILIZATION_TIER_LABELS[entry.tier],
     cells:Object.freeze({planet:entry.planetName,system:entry.systemName,
       tier:CIVILIZATION_TIER_LABELS[entry.tier],lineage:entry.lineage}),

@@ -1,3 +1,4 @@
+import { namegen1SpeciesName } from '../../domain/nomenclature/namegen1-biology';
 import { inject, Injectable } from '@angular/core';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
@@ -32,6 +33,7 @@ export interface KnownGalacticCivilization {
   readonly planetName:string;
   readonly systemName:string;
   readonly speciesName:string;
+  readonly historicalSpeciesName?:string;
   readonly speciesId:string;
   readonly lineage:string;
   readonly tier:KnownCivilizationTier;
@@ -122,7 +124,7 @@ function censusOf(entries:readonly KnownGalacticCivilization[],recorded:number,
  * A new confirmation invalidates the materialized observed-knowledge projection. */
 export function confirmedCivilizationKnowledgeRevision(confirmed:ReadonlySet<string>):string {
   const canonical=[...confirmed].sort().join('\n');
-  return `CIVILIZACIONES-1-${bytesToHex(sha256(utf8ToBytes(canonical))).toUpperCase()}`;
+  return `CIVILIZACIONES-1-NAMEGEN1-${bytesToHex(sha256(utf8ToBytes(canonical))).toUpperCase()}`;
 }
 
 /** VIDA.9 is authoritative, not the Worker's list of candidate IDs. An
@@ -299,7 +301,7 @@ export class GalaxyCivilizationKnownIndex {
         const species=record.ecosystem.species.find(s=>s.id===civilization.founderSpeciesId)!;
         entries.push(Object.freeze({id:row.bodyStorageKey,systemKey:row.systemStorageKey,
           planetName:designation.planetName,systemName:designation.systemName,
-          speciesName:species.proceduralName,speciesId:species.id,
+          speciesName:namegen1SpeciesName(record.bodyStorageKey,species),historicalSpeciesName:species.proceduralName,speciesId:species.id,
           lineage:CIVILIZATION_LINEAGE_LABELS[civilization.lineage]??'No clasificado',tier:civilization.tier,
           locator:Object.freeze({galaxyIndex:identity.galaxyIndex,sectorKey:identity.sectorKey,
             galacticObjectIndex:identity.galacticObjectIndex,bodyIndex:identity.bodyIndex})}));
@@ -391,7 +393,7 @@ export class GalaxyCivilizationKnownIndex {
           const species=record.ecosystem.species.find(s=>s.id===civilization.founderSpeciesId)!;
           entries.push(Object.freeze({id:row.bodyStorageKey,systemKey:row.systemStorageKey,
             planetName:designation.planetName,systemName:designation.systemName,
-            speciesName:species.proceduralName,speciesId:species.id,
+            speciesName:namegen1SpeciesName(record.bodyStorageKey,species),historicalSpeciesName:species.proceduralName,speciesId:species.id,
             lineage:CIVILIZATION_LINEAGE_LABELS[civilization.lineage]??'No clasificado',
             tier:civilization.tier,locator:Object.freeze({galaxyIndex:identity.galaxyIndex,
               sectorKey:identity.sectorKey,galacticObjectIndex:identity.galacticObjectIndex,

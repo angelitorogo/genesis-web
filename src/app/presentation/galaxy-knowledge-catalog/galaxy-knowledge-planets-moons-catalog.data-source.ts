@@ -87,19 +87,19 @@ export class GalaxyKnowledgePlanetsMoonsCatalogDataSource {
       return Object.freeze({ kind: 'not-connected' });
     }
 
-    const knownDiscoveries = await this.loadGalaxyKnowledge(
-      request.generationKey,
-      request.galaxyIndex,
-    );
-    const snapshot = await this.snapshotRuntime.resolve(
-      request.generationKey,
-      request.galaxyIndex,
-      knownDiscoveries,
-    );
+    const knownDiscoveries = request.archiveReadArchfast3
+      ? request.archiveReadArchfast3.known
+      : await this.loadGalaxyKnowledge(request.generationKey,request.galaxyIndex);
+    const loadSnapshot=()=>request.archiveReadArchfast3
+      ?this.snapshotRuntime.resolve(request.generationKey,request.galaxyIndex,knownDiscoveries,request.archiveReadArchfast3.mode)
+      :this.snapshotRuntime.resolve(request.generationKey,request.galaxyIndex,knownDiscoveries);
+    const snapshot=request.archiveReadArchfast3
+      ? await request.archiveReadArchfast3.read('planet-moon',loadSnapshot)
+      : await loadSnapshot();
 
     // Historical BodyLocator rows can be known before confirmation. Never publish
     // them in a scientific list unless their own state or whole parent system is confirmed.
-    const confirmedSystems = confirmedScientificSystemKeys38BisB7(knownDiscoveries);
+    const confirmedSystems = request.archiveReadArchfast3 ? await request.archiveReadArchfast3.read('confirmed-systems',()=>confirmedScientificSystemKeys38BisB7(knownDiscoveries)) : confirmedScientificSystemKeys38BisB7(knownDiscoveries);
     return request.query.category === 'planets'
       ? planetPage(snapshot, request, this.planetViewCache, confirmedSystems)
       : moonPage(snapshot, request, this.moonViewCache, confirmedSystems);
@@ -209,7 +209,7 @@ function planetPage(
     record => (!request.scientificOnly || record.stateName === 'CONFIRMED' ||
         confirmedSystems.has(scientificSystemKey38BisB7(record.parentSystemLocator)))
       && matchesPlanetFilter(record, subtype)
-      && catalogNameMatches(record.designation, request.query.search)
+      && catalogNameMatches(record.designation, request.query.search, request.generationKey)
       && matchesCatalogAtmosphere(record.atmosphere, request.query.atmosphere ?? EMPTY_ATMOSPHERE_FILTER),
     (left, right) => comparePlanets(left, right, request.query.sortKey, request.query.direction),
   );
@@ -234,7 +234,7 @@ function moonPage(
     record => (!request.scientificOnly || record.stateName === 'CONFIRMED' ||
         confirmedSystems.has(scientificSystemKey38BisB7(record.parentSystemLocator)))
       && matchesMoonFilter(record, subtype)
-      && catalogNameMatches(record.designation, request.query.search)
+      && catalogNameMatches(record.designation, request.query.search, request.generationKey)
       && matchesCatalogAtmosphere(record.atmosphere, request.query.atmosphere ?? EMPTY_ATMOSPHERE_FILTER),
     (left, right) => compareMoons(left, right, request.query.sortKey, request.query.direction),
   );

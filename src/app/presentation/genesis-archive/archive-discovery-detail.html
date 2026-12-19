@@ -693,6 +693,9 @@
                       FICHA CIENTÍFICA · OBJETO GALÁCTICO
                     </small>
 
+                    @if (card.properName; as properName) {
+                      <h3 data-testid="archive-galactic-object-proper-name" style="overflow-wrap:anywhere">{{ properName }}</h3>
+                    }
                     <h3 data-testid="archive-galactic-object-title">
                       {{ card.title }}
                     </h3>

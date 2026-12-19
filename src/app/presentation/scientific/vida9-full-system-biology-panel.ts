@@ -1,3 +1,4 @@
+import { namegen1SpeciesName, namegen1LocalBiologicalName } from '../../domain/nomenclature/namegen1-biology';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Vida9BiologyRecord } from '../../domain/life/vida9-biology-exploration';
@@ -33,8 +34,8 @@ import type {MoonColonialProvenances38BisA5} from '../moon-detail/moon-colonial-
               @for (especie of record.ecosystem.species; track especie.id) {
                 <li>
                   @if (rutaEspecie(especie.id); as ruta) {
-                    <a [routerLink]="ruta" [queryParams]="parametrosOrigen"><strong>{{especie.proceduralName}}</strong></a>
-                  } @else { <strong>{{especie.proceduralName}}</strong> }
+                    <a [routerLink]="ruta" [queryParams]="parametrosOrigen"><strong>{{nombreEspecie(especie.id)}}</strong></a>
+                  } @else { <strong>{{nombreEspecie(especie.id)}}</strong> }
                   ({{etiqueta(especie.group)}})
                 </li>
               }
@@ -65,7 +66,7 @@ import type {MoonColonialProvenances38BisA5} from '../moon-detail/moon-colonial-
         <div class="contenido">
           @if (!record.colonization.colonies.length) {<p>Sin colonias tecnológicas generadas.</p>}
           @for (colonia of record.colonization.colonies; track colonia.id) {
-            <p><strong>Colonia {{ $index + 1 }}</strong> · {{etiqueta(colonia.settlement.habitatTechnology)}} · {{etiqueta(colonia.settlement.populationBand)}}</p>
+            <p><strong>Colonia {{ nombreColonia($index) }}</strong> · {{etiqueta(colonia.settlement.habitatTechnology)}} · {{etiqueta(colonia.settlement.populationBand)}}</p>
             <p>Población colonial: {{colonia.settlement.colonialPopulationRange[0]}}–{{colonia.settlement.colonialPopulationRange[1]}} habitantes.</p>
             <p>Procedencia: {{etiqueta(colonia.origin.lineage)}} · Civilización {{etiqueta(colonia.origin.tier).toLocaleLowerCase('es-ES')}}.</p>
             @if (mostrarOrigenColonial38BisA5) {
@@ -98,7 +99,12 @@ export class Vida9FullSystemBiologyPanel {
   @Input() origenesColoniales38BisA5:MoonColonialProvenances38BisA5|null=null;
   readonly etiqueta=etiquetaVidaEs;
   nombreEspecie(id:string):string | null {
-    return this.record.ecosystem.species.find(especie=>especie.id===id)?.proceduralName ?? null;
+    const species=this.record.ecosystem.species.find(especie=>especie.id===id);
+    return species?namegen1SpeciesName(this.record.bodyStorageKey,species):null;
+  }
+  nombreColonia(index:number):string {
+    const name=namegen1LocalBiologicalName(this.record.bodyStorageKey,index,'colony');
+    return String(index+1)+(name?' · '+name:'');
   }
   rutaEspecie(id:string): readonly string[] | null {
     return this.rutaBaseEspecies === null ? null : [...this.rutaBaseEspecies,id];

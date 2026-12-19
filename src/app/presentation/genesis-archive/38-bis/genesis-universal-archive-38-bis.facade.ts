@@ -1,3 +1,6 @@
+import {archiveGlobalProgressArchfast3HF1} from './genesis-universal-archive-global-progress-archfast3-hf1';
+import {archivePerformanceModeArchfast3,type ArchivePerformanceModeArchfast3} from '../../runtime/galaxy-catalog-worker-protocol-archfast3';
+import {archiveRateLabelArchfast3} from './genesis-universal-archive-archfast3';
 /** 38.bis · Fast global archive: compact dashboard + lazy indexed lists. */
 import {computed,DestroyRef,inject,Injectable,signal} from '@angular/core';
 import type {UniverseGenerationKey} from '../../../domain/generation/universe-generation-key';
@@ -12,6 +15,7 @@ import {archiveProgressOverview38BisB4,archiveProgressDetails38BisB4,
   type ArchiveProgressSnapshot38BisB4}
   from './genesis-universal-archive-progress-38-bis-b4';
 import {combineArchiveColonies38Bis,diagnoseArchiveCivilizationCoverage38Bis} from './genesis-universal-archive-38-bis-colonization-stats';
+import {subscribeArchiveQueueArchfast2,wakeArchiveQueueArchfast2,type ArchiveWorkTargetArchfast2} from './genesis-universal-archive-archfast2';
 import {archiveIndexPlan38BisT2,archiveIndexTaskKey38BisT2} from './genesis-universal-archive-index-plan-38bis-t2';
 import {archiveVisibleFragmentChanged38BisT3b} from './genesis-universal-archive-t3b-update-policy';
 import type {ArchiveDirtyJob38BisB6} from './genesis-universal-archive-dirty-38-bis-b6';
@@ -50,6 +54,13 @@ export class GenesisUniversalArchiveFacade38Bis {
   private readonly selectedRefSignal=signal('');
   private readonly pageSignal=signal<UniversalArchivePage38Bis|null>(null);
   private readonly busySignal=signal(false);
+  private readonly pausedSignalArchfast2=signal(false);
+  private readonly modeSignalArchfast3=signal<ArchivePerformanceModeArchfast3>('balanced');
+  readonly modeArchfast3=this.modeSignalArchfast3.asReadonly();
+  readonly rateLabelArchfast3=computed(()=>archiveRateLabelArchfast3(this.updateJobsSignalArchfast1().find(j=>j.status==='RUNNING')));
+  private readonly submittingSignalArchfast2=signal(false);
+  readonly submittingArchfast2=this.submittingSignalArchfast2.asReadonly();
+  readonly pausedArchfast2=this.pausedSignalArchfast2.asReadonly();
   // Prevent a stale derived cache from showing rows until the live discovery
   // revision has been verified for every selected galaxy in this navigation.
   private readonly verifiedSectionsSignal=signal<ReadonlySet<string>>(new Set<string>());
@@ -72,9 +83,8 @@ export class GenesisUniversalArchiveFacade38Bis {
   private readonly selectedSizeSignal=signal<UniversalArchivePageSize38Bis>(25);
   private generationKey:UniverseGenerationKey|null=null;
   private loadSequence=0;
-  private jobSequence=0;
+  private viewAttachedArchfast2=false;
   private pageRequestSequence=0;
-  private progressRefreshSequence=0;
   private pendingRefreshTimer38BisT3:ReturnType<typeof setTimeout>|null=null;
 
   constructor(){
@@ -88,8 +98,13 @@ export class GenesisUniversalArchiveFacade38Bis {
       const scope=this.scopeSignal();
       if(scope)this.schedulePendingRefresh38BisT3(key,scope,this.loadSequence);
     });
+    const stopQueue=subscribeArchiveQueueArchfast2(notice=>{
+      const key=this.generationKey,scope=this.scopeSignal();
+      if(key&&scope&&this.stateSignal()==='ready'&&(!notice.scope||notice.scope===scope))
+        this.schedulePendingRefresh38BisT3(key,scope,this.loadSequence);
+    });
     this.destroyRef.onDestroy(()=>{
-      stop();
+      stop();stopQueue();
       if(this.pendingRefreshTimer38BisT3!==null)clearTimeout(this.pendingRefreshTimer38BisT3);
     });
   }
@@ -111,6 +126,8 @@ export class GenesisUniversalArchiveFacade38Bis {
       .map(c=>c.id as UniversalArchiveIndexedCategory38Bis),this.progressSnapshotSignal(),
       this.activeProgressSignal(),this.checkedCatalogSignal()));
   readonly dirtyJobCount38BisT3=this.dirtyJobCountSignal38BisT3.asReadonly();
+  readonly manualPlanPendingArchfast2=computed(()=>this.updateJobsSignalArchfast1()
+    .some(job=>job.manualRequested&&job.status!=='ERROR'));
   /** The persisted queue is the source of truth for each active maintenance
    * task. No inferred percentages for procedural generation are displayed. */
   readonly updateJobsArchfast1=computed(()=>{
@@ -133,25 +150,15 @@ export class GenesisUniversalArchiveFacade38Bis {
       r.sourceRevision===current.get(r.category+'|'+r.galaxyIndex)).length;
     return {valid,stale:snapshot.sortRevisions.length-valid};
   });
+  readonly globalIndexProgressArchfast3HF1=computed(()=>archiveGlobalProgressArchfast3HF1(
+    this.galaxies(),this.categories.filter(c=>c.id!=='galaxies')
+      .map(c=>c.id as UniversalArchiveIndexedCategory38Bis),this.progressSnapshotSignal(),
+    this.updateJobsSignalArchfast1()));
   readonly indexProgressStored=computed(()=>this.indexProgress().reduce((sum,c)=>sum+c.stored,0));
   readonly indexProgressTotal=computed(()=>this.indexProgress().reduce((sum,c)=>sum+c.total,0));
   progressDetails(category:UniversalArchiveIndexedCategory38Bis){
     return archiveProgressDetails38BisB4(this.galaxies(),category,
       this.progressSnapshotSignal(),this.activeProgressSignal());
-  }
-  private markCatalogChecked(category:UniversalArchiveIndexedCategory38Bis,galaxyIndex:string):void{
-    const key=category+'|'+galaxyIndex;
-    this.checkedCatalogSignal.update(prior=>new Set([...prior,key]));
-  }
-  /** An unchanged verified fragment requires no additional full-table reads.
-   * Rebuilt fragments still reload the authoritative sort/checkpoint metadata. */
-  private async acceptVerifiedSection38BisT2(scope:string,section:UniversalArchiveSection38Bis):Promise<void>{
-    if(scope!==this.scopeSignal())return;
-    const old=this.sectionsSignal().find(s=>s.category===section.category&&s.galaxyIndex===section.galaxyIndex);
-    if(old?.indexedAtEpochMs===section.indexedAtEpochMs && old.sourceRevision===section.sourceRevision)return;
-    this.sectionsSignal.update(prior=>[...prior.filter(s=>
-      !(s.category===section.category&&s.galaxyIndex===section.galaxyIndex)),section]);
-    await this.reloadIndexProgress(scope);
   }
   /** Metadata-only filtering: never inspect scientific discovery rows to
    * decide whether cached sections may be displayed on an ordinary opening. */
@@ -163,13 +170,6 @@ export class GenesisUniversalArchiveFacade38Bis {
       sortRevisions:snapshot.sortRevisions.filter(s=>allowed.has(s.galaxyIndex)),
       checkpoints:snapshot.checkpoints.filter(s=>allowed.has(s.galaxyIndex)),
     });
-  }
-  private async reloadIndexProgress(scope=this.scopeSignal()):Promise<void>{
-    if(!scope)return;
-    const request=++this.progressRefreshSequence;
-    const snapshot=await this.index.store.progressFor(scope);
-    if(request===this.progressRefreshSequence)
-      this.adoptProgressSnapshot38BisT3b(scope,snapshot);
   }
   readonly selectedGalaxy=this.selectedGalaxySignal.asReadonly();
   readonly selectedSubtype=this.selectedSubtypeSignal.asReadonly();
@@ -228,10 +228,12 @@ export class GenesisUniversalArchiveFacade38Bis {
   }
 
   async load(raw:UniversalArchiveParameters38Bis):Promise<void> {
+    this.viewAttachedArchfast2=true;
     const call=++this.loadSequence;
-    ++this.progressRefreshSequence; // Invalidate a snapshot from an older Archive route.
-    ++this.jobSequence; // Cancel any in-progress work for an older route.
     this.busySignal.set(false);
+    this.submittingSignalArchfast2.set(false);
+    this.pausedSignalArchfast2.set(false);
+    ++this.pageRequestSequence;
     if(this.pendingRefreshTimer38BisT3!==null){clearTimeout(this.pendingRefreshTimer38BisT3);this.pendingRefreshTimer38BisT3=null;}
     this.progressSnapshotSignal.set(EMPTY_ARCHIVE_PROGRESS_38BIS_B4);
     this.dirtyJobCountSignal38BisT3.set(0);
@@ -296,12 +298,14 @@ export class GenesisUniversalArchiveFacade38Bis {
       // One read-only transaction for fragment headers AND pending jobs.
       // A background commit cannot interleave to give us stale sections with
       // an already-cleared job queue. No source-science traversal occurs.
-      const {progress:snapshot,jobs:dirty}=await this.index.store.openingSnapshot38BisT3b(scope);
+      await this.index.store.enqueueNamegen1Migration(Date.now(),scope);
+      if(call!==this.loadSequence)return;
+      const {progress:snapshot,jobs:dirty,paused,modeArchfast3}=await this.index.store.openingSnapshot38BisT3b(scope);
       if(call!==this.loadSequence)return;
       const sections=snapshot.sections.filter(s=>allowedGalaxies.has(s.galaxyIndex));
-      const pendingKeys=new Set(dirty.map(j=>j.category+'|'+j.galaxyIndex));
-      this.dirtyJobCountSignal38BisT3.set(dirty.length);
-      this.updateJobsSignalArchfast1.set(dirty.filter(j=>allowedGalaxies.has(j.galaxyIndex)));
+      this.adoptQueueArchfast2(dirty,paused);
+      this.modeSignalArchfast3.set(archivePerformanceModeArchfast3(modeArchfast3));
+      const pendingKeys=new Set(dirty.filter(j=>!j.verificationOnly).map(j=>j.category+'|'+j.galaxyIndex));
       this.sectionsSignal.set(sections);
       // T7b: detectar solo metadatos del índice colonial YA leídos, sin abrir
       // ni escanear VIDA.9. Un índice T7/T7a con población no evaluable debe
@@ -326,7 +330,7 @@ export class GenesisUniversalArchiveFacade38Bis {
       this.stateSignal.set('ready');
       const totalNeeded=galaxies.length*this.categories.filter(c=>c.id!=='galaxies').length;
       const stale=this.sortIndexStats38BisT3().stale;
-      this.progressSignal.set(dirty.length>0
+      this.progressSignal.set(paused?'Indexación pausada. Los fragmentos guardados se conservan.':dirty.length>0
         ?`Actualizaciones en segundo plano: ${dirty.length} fragmento(s) pendiente(s).`
         :sections.length!==totalNeeded?'Catálogos incompletos. Usa «Actualizar índice» para reconciliarlos.'
           :stale>0?`${stale} ordenaciones pendientes de reconstrucción; utiliza «Actualizar índice» si deseas reconciliarlas.`
@@ -334,11 +338,12 @@ export class GenesisUniversalArchiveFacade38Bis {
       // Legacy cleanup is maintenance, not an Archive-opening prerequisite.
       await this.refreshPage();
       if(call!==this.loadSequence)return;
-      if(dirty.length>0)this.schedulePendingRefresh38BisT3(key,scope,call);
+      if(dirty.length>0||paused)this.schedulePendingRefresh38BisT3(key,scope,call);
       // Solo la categoría colonial abierta se recupera, y exclusivamente en
       // galaxias sin revisión T7b. Esto evita la reconstrucción universal al entrar.
       if(colonialCategory38BisT7b!==null && staleColonialIndices38BisT7b.length>0){
-        void this.buildCategory(key,staleColonialIndices38BisT7b,colonialCategory38BisT7b,call);
+        await this.enqueueArchfast2(key,staleColonialIndices38BisT7b.map(g=>
+          ({category:colonialCategory38BisT7b,galaxyIndex:g.index})));
       }
       // An empty (new) Archive can be indexed by explicit refresh or future
       // confirmation events. Entry itself NEVER starts the 210-fragment pass.
@@ -350,18 +355,35 @@ export class GenesisUniversalArchiveFacade38Bis {
 
   /** Only watch the small durable queue while an active update is pending.
    * Never compare 210 scientific revisions on the navigation path. */
-  private schedulePendingRefresh38BisT3(key:UniverseGenerationKey,scope:string,call:number):void {
-    if(this.pendingRefreshTimer38BisT3!==null)return;
+  private adoptQueueArchfast2(jobs:readonly ArchiveDirtyJob38BisB6[],paused:boolean):void {
+    const allowed=new Set(this.galaxies().map(g=>g.index));
+    const relevant=jobs.filter(j=>allowed.has(j.galaxyIndex));
+    const pendingIds=new Set(relevant.map(job=>job.id));
+    const finished=this.updateJobsSignalArchfast1().filter(job=>!pendingIds.has(job.id));
+    if(finished.length)this.checkedCatalogSignal.update(old=>new Set([...old,...finished.map(job=>job.category+'|'+job.galaxyIndex)]));
+    this.pausedSignalArchfast2.set(paused);
+    this.dirtyJobCountSignal38BisT3.set(relevant.length);
+    this.updateJobsSignalArchfast1.set(relevant);
+    this.busySignal.set(!paused&&relevant.some(j=>j.status!=='ERROR'));
+    const active=relevant.find(j=>j.status==='RUNNING');
+    this.activeProgressSignal.set(active?{category:active.category,galaxyIndex:active.galaxyIndex,
+      field:active.phase==='SORTS'?(active.currentField??'base'):'base'}:null);
+  }
+  private schedulePendingRefresh38BisT3(key:UniverseGenerationKey,scope:string,call:number,delay=2200):void {
+    if(!this.viewAttachedArchfast2||call!==this.loadSequence)return;
+    if(this.pendingRefreshTimer38BisT3!==null){
+      if(delay!==0)return;
+      clearTimeout(this.pendingRefreshTimer38BisT3);
+    }
     this.pendingRefreshTimer38BisT3=setTimeout(()=>{
       this.pendingRefreshTimer38BisT3=null;
       void (async()=>{
         if(call!==this.loadSequence||scope!==this.scopeSignal())return;
-        const {progress:snapshot,jobs}=await this.index.store.openingSnapshot38BisT3b(scope);
+        const {progress:snapshot,jobs,paused,modeArchfast3}=await this.index.store.openingSnapshot38BisT3b(scope);
         if(call!==this.loadSequence||scope!==this.scopeSignal())return;
-        const pending=new Set(jobs.map(j=>j.category+'|'+j.galaxyIndex));
-        this.dirtyJobCountSignal38BisT3.set(jobs.length);
-        this.updateJobsSignalArchfast1.set(jobs.filter(j=>
-          this.galaxies().some(g=>g.index===j.galaxyIndex)));
+        const pending=new Set(jobs.filter(j=>!j.verificationOnly).map(j=>j.category+'|'+j.galaxyIndex));
+        this.adoptQueueArchfast2(jobs,paused);
+        this.modeSignalArchfast3.set(archivePerformanceModeArchfast3(modeArchfast3));
         const selected=this.category();
         const selectedGalaxy=this.selectedGalaxy();
         const allowed=new Set(this.galaxies().map(g=>g.index));
@@ -369,6 +391,7 @@ export class GenesisUniversalArchiveFacade38Bis {
         const visibleFragmentChanged=archiveVisibleFragmentChanged38BisT3b(
           this.sectionsSignal(),sections,selected,selectedGalaxy);
         this.sectionsSignal.set(sections);
+        const previousVerified=this.verifiedSectionsSignal();
         this.verifiedSectionsSignal.set(new Set(sections.filter(s=>s.category===selected&&
           !pending.has(s.category+'|'+s.galaxyIndex)&&
           !(selected!==null && ['colonies','colonized-planets','colonized-moons'].includes(selected)&&
@@ -378,15 +401,25 @@ export class GenesisUniversalArchiveFacade38Bis {
           !pending.has(s.category+'|'+s.galaxyIndex)).map(s=>s.category+'|'+s.galaxyIndex)));
         this.adoptProgressSnapshot38BisT3b(scope,snapshot);
         if(call!==this.loadSequence||scope!==this.scopeSignal())return;
-        this.progressSignal.set(jobs.length>0?`Actualizaciones en segundo plano: ${jobs.length} pendiente(s).`:'Índices científicos y ordenaciones actualizados.');
+        this.progressSignal.set(paused?(jobs.some(j=>j.status==='RUNNING')?
+          'Pausa solicitada: guardando la unidad en curso.':'Indexación pausada. Los fragmentos guardados se conservan.'):
+          jobs.length>0?`Actualizaciones en segundo plano: ${jobs.length} pendiente(s).`:
+          this.indexProgressStored()<this.indexProgressTotal()?'Catálogos incompletos. Usa «Actualizar índice».':
+          'Índices científicos y ordenaciones actualizados.');
         // A background job in another galaxy/category must NOT reload the
         // visible page and trigger its (potentially expensive) sort pipeline.
+        const verified=this.verifiedSectionsSignal();
+        const changed=previousVerified.size!==verified.size||[...previousVerified].some(g=>!verified.has(g));
         if(selected!==null&&selected!=='galaxies' &&
-            (visibleFragmentChanged||this.pageSignal()===null))
+            (visibleFragmentChanged||changed||this.pageSignal()===null))
           await this.refreshPage();
-        if(jobs.some(j=>j.status!=='ERROR'))this.schedulePendingRefresh38BisT3(key,scope,call);
-      })().catch(error=>this.errorSignal.set(error instanceof Error?error.message:String(error)));
-    },2200);
+        if(jobs.length||paused)this.schedulePendingRefresh38BisT3(key,scope,call,paused?5000:2200);
+      })().catch(error=>{
+        if(call!==this.loadSequence||scope!==this.scopeSignal())return;
+        this.errorSignal.set(error instanceof Error?error.message:String(error));
+        this.schedulePendingRefresh38BisT3(key,scope,call,5000);
+      });
+    },delay);
   }
 
   private selectUniverse(keys:readonly UniverseGenerationKey[],ref:string|null):UniverseGenerationKey|null {
@@ -404,26 +437,25 @@ export class GenesisUniversalArchiveFacade38Bis {
     if(category==='galaxies'){this.pageSignal.set(null);return;}
     if(this.galaxies().length===0){this.pageSignal.set({items:[],total:0,page:1,pageSize:this.pageSize(),totalPages:1});return;}
     const required=this.selectedGalaxy()===null?this.galaxies().map(g=>g.index):[this.selectedGalaxy()!];
-    if(!required.every(g=>this.verifiedSectionsSignal().has(g))){
-      this.pageSignal.set(null);return;
-    }
-    // Los índices secundarios son derivados y se construyen solo al elegir una
-    // columna. La ordenación cruza TODAS las galaxias antes de paginar.
     const sortKey=this.sortKey();
     if(sortKey!=='name'){
-      for(const galaxy of required){
-        const active={category,galaxyIndex:galaxy,field:sortKey};
-        this.activeProgressSignal.set(active);
-        try{
-          const name=this.galaxies().find(g=>g.index===galaxy)?.title??galaxy;
-          await this.index.ensureSort38BisT3(this.generationKey!,galaxy,category,sortKey,name);
-        }
-        finally{
-          if(this.activeProgressSignal()===active)this.activeProgressSignal.set(null);
-          await this.reloadIndexProgress(scope);
-        }
-        if(pageRequest!==this.pageRequestSequence)return;
+      const snapshot=this.progressSnapshotSignal();
+      const current=new Map(snapshot.sections.filter(s=>s.category===category).map(s=>[s.galaxyIndex,s.sourceRevision]));
+      const revisions=new Map(snapshot.sortRevisions.filter(s=>s.category===category&&s.field===sortKey)
+        .map(s=>[s.galaxyIndex,s.sourceRevision]));
+      const missing=required.filter(g=>!current.has(g)||revisions.get(g)!==current.get(g));
+      if(missing.length){
+        // Persist all selected galaxies before beginning any sorting. No UI
+        // coroutine owns the work; route changes only detach the reader.
+        const queued=new Set(this.updateJobsSignalArchfast1().filter(job=>job.category===category).map(job=>job.galaxyIndex));
+        const toQueue=missing.filter(g=>!queued.has(g)||!revisions.has(g));
+        if(toQueue.length)await this.enqueueArchfast2(this.generationKey!,toQueue.map(g=>({category,galaxyIndex:g})),sortKey);
+        if(pageRequest===this.pageRequestSequence)this.pageSignal.set(null);
+        return;
       }
+    }
+    if(!required.every(g=>this.verifiedSectionsSignal().has(g))){
+      this.pageSignal.set(null);return;
     }
     const page=await this.index.store.page({scope,category,galaxyIndex:this.selectedGalaxy(),
       subtype:this.selectedSubtype(),search:this.search(),descending:this.direction()==='desc',
@@ -438,194 +470,79 @@ export class GenesisUniversalArchiveFacade38Bis {
       this.pageSignal.set(enriched);
   }
 
-  private async warmUsedSorts38BisT3(key:UniverseGenerationKey,
-    category:UniversalArchiveIndexedCategory38Bis,galaxy:KnownArchiveGalaxy38Bis):Promise<void>{
-    const fields=await this.index.store.usedSortFields38BisT3(archive38BisScope(key),category);
-    for(const field of fields)await this.index.ensureSort38BisT3(key,galaxy.index,category,field,galaxy.title);
+  /** Shared persistent producer for the manual plan, targeted diagnostics and
+   * user-requested sorts. The root auto-index service is the only consumer. */
+  private async enqueueArchfast2(key:UniverseGenerationKey,tasks:readonly ArchiveWorkTargetArchfast2[],
+    sortField?:string,fullPlan=false):Promise<void>{
+    const scope=archive38BisScope(key),call=this.loadSequence;
+    const added=await this.index.store.enqueueManualArchiveArchfast2(scope,key.universeSeed.serialize(),
+      key.generatorVersionCode,tasks,sortField,Date.now(),fullPlan);
+    if(call===this.loadSequence&&scope===this.scopeSignal())
+      this.schedulePendingRefresh38BisT3(key,scope,call,added?0:2200);
+    if(added)wakeArchiveQueueArchfast2({scope});
   }
 
-  /** Targeted verification: colonies and civilization tiers only. It never
-   * regenerates biological records or rebuilds the unrelated object catalogues. */
-  async diagnoseColonization():Promise<void> {
+  /** Leaving the Archive only detaches its view; the root queue keeps running. */
+  detachArchfast2():void {
+    this.viewAttachedArchfast2=false;
+    ++this.loadSequence;++this.pageRequestSequence;
+    if(this.pendingRefreshTimer38BisT3!==null){clearTimeout(this.pendingRefreshTimer38BisT3);this.pendingRefreshTimer38BisT3=null;}
+  }
+
+  async setModeArchfast3(value:string):Promise<void>{
+    const scope=this.scopeSignal(),call=this.loadSequence;
+    if(!scope||this.state()!=='ready')return;
+    const mode=archivePerformanceModeArchfast3(value);
+    try{await this.index.store.setArchiveModeArchfast3(scope,mode);
+      if(call!==this.loadSequence||scope!==this.scopeSignal())return;
+      this.modeSignalArchfast3.set(mode);wakeArchiveQueueArchfast2({scope});
+    }catch(error){if(call===this.loadSequence)this.errorSignal.set(error instanceof Error?error.message:String(error));}
+  }
+  async setPausedArchfast2(paused:boolean):Promise<void>{
+    const key=this.generationKey,scope=this.scopeSignal(),call=this.loadSequence;
+    if(!key||!scope||this.state()!=='ready')return;
+    try{
+      await this.index.store.setArchivePausedArchfast2(scope,paused);
+      wakeArchiveQueueArchfast2({scope});
+      if(call!==this.loadSequence||scope!==this.scopeSignal())return;
+      this.pausedSignalArchfast2.set(paused);
+      this.busySignal.set(!paused&&this.dirtyJobCount38BisT3()>0);
+      this.progressSignal.set(paused?'Pausa solicitada. Se guardará la unidad en curso.':'Reanudando la cola persistida…');
+      this.schedulePendingRefresh38BisT3(key,scope,call,0);
+    }catch(error){if(call===this.loadSequence)this.errorSignal.set(error instanceof Error?error.message:String(error));}
+  }
+
+  async diagnoseColonization():Promise<void>{
     const key=this.generationKey;
     if(!key||this.state()!=='ready'||this.busy())return;
-    const job=++this.jobSequence;
-    const scope=archive38BisScope(key);
-    const galaxies=this.selectedGalaxy()===null?this.galaxies():
-      this.galaxies().filter(g=>g.index===this.selectedGalaxy());
-    this.busySignal.set(true);
-    this.errorSignal.set('');
-    try {
-      for(const category of ['colonies','civilizations'] as const){
-        for(const galaxy of galaxies){
-          if(job!==this.jobSequence || scope!==this.scopeSignal())return;
-          this.progressSignal.set(`Diagnosticando ${category} · ${galaxy.title}`);
-          const active={category,galaxyIndex:galaxy.index,field:'base'};
-          this.activeProgressSignal.set(active);
-          try{await this.index.ensure(key,galaxy.index,category,
-            info=>this.progressSignal.set(info));}
-          finally{if(this.activeProgressSignal()===active)this.activeProgressSignal.set(null);
-            await this.reloadIndexProgress(scope);}
-          if(job!==this.jobSequence || scope!==this.scopeSignal())return;
-          this.sectionsSignal.set(await this.index.store.sectionsFor(scope));
-          this.verifiedStatisticsSignal.update(prior=>new Set([...prior,category+'|'+galaxy.index]));
-          if(this.category()===category){
-            this.verifiedSectionsSignal.update(prior=>new Set([...prior,galaxy.index]));
-            await this.refreshPage();
-          }
-          await archiveYield38Bis();
-        }
-      }
-      this.progressSignal.set('Diagnóstico colonial y cobertura de niveles verificados.');
-    }catch(error){
-      if(job===this.jobSequence){
-        this.errorSignal.set(error instanceof Error?error.message:'No se pudo diagnosticar el censo');
-        this.progressSignal.set('El diagnóstico es parcial. No se modificaron los datos científicos.');
-      }
-    }finally{if(job===this.jobSequence)this.busySignal.set(false);}
+    const galaxies=this.galaxies().filter(g=>this.selectedGalaxy()===null||g.index===this.selectedGalaxy());
+    try{
+      await this.enqueueArchfast2(key,(['colonies','civilizations'] as const)
+        .flatMap(category=>galaxies.map(g=>({category,galaxyIndex:g.index}))));
+    }catch(error){this.errorSignal.set(error instanceof Error?error.message:String(error));}
   }
 
   async refreshIndex():Promise<void>{
-    this.checkedCatalogSignal.set(new Set<string>());
-    this.verifiedSectionsSignal.set(new Set<string>());
-    this.verifiedStatisticsSignal.set(new Set<string>());
-    this.pageSignal.set(null);
     const key=this.generationKey;
-    if(!key||this.state()!=='ready')return;
-    // A revision comparison is authoritative. 'force' would rebuild all 210
-    // already valid fragments instead of refreshing only the stale/missing ones.
-    const category=this.category();
-    const call=this.loadSequence;
-    const scope=this.scopeSignal();
-    if(category!==null&&category!=='galaxies'){
-      const galaxies=this.selectedGalaxy()===null?this.galaxies():
-        this.galaxies().filter(g=>g.index===this.selectedGalaxy());
-      void this.buildCategory(key,galaxies,category,call).finally(()=>{
-        if(call===this.loadSequence&&scope===this.scopeSignal()&&this.state()==='ready')
-          void this.backgroundIndex(key,this.galaxies(),scope);
-      });
-    }else void this.backgroundIndex(key,this.galaxies(),scope);
-  }
-
-  private async buildCategory(key:UniverseGenerationKey,galaxies:readonly KnownArchiveGalaxy38Bis[],
-    category:UniversalArchiveIndexedCategory38Bis,call:number):Promise<void> {
-    const job=++this.jobSequence;
-    this.busySignal.set(true);
+    if(!key||this.state()!=='ready'||this.pausedArchfast2()||this.submittingArchfast2()||this.manualPlanPendingArchfast2())return;
+    const call=this.loadSequence,scope=this.scopeSignal();
+    this.submittingSignalArchfast2.set(true);
+    this.errorSignal.set('');
     try{
-      for(const galaxy of galaxies){
-        if(job!==this.jobSequence||this.loadSequence!==call)return;
-        this.progressSignal.set(`Verificando ${category} · ${galaxy.title}`);
-        const active={category,galaxyIndex:galaxy.index,field:'base'};
-        this.activeProgressSignal.set(active);
-        let section:UniversalArchiveSection38Bis;
-        try{section=await this.index.ensure(key,galaxy.index,category,message=>this.progressSignal.set(message));}
-        finally{if(this.activeProgressSignal()===active)this.activeProgressSignal.set(null);}
-        if(job!==this.jobSequence||this.loadSequence!==call)return;
-        await this.acceptVerifiedSection38BisT2(archive38BisScope(key),section);
-        await this.warmUsedSorts38BisT3(key,category,galaxy);
-        this.markCatalogChecked(category,galaxy.index);
-        if(category==='colonies'||category==='civilizations')
-          this.verifiedStatisticsSignal.update(prior=>new Set([...prior,category+'|'+galaxy.index]));
-        this.verifiedSectionsSignal.update(prior=>new Set([...prior,galaxy.index]));
-        await this.refreshPage();
-        await archiveYield38Bis();
-      }
-      // Verify the second statistical source after the visible category. Do not
-      // expose stale cached founder names from an earlier discovery state.
-      if(['civilizations','colonies','colonized-planets','colonized-moons'].includes(category)){
-        for(const secondary of ['colonies','civilizations'] as const){
-          if(secondary===category)continue;
-          for(const galaxy of galaxies){
-            if(job!==this.jobSequence||this.loadSequence!==call)return;
-            this.progressSignal.set(`Verificando estadísticas · ${galaxy.title}`);
-            const active={category:secondary,galaxyIndex:galaxy.index,field:'base'};
-            this.activeProgressSignal.set(active);
-            let section:UniversalArchiveSection38Bis;
-            try{section=await this.index.ensure(key,galaxy.index,secondary);}
-            finally{if(this.activeProgressSignal()===active)this.activeProgressSignal.set(null);}
-            if(job!==this.jobSequence||this.loadSequence!==call)return;
-            await this.acceptVerifiedSection38BisT2(archive38BisScope(key),section);
-            this.markCatalogChecked(secondary,galaxy.index);
-            this.verifiedStatisticsSignal.update(prior=>new Set([...prior,secondary+'|'+galaxy.index]));
-            await archiveYield38Bis();
-          }
-        }
-      }
-      this.progressSignal.set('Índice de la categoría actualizado.');
-    }catch(error){if(job===this.jobSequence){this.errorSignal.set(error instanceof Error?error.message:'Falló la indexación');
-      this.progressSignal.set('Índice parcial: revisa el error indicado.');}}
-    finally{if(job===this.jobSequence)this.busySignal.set(false);}
-  }
-
-  private async backgroundIndex(key:UniverseGenerationKey,galaxies:readonly KnownArchiveGalaxy38Bis[],
-    scope:string):Promise<void> {
-    const job=++this.jobSequence;
-    this.busySignal.set(true);
-    let failures=0;
-    let firstError='';
-    try{
-      // A persisted section is NOT automatically considered verified. Prioritize
-      // the 50 or so missing fragments, then validate the saved 160 against the
-      // live confirmed scientific revision without rebuilding unchanged rows.
       const sequence:readonly UniversalArchiveIndexedCategory38Bis[]=[
         'colonized-moons','colonized-planets','colonies','systems','stars','civilizations',
         'extremes','clusters','nebulae','planets','moons','asteroids','comets','tno','captured'];
       const stored=new Set(this.sectionsSignal().map(s=>archiveIndexTaskKey38BisT2(s.category,s.galaxyIndex)));
-      const tasks=archiveIndexPlan38BisT2(sequence,galaxies,stored,this.checkedCatalogSignal());
-      const outstanding=tasks.filter(task=>!stored.has(archiveIndexTaskKey38BisT2(task.category,task.galaxyIndex))).length;
-      for(let position=0;position<tasks.length;position++){
-        const task=tasks[position]!;
-        if(job!==this.jobSequence||scope!==this.scopeSignal())return;
-        const category=task.category;
-        const galaxy=galaxies.find(g=>g.index===task.galaxyIndex)!;
-        const prefix=`Índice universal ${position+1}/${tasks.length}`;
-        this.progressSignal.set(`${prefix} · ${position<outstanding?'Completando':'Revisando'} ${category} · ${galaxy.title}`);
-        const active={category,galaxyIndex:galaxy.index,field:'base'};
-        this.activeProgressSignal.set(active);
-        try{
-          const section=await this.index.ensure(key,galaxy.index,category,
-            message=>{if(job===this.jobSequence)this.progressSignal.set(`${prefix} · ${message}`);});
-          if(job!==this.jobSequence||scope!==this.scopeSignal())return;
-          this.markCatalogChecked(category,galaxy.index);
-          await this.acceptVerifiedSection38BisT2(scope,section);
-          await this.warmUsedSorts38BisT3(key,category,galaxy);
-          if(category==='colonies'||category==='civilizations')
-            this.verifiedStatisticsSignal.update(prior=>new Set([...prior,category+'|'+galaxy.index]));
-          if(this.category()===category){
-            this.verifiedSectionsSignal.update(prior=>new Set([...prior,galaxy.index]));
-            await this.refreshPage();
-          }
-        }catch(error){
-          // One bad/large asteroid catalogue must not prevent comets, TNO and
-          // captured objects from being indexed. Keep the failed checkpoint and
-          // the last good section; continue with all other galaxies/categories.
-          if(job!==this.jobSequence||scope!==this.scopeSignal())return;
-          failures++;
-          const reason=error instanceof Error?error.message:String(error);
-          if(!firstError)firstError=`${category} · ${galaxy.title}: ${reason}`;
-          console.warn('GENESIS 38.bis-T2: fragmento no indexado',category,galaxy.index,error);
-          await this.reloadIndexProgress(scope);
-        }finally{
-          if(this.activeProgressSignal()===active)this.activeProgressSignal.set(null);
-        }
-        await archiveYield38Bis();
-      }
-      if(failures){
-        this.errorSignal.set(`${failures} fragmento(s) pendientes. Primer error: ${firstError}`);
-        this.progressSignal.set(`Indexación parcial: ${failures} fragmento(s) con error; el resto se ha comprobado.`);
-      }else{
-        this.errorSignal.set('');
-        this.progressSignal.set('Índice universal actualizado.');
-      }
+      const plan=archiveIndexPlan38BisT2(sequence,this.galaxies(),stored);
+      const category=this.category(),selected=this.selectedGalaxy();
+      const preferred=plan.filter(t=>t.category===category&&(selected===null||selected===t.galaxyIndex));
+      await this.enqueueArchfast2(key,[...preferred,...plan],undefined,true);
+      if(call===this.loadSequence&&scope===this.scopeSignal())
+        this.progressSignal.set('Plan universal guardado. Se retomará automáticamente tras recargar.');
     }catch(error){
-      if(job===this.jobSequence){
-        this.errorSignal.set(error instanceof Error?error.message:'Error de indexación');
-        this.progressSignal.set('Índice parcial; los resultados confirmados siguen disponibles.');
-      }
+      if(call===this.loadSequence)this.errorSignal.set(error instanceof Error?error.message:String(error));
     }finally{
-      if(job===this.jobSequence)this.busySignal.set(false);
+      if(call===this.loadSequence&&scope===this.scopeSignal())this.submittingSignalArchfast2.set(false);
     }
   }
-
 }
-function archiveYield38Bis():Promise<void>{return new Promise(resolve=>setTimeout(resolve,0));}

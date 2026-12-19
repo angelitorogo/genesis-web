@@ -114,10 +114,9 @@ export class GalaxyKnowledgeSystemsCatalogDataSource {
     }
 
     const subtype = normalizeSystemSubtype(request.query.subtype);
-    const discoveries = await this.loadGalaxySystems(
-      request.generationKey,
-      request.galaxyIndex,
-    );
+    const discoveries = request.archiveReadArchfast3
+      ? await request.archiveReadArchfast3.read('system-discoveries',()=>request.archiveReadArchfast3!.known.filter(d=>d.locator instanceof SystemLocator))
+      : await this.loadGalaxySystems(request.generationKey,request.galaxyIndex);
 
     const records = this.viewCache.resolve(
       this.recordsFor(
@@ -132,7 +131,7 @@ export class GalaxyKnowledgeSystemsCatalogDataSource {
         request.query.search ?? null,
       ),
       record =>
-        catalogNameMatches(record.designation ?? 'Sistema detectado', request.query.search)
+        catalogNameMatches(record.designation ?? 'Sistema detectado', request.query.search, request.generationKey)
         && (subtype === null
         || (subtype === 'UNCLASSIFIED'
           ? record.multiplicity === null

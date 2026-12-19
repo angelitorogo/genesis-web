@@ -1,3 +1,4 @@
+import { namegen1LocalBiologicalName } from '../../../domain/nomenclature/namegen1-biology';
 import {describe,expect,it} from 'vitest';
 import type {Vida9BiologyRecord} from '../../../domain/life/vida9-biology-exploration';
 import type {Vida8Colony} from '../../../domain/life/vida8-technological-colonization';
@@ -21,7 +22,7 @@ describe('38.bis-a6 · filas coloniales indexadas con procedencia pública',()=>
   const c2=colony('2');
   it('la colonia individual muestra especie, planeta natal y enlace, nunca el ID técnico del asentamiento',()=>{
     const row=projectColonyRow('s','colonies','1',target,'Aaras A-11 I','Aaras',[c1],c1,founder);
-    expect(row.title).toBe('Aaras A-11 I · Colonia 1');
+    expect(row.title).toBe('Aaras A-11 I · Colonia 1 · '+namegen1LocalBiologicalName(target.bodyStorageKey,0,'colony'));
     expect(row.title).not.toContain('codigo-interno');
     expect(row.cells['species']).toBe('Ismera on7');
     expect(row.cells['originPlanet']).toBe('Xephus A-3');

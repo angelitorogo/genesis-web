@@ -1,0 +1,1136 @@
+{
+  "revision": "NAMEGEN.1-HF1",
+  "denseAddresses": 80748,
+  "extremeBiologicalNames": 24,
+  "biologicalSyntheticNames": 70000,
+  "galaxies": 19,
+  "compactGalaxies": 1545,
+  "systems": 80583,
+  "objects": 24585,
+  "syntheticRanks": 1000000,
+  "reserved": 19314,
+  "retained": 17833,
+  "aliases": 62750,
+  "styles": 12,
+  "oldDistinct": 46304,
+  "oldDuplicateGroups": 22807,
+  "oldExcess": 34279,
+  "newCollisions": 0,
+  "lengths": {
+    "galaxy": {
+      "total": 1545,
+      "min": 5,
+      "max": 11,
+      "within5to12": 1545,
+      "within16": 1545,
+      "hist": {
+        "5": 7,
+        "6": 74,
+        "7": 428,
+        "8": 523,
+        "9": 299,
+        "10": 200,
+        "11": 14
+      }
+    },
+    "system": {
+      "total": 80583,
+      "min": 4,
+      "max": 12,
+      "within5to12": 80319,
+      "within16": 80583,
+      "hist": {
+        "4": 264,
+        "5": 3386,
+        "6": 6103,
+        "7": 5099,
+        "8": 2464,
+        "9": 19298,
+        "10": 27879,
+        "11": 13750,
+        "12": 2340
+      }
+    },
+    "galactic-object": {
+      "total": 24585,
+      "min": 5,
+      "max": 12,
+      "within5to12": 24585,
+      "within16": 24585,
+      "hist": {
+        "5": 16,
+        "6": 7,
+        "7": 727,
+        "8": 714,
+        "9": 6878,
+        "10": 10333,
+        "11": 5058,
+        "12": 852
+      }
+    },
+    "species": {
+      "total": 40000,
+      "min": 9,
+      "max": 18,
+      "within5to12": 9220,
+      "within16": 38897,
+      "hist": {
+        "9": 36,
+        "10": 55,
+        "11": 3005,
+        "12": 6124,
+        "13": 7807,
+        "14": 9558,
+        "15": 8399,
+        "16": 3913,
+        "17": 1005,
+        "18": 98
+      }
+    },
+    "civilization": {
+      "total": 10000,
+      "min": 9,
+      "max": 18,
+      "within5to12": 2359,
+      "within16": 9717,
+      "hist": {
+        "9": 12,
+        "10": 12,
+        "11": 759,
+        "12": 1576,
+        "13": 1906,
+        "14": 2382,
+        "15": 2075,
+        "16": 995,
+        "17": 261,
+        "18": 22
+      }
+    },
+    "colony": {
+      "total": 10000,
+      "min": 9,
+      "max": 18,
+      "within5to12": 2306,
+      "within16": 9739,
+      "hist": {
+        "9": 10,
+        "10": 16,
+        "11": 733,
+        "12": 1547,
+        "13": 1984,
+        "14": 2441,
+        "15": 2071,
+        "16": 937,
+        "17": 241,
+        "18": 20
+      }
+    },
+    "settlement": {
+      "total": 10000,
+      "min": 9,
+      "max": 18,
+      "within5to12": 2299,
+      "within16": 9731,
+      "hist": {
+        "9": 11,
+        "10": 13,
+        "11": 770,
+        "12": 1505,
+        "13": 1927,
+        "14": 2402,
+        "15": 2071,
+        "16": 1032,
+        "17": 240,
+        "18": 29
+      }
+    }
+  },
+  "perGalaxy": [
+    {
+      "index": "0",
+      "name": "Elixisis",
+      "systems": 4758,
+      "objects": 1559,
+      "retained": 4573,
+      "examples": [
+        {
+          "old": "Vivar",
+          "new": "Steturam",
+          "owner": "s:0:-176093659126:0"
+        },
+        {
+          "old": "Trokis",
+          "new": "Baflarem",
+          "owner": "s:0:-171798691840:0"
+        },
+        {
+          "old": "Drilus",
+          "new": "Vrureraz",
+          "owner": "s:0:-163208757247:1"
+        },
+        {
+          "old": "Veter",
+          "new": "Ephapail",
+          "owner": "s:0:-128849018938:0"
+        }
+      ]
+    },
+    {
+      "index": "1",
+      "name": "Elisoune",
+      "systems": 4435,
+      "objects": 1367,
+      "retained": 15,
+      "examples": [
+        {
+          "old": "Haenaoria",
+          "new": "Anuglukael",
+          "owner": "s:1:-279172874248:0"
+        },
+        {
+          "old": "Piavara",
+          "new": "Phobrumeraz",
+          "owner": "s:1:-274877906948:0"
+        },
+        {
+          "old": "Churaae",
+          "new": "Iblenafiat",
+          "owner": "s:1:-279172874228:0"
+        },
+        {
+          "old": "Kodos",
+          "new": "Erhanurael",
+          "owner": "s:1:-270582939661:0"
+        }
+      ]
+    },
+    {
+      "index": "2",
+      "name": "Ilyzenia",
+      "systems": 5673,
+      "objects": 1806,
+      "retained": 32,
+      "examples": [
+        {
+          "old": "Nokor",
+          "new": "Kileveraz",
+          "owner": "s:2:-322122547202:0"
+        },
+        {
+          "old": "Roror",
+          "new": "Uguvramiat",
+          "owner": "s:2:-326417514487:0"
+        },
+        {
+          "old": "Drarum",
+          "new": "Idaghedian",
+          "owner": "s:2:-326417514485:0"
+        },
+        {
+          "old": "Jionoria",
+          "new": "Uglutaflail",
+          "owner": "s:2:-317827579914:0"
+        }
+      ]
+    },
+    {
+      "index": "3",
+      "name": "Naevaa",
+      "systems": 280,
+      "objects": 105,
+      "retained": 0,
+      "examples": [
+        {
+          "old": "Thelaa",
+          "new": "Beponiret",
+          "owner": "s:3:-64424509435:0"
+        },
+        {
+          "old": "Stioler",
+          "new": "Utherekian",
+          "owner": "s:3:-55834574854:0"
+        },
+        {
+          "old": "Yulara",
+          "new": "Evrelhatiat",
+          "owner": "s:3:-55834574853:0"
+        },
+        {
+          "old": "Yetion",
+          "new": "Hupaduval",
+          "owner": "s:3:-55834574850:0"
+        }
+      ]
+    },
+    {
+      "index": "4",
+      "name": "Darea",
+      "systems": 4774,
+      "objects": 1442,
+      "retained": 31,
+      "examples": [
+        {
+          "old": "Bothar",
+          "new": "Iphafalhail",
+          "owner": "s:4:-253403070470:0"
+        },
+        {
+          "old": "Phethis",
+          "new": "Vrenuborin",
+          "owner": "s:4:-253403070469:0"
+        },
+        {
+          "old": "Ziothae",
+          "new": "Brighariret",
+          "owner": "s:4:-257698037752:0"
+        },
+        {
+          "old": "Stiateria",
+          "new": "Azogaziat",
+          "owner": "s:4:-249108103181:0"
+        }
+      ]
+    },
+    {
+      "index": "5",
+      "name": "Elimonaris",
+      "systems": 12458,
+      "objects": 3683,
+      "retained": 107,
+      "examples": [
+        {
+          "old": "Pulaion",
+          "new": "Ezlakugael",
+          "owner": "s:5:-412316860426:0"
+        },
+        {
+          "old": "Todas",
+          "new": "Divopuram",
+          "owner": "s:5:-412316860425:0"
+        },
+        {
+          "old": "Biatar",
+          "new": "Ilejavriat",
+          "owner": "s:5:-412316860422:0"
+        },
+        {
+          "old": "Vrioker",
+          "new": "Posujeraz",
+          "owner": "s:5:-416611827711:0"
+        }
+      ]
+    },
+    {
+      "index": "6",
+      "name": "Aeria",
+      "systems": 15326,
+      "objects": 4345,
+      "retained": 124,
+      "examples": [
+        {
+          "old": "Xanaara",
+          "new": "Koghetiret",
+          "owner": "s:6:-463856467981:0"
+        },
+        {
+          "old": "Tionen",
+          "new": "Vibromurun",
+          "owner": "s:6:-463856467974:0"
+        },
+        {
+          "old": "Siphus",
+          "new": "Athosuthael",
+          "owner": "s:6:-463856467972:0"
+        },
+        {
+          "old": "Vrotara",
+          "new": "Buskuhuram",
+          "owner": "s:6:-463856467970:0"
+        }
+      ]
+    },
+    {
+      "index": "7",
+      "name": "Keltala",
+      "systems": 5304,
+      "objects": 1640,
+      "retained": 32,
+      "examples": [
+        {
+          "old": "Dinaer",
+          "new": "Mufibruram",
+          "owner": "s:7:-330712481792:0"
+        },
+        {
+          "old": "Jilaos",
+          "new": "Thablubarem",
+          "owner": "s:7:-322122547209:0"
+        },
+        {
+          "old": "Xaphara",
+          "new": "Dobakiret",
+          "owner": "s:7:-322122547205:0"
+        },
+        {
+          "old": "Paeraeria",
+          "new": "Ugamatail",
+          "owner": "s:7:-326417514495:0"
+        }
+      ]
+    },
+    {
+      "index": "8",
+      "name": "Kaquiion",
+      "systems": 3452,
+      "objects": 1093,
+      "retained": 21,
+      "examples": [
+        {
+          "old": "Diden",
+          "new": "Giprugrurun",
+          "owner": "s:8:-261993005050:0"
+        },
+        {
+          "old": "Nalaor",
+          "new": "Buvevorin",
+          "owner": "s:8:-261993005049:0"
+        },
+        {
+          "old": "Sioreria",
+          "new": "Tubabruram",
+          "owner": "s:8:-257698037755:0"
+        },
+        {
+          "old": "Kiatis",
+          "new": "Apuflunael",
+          "owner": "s:8:-257698037748:0"
+        }
+      ]
+    },
+    {
+      "index": "9",
+      "name": "Oriphium",
+      "systems": 2918,
+      "objects": 809,
+      "retained": 26,
+      "examples": [
+        {
+          "old": "Fiadion",
+          "new": "Okunefian",
+          "owner": "s:9:-197568495620:0"
+        },
+        {
+          "old": "Taelaara",
+          "new": "Sebizeraz",
+          "owner": "s:9:-201863462911:0"
+        },
+        {
+          "old": "Aaevion",
+          "new": "Onaflaniat",
+          "owner": "s:9:-201863462910:0"
+        },
+        {
+          "old": "Juthion",
+          "new": "Hodiskuram",
+          "owner": "s:9:-201863462903:0"
+        }
+      ]
+    },
+    {
+      "index": "10",
+      "name": "Veletheth",
+      "systems": 5477,
+      "objects": 1760,
+      "retained": 27,
+      "examples": [
+        {
+          "old": "Felia",
+          "new": "Gaduperaz",
+          "owner": "s:10:-317827579909:0"
+        },
+        {
+          "old": "Draesar",
+          "new": "Ododahiat",
+          "owner": "s:10:-322122547193:0"
+        },
+        {
+          "old": "Rialaen",
+          "new": "Oxriphezhian",
+          "owner": "s:10:-322122547191:0"
+        },
+        {
+          "old": "Hethis",
+          "new": "Evemasail",
+          "owner": "s:10:-313532612619:0"
+        }
+      ]
+    },
+    {
+      "index": "618136846955087647",
+      "name": "Phaquium",
+      "systems": 3108,
+      "objects": 1011,
+      "retained": 2797,
+      "examples": [
+        {
+          "old": "Yianer",
+          "new": "Somabruram",
+          "owner": "s:618136846955087647:-231928233999:0"
+        },
+        {
+          "old": "Truvien",
+          "new": "Sahuhirak",
+          "owner": "s:618136846955087647:-210453397524:0"
+        },
+        {
+          "old": "Maerier",
+          "new": "Dreskodruram",
+          "owner": "s:618136846955087647:-214748364790:0"
+        },
+        {
+          "old": "Vioda",
+          "new": "Etomeshian",
+          "owner": "s:618136846955087647:-197568495638:0"
+        }
+      ]
+    },
+    {
+      "index": "1429005600170949080",
+      "name": "Thalveloria",
+      "systems": 2029,
+      "objects": 683,
+      "retained": 1724,
+      "examples": [
+        {
+          "old": "Ziavis",
+          "new": "Vozhashorin",
+          "owner": "s:1429005600170949080:-171798691843:0"
+        },
+        {
+          "old": "Liphor",
+          "new": "Oreflatail",
+          "owner": "s:1429005600170949080:-176093659128:0"
+        },
+        {
+          "old": "Nisas",
+          "new": "Emukavlail",
+          "owner": "s:1429005600170949080:-167503724543:0"
+        },
+        {
+          "old": "Sharaar",
+          "new": "Uleflujael",
+          "owner": "s:1429005600170949080:-163208757243:0"
+        }
+      ]
+    },
+    {
+      "index": "1946996987221881615",
+      "name": "Phazenyria",
+      "systems": 1976,
+      "objects": 589,
+      "retained": 1685,
+      "examples": [
+        {
+          "old": "Dophoria",
+          "new": "Tupadurun",
+          "owner": "s:1946996987221881615:-184683593736:0"
+        },
+        {
+          "old": "Aeraa",
+          "new": "Japritirak",
+          "owner": "s:1946996987221881615:-176093659123:0"
+        },
+        {
+          "old": "Jela",
+          "new": "Uhinavlail",
+          "owner": "s:1946996987221881615:-171798691837:0"
+        },
+        {
+          "old": "Waenaas",
+          "new": "Phubriporin",
+          "owner": "s:1946996987221881615:-158913789963:0"
+        }
+      ]
+    },
+    {
+      "index": "2207335489457098810",
+      "name": "Thalvelea",
+      "systems": 164,
+      "objects": 60,
+      "retained": 138,
+      "examples": [
+        {
+          "old": "Phiathia",
+          "new": "Grihomurun",
+          "owner": "s:2207335489457098810:-30064771080:0"
+        },
+        {
+          "old": "Duvieria",
+          "new": "Kuluhuram",
+          "owner": "s:2207335489457098810:-34359738366:1"
+        },
+        {
+          "old": "Rosae",
+          "new": "Mikhatriret",
+          "owner": "s:2207335489457098810:-30064771068:0"
+        },
+        {
+          "old": "Pheren",
+          "new": "Hadrevrurun",
+          "owner": "s:2207335489457098810:-21474836481:0"
+        }
+      ]
+    },
+    {
+      "index": "2209834986306538672",
+      "name": "Helquiaris",
+      "systems": 35,
+      "objects": 9,
+      "retained": 30,
+      "examples": [
+        {
+          "old": "Vanar",
+          "new": "Rabaslarem",
+          "owner": "s:2209834986306538672:-12884901887:0"
+        },
+        {
+          "old": "Riaraer",
+          "new": "Shuzhibrorin",
+          "owner": "s:2209834986306538672:8589934596:0"
+        },
+        {
+          "old": "Stiren",
+          "new": "Suzabrurun",
+          "owner": "s:2209834986306538672:17179869181:1"
+        },
+        {
+          "old": "Xinaion",
+          "new": "Trudinuval",
+          "owner": "s:2209834986306538672:21474836475:0"
+        }
+      ]
+    },
+    {
+      "index": "2646183519195992948",
+      "name": "Orinarelis",
+      "systems": 7,
+      "objects": 2,
+      "retained": 4,
+      "examples": [
+        {
+          "old": "Kroraer",
+          "new": "Uthesushael",
+          "owner": "s:2646183519195992948:-12884901888:0"
+        },
+        {
+          "old": "Driover",
+          "new": "Ekupabliat",
+          "owner": "s:2646183519195992948:-2:1"
+        },
+        {
+          "old": "Miorien",
+          "new": "Rufihuval",
+          "owner": "s:2646183519195992948:1:1"
+        }
+      ]
+    },
+    {
+      "index": "4724385831350389329",
+      "name": "Cormonelis",
+      "systems": 5335,
+      "objects": 1733,
+      "retained": 4187,
+      "examples": [
+        {
+          "old": "Yiothen",
+          "new": "Temavurun",
+          "owner": "s:4724385831350389329:-313532612595:0"
+        },
+        {
+          "old": "Truvia",
+          "new": "Osakhezhian",
+          "owner": "s:4724385831350389329:-304942677993:0"
+        },
+        {
+          "old": "Kaloria",
+          "new": "Phivizhorin",
+          "owner": "s:4724385831350389329:-300647710707:0"
+        },
+        {
+          "old": "Gimis",
+          "new": "Kulostuval",
+          "owner": "s:4724385831350389329:-300647710695:0"
+        }
+      ]
+    },
+    {
+      "index": "5450495998943460108",
+      "name": "Lyrdraa",
+      "systems": 3074,
+      "objects": 889,
+      "retained": 2280,
+      "examples": [
+        {
+          "old": "Wulaas",
+          "new": "Afuthapiat",
+          "owner": "s:5450495998943460108:-236223201275:0"
+        },
+        {
+          "old": "Japhos",
+          "new": "Skakesturam",
+          "owner": "s:5450495998943460108:-236223201267:0"
+        },
+        {
+          "old": "Shiavum",
+          "new": "Sephaleraz",
+          "owner": "s:5450495998943460108:-214748364809:0"
+        },
+        {
+          "old": "Vriolaara",
+          "new": "Reniguram",
+          "owner": "s:5450495998943460108:-201863462918:0"
+        }
+      ]
+    }
+  ],
+  "gliaroria": {
+    "root": "Gliaroria",
+    "count": 3,
+    "examples": [
+      {
+        "owner": "s:618136846955087647:-163208757242:0",
+        "name": "Pidoguval"
+      },
+      {
+        "owner": "s:2207335489457098810:-6:0",
+        "name": "Gliaroria"
+      },
+      {
+        "owner": "s:5450495998943460108:34359738395:0",
+        "name": "Tajesiret"
+      }
+    ]
+  },
+  "examples": [
+    {
+      "root": "Taevia",
+      "count": 8,
+      "examples": [
+        {
+          "owner": "s:2:-137438953480:0",
+          "name": "Ajifarhail"
+        },
+        {
+          "owner": "s:2:-111669149640:0",
+          "name": "Makrisorin"
+        },
+        {
+          "owner": "s:2:60129542152:0",
+          "name": "Bleresuval"
+        },
+        {
+          "owner": "s:6:-279172874242:0",
+          "name": "Nahuziret"
+        },
+        {
+          "owner": "s:6:227633266624:0",
+          "name": "Vrodrajeraz"
+        },
+        {
+          "owner": "s:7:-34359738347:1",
+          "name": "Prokrathirak"
+        },
+        {
+          "owner": "s:1946996987221881615:-120259084256:0",
+          "name": "Taevia"
+        },
+        {
+          "owner": "s:4724385831350389329:219043332095:1",
+          "name": "Ulhaflaliat"
+        }
+      ]
+    },
+    {
+      "root": "Thider",
+      "count": 8,
+      "examples": [
+        {
+          "owner": "s:1:-98784247799:1",
+          "name": "Fustaburam"
+        },
+        {
+          "owner": "s:5:-206158430244:0",
+          "name": "Trabubrurun"
+        },
+        {
+          "owner": "s:5:-64424509359:0",
+          "name": "Blameprurun"
+        },
+        {
+          "owner": "s:5:73014444027:1",
+          "name": "Erinuthael"
+        },
+        {
+          "owner": "s:7:38654705736:0",
+          "name": "Ufleshushael"
+        },
+        {
+          "owner": "s:618136846955087647:167503724582:0",
+          "name": "Thider"
+        },
+        {
+          "owner": "s:4724385831350389329:-73014443991:1",
+          "name": "Brobifurun"
+        },
+        {
+          "owner": "s:5450495998943460108:98784247795:1",
+          "name": "Boblisarem"
+        }
+      ]
+    },
+    {
+      "root": "Triraen",
+      "count": 8,
+      "examples": [
+        {
+          "owner": "s:0:51539607557:0",
+          "name": "Triraen"
+        },
+        {
+          "owner": "s:2:73014444020:0",
+          "name": "Azisarhiat"
+        },
+        {
+          "owner": "s:2:115964117017:0",
+          "name": "Dumublurun"
+        },
+        {
+          "owner": "s:5:-55834574847:0",
+          "name": "Gikilharem"
+        },
+        {
+          "owner": "s:6:-107374182348:0",
+          "name": "Brazuduram"
+        },
+        {
+          "owner": "s:6:-17179869240:0",
+          "name": "Gokhoghiret"
+        },
+        {
+          "owner": "s:7:12884901881:1",
+          "name": "Dusodreraz"
+        },
+        {
+          "owner": "s:618136846955087647:-180388626409:0",
+          "name": "Remukuval"
+        }
+      ]
+    },
+    {
+      "root": "Aiakos",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:4:-141733920811:0",
+          "name": "Asekuzael"
+        },
+        {
+          "owner": "s:6:-111669149758:0",
+          "name": "Ekekudael"
+        },
+        {
+          "owner": "s:6:47244640260:1",
+          "name": "Thudraveraz"
+        },
+        {
+          "owner": "s:6:124554051556:0",
+          "name": "Tafekrirak"
+        },
+        {
+          "owner": "s:7:-171798691854:0",
+          "name": "Palameraz"
+        },
+        {
+          "owner": "s:7:55834574844:0",
+          "name": "Upanadiat"
+        },
+        {
+          "owner": "s:618136846955087647:21474836516:1",
+          "name": "Aiakos"
+        }
+      ]
+    },
+    {
+      "root": "Druvae",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:0:-201863462934:0",
+          "name": "Druvae"
+        },
+        {
+          "owner": "s:5:47244640255:1",
+          "name": "Getatruval"
+        },
+        {
+          "owner": "s:5:180388626393:0",
+          "name": "Lerehorin"
+        },
+        {
+          "owner": "s:6:-171798691908:0",
+          "name": "Brubaliret"
+        },
+        {
+          "owner": "s:8:98784247822:1",
+          "name": "Evlatadiat"
+        },
+        {
+          "owner": "s:4724385831350389329:-77309411366:1",
+          "name": "Jidrahuram"
+        },
+        {
+          "owner": "s:5450495998943460108:103079215102:1",
+          "name": "Ithijevian"
+        }
+      ]
+    },
+    {
+      "root": "Garia",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:0:-133143986208:1",
+          "name": "Garia"
+        },
+        {
+          "owner": "s:3:21474836476:0",
+          "name": "Oninupael"
+        },
+        {
+          "owner": "s:5:-287762808842:0",
+          "name": "Pobureraz"
+        },
+        {
+          "owner": "s:5:-30064771037:0",
+          "name": "Olhupuvlael"
+        },
+        {
+          "owner": "s:7:146028888047:1",
+          "name": "Iloradiat"
+        },
+        {
+          "owner": "s:1429005600170949080:-8589934603:1",
+          "name": "Erhohunael"
+        },
+        {
+          "owner": "s:4724385831350389329:-223338299410:0",
+          "name": "Jovlejarem"
+        }
+      ]
+    },
+    {
+      "root": "Jasor",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:2:141733920786:0",
+          "name": "Ekhaghenian"
+        },
+        {
+          "owner": "s:5:-94489280547:1",
+          "name": "Theflivarem"
+        },
+        {
+          "owner": "s:5:38654705670:1",
+          "name": "Phinutrirak"
+        },
+        {
+          "owner": "s:10:-292057776096:0",
+          "name": "Ivazhegian"
+        },
+        {
+          "owner": "s:10:-68719476784:0",
+          "name": "Eberuvlael"
+        },
+        {
+          "owner": "s:10:-12884901930:1",
+          "name": "Oflothusael"
+        },
+        {
+          "owner": "s:5450495998943460108:4294967285:0",
+          "name": "Jasor"
+        }
+      ]
+    },
+    {
+      "root": "Nunos",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:2:-73014444053:0",
+          "name": "Kraduhuram"
+        },
+        {
+          "owner": "s:2:12884901903:0",
+          "name": "Puskumiret"
+        },
+        {
+          "owner": "s:5:21474836477:0",
+          "name": "Grigagiret"
+        },
+        {
+          "owner": "s:6:-8589934577:1",
+          "name": "Benaderaz"
+        },
+        {
+          "owner": "s:6:30064771045:0",
+          "name": "Ithetabliat"
+        },
+        {
+          "owner": "s:9:-146028888058:0",
+          "name": "Hihuvurun"
+        },
+        {
+          "owner": "s:10:-51539607549:0",
+          "name": "Besohorin"
+        }
+      ]
+    },
+    {
+      "root": "Pavara",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:4:-51539607550:0",
+          "name": "Rhilhelharem"
+        },
+        {
+          "owner": "s:5:-30064771061:1",
+          "name": "Bejurheraz"
+        },
+        {
+          "owner": "s:5:68719476692:0",
+          "name": "Malederaz"
+        },
+        {
+          "owner": "s:5:141733920735:0",
+          "name": "Vreviguval"
+        },
+        {
+          "owner": "s:7:-77309411282:0",
+          "name": "Ukovuzlael"
+        },
+        {
+          "owner": "s:7:90194313157:0",
+          "name": "Axrenesian"
+        },
+        {
+          "owner": "s:8:120259084254:0",
+          "name": "Pokiskorin"
+        }
+      ]
+    },
+    {
+      "root": "Qualaen",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:0:-30:1",
+          "name": "Qualaen"
+        },
+        {
+          "owner": "s:1:-12884901909:1",
+          "name": "Vasloharem"
+        },
+        {
+          "owner": "s:6:-244813135863:0",
+          "name": "Sezojiret"
+        },
+        {
+          "owner": "s:6:-154618822566:0",
+          "name": "Besotreraz"
+        },
+        {
+          "owner": "s:6:-107374182467:1",
+          "name": "Izuvrajiat"
+        },
+        {
+          "owner": "s:7:51539607545:0",
+          "name": "Ovluzakail"
+        },
+        {
+          "owner": "s:9:-115964116983:0",
+          "name": "Henavlarem"
+        }
+      ]
+    },
+    {
+      "root": "Shision",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:0:21474836461:0",
+          "name": "Shision"
+        },
+        {
+          "owner": "s:1:-111669149712:1",
+          "name": "Listovruram"
+        },
+        {
+          "owner": "s:1:-55834574795:0",
+          "name": "Sutreperaz"
+        },
+        {
+          "owner": "s:5:34359738357:0",
+          "name": "Todajirak"
+        },
+        {
+          "owner": "s:7:38654705690:0",
+          "name": "Ikobebian"
+        },
+        {
+          "owner": "s:10:8589934603:0",
+          "name": "Difloflarem"
+        },
+        {
+          "owner": "s:4724385831350389329:85899345953:0",
+          "name": "Ahethesian"
+        }
+      ]
+    },
+    {
+      "root": "Sioraer",
+      "count": 7,
+      "examples": [
+        {
+          "owner": "s:2:309237645330:0",
+          "name": "Gotraberaz"
+        },
+        {
+          "owner": "s:7:-8589934603:1",
+          "name": "Asoguhael"
+        },
+        {
+          "owner": "s:8:-73014444038:1",
+          "name": "Khakaniret"
+        },
+        {
+          "owner": "s:9:-90194313203:0",
+          "name": "Izeglajiat"
+        },
+        {
+          "owner": "s:9:-31:0",
+          "name": "Obedulael"
+        },
+        {
+          "owner": "s:618136846955087647:-30064771031:0",
+          "name": "Sioraer"
+        },
+        {
+          "owner": "s:4724385831350389329:-51539607546:0",
+          "name": "Vonokarem"
+        }
+      ]
+    }
+  ]
+}

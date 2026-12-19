@@ -329,10 +329,11 @@ describe(
     );
 
     it(
-      'should keep technical designations unique across a representative local locator sample',
+      'should keep names and technical designations unique across a representative local locator sample',
       () => {
         const codes =
           new Set<string>();
+        const names = new Set<string>();
 
         for (
           let index =
@@ -356,7 +357,7 @@ describe(
           expect(
             designation.name,
           ).toMatch(
-            /^[A-Z][A-Za-z]+$/u,
+            /^[A-Z][A-Za-z]+(?:-Sa(?:[bdfghjklmnprstvz][aeiou])+)?$/u,
           );
 
           expect(
@@ -370,6 +371,8 @@ describe(
           codes.add(
             designation.proceduralCode,
           );
+          expect(names.has(designation.name.toLowerCase())).toBe(false);
+          names.add(designation.name.toLowerCase());
         }
 
         expect(

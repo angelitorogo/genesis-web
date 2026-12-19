@@ -75,15 +75,15 @@ export class GalaxyKnowledgeMinorBodiesCatalogDataSource {
       return Object.freeze({ kind: 'not-connected' });
     }
 
-    const knownDiscoveries = await this.loadGalaxyKnowledge(
-      request.generationKey,
-      request.galaxyIndex,
-    );
-    const snapshot = await this.snapshotRuntime.resolve(
-      request.generationKey,
-      request.galaxyIndex,
-      knownDiscoveries,
-    );
+    const knownDiscoveries = request.archiveReadArchfast3
+      ? await request.archiveReadArchfast3.read('system-discoveries',()=>request.archiveReadArchfast3!.known.filter(d=>d.locator instanceof SystemLocator))
+      : await this.loadGalaxyKnowledge(request.generationKey,request.galaxyIndex);
+    const loadSnapshot=()=>request.archiveReadArchfast3
+      ?this.snapshotRuntime.resolve(request.generationKey,request.galaxyIndex,knownDiscoveries,request.archiveReadArchfast3.mode)
+      :this.snapshotRuntime.resolve(request.generationKey,request.galaxyIndex,knownDiscoveries);
+    const snapshot=request.archiveReadArchfast3
+      ? await request.archiveReadArchfast3.read('minor-body',loadSnapshot)
+      : await loadSnapshot();
     const records = this.viewCache.resolve(
       recordsFor(snapshot, category),
       galaxyKnowledgeCatalogViewKey(
@@ -93,7 +93,7 @@ export class GalaxyKnowledgeMinorBodiesCatalogDataSource {
         request.query.search ?? null,
       ),
       record => matchesSubtype(category, record, request.query.subtype)
-        && catalogNameMatches(record.designation, request.query.search),
+        && catalogNameMatches(record.designation, request.query.search, request.generationKey),
       (left, right) => compareRecords(
         left,
         right,

@@ -68,7 +68,7 @@ import {
 } from '../../data/local/entity/galaxy-knowledge-snapshot.entity';
 
 export const GALAXY_SCIENTIFIC_MODEL_VERSION =
-  16; // L.1: moon mass hierarchy changed; invalidate derived moon/census catalogues only.
+  18; // NAMEGEN.1-HF1: rebuild derived name-bearing catalogues; immutable science is unchanged.
 
 export interface GalaxyKnowledgeSnapshot {
   readonly knowledgeRevision: string;
