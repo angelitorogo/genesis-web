@@ -25,10 +25,14 @@ export interface HF12Frame {
 }
 /** Pure clock integration. Speed changes only affect the next increment.
  * Long suspension gaps are discarded, not caught up. No camera state here. */
-export function hf12AdvanceClock(astronomicalSeconds:number,wallSeconds:number,index:number,paused:boolean,direction:HF15Direction=1):HF12Frame{
+export function hf12AdvanceClock(astronomicalSeconds:number,wallSeconds:number,index:number,paused:boolean,direction:HF15Direction=1,physicalSecondsPerCadenceSecond?:number):HF12Frame{
   if(!Number.isFinite(wallSeconds)||wallSeconds<0)throw new RangeError('Delta temporal inválido.');
   if(!Number.isFinite(astronomicalSeconds)|| (direction!==1&&direction!==-1))throw new RangeError('Estado temporal inválido.');
-  const delta=paused||wallSeconds>HF12_MAX_FRAME_GAP_SECONDS?0:wallSeconds*hf12RelativeSpeed(index)*direction;
+  // Physical mode expresses its exact elapsed seconds in the same cadence
+  // coordinate as legacy inspection. Never reset that coordinate on a switch.
+  if(physicalSecondsPerCadenceSecond!==undefined&&(!Number.isFinite(physicalSecondsPerCadenceSecond)||physicalSecondsPerCadenceSecond<=0))throw new RangeError('Cadencia física inválida.');
+  const rate=physicalSecondsPerCadenceSecond===undefined?hf12RelativeSpeed(index):HF12_SPEEDS[hf12SpeedIndex(index)]!.factor/physicalSecondsPerCadenceSecond;
+  const delta=paused||wallSeconds>HF12_MAX_FRAME_GAP_SECONDS?0:wallSeconds*rate*direction;
   return {
     astronomicalSeconds:astronomicalSeconds+delta,
     astronomicalDeltaSeconds:delta,

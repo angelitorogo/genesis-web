@@ -28,7 +28,7 @@ export function colsurfN2HF8MoonTargets(
 /** El centro debe estar sobre el horizonte, aunque asome parte del limbo. */
 export function colsurfN2HF8MoonAim(siteWorldQuaternion:THREE.Quaternion,moon:ColsurfN1Moon){
   if(!Number.isFinite(moon.angularRadiusRadians)||moon.angularRadiusRadians<=0)return null;
-  const {x,y,z}=moon.directionWorld;
+  const {x,y,z}=moon.visualDirectionWorldHF6??moon.directionWorld;
   return colsurfN2HF5AimForSource(siteWorldQuaternion,{x,y,z,weight01:1});
 }
 

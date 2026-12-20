@@ -11,11 +11,12 @@
     <aside class="surface39__panel">
       <header class="surface39__header">
         <div>
-          <small>EXPLORACIÓN SUPERFICIAL · 39.1</small>
+          <small>EXPLORACIÓN SUPERFICIAL</small>
           <h2>{{request.world.title}}</h2>
         </div>
         <button type="button" class="surface39__action" (click)="close()" autofocus>CERRAR ✕</button>
       </header>
+      <div class="surface39__scroll" tabindex="0" role="region" aria-label="Controles y datos de la superficie">
 
       <div class="surface39__views" role="group" aria-label="Modo de vista superficial">
         <button type="button" class="surface39__action" [disabled]="state()!=='ready'" [attr.aria-pressed]="view()==='AERIAL'" (click)="chooseView('AERIAL')">VISTA AÉREA</button>
@@ -101,17 +102,17 @@
 
       <details class="surface39__data">
         <summary class="surface39__action">DATOS DEL PAISAJE</summary>
-        <p class="surface39__note">Reconstrucción geográfica procedural, no observación. En 39.1 no se incorporan seres vivos ni asentamientos.</p>
+        <p class="surface39__note">Reconstrucción geográfica procedural, no observación.</p>
         <dl>
           <div><dt>Latitud</dt><dd>{{request.region.latitude.toFixed(4)}}°</dd></div>
           <div><dt>Longitud</dt><dd>{{request.region.longitude.toFixed(4)}}°</dd></div>
-          <div><dt>Versión de generación</dt><dd>{{request.region.version}}</dd></div>
           <div><dt>Nivel de detalle</dt><dd>Local</dd></div>
           <div><dt>Clase del atlas orbital</dt><dd>{{geography()?.surfaceClass==='LIQUID'?'Agua superficial (escenario)':geography()?.surfaceClass==='ICE'?'Hielo':geography()?.surfaceClass==='DESERT'?'Desierto':geography()?.surfaceClass==='LAND'?'Tierra':'No disponible'}}</dd></div>
           <div><dt>Temperatura media del mundo</dt><dd>{{request.world.environment.temperatureKelvin===null?'No disponible':(request.world.environment.temperatureKelvin-273.15).toFixed(1)+' °C'}}</dd></div>
-          <div><dt>Presión del mundo</dt><dd>{{request.world.environment.pressurePascal===null?'No disponible':request.world.environment.pressurePascal+' Pa'}}</dd></div>
+          <div><dt>Presión del mundo</dt><dd>{{surfacePressureLabelHF4(request.world.environment.pressurePascal)}}</dd></div>
         </dl>
       </details>
+      </div>
     </aside>
   </div>
 </dialog>

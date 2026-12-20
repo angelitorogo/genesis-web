@@ -200,7 +200,7 @@
 .scientific-preview__viewport--colony-modal {
   position:fixed;top:4vh;left:4vw;right:4vw;bottom:4vh;
   z-index:1901;width:auto;max-height:none;height:auto;min-height:0;
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,320px);
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,320px);grid-template-rows:minmax(0,1fr);
   aspect-ratio:auto;overflow:hidden;border:1px solid rgba(111,216,255,.65);
   border-radius:14px;background:#050d17;box-shadow:0 30px 120px #000;
 }
@@ -219,19 +219,24 @@
 .scientific-preview__aerial-altitude span {color:#8ed6ee;}
 .scientific-preview__aerial-altitude strong {font-size:1.04rem;font-variant-numeric:tabular-nums;}
 .scientific-preview__colony-panel {
-  z-index:2;grid-column:2;grid-row:1;min-width:0;overflow-y:auto;
-  /* DYSON.6-HF17: reserve the scrollbar gutter before expanding controls. */
-  overflow-y: scroll; /* Fallback for browsers without scrollbar-gutter. */
-  scrollbar-gutter: stable;
+  z-index:2;grid-column:2;grid-row:1;min-width:0;min-height:0;
+  display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;
   border-left:1px solid rgba(125,211,240,.27);
-  padding:20px 18px;color:#dbeaf5;background:rgba(6,19,31,.96);
+  color:#dbeaf5;background:#091521;
+}
+.scientific-preview__colony-scroll {
+  min-width:0;min-height:0;overflow-y:scroll;overflow-x:hidden;
+  scrollbar-gutter:stable;overscroll-behavior:contain;padding:8px 18px 20px;
 }
 @supports (scrollbar-gutter: stable) {
-  .scientific-preview__colony-panel { overflow-y: auto; }
+  .scientific-preview__colony-scroll { overflow-y:auto; }
 }
 .scientific-preview__colony-panel header {
   display:flex;justify-content:space-between;gap:12px;align-items:flex-start;
+  padding:16px 18px 8px;border-bottom:1px solid rgba(125,211,240,.18);
 }
+.scientific-preview__colony-panel header > div {min-width:0;overflow-wrap:anywhere;}
+.scientific-preview__colony-panel header > button {flex-shrink:0;}
 .scientific-preview__colony-panel header small {color:#72d5f5;letter-spacing:.06em;font:.68rem monospace;}
 .scientific-preview__colony-panel h3 {margin:.4em 0;font-size:1.1rem;line-height:1.3;color:#f0f9ff;}
 .scientific-preview__colony-panel .scientific-preview__colony-note,
@@ -245,10 +250,12 @@
 @media (max-width:820px) {
   .scientific-preview__viewport--colony-modal {
     top:2vh;left:2vw;right:2vw;bottom:2vh;
-    grid-template-columns:1fr;grid-template-rows:minmax(210px,1.1fr) minmax(160px, .9fr);
+    grid-template-columns:1fr;grid-template-rows:minmax(0,1.1fr) minmax(0,.9fr);
   }
   .scientific-preview__viewport--colony-modal .scientific-preview__canvas {grid-column:1;grid-row:1;}
-  .scientific-preview__colony-panel {grid-column:1;grid-row:2;border-left:0;border-top:1px solid rgba(125,211,240,.27);padding:12px;}
+  .scientific-preview__colony-panel {grid-column:1;grid-row:2;border-left:0;border-top:1px solid rgba(125,211,240,.27);}
+  .scientific-preview__colony-panel header{padding:10px 12px 6px;}
+  .scientific-preview__colony-scroll{padding:6px 12px 12px;}
 }
 
 /* AQUA.1-HF1R5: dos modos exclusivos, en una sola fila. */
@@ -264,7 +271,8 @@
   padding: 6px 4px;
   font-size: .60rem;
   letter-spacing: 0;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* N2.P1: control temporal independiente, debajo de los botones de cámara. */
@@ -311,13 +319,34 @@
   opacity: .4;
   cursor: default;
 }
-.scientific-preview__clock-cycle {
-  font-size: .68rem;
+.scientific-preview__clock-help,
+.scientific-preview__clock-cycle,
+.scientific-preview__clock-note {
+  font-size: .74rem;
+  line-height: 1.4;
   color: #b9dbe9;
+  overflow-wrap: anywhere;
 }
+.scientific-preview__clock-help { margin: 0 0 3px; }
+.scientific-preview__clock-cycle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid rgba(125,211,240,.18);
+  border-radius: 6px;
+}
+.scientific-preview__clock-cycle strong {
+  color: #d7f3ff;
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+.scientific-preview__clock-note { opacity: .9; }
 .scientific-preview__colony-playback .scientific-preview__action {
   min-height: 32px;
-  font-size: .62rem;
+  font-size: .68rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* COLSURF.N2-HF5: selector óptico de fuentes reales bajo los controles N2.P1. */
@@ -363,13 +392,6 @@
 }
 
 /* DYSON.6-HF16: controles primero, datos coloniales en desplegable nativo. */
-.scientific-preview__colony-panel > header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: #091521;
-  padding-bottom: 6px;
-}
 .scientific-preview__colony-data {
   margin-top: 12px;
   padding-top: 10px;
@@ -416,3 +438,44 @@
 .environment-snow-gradient-hf4{background:linear-gradient(90deg,#375270,#f4f9ff)}
 
 .environment-volsurf-gradient{background:linear-gradient(90deg,#343941,#ea531b)}
+
+/* GENESIS 40.1: optional data only, no overlay on the WebGL canvas. */
+.sky-panel-401{display:grid;gap:8px;min-width:0;margin:6px 0;padding:10px;border:1px solid rgba(125,211,240,.27);border-radius:8px;background:rgba(9,24,39,.7);overflow-wrap:anywhere;}
+.sky-panel-401__state{color:#d7f3ff;font-size:1.05rem;}
+.sky-panel-401 dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+.sky-panel-401 dl>div{min-width:0;}
+.sky-panel-401 small{line-height:1.4;}
+.sky-panel-401__bar{height:8px;border-radius:8px;overflow:hidden;background:#314868;}
+.sky-panel-401__bar span{display:block;height:100%;background:#c9a15b;}
+.sky-panel-401__legend{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:.68rem;}
+.sky-panel-401__star{display:grid;gap:3px;border-top:1px solid rgba(125,211,240,.2);padding-top:6px;font-size:.72rem;}
+@media(max-width:420px){.sky-panel-401 dl{grid-template-columns:minmax(0,1fr);}}
+
+/* GENESIS 40.1-HF2: scoped, compact astronomy data, independent of the canvas. */
+.sky-panel-401 .sky-panel-401__caption{color:#a7c7d7;font-size:.73rem;line-height:1.35;}
+.sky-panel-401 dl>div{padding:5px 0;}
+.sky-panel-401 dt{font-family:inherit;font-size:.72rem;line-height:1.3;font-weight:500;letter-spacing:normal;text-transform:none;}
+.sky-panel-401 dd{font-size:.82rem;line-height:1.35;margin-top:3px;}
+.sky-panel-401__note{margin:0;padding:7px 8px;background:rgba(125,211,240,.06);border-left:2px solid #578da5;color:#c0d8e5;font-size:.74rem;line-height:1.45;}
+.sky-panel-401__heading{margin:3px 0 0;font-size:.86rem;color:#d7f3ff;}
+.sky-panel-401__star-title{display:flex;align-items:baseline;justify-content:space-between;gap:6px;}
+.sky-panel-401__elevation{font-variant-numeric:tabular-nums;white-space:nowrap;color:#cbe9f5;font-size:.88rem;}
+.sky-panel-401__elevation-track{height:8px;position:relative;margin:4px 5px 5px;border-radius:4px;background:linear-gradient(to right,#314355 0%,#314355 50%,#285d74 50%,#285d74 100%);}
+.sky-panel-401__elevation-track::before{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#a5c1ce;}
+.sky-panel-401__elevation-track>span{position:absolute;top:50%;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;background:#e5bf74;box-shadow:0 0 0 1px #101e2b;}
+.sky-panel-401__elevation-track>span.sky-panel-401__elevation-marker--below{background:#9eafbf;}
+.sky-panel-401__details{border-top:1px solid rgba(125,211,240,.2);padding-top:5px;font-size:.72rem;line-height:1.45;color:#afcbd9;}
+.sky-panel-401__details summary{cursor:pointer;min-height:26px;display:list-item;padding:4px 0;color:#b8dcec;}
+.sky-panel-401__details p{margin:4px 0 0;}
+
+/* 40.1-HF4: read-only lighting summary, compact even in the mobile column. */
+.surface-light-summary-hf4 {display:grid;gap:8px;min-width:0;padding:10px;border:1px solid rgba(125,211,240,.27);border-radius:8px;background:#0b1c29;}
+.scientific-preview__colony-panel .surface-light-summary-hf4 dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;margin:0;}
+.surface-light-summary-hf4 dl div {min-width:0;overflow-wrap:anywhere;}
+.scientific-preview__colony-panel .surface-light-summary-hf4 dt {text-transform:none;letter-spacing:normal;font-family:inherit;font-size:.71rem;line-height:1.35;}
+.scientific-preview__colony-panel .surface-light-summary-hf4 dd {font-size:.8rem;margin-top:3px;}
+.surface-light-summary-hf4__star {padding-top:8px;border-top:1px solid rgba(125,211,240,.27);}
+.surface-light-summary-hf4__heading {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;font-size:.82rem;}
+.surface-light-summary-hf4__heading span {color:#b4d2e3;font-size:.75rem;}
+.surface-light-summary-hf4__color {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.surface-light-summary-hf4__color i {width:12px;height:12px;border:1px solid #7693a2;border-radius:50%;flex:none;}

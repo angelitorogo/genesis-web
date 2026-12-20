@@ -541,8 +541,12 @@ describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
       const faster=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf12-faster"]')!;
       const speed=root.querySelector('[data-testid="colsurf-n2-hf12-speed"]')!;
       expect(slower.disabled).toBe(true);expect(speed.textContent).toContain('×1');
+      expect(speed.textContent).not.toContain('+×');expect(speed.textContent).toContain('Avance');
+      const rate=root.querySelector('[data-testid="sky-clock-rate-401"]')!;
+      expect(rate.textContent).toContain('24 horas de reproducción');
+      expect(root.querySelector('[data-testid="sky-clock-mode-help-401"]')?.textContent).toContain('independiente del período físico');
       root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-animation-pause"]')!.click();fixture.detectChanges();
-      expect(component.colonyAnimationPausedN2()).toBe(true);
+      expect(component.colonyAnimationPausedN2()).toBe(true);expect(speed.textContent).toContain('En pausa');
       for(const value of [12,60,240,720,2880]){faster.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);expect(component.colonyAnimationPausedN2()).toBe(true);}
       const reverse=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf15-reverse"]')!;
       const forward=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf15-forward"]')!;
@@ -550,11 +554,12 @@ describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
       expect(component.colonyTimeDirectionHF15()).toBe(-1);expect(reverse.getAttribute('aria-pressed')).toBe('true');
       expect(speed.textContent).toContain('−×2880');expect(component.colonyAnimationPausedN2()).toBe(true);
       expect(faster.disabled).toBe(true);expect(slower.disabled).toBe(false);expect(speed.textContent).toContain('×2880');
+      expect(rate.textContent).toContain('30 segundos de reproducción');
       for(const value of [720,240,60,12,1]){slower.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);}
       expect(slower.disabled).toBe(true);
       root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-animation-pause"]')!.click();fixture.detectChanges();
       expect(component.colonyAnimationPausedN2()).toBe(false);expect(component.colonySpeedHF12().factor).toBe(1);
-      expect(component.colonyTimeDirectionHF15()).toBe(-1);
+      expect(component.colonyTimeDirectionHF15()).toBe(-1);expect(speed.textContent).toContain('Retroceso');
       forward.click();fixture.detectChanges();expect(component.colonyTimeDirectionHF15()).toBe(1);
       expect(forward.getAttribute('aria-pressed')).toBe('true');
       fixture.destroy();
@@ -644,6 +649,84 @@ describe('HF4h-R4 · botón de inspección nocturna en ficha',()=>{
       fixture.componentRef.setInput('model',asteroidPreviewModel());fixture.detectChanges();
       expect(button()).toBeNull();
       expect(component.ficheNightModeHF4hR4()).toBe(false);
+    }finally{getContext.mockRestore();}
+  });
+});
+
+describe('GENESIS 40.1 · panel astronómico opcional',()=>{
+  it('opens and closes in the shared surface viewer, with independent temporal mode and no clock-face time',async()=>{
+    const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+    try{
+      await TestBed.configureTestingModule({imports:[ScientificBodyPreview]}).compileComponents();
+      // Zoneless TestBed can check all attached views in detectChanges().
+      // Fully initialize each required model before creating another fixture.
+      const fixture=TestBed.createComponent(ScientificBodyPreview);
+      fixture.componentRef.setInput('model',planetPreviewModel());
+      fixture.detectChanges();
+      const other=TestBed.createComponent(ScientificBodyPreview);
+      other.componentRef.setInput('model',planetPreviewModel());
+      other.detectChanges();
+      const component=fixture.componentInstance;
+      component.colonyInspectionIndexCOLVIS2.set(-2);component.surfaceExplorationActive39.set(true);fixture.detectChanges();
+      const root=fixture.nativeElement as HTMLElement;
+      const panel=()=>root.querySelector('[data-testid="sky-panel-401"]');
+      expect(root.querySelector('[data-testid="scientific-body-preview"]')?.getAttribute('data-preview-kind')).toBe('PLANET');
+      expect((other.nativeElement as HTMLElement).querySelector('[data-testid="scientific-body-preview"]')?.getAttribute('data-preview-kind')).toBe('PLANET');
+      expect(panel()).toBeNull();
+      const sidebar=root.querySelector<HTMLElement>('[data-testid="t7c-colony-details"]')!;
+      const scroll=sidebar.querySelector<HTMLElement>('.scientific-preview__colony-scroll')!;
+      expect(sidebar.firstElementChild?.tagName).toBe('HEADER');
+      expect(scroll.previousElementSibling).toBe(sidebar.firstElementChild);
+      expect(scroll.querySelector('[data-testid="sky-panel-toggle-401"]')).not.toBeNull();
+      expect(sidebar.textContent).not.toContain('EXPLORACIÓN SUPERFICIAL · 39.2');
+      expect(sidebar.textContent).not.toContain('Generador geológico');
+      expect(sidebar.textContent).not.toContain('Versión de coordenadas');
+      const diagnostic=scroll.querySelector<HTMLElement>('[data-testid="colsurf-n2-hf14-diagnostic"]')!;
+      diagnostic.querySelector('button')!.click();fixture.detectChanges();
+      expect(diagnostic.textContent).toContain('No hay datos de iluminación disponibles');
+      component.surfaceLightSummaryHF4.set({rows:[{label:'Luz directa disponible',value:'100 %'}],stars:[{id:'star-a',name:'Estrella de prueba',state:'Sin eclipse',rows:[{label:'Elevación',value:'41,07°'}],color:'#FFBB83'}]});
+      fixture.detectChanges();
+      expect(diagnostic.textContent).toContain('Estrella de prueba');
+      expect(diagnostic.textContent).toContain('41,07°');
+      expect(diagnostic.textContent).not.toContain('star-a');
+      diagnostic.querySelector('button')!.click();fixture.detectChanges();
+      expect(diagnostic.querySelector('.surface-light-summary-hf4')).toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-testid="sky-panel-toggle-401"]')!.click();fixture.detectChanges();
+      expect(panel()?.textContent).toContain('No resuelto');
+      component.skyPanelData401.set({visualState:'Día',rows:[{label:'Duración del día solar',value:'31 h 24 min'}],stars:[],daylightNote:null,lightPercent:60,progressPercent:null});fixture.detectChanges();
+      expect(panel()?.textContent).toContain('31 h 24 min');expect(panel()?.textContent).toContain('60,0 %');
+      expect(panel()?.textContent).not.toMatch(/\b\d{1,2}:\d{2}\b/);
+      expect(panel()?.querySelector('details')?.open).toBe(false);
+      component.skyPanelData401.set({visualState:'Día',rows:[{label:'Ciclo solar',value:'Sin ciclo simple determinado'}],
+        stars:[{label:'Estrella de prueba',elevation:'53,9°',elevationPercent:79.94,aboveHorizon:true,declination:'0°',state:'Sobre el horizonte',solarDay:null,transmission:'100 %'}],
+        daylightNote:'La iluminación depende de varias estrellas.',lightPercent:null,progressPercent:null});fixture.detectChanges();
+      expect(panel()?.textContent).toContain('Sin ciclo simple determinado');
+      expect(panel()?.querySelector('[data-testid="sky-daylight-note-401"]')?.textContent).toContain('varias estrellas');
+      expect(panel()?.querySelector('.sky-panel-401__bar')).toBeNull();
+      expect(panel()?.textContent).not.toContain('Día solar:');
+      expect(panel()?.querySelector('.sky-panel-401__elevation-track span')).not.toBeNull();
+      expect(panel()?.textContent).toContain('53,9°');
+      component.colonyAnimationPausedN2.set(true);
+      root.querySelector<HTMLButtonElement>('[data-testid="sky-clock-physical-401"]')!.click();fixture.detectChanges();
+      expect(component.skyTimeMode401()).toBe('PHYSICAL');expect(component.colonyAnimationPausedN2()).toBe(true);
+      expect(root.querySelector('[data-testid="sky-clock-physical-401"]')?.getAttribute('aria-pressed')).toBe('true');
+      expect(root.querySelector('[data-testid="sky-clock-mode-help-401"]')?.textContent).toContain('un segundo astronómico');
+      expect(root.querySelector('[data-testid="sky-clock-rate-401"]')?.textContent).toContain('1 segundo astronómico');
+      expect(root.querySelector('[data-testid="sky-clock-rate-401"]')?.textContent).toContain('Al reanudar');
+      root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf12-faster"]')!.click();fixture.detectChanges();
+      expect(root.querySelector('[data-testid="sky-clock-rate-401"]')?.textContent).toContain('12 segundos astronómicos');
+      expect(component.colonyAnimationPausedN2()).toBe(true);
+      root.querySelector<HTMLButtonElement>('[data-testid="sky-clock-inspection-401"]')!.click();fixture.detectChanges();
+      expect(component.skyTimeMode401()).toBe('INSPECTION');expect(component.colonySpeedHF12().factor).toBe(12);
+      expect(root.querySelector('[data-testid="sky-clock-rate-401"]')?.textContent).toContain('2 horas de reproducción');
+      expect(component.colonyAnimationPausedN2()).toBe(true);
+      root.querySelector<HTMLButtonElement>('[data-testid="sky-clock-physical-401"]')!.click();fixture.detectChanges();
+      expect(component.skyTimeMode401()).toBe('PHYSICAL');
+      expect(other.componentInstance.skyTimeMode401()).toBe('INSPECTION');expect(other.componentInstance.skyPanelOpen401()).toBe(false);
+      component.colonyCameraModeN2.set('FREE');fixture.detectChanges();expect(panel()).not.toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-testid="sky-panel-toggle-401"]')!.click();fixture.detectChanges();
+      expect(panel()).toBeNull();expect(component.skyPanelData401()).toBeNull();
+      fixture.destroy();other.destroy();
     }finally{getContext.mockRestore();}
   });
 });

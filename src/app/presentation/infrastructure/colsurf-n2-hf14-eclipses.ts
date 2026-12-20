@@ -118,7 +118,7 @@ export interface HF14SourceGeometry extends HF14Vector {
   readonly angularRadiusRadians?:number;readonly distanceAuHF14?:number;readonly transmission01?:number;
 }
 export interface HF14BodyGeometry {
-  readonly id:string;readonly direction:HF14Vector;readonly physicalAngle:number;readonly visualAngle:number;readonly distance:number;
+  readonly id:string;readonly direction:HF14Vector;readonly visualDirectionHF6?:HF14Vector;readonly physicalAngle:number;readonly visualAngle:number;readonly distance:number;
 }
 export interface HF14SourceState {
   readonly index:number;readonly id:string;readonly physical:HF14Eclipse;readonly optical:HF14Eclipse;
@@ -141,7 +141,7 @@ export function hf14Snapshot(sources:readonly HF14SourceGeometry[],bodies:readon
   const visualStars=sources.map((source,i):HF14Disc=>({id:`star:${i}`,direction:source,angularRadius:visualRadii[i]??.0004,distance:physicalStars[i]!.distance}));
   const valid=(source:HF14SourceGeometry)=>source.physicallyResolved!==false&&Number.isFinite(source.weight01)&&source.weight01>0&&unit(source)!==null;
   const physicalBodies=bodies.map(b=>({id:b.id,direction:b.direction,angularRadius:b.physicalAngle,distance:b.distance}));
-  const visualBodies=bodies.map(b=>({id:b.id,direction:b.direction,angularRadius:b.visualAngle,distance:b.distance}));
+  const visualBodies=bodies.map(b=>({id:b.id,direction:b.visualDirectionHF6??b.direction,angularRadius:b.visualAngle,distance:b.distance}));
   return sources.map((source,index)=>{
     if(!valid(source))return null;
     const p=physicalStars[index]!,v=visualStars[index]!;

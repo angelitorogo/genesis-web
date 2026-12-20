@@ -36,7 +36,7 @@ check(component.includes('this.updateColonyInspectionCameraCOLVIS2();')&&
   'La cámara y los fotogramas siguen actualizándose');
 check(html.includes('data-testid="colsurf-n2-animation-pause"')&&
   html.includes('(click)="toggleColonyAnimationPauseN2()"'),'Botón conectado');
-check(html.includes('REANUDAR ANIMACIÓN')&&html.includes('PAUSAR ANIMACIÓN'),
+check(html.includes("colonyAnimationPausedN2() ? 'Reanudar reloj' : 'Pausar reloj'"),
   'Etiqueta bilingüe no introducida: comandos en español');
 check(html.includes('[attr.aria-pressed]="colonyAnimationPausedN2()"'),'Accesibilidad toggle');
 check(html.indexOf('class="scientific-preview__colony-playback"')>

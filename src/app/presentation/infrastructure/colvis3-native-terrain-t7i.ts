@@ -34,6 +34,7 @@ import type {Colvis3ColonyDetailsT7c} from './colvis3-colony-visibility-t7c';
 import type {ColsurfN2IlluminatingSource,AerialStellarSourceHF4d,AerialAmbientHF4e} from './colsurf-n2-stellar-horizon-occlusion';
 import type {SurfaceOrbitalObserver39} from './surface-orbital-light-39';
 import {patchTerrainOrbitalBounceHF4b} from './orbital-night-fill-hf4-39';
+import {patchHostTerrainFillHF5} from './host-night-fill-hf5';
 import {patchAerialStellarFrontHF4d,AERIAL_STELLAR_MIN_DISC_HF4d,AERIAL_STELLAR_MAX_DISC_HF4d} from './surface-aerial-stellar-front-hf4d-39';
 
 export interface SurfaceContactHF3 {readonly ground:THREE.Vector3;readonly water:THREE.Vector3|null}
@@ -204,6 +205,7 @@ export function attachColvis3NativeTerrainT7i(
   const orbitalDirectionViewHF4b=new THREE.Vector3(0,1,0);
   const orbitalColorHF4b=new THREE.Color(0xffffff);
   const orbitalGainsHF4b=new THREE.Vector2();
+  const hostDirectionHF5=new THREE.Vector3(0,1,0),hostColorHF5=new THREE.Color(0),hostReferenceColorHF5R1=new THREE.Color(0),hostGainsHF5=new THREE.Vector2();
   const aerialEnabledHF4d={value:0};
   const aerialDirectionsHF4d=Array.from({length:3},()=>new THREE.Vector4());
   const aerialFullHF4d=Array.from({length:3},()=>new THREE.Vector3());
@@ -231,6 +233,10 @@ export function attachColvis3NativeTerrainT7i(
     uOrbitalBounceDirectionHF4b:{value:orbitalDirectionViewHF4b},
     uOrbitalBounceColorHF4b:{value:orbitalColorHF4b},
     uOrbitalBounceGainsHF4b:{value:orbitalGainsHF4b},
+    uHostTerrainDirectionHF5:{value:hostDirectionHF5},
+    uHostTerrainColorHF5:{value:hostColorHF5},
+    uHostTerrainReferenceColorHF5R1:{value:hostReferenceColorHF5R1},
+    uHostTerrainGainsHF5:{value:hostGainsHF5},
     uGeologyViewToBody39:{value:viewToBody39},
     uGeologyWorldFootprint39:{value:bodyRadiusScene*.00015},
     uColsurf4MineralTextureR6:{value:mineralTexture},
@@ -513,8 +519,9 @@ export function attachColvis3NativeTerrainT7i(
     }
     shader.fragmentShader=patchAerialStellarFrontHF4d(shader.fragmentShader);
     shader.fragmentShader=patchTerrainOrbitalBounceHF4b(shader.fragmentShader);
+    if(moon)shader.fragmentShader=patchHostTerrainFillHF5(shader.fragmentShader);
   };
-  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}${dryPlanetOptics399?'|DRY-PLANET-NORMAL-39.9':''}`;
+  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE${moon?'|HOST-NIGHT-FILL-HF5R1':''}${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}${dryPlanetOptics399?'|DRY-PLANET-NORMAL-39.9':''}`;
   surface.material=decorated;
   decorated.needsUpdate=true;
   // Nunca volver a dibujar la malla beige de R6: usar exactamente el mismo
@@ -907,6 +914,16 @@ export function attachColvis3NativeTerrainT7i(
     },
     updateOrbitalNightHF4b:(observer,camera)=>{
       orbitalGainsHF4b.set(0,0);
+      hostGainsHF5.set(0,0);
+      const host=observer?.hostNightFillHF5;
+      if(!disposed&&moon&&host&&[host.directional,host.hemisphere,host.direction.lengthSq(),host.color.r,host.color.g,host.color.b].every(Number.isFinite)&&host.direction.lengthSq()>1e-12){
+        camera.updateWorldMatrix(true,false);
+        hostDirectionHF5.copy(host.direction).transformDirection(camera.matrixWorldInverse);
+        hostColorHF5.copy(host.color);
+        const reference=host.referenceColorHF5R1;
+        hostReferenceColorHF5R1.copy(reference&&[reference.r,reference.g,reference.b].every(Number.isFinite)?reference:host.color);
+        hostGainsHF5.set(Math.max(0,Math.min(.0832,host.directional)),Math.max(0,Math.min(.0616,host.hemisphere)));
+      }
       if(disposed||!observer||!observer.orbitalNightFillDirection||!observer.orbitalNightFillColor)return;
       const direction=observer.orbitalNightFillDirection;
       if(!Number.isFinite(direction.lengthSq())||direction.lengthSq()<1e-12)return;

@@ -62,7 +62,7 @@ const preview=read(previewPath),sf=ts.createSourceFile(previewPath,preview,ts.Sc
 const cls=sf.statements.find(s=>ts.isClassDeclaration(s)&&s.name?.text==='ScientificBodyPreview');
 const method=name=>{const m=cls.members.find(m=>ts.isMethodDeclaration(m)&&m.name.getText(sf)===name);assert.ok(m,name);return m.getText(sf);};
 const step=sf.statements.find(s=>ts.isFunctionDeclaration(s)&&s.name?.text==='scientificBodyPreviewAnimationStepV1');assert.ok(step);
-const harnessSource=step.getText(sf)+'\nexport class Harness {\n'+['startAnimation','toggleColonyAnimationPauseN2','changeColonySpeedHF12','setColonyTimeDirectionHF15'].map(method).join('\n')+'\n}';
+const harnessSource=step.getText(sf)+'\nexport class Harness {\n'+['startAnimation','toggleColonyAnimationPauseN2','changeColonySpeedHF12','setColonyTimeDirectionHF15','setSkyTimeMode401'].map(method).join('\n')+'\n}';
 let next=null;
 const sandbox={exports:{},window:{requestAnimationFrame:cb=>{next=cb;return 1;}},document:{visibilityState:'visible'},ScientificBodyPreviewKind:{PLANET:'PLANET',MOON:'MOON'},
  hf12AdvanceClock:advance,hf12SpeedIndex:index,colsurfN1R3FallbackOrbitalRate:cadence.colsurfN1R3FallbackOrbitalRate,colsurfN1R5SimulationDayAtElapsed:cadence.colsurfN1R5SimulationDayAtElapsed};
@@ -72,11 +72,11 @@ function makeHarness(kind,withCadence=true,active=true){
  const h=new sandbox.exports.Harness(),log=[];
  Object.assign(h,{animationFrameId:null,renderer:{render:()=>log.push('render')},scene:{},camera:{},model:{kind,spinPlaybackDaysPerRealSecond:.5},
   localSimulationDay:100,localSpinSimulationDay:100,localDaysPerRealSecond:1,localMoonBindings:[{}],localSpinBindings:[{}],colonyMoonOrbitsN1:[{}],
-  colonyInspectionIndexCOLVIS2:signal(active?0:null),colonyAnimationPausedN2:signal(false),colonySpeedIndexHF12:signal(0),colonyTimeDirectionHF15:signal(1),colonyClockBoundaryHF12:active,
+  colonyInspectionIndexCOLVIS2:signal(active?0:null),skyTimeMode401:signal('INSPECTION'),colonyCameraModeN2:signal('ORBIT'),ficheNightUniformHF4hR4:{value:0},ficheNightActiveHF4hR4:()=>false,surfaceOrbitalVisible39:()=>false,colonyAnimationPausedN2:signal(false),colonySpeedIndexHF12:signal(0),colonyTimeDirectionHF15:signal(1),colonyClockBoundaryHF12:active,
   colonySkyCadenceN1:withCadence?cadence.colsurfN1R3CreateSkyCadence({rotationPeriodHours:24},100,.6):null,colonySkyElapsedRealSecondsN1:0,
   colonyOrbitEpochSimulationDayN1:100,autoRotate:signal(!active),pointerId:null,root:{rotation:{y:0}},artificialSatellitesVisible:signal(false),
   colonyNightN1:{renderHF11R4:()=>log.push('render'),localSourcesHF11R4:()=>[]},colonyLightingHF10:{update:()=>log.push('fixtures')}});
- for(const name of ['updateLocalOrbitalDynamics','updateLocalSpinDynamics','updateStellarLightBinding','updateColonyNightLightsT7c','updateArtificialSatelliteBinding','updateInfrastructureLod386','updateColonyMoonProjectionN2','updateColonyPlanetProjectionHF14','updateColonyInspectionCameraCOLVIS2','updateColonyNightSceneN1','updateColonyStellarHorizonLightingN2'])h[name]=()=>log.push([name,h.localSimulationDay,h.localSpinSimulationDay]);
+ for(const name of ['updateLocalOrbitalDynamics','updateLocalSpinDynamics','updateStellarLightBinding','updateColonyNightLightsT7c','updateArtificialSatelliteBinding','updateInfrastructureLod386','updateColonyMoonProjectionN2','updateColonyPlanetProjectionHF14','updateColonyInspectionCameraCOLVIS2','updateColonyNightSceneN1','updateColonyStellarHorizonLightingN2','tickSurfaceNavigation39','updateEnvironmentLocal396','updateSurfaceOrbitalOpticsHF1b','updateSkyPanel401'])h[name]=()=>log.push([name,h.localSimulationDay,h.localSpinSimulationDay]);
  for(const name of ['updateColonyStarTrackingN2','updateColonyMoonTrackingN2','updateColonyPlanetTrackingHF14'])h[name]=dt=>log.push([name,dt]);
  h.startAnimation();
  return {h,log,frame:ms=>{assert.ok(next);log.length=0;next(ms);}};
@@ -118,6 +118,19 @@ for(const kind of ['PLANET','MOON'])for(const withCadence of [true,false]){
   const a=log.find(a=>a[0]===name);check(a[1]===h.localSimulationDay&&a[2]===h.localSpinSimulationDay,`Retroceso sincronizado: ${name}`);
  }
  const t=h.colonySkyElapsedRealSecondsN1;frame(50000);close(h.colonySkyElapsedRealSecondsN1,t,'Sin salto negativo tras suspensión',0);
+}
+// 40.1: same production loop; verify physical ×1 with known cadence and
+// with the fallback, signed reversal and continuity across a mode change.
+for(const kind of ['PLANET','MOON'])for(const withCadence of [true,false]){
+ const {h,frame}=makeHarness(kind,withCadence);
+ if(withCadence)h.colonySkyCadenceN1=cadence.colsurfN1R3CreateSkyCadence({rotationPeriodHours:318.913},100,.6);
+ frame(0);frame(100);const start=[h.localSimulationDay,h.localSpinSimulationDay];
+ h.setSkyTimeMode401('PHYSICAL');frame(200);
+ start.forEach((v,i)=>close([h.localSimulationDay,h.localSpinSimulationDay][i],v,'Cambio de modo sin salto',1e-12));
+ frame(1200);start.forEach((v,i)=>close(([h.localSimulationDay,h.localSpinSimulationDay][i]-v)*86400,1,'Tiempo físico ×1',1e-7));
+ h.setColonyTimeDirectionHF15(-1);frame(2200);start.forEach((v,i)=>close([h.localSimulationDay,h.localSpinSimulationDay][i],v,'Retroceso físico reversible',1e-12));
+ h.toggleColonyAnimationPauseN2();frame(3200);frame(4200);close(h.localSimulationDay,start[0],'Pausa física',1e-12);
+ h.setSkyTimeMode401('INSPECTION');frame(4300);close(h.localSimulationDay,start[0],'Cambio de modo en pausa',1e-12);
 }
 const orbital=makeHarness('PLANET',false,false);orbital.h.colonySpeedIndexHF12.set(0);orbital.frame(0);orbital.frame(100);
 close(orbital.h.localSimulationDay,100.1,'Ficha orbital mantiene reloj original');close(orbital.h.localSpinSimulationDay,100.05,'Giro orbital original');close(orbital.h.colonySkyElapsedRealSecondsN1,0,'Reloj colonial no avanza fuera');

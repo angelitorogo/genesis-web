@@ -1,3 +1,4 @@
+import {surfacePressureLabelHF4} from '../scientific-body-preview/surface-readable-hf4';
 import {AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, NgZone, OnDestroy, Output, ViewChild, inject, signal} from '@angular/core';
 import * as THREE from 'three';
 import {attachColvis3NativeTerrainT7i,type Colvis3NativeTerrainT7i} from '../infrastructure/colvis3-native-terrain-t7i';
@@ -37,6 +38,7 @@ export class SurfaceScene implements AfterViewInit,OnDestroy {
   readonly moonMenuOpen=signal(false);
   readonly planetMenuOpen=signal(false);
   readonly speeds=HF12_SPEEDS;
+  readonly surfacePressureLabelHF4=surfacePressureLabelHF4;
   private scene:THREE.Scene|null=null;
   private renderer:THREE.WebGLRenderer|null=null;
   private camera:THREE.PerspectiveCamera|null=null;

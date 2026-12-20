@@ -1,3 +1,4 @@
+import {sampleHostAtlasHF5R1,hostLumaHF5R1} from './host-reflection-chroma-hf5r1';
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {hf11r4Planetshine,hf11r4LinearHex} from './colsurf-n2-hf11r4-optics';
@@ -110,6 +111,167 @@ describe('GENESIS COLSURF.N2-HF11R5 · planetshine y estabilidad óptica',()=>{
     binding.update(camera,sources,[{...host,directionWorld:Y.clone().negate()}]);
     expect(binding.moonRenderStateHF11R3('host-planet')).toMatchObject({active:false});
     binding.dispose();expect(direct.parent).toBeNull();expect(fill.parent).toBeNull();
+  });
+  it('HF5 recupera la luz rojiza del anfitrión rasante sin cambiar el planetshine original',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
+    scene.add(site);scene.background=new THREE.Color('#000000');
+    const binding=attachColsurfN1LocalNight(scene,site,.01,123,env,true)!;
+    const direction=new THREE.Vector3(0,0,-1),red=hf11r4LinearHex('#ae4738');
+    const host:ColsurfN1Moon={id:'host-planet',directionWorld:direction,angularRadiusRadians:.02,visualAngularRadiusRadians:.5,
+      distancePlanetRadii:1/Math.sin(.02),hostRadiusEarth:1,colorHex:'#ae4738',reflectionHF11R4:{albedo:.25,color:red,observer:direction.clone().multiplyScalar(-1/Math.sin(.02)),occluders:[]}};
+    const sources=[{x:0,y:-.8,z:.6,weight01:1,sourceStarColorHex:'#ffffff'}];
+    try{
+      camera.lookAt(direction);binding.update(camera,sources,[host]);
+      const fill=binding.orbitalObserverHF1b?.()?.hostNightFillHF5;
+      expect(fill).toBeDefined();expect(fill!.hemisphere).toBeGreaterThan(0);expect(fill!.color.r).toBeGreaterThan(fill!.color.b);
+      const original=binding.effectiveReflectionHF4()!;
+      expect(original.physical01).toBeGreaterThan(0);
+      const light=scene.getObjectByName('COLSURF.N2.HF11R5 relleno cromático del anfitrión') as THREE.HemisphereLight;
+      expect(light.intensity).toBeCloseTo(hf11r5ReflectionLights(original.visual01).hemisphere,12);
+      camera.lookAt(1,0,0);binding.update(camera,sources,[host]);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5?.hemisphere).toBeCloseTo(fill!.hemisphere,12);
+      const ridge={elevations:new Float64Array(360).fill(.1),minimum:.1,maximum:.1,elevationAt:()=>.1};
+      binding.update(camera,sources,[host],720,undefined,[],ridge);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      binding.update(camera,sources,[{...host,directionWorld:new THREE.Vector3(0,-.2,-1).normalize()}]);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      binding.update(camera,sources,[]);expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      expect((scene.background as THREE.Color).getHexString()).toBe('000000');
+    }finally{binding.dispose();}
+  });
+  it('HF5R1 usa el atlas rojo aunque el proxy científico sea verde y conserva las ganancias',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
+    scene.add(site);scene.background=new THREE.Color('#000000');
+    const binding=attachColsurfN1LocalNight(scene,site,.01,123,env,true)!;
+    const direction=new THREE.Vector3(0,0,-1),green=hf11r4LinearHex('#42945a');
+    const atlas=sampleHostAtlasHF5R1(Uint8Array.from({length:32*16*4},(_,i)=>[175,65,46,255][i%4]!),32,16,true)!;
+    const host:ColsurfN1Moon={id:'host-planet',directionWorld:direction,angularRadiusRadians:.02,visualAngularRadiusRadians:.5,
+      distancePlanetRadii:1/Math.sin(.02),hostRadiusEarth:1,colorHex:'#42945a',orientationWorldHF12:new THREE.Quaternion(),
+      reflectionHF11R4:{albedo:.25,color:green,observer:direction.clone().multiplyScalar(-1/Math.sin(.02)),occluders:[]},
+      createVisual:()=>({object:new THREE.Group(),nativeRadius:1,resources:[],hostAtlasHF5R1:atlas})};
+    const sources=[{x:0,y:-.8,z:.6,weight01:1,sourceStarColorHex:'#ffffff'}];
+    try{
+      camera.lookAt(direction);binding.update(camera,sources,[host]);
+      const fill=binding.orbitalObserverHF1b?.()?.hostNightFillHF5;
+      expect(fill).toBeDefined();expect(fill!.hemisphere).toBeGreaterThan(0);
+      expect(fill!.color.r).toBeGreaterThan(fill!.color.g*3);
+      expect(fill!.referenceColorHF5R1!.g).toBeGreaterThan(fill!.referenceColorHF5R1!.r);
+      const original=binding.effectiveReflectionHF4()!;
+      expect(original.color.g).toBeGreaterThan(original.color.r);
+      const direct=scene.getObjectByName('COLSURF.N2.HF11R4 luz reflejada del anfitrión') as THREE.DirectionalLight;
+      const hemi=scene.getObjectByName('COLSURF.N2.HF11R5 relleno cromático del anfitrión') as THREE.HemisphereLight;
+      expect(direct.intensity).toBeCloseTo(hf11r5ReflectionLights(original.visual01).directional,12);
+      expect(hemi.intensity).toBeCloseTo(hf11r5ReflectionLights(original.visual01).hemisphere,12);
+      expect(direct.color.r).toBeGreaterThan(direct.color.g);
+      expect(hostLumaHF5R1(direct.color)).toBeCloseTo(hostLumaHF5R1(original.color),12);
+      camera.lookAt(1,0,0);binding.update(camera,sources,[host]);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5?.color.equals(fill!.color)).toBe(true);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5?.hemisphere).toBeCloseTo(fill!.hemisphere,12);
+      binding.update(camera,sources,[{...host,directionWorld:new THREE.Vector3(0,-.2,-1).normalize()}]);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      expect(direct.intensity).toBe(0);expect(hemi.intensity).toBe(0);
+    }finally{binding.dispose();}
+  });
+  it('HF5R2 recupera una fracción física expuesta bajo el plano tangente y la elimina al ocultarla el relieve',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
+    scene.add(site);scene.background=new THREE.Color('#000000');
+    const binding=attachColsurfN1LocalNight(scene,site,.01,123,env,true)!;
+    const direction=new THREE.Vector3(0,Math.sin(-.03),-Math.cos(-.03));
+    const red=hf11r4LinearHex('#ae4738');
+    const host:ColsurfN1Moon={id:'host-planet',directionWorld:direction,angularRadiusRadians:.02,visualAngularRadiusRadians:.5,
+      distancePlanetRadii:1/Math.sin(.02),hostRadiusEarth:1,colorHex:'#ae4738',reflectionHF11R4:{albedo:.25,color:red,observer:direction.clone().multiplyScalar(-1/Math.sin(.02)),occluders:[]}};
+    const sources=[{x:0,y:-.8,z:.6,weight01:1,sourceStarColorHex:'#ffffff'}];
+    const profile=(h:number)=>({elevations:new Float64Array(360).fill(h),minimum:h,maximum:h,elevationAt:()=>h});
+    try{
+      camera.lookAt(direction);binding.update(camera,sources,[host]);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      binding.update(camera,sources,[host],720,undefined,[],profile(-.03));
+      const fill=binding.orbitalObserverHF1b?.()?.hostNightFillHF5;
+      expect(fill).toBeDefined();expect(fill!.hemisphere).toBeGreaterThan(0);expect(fill!.color.r).toBeGreaterThan(fill!.color.b);
+      expect(binding.reflectionHF11R4()!.physical01).toBe(0);
+      expect(binding.effectiveReflectionHF4()!.visual01).toBeGreaterThan(0);
+      binding.update(camera,sources,[host],720,undefined,[],profile(.01));
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      expect(binding.effectiveReflectionHF4()!.visual01).toBe(0);
+      expect((scene.background as THREE.Color).getHexString()).toBe('000000');
+    }finally{binding.dispose();}
+  });
+  it('HF5R3 sincroniza las ganancias de ambos materiales con el horizonte actual sin depender de la orientación de cámara',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
+    scene.add(site);scene.background=new THREE.Color('#000000');
+    const binding=attachColsurfN1LocalNight(scene,site,.01,123,env,true)!;
+    const direction=new THREE.Vector3(0,0,-1),red=hf11r4LinearHex('#ae4738');
+    const host:ColsurfN1Moon={id:'host-planet',directionWorld:direction,angularRadiusRadians:.02,visualAngularRadiusRadians:.01,
+      distancePlanetRadii:1/Math.sin(.02),hostRadiusEarth:1,colorHex:'#ae4738',reflectionHF11R4:{albedo:.25,color:red,observer:direction.clone().multiplyScalar(-1/Math.sin(.02)),occluders:[]}};
+    const sources=[{x:0,y:-.8,z:.6,weight01:1,sourceStarColorHex:'#ffffff'}];
+    const profile=(h:number)=>({elevations:new Float64Array(360).fill(h),minimum:h,maximum:h,elevationAt:()=>h});
+    const update=(h:number)=>binding.update(camera,sources,[host],720,undefined,[],profile(-.04),[],profile(h));
+    const direct=scene.getObjectByName('COLSURF.N2.HF11R4 luz reflejada del anfitrión') as THREE.DirectionalLight;
+    const hemi=scene.getObjectByName('COLSURF.N2.HF11R5 relleno cromático del anfitrión') as THREE.HemisphereLight;
+    try{
+      camera.lookAt(direction);update(0);
+      const fill=binding.orbitalObserverHF1b?.()?.hostNightFillHF5;
+      expect(fill?.hemisphere).toBeGreaterThan(0);expect(direct.intensity).toBeGreaterThan(0);
+      camera.lookAt(0,0,1);update(0);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5?.hemisphere).toBeCloseTo(fill!.hemisphere,12);
+      update(.012); // Optical disk hidden; the physical disk is still partly exposed.
+      expect(binding.effectiveReflectionHF4()!.visual01).toBe(0);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      expect(direct.intensity).toBe(0);expect(hemi.intensity).toBe(0);
+      update(0);expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5?.hemisphere).toBeCloseTo(fill!.hemisphere,12);
+    }finally{binding.dispose();}
+  });
+  it('HF5R4 no ilumina la superficie con la fase del anfitrión que permanece bajo el horizonte',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
+    scene.add(site);scene.background=new THREE.Color('#000000');
+    const binding=attachColsurfN1LocalNight(scene,site,.01,123,env,true)!;
+    const direction=new THREE.Vector3(0,0,-1),red=hf11r4LinearHex('#ae4738');
+    const host:ColsurfN1Moon={id:'host-planet',directionWorld:direction,angularRadiusRadians:.02,visualAngularRadiusRadians:.5,
+      distancePlanetRadii:1/Math.sin(.02),hostRadiusEarth:1,colorHex:'#ae4738',reflectionHF11R4:{albedo:.25,color:red,observer:direction.clone().multiplyScalar(-1/Math.sin(.02)),occluders:[]}};
+    const darkCap=[{x:0,y:-1,z:0,weight01:1,sourceStarColorHex:'#ffffff'}];
+    const brightCap=[{x:0,y:-.8,z:.6,weight01:1,sourceStarColorHex:'#ffffff'}];
+    const horizon={elevations:new Float64Array(360),minimum:0,maximum:0,elevationAt:()=>0};
+    const direct=scene.getObjectByName('COLSURF.N2.HF11R4 luz reflejada del anfitrión') as THREE.DirectionalLight;
+    const hemi=scene.getObjectByName('COLSURF.N2.HF11R5 relleno cromático del anfitrión') as THREE.HemisphereLight;
+    const update=(sources:typeof darkCap)=>binding.update(camera,sources,[host],720,undefined,[],horizon,[],horizon);
+    try{
+      camera.lookAt(direction);update(brightCap);
+      expect(hemi.intensity).toBeGreaterThan(0);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5?.hemisphere).toBeGreaterThan(0);
+      const previous=hemi.intensity;
+      update(darkCap);
+      expect(binding.reflectionHF11R4()!.visual01).toBeGreaterThan(0);
+      expect(binding.effectiveReflectionHF4()!.visual01).toBe(0);
+      expect(direct.intensity).toBe(0);expect(hemi.intensity).toBe(0);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      camera.lookAt(1,0,0);update(darkCap);expect(hemi.intensity).toBe(0);
+      update(brightCap);expect(hemi.intensity).toBeCloseTo(previous,12);
+    }finally{binding.dispose();}
+  });
+  it('HF5R5 usa la fase del disco proyectado en el visor nativo, no su máscara física',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
+    const ground=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshStandardMaterial());
+    scene.add(site,ground);scene.background=new THREE.Color('#000000');
+    const binding=attachColsurfN1LocalNight(scene,site,.01,123,env,true,ground)!;
+    const red=hf11r4LinearHex('#ae4738'),direction=new THREE.Vector3(0,Math.sin(-.03),-Math.cos(-.03));
+    const host:ColsurfN1Moon={id:'host-planet',directionWorld:direction,angularRadiusRadians:.02,visualAngularRadiusRadians:.5,
+      distancePlanetRadii:1/Math.sin(.02),hostRadiusEarth:1,colorHex:'#ae4738',reflectionHF11R4:{albedo:.25,color:red,observer:direction.clone().multiplyScalar(-1/Math.sin(.02)),occluders:[]}};
+    const sources=[{x:0,y:-.8,z:.6,weight01:1,sourceStarColorHex:'#ffffff'}];
+    const h=(v:number)=>({elevations:new Float64Array(360).fill(v),minimum:v,maximum:v,elevationAt:()=>v});
+    const hemi=scene.getObjectByName('COLSURF.N2.HF11R5 relleno cromático del anfitrión') as THREE.HemisphereLight;
+    const update=(v:number)=>binding.update(camera,sources,[host],720,undefined,[],h(v),[],h(v));
+    try{
+      camera.lookAt(direction);update(0);
+      expect(binding.reflectionHF11R4()!.physical01).toBe(0);
+      expect(binding.effectiveReflectionHF4()!.visual01).toBeGreaterThan(0);
+      expect(hemi.intensity).toBeGreaterThan(0);
+      const fill=binding.orbitalObserverHF1b?.()?.hostNightFillHF5;
+      expect(fill?.hemisphere).toBeGreaterThan(0);
+      camera.lookAt(1,0,0);update(0);
+      expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5?.hemisphere).toBeCloseTo(fill!.hemisphere,12);
+      update(.51);expect(hemi.intensity).toBe(0);expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5).toBeUndefined();
+      update(0);expect(binding.orbitalObserverHF1b?.()?.hostNightFillHF5?.hemisphere).toBeCloseTo(fill!.hemisphere,12);
+    }finally{binding.dispose();ground.geometry.dispose();ground.material.dispose();}
   });
   it('acota profundidad del pase astronómico sin modificar la cámara ni el orden de composición',()=>{
     const scene=new THREE.Scene(),host=new THREE.Group(),ground=new THREE.Group(),background=new THREE.Group();scene.add(host,ground,background);

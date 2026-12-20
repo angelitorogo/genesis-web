@@ -27,6 +27,7 @@ function fixture(autoRotate=false){
     colonySkyElapsedRealSecondsN1:0,colonyOrbitEpochSimulationDayN1:34,
     lunarEntryPhasesHF11R3:new Map(),lunarPhaseOffsetsHF11R3:new Map([[1,.25]]),colonyBodySpinOffsetsHF11R1:new Map(),
     colonySpeedIndexHF12:signalDouble(0),colonyTimeDirectionHF15:signalDouble(1),colonyAnimationPausedN2:signalDouble(false),
+    skyTimeMode401:signalDouble('PHYSICAL'),skyPanelOpen401:signalDouble(true),skyPanelData401:signalDouble(null),skyPanelTick401:0,
     colonyCameraModeN2:signalDouble('ORBIT'),colonyFreeEyeLocalN2:null,colonyFreeYawN2:0,colonyFreePitchN2:0,colonyFreeZoomN2:1,
     colonyOrbitAzimuthT7n:0,colonyOrbitElevationT7n:.7,colonyInspectionZoomCOLVIS2:1,
     colonyPreviousAutoRotateHF11R3:autoRotate,infrastructureVisuals:[],
@@ -75,6 +76,7 @@ describe('GENESIS 39.2-HF2 — retorno a la ficha orbital',()=>{
       // The independent surface clock survives the orbital rewind.
       expect(c['surfaceTemporal39']?.spinDay).toBe(48);expect(c['surfaceTemporal39']?.orbitDay).toBe(91);
       expect(c['surfaceTemporal39']?.elapsed).toBe(172800);expect(c['surfaceTemporal39']?.paused).toBe(true);
+      expect(c['surfaceTemporal39']?.timeMode401).toBe('PHYSICAL');expect(c.skyPanelOpen401()).toBe(false);expect(c.skyTimeMode401()).toBe('INSPECTION');
       expect(c['surfaceOrbitalReturn39']).toBeNull();expect(c.surfaceOrbitalPlaceholderHeight39()).toBe(0);
       // Next visit captures the new framing, not the one from the first visit.
       f.camera.position.x+=.7;const next=f.camera.position.clone();f.enter();c.exitColonyInspectionCOLVIS2();

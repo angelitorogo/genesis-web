@@ -96,7 +96,7 @@
 
   @if (environmentMapOpen396() && colonyInspectionIndexCOLVIS2() === null && environmentAvailable396()) {
     <section class="environment-map396" data-testid="environment-map-396" aria-label="Cartografía ambiental regional">
-      <header><strong>Cartografía ambiental · 39.6</strong>
+      <header><strong>Cartografía ambiental</strong>
         <label>Capa <select #environmentSelector396 [value]="environmentLayer396()" (change)="chooseEnvironmentLayer396(environmentSelector396.value)">
           @for (layer of environmentMaps396; track layer.id) {<option [value]="layer.id">{{layer.label}}</option>}
         </select></label>
@@ -126,7 +126,7 @@
   }
   @if (surfacePickMode39()) {
     <div class="scientific-preview__surface-selection39" data-testid="surface-selection-39">
-      <div><small>COORDENADAS GEOGRÁFICAS · 39.1</small><span role="status">{{surfaceFeedback39()}}</span></div>
+      <div><small>COORDENADAS GEOGRÁFICAS</small><span role="status">{{surfaceFeedback39()}}</span></div>
       <div class="scientific-preview__surface-coordinate39">
         <label>Latitud (°)<input #latitude39 type="number" min="-90" max="90" step="0.0001" [value]="surfaceRegionSelected39()?.latitude ?? ''" /></label>
         <label>Longitud (°)<input #longitude39 type="number" step="0.0001" [value]="surfaceRegionSelected39()?.longitude ?? ''" /></label>
@@ -194,13 +194,14 @@
       @let colony = colonyInspectionDetailsT7c();
       <aside class="scientific-preview__colony-panel" data-testid="t7c-colony-details" [attr.data-surface-entry]="surfaceExplorationActive39() ? 'coordinates' : 'colony'">
         <header>
-          <div><small>{{surfaceExplorationActive39() ? 'EXPLORACIÓN SUPERFICIAL · 39.2' : 'INSPECCIÓN COLONIAL · COLVIS.2'}}</small>
+          <div><small>{{surfaceExplorationActive39() ? 'EXPLORACIÓN SUPERFICIAL' : 'INSPECCIÓN COLONIAL'}}</small>
             <h3>{{colony ? 'Colonia confirmada ' + ((colonyInspectionIndexCOLVIS2() ?? 0) + 1) : colonyHostBodyLabelT7d()}}</h3>
           </div>
           <button type="button" class="scientific-preview__action"
             data-testid="t7c-colony-close" (click)="exitColonyInspectionCOLVIS2()"
-            aria-label="Cerrar inspección colonial">CERRAR ✕</button>
+            aria-label="Cerrar exploración superficial">CERRAR ✕</button>
         </header>
+        <div class="scientific-preview__colony-scroll" tabindex="0" role="region" aria-label="Controles y datos de la superficie">
         <div class="scientific-preview__colony-views" role="group" aria-label="Modo de vista colonial">
           <button type="button" class="scientific-preview__action"
             data-testid="colsurf-n2-colony-view"
@@ -220,28 +221,82 @@
             </section>
           }
         }
+        <button type="button" class="scientific-preview__action" data-testid="sky-panel-toggle-401"
+          [attr.aria-expanded]="skyPanelOpen401()" (click)="toggleSkyPanel401()">{{skyPanelOpen401()?'OCULTAR INFORMACIÓN ASTRONÓMICA':'INFORMACIÓN ASTRONÓMICA'}}</button>
+        @if(skyPanelOpen401()) {
+          <section class="sky-panel-401" data-testid="sky-panel-401" aria-label="Información astronómica local">
+            @if(skyPanelData401(); as info) {
+              <small class="sky-panel-401__caption">Estado del cielo local · geometría estimada</small>
+              <strong class="sky-panel-401__state">{{info.visualState}}</strong>
+              <dl>@for(item of info.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+              @if(info.daylightNote){<p class="sky-panel-401__note" data-testid="sky-daylight-note-401">{{info.daylightNote}}</p>}
+              @if(info.lightPercent!==null){
+                <small>Fracción iluminada del ciclo estimado (horizonte geométrico)</small>
+                <div class="sky-panel-401__bar" role="img" [attr.aria-label]="'Fracción de iluminación: '+info.lightPercent.toFixed(1)+' %'">
+                  <span [style.width.%]="info.lightPercent"></span>
+                </div>
+                <div class="sky-panel-401__legend"><span>Luz {{info.lightPercent.toFixed(1).replace('.',',')}} %</span><span>Oscuridad {{(100-info.lightPercent).toFixed(1).replace('.',',')}} %</span></div>
+              }
+              @if(info.progressPercent!==null){<p>Progreso del ciclo desde la culminación inferior: {{info.progressPercent.toFixed(1).replace('.',',')}} %</p>}
+              @if(info.stars.length){
+                <h4 class="sky-panel-401__heading">Estrellas locales</h4>
+                <small class="sky-panel-401__caption">Elevación respecto al horizonte</small>
+                <div class="sky-panel-401__legend" aria-hidden="true"><span>−90°</span><span>0°</span><span>+90°</span></div>
+                @for(star of info.stars; track $index){
+                  <div class="sky-panel-401__star">
+                    <div class="sky-panel-401__star-title"><strong>{{star.label}}</strong><strong class="sky-panel-401__elevation">{{star.elevation}}</strong></div>
+                    <span>{{star.state}}</span>
+                    <div class="sky-panel-401__elevation-track" aria-hidden="true"><span [style.left.%]="star.elevationPercent" [class.sky-panel-401__elevation-marker--below]="!star.aboveHorizon"></span></div>
+                    <span>Declinación: {{star.declination}} · Luz directa: {{star.transmission}}</span>
+                    @if(star.solarDay!==null){<span>Día solar: {{star.solarDay}}</span>}
+                  </div>
+                }
+              }
+              <details class="sky-panel-401__details" data-testid="sky-panel-details-401">
+                <summary>Sobre estos datos</summary>
+                <p>Las duraciones son estimaciones geométricas sin relieve, eclipses ni refracción. La elevación representa la geometría reconstruida del visor, no efemérides físicas completas. La escala muestra solo elevación, no azimut ni separación entre estrellas. «Luz directa» indica la transmisión luminosa del visor, no la irradiación ni la visibilidad óptica. La estrella dominante corresponde a la iluminación directa del visor. Los ciclos individuales no mostrados aún no se han determinado.</p>
+              </details>
+            } @else {<small>No resuelto · esperando datos del cielo local.</small>}
+          </section>
+        }
         <p class="scientific-preview__colony-hint" data-testid="surface-nav1-help">
           Ctrl + arrastrar · desplazar &nbsp;·&nbsp; WASD / flechas · navegar<br>
           Mayús · acelerar &nbsp;·&nbsp; Alt + flechas · orientar<br>
           Táctil: dos dedos · desplazar / pellizcar · zoom<br>
           Home · restablecer vista. Navegación limitada a la región cargada.
         </p>
-        <div class="scientific-preview__colony-playback" aria-label="Reloj de la colonia">
-          <span class="scientific-preview__clock-label">VELOCIDAD DEL RELOJ ASTRONÓMICO</span>
+        <div class="scientific-preview__colony-playback" aria-label="Reloj astronómico">
+          <span class="scientific-preview__clock-label">Modo del reloj astronómico</span>
+          <div class="scientific-preview__clock-direction" role="group" aria-label="Modo temporal">
+            <button type="button" class="scientific-preview__action" data-testid="sky-clock-inspection-401" [attr.aria-pressed]="skyTimeMode401()==='INSPECTION'" (click)="setSkyTimeMode401('INSPECTION')">Ciclo visual</button>
+            <button type="button" class="scientific-preview__action" data-testid="sky-clock-physical-401" [attr.aria-pressed]="skyTimeMode401()==='PHYSICAL'" (click)="setSkyTimeMode401('PHYSICAL')">Tiempo físico</button>
+          </div>
+          <p class="scientific-preview__clock-help" data-testid="sky-clock-mode-help-401">
+            {{skyTimeMode401()==='PHYSICAL' ? 'Respeta los períodos físicos del cuerpo. A ×1, un segundo real equivale a un segundo astronómico.' : 'Facilita la exploración del cielo con una cadencia de rotación visual de referencia, independiente del período físico del cuerpo.'}}
+          </p>
+          <span class="scientific-preview__clock-label">Velocidad de reproducción</span>
           <div class="scientific-preview__clock-controls">
             <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-slower"
               aria-label="Disminuir velocidad astronómica" [disabled]="colonySpeedIndexHF12()===0"
               (click)="changeColonySpeedHF12(-1)">−</button>
             <div class="scientific-preview__clock-value" aria-live="polite" data-testid="colsurf-n2-hf12-speed">
-              <strong>{{ colonyTimeDirectionHF15()===-1 ? '−' : '+' }}×{{ colonySpeedHF12().factor }}</strong>
-              <span>{{ colonySpeedHF12().label }}</span>
+              <strong>{{ colonyTimeDirectionHF15()===-1 ? '−' : '' }}×{{ colonySpeedHF12().factor }}</strong>
+              <span>{{ colonyAnimationPausedN2() ? 'En pausa' : colonyTimeDirectionHF15()===-1 ? 'Retroceso' : 'Avance' }}</span>
             </div>
             <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-faster"
               aria-label="Aumentar velocidad astronómica" [disabled]="colonySpeedIndexHF12()===colonyMaxSpeedIndexHF12"
               (click)="changeColonySpeedHF12(1)">+</button>
           </div>
-          <span class="scientific-preview__clock-cycle">Ciclo de referencia: {{ colonySpeedHF12().cycle }}</span>
-          <span class="scientific-preview__clock-label">SENTIDO DEL TIEMPO</span>
+          <div class="scientific-preview__clock-cycle" data-testid="sky-clock-rate-401">
+            @if(skyTimeMode401()==='PHYSICAL') {
+              <span>{{colonyAnimationPausedN2()?'Al reanudar, por cada segundo real:':'Por cada segundo real de reproducción:'}}</span>
+              <strong>{{colonySpeedHF12().factor}} {{colonySpeedHF12().factor===1?'segundo astronómico':'segundos astronómicos'}}</strong>
+            } @else {
+              <span>Rotación visual de referencia:</span>
+              <strong>{{colonySpeedHF12().cycle}} de reproducción</strong>
+            }
+          </div>
+          <span class="scientific-preview__clock-label">Sentido del tiempo</span>
           <div class="scientific-preview__clock-direction" role="group" aria-label="Sentido del tiempo">
             <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf15-reverse"
               [attr.aria-pressed]="colonyTimeDirectionHF15()===-1" (click)="setColonyTimeDirectionHF15(-1)">« RETROCEDER</button>
@@ -252,8 +307,9 @@
             data-testid="colsurf-n2-animation-pause"
             [attr.aria-pressed]="colonyAnimationPausedN2()"
             (click)="toggleColonyAnimationPauseN2()">
-            {{ colonyAnimationPausedN2() ? 'REANUDAR ANIMACIÓN' : 'PAUSAR ANIMACIÓN' }}
+            {{ colonyAnimationPausedN2() ? 'Reanudar reloj' : 'Pausar reloj' }}
           </button>
+          <small class="scientific-preview__clock-note">Solo afecta a la visualización. No altera la evolución del universo.</small>
         </div>
         @if (surfaceSettlementCount39()>0) {
           <small>{{surfaceSettlementCount39()}} edificios reconstruidos (no observados)</small>
@@ -357,12 +413,29 @@
             [attr.aria-expanded]="colonyEclipseDiagnosticOpenHF14()"
             (click)="toggleColonyEclipseDiagnosticHF14()">DIAGNÓSTICO DE ECLIPSES E ILUMINACIÓN</button>
           @if (colonyEclipseDiagnosticOpenHF14()) {
-            <dl>
-              @for (row of colonyEclipseDiagnosticHF14(); track row.label) {
-                <div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
-              }
-            </dl>
-            <small>La reconstrucción óptica usa discos magnificados; no modifica la irradiancia científica.</small>
+            @let light = surfaceLightSummaryHF4();
+            <section class="surface-light-summary-hf4" aria-label="Resumen de eclipses e iluminación">
+              @if (light.rows.length) {
+                <dl class="surface-light-summary-hf4__global">
+                  @for (row of light.rows; track row.label) {
+                    <div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+                  }
+                </dl>
+                @if (light.stars.length) {
+                  <strong>Estrellas locales</strong>
+                  @for (star of light.stars; track star.id) {
+                    <div class="surface-light-summary-hf4__star">
+                      <div class="surface-light-summary-hf4__heading"><strong>{{star.name}}</strong><span>{{star.state}}</span></div>
+                      <dl>
+                        @for (row of star.rows; track row.label) {<div><dt>{{row.label}}</dt><dd>{{row.value}}</dd></div>}
+                        @if (star.color) {<div><dt>Color aparente</dt><dd class="surface-light-summary-hf4__color"><i [style.background-color]="star.color" aria-hidden="true"></i>{{star.color}}</dd></div>}
+                      </dl>
+                    </div>
+                  }
+                }
+                <small>Estimaciones del cielo representado. Luz relativa a la referencia visual, no irradiación física. Color estelar de referencia, sin corrección atmosférica.</small>
+              } @else {<small>No hay datos de iluminación disponibles.</small>}
+            </section>
           }
         </div>
         @if (colonyHostModeHF11()) {
@@ -372,11 +445,11 @@
               (click)="toggleColonyHostDiagnosticHF11R3()">DIAGNÓSTICO DEL PLANETA ANFITRIÓN</button>
             @if (colonyHostDiagnosticOpenHF11R3()) {
               <dl>
-                @for (row of colonyHostDiagnosticHF11R3(); track row.label) {
+                @for (row of surfaceHostRowsHF4(colonyHostDiagnosticHF11R3()); track row.label) {
                   <div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
                 }
               </dl>
-              <small>Geometría de reconstrucción; la visibilidad habilitada no certifica el dibujo de píxeles.</small>
+              <small>Valores estimados a partir de la geometría del cielo representado.</small>
             }
           </div>
         }
@@ -392,10 +465,8 @@
             @if (activeSurfaceRegion39(); as region) {
               <div><dt>Latitud</dt><dd>{{region.latitude.toFixed(4)}}°</dd></div>
               <div><dt>Longitud</dt><dd>{{region.longitude.toFixed(4)}}°</dd></div>
-              <div><dt>Versión de coordenadas</dt><dd>{{region.version}}</dd></div>
               <div><dt>Clase del atlas orbital</dt><dd>{{surfaceGeographyLabel39()}}</dd></div>
             }
-            <div><dt>Generador geológico</dt><dd>{{surfaceGeologyVersionLabel39()}}</dd></div>
             <div><dt>Hidrología local</dt><dd>{{surfaceLocalHydrologyLabel39()}}</dd></div>
             @if (surfaceHydrologySummary39(); as hydrology) {
               <div><dt>Agua superficial</dt><dd>{{hydrology.surface}}</dd></div>
@@ -409,7 +480,7 @@
             @if (!colony) {
               @if (surfaceEnvironment39(); as environment) {
                 <div><dt>Temperatura media del mundo</dt><dd>{{temperatureLabel396(environment.temperatureKelvin)}}</dd></div>
-                <div><dt>Presión del mundo</dt><dd>{{environment.pressurePascal===null?'No disponible':environment.pressurePascal+' Pa'}}</dd></div>
+                <div><dt>Presión del mundo</dt><dd>{{surfacePressureLabelHF4(environment.pressurePascal)}}</dd></div>
               }
             }
             @if (colony) {
@@ -422,6 +493,7 @@
             }
           </dl>
         </details>
+        </div>
       </aside>
     }
 
@@ -429,9 +501,9 @@
       <aside class="scientific-preview__orbital-debug" data-testid="visciv6e-planet-diagnostic"
         [attr.data-tier]="debug.tier" [attr.data-stations]="debug.stations"
         [attr.data-rings]="debug.rings">
-        <strong>VISCIV.6e · DEPURACIÓN ORBITAL</strong>
-        <span>{{ debug.tier }} · SAT {{ debug.satellites }} · EST {{ debug.stations }} · AROS {{ debug.rings }}</span>
-        <small>Capa {{ artificialSatellitesVisible() ? 'ON' : 'OFF' }} · Visual procedural, no observación confirmada</small>
+        <strong>Infraestructura orbital (diagnóstico)</strong>
+        <span>Satélites: {{ debug.satellites }} · Estaciones: {{ debug.stations }} · Anillos: {{ debug.rings }}</span>
+        <small>Capa {{ artificialSatellitesVisible() ? 'activada' : 'desactivada' }} · Visual procedural, no observación confirmada</small>
       </aside>
     }
 
