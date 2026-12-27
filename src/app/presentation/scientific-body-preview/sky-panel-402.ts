@@ -1,3 +1,4 @@
+import type {SkyAtmosphereRay404} from '../../simulation/astronomy/sky-atmosphere-404';
 import {skyAngles402,skyContact402,skyHorizonDepression402,skyShadow402,skyUnit402,skyDot402,SKY_AU_KM_402,
   type SkyFrame402,type SkyVector402} from '../../simulation/astronomy/sky-geometry-402';
 import {hf16DiscVisibility,type HF16HorizonProfile} from '../infrastructure/colsurf-n2-hf16-topographic-horizon';
@@ -20,6 +21,8 @@ export interface SkyBodyInput402 {
   readonly stellar403?:Readonly<{kind:'NONE'|'CONTACT'|'PARTIAL'|'ANNULAR'|'TOTAL';coverage:number;calibrated:boolean;ringTransmission:number|null}>;
   readonly directRemaining403?:number;
   readonly fluxEarth403?:number|null;
+  readonly atmosphere404?:SkyAtmosphereRay404;
+  readonly physicalAtmosphere404HF1?:SkyAtmosphereRay404;
 }
 const RAD=180/Math.PI;
 const number=(n:number,digits=2)=>n.toLocaleString('es-ES',{maximumFractionDigits:digits});
@@ -71,6 +74,12 @@ export function skyBodyDetails402(body:SkyBodyInput402,frame:SkyFrame402,radiusM
     rows.push({label:'Eclipse físico',value:e.calibrated?({NONE:'Sin eclipse',CONTACT:'Contacto',PARTIAL:'Parcial',ANNULAR:'Anular',TOTAL:'Total'} as const)[e.kind]:'No resuelto'});
     if(e.calibrated)rows.push({label:'Cobertura física',value:`${number(e.coverage*100,2)} %`});
     if(valid(e.ringTransmission))rows.push({label:'Transmisión anular de la luz disponible',value:`${number(e.ringTransmission*100,2)} %`});
+  }
+  if(body.atmosphere404){
+    const atmosphere=body.atmosphere404;
+    const physical=body.physicalAtmosphere404HF1??atmosphere;
+    rows.push({label:'Transmisión atmosférica en tres bandas (estimada)',value:valid(physical.estimatedTransmission01)?`${number(physical.estimatedTransmission01*100,2)} %`:'No resuelta'});
+    rows.push({label:'Ganancia atmosférica directa (visor)',value:`${number(atmosphere.directGain01*100,1)} %`});
   }
   if(valid(body.directRemaining403))rows.push({label:'Luz directa local restante (visor)',value:`${number(body.directRemaining403*100,2)} %`});
   if(valid(body.fluxEarth403))rows.push({label:'Irradiancia sin ocultar (relativa a Tierra)',value:number(body.fluxEarth403,6)});

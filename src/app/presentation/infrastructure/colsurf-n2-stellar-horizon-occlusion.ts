@@ -15,6 +15,8 @@ export interface ColsurfN2IlluminatingSource {
   readonly physicallyResolved?:boolean;
   readonly angularRadiusRadians?:number;
   readonly sourceStarColorHex?:string;
+  readonly atmosphereDirect404?:number;
+  readonly atmosphereColor404?:readonly [number,number,number];
   readonly transmission01?:number;
   readonly directTransmissionHF14?:number;
   /** HF16: fracción óptica del disco disponible sobre el relieve del enclave. */
@@ -170,9 +172,10 @@ export function colsurfN2CreateStellarHorizonGate(
         const direction=new THREE.Vector3(source.x,source.y,source.z);
         if(!Number.isFinite(direction.lengthSq())||direction.lengthSq()<1e-12)return;
         const transmission=clamp01(source.transmission01??1);
-        result.push({direction:direction.normalize(),full:light.color.clone().multiplyScalar(original[index]!*transmission),
+        result.push({direction:direction.normalize(),full:light.color.clone().multiplyScalar(original[index]!*transmission*clamp01(source.atmosphereDirect404??1)),
           applied:light.color.clone().multiplyScalar(light.intensity),discRadius:source.angularRadiusRadians??0,
-          diffuseHF4e:light.color.clone().multiplyScalar(clamp01(source.weight01??0)*transmission)});
+          diffuseHF4e:(source.atmosphereColor404&&/^#[0-9a-f]{6}$/i.test(source.sourceStarColorHex??'')?new THREE.Color(source.sourceStarColorHex!):light.color.clone())
+            .multiplyScalar(clamp01(source.weight01??0)*transmission)});
       });
       return result;
     },
@@ -181,7 +184,7 @@ export function colsurfN2CreateStellarHorizonGate(
       directions.forEach((light,index)=>{
         const source=active[index];
         light.intensity=localUp===null?original[index]!:original[index]! *
-          (source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1):0);
+          (source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1)*clamp01(source.atmosphereDirect404??1):0);
         // Keep the existing lights and gains; move the light along the same
         // sky direction, restoring the original fiche pose on exit/fallback.
         if(localUp!==null&&source?.dynamicDirection403){
@@ -198,6 +201,9 @@ export function colsurfN2CreateStellarHorizonGate(
         // apply their own stellar chroma. Restore their original white lights.
         if(localUp!==null&&source&&/^#[0-9a-f]{6}$/i.test(source.sourceStarColorHex??''))light.color.set(source.sourceStarColorHex!);
         else light.color.copy(originalColors[index]!);
+        if(localUp!==null&&source?.atmosphereColor404){
+          tint.setRGB(...source.atmosphereColor404);light.color.multiply(tint);
+        }
       });
       // El hemisferio original ilumina mallas PBR desde todas las direcciones,
       // incluso bajo sus normales. HF2 anulaba soles ocultos, pero este relleno

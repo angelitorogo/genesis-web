@@ -45,8 +45,9 @@ export function createSurfaceStarVisualSURF2(identity:StellarVisualIdentitySURF2
   // The canonical photosphere shader explicitly uses display RGB floats,
   // while Three's SpriteMaterial color is linear. Keep each convention.
   const warmDisplay=new THREE.Color(232/255,163/255,111/255);
+  const filterLinear404=new THREE.Color(1,1,1),filterDisplay404=new THREE.Color(1,1,1);
   const update=(diameter:number,diameterPixels:number,worldPerPixel:number,
-      coreVisible:boolean,coreTransmission:number,haloTransmission:number,haze:number,rank:number,skyColor?:THREE.Color)=>{
+      coreVisible:boolean,coreTransmission:number,haloTransmission:number,haze:number,rank:number,skyColor?:THREE.Color,spectralFilter404?:readonly [number,number,number])=>{
     const scale=diameter/(2*identity.radiusScene);
     // The .5 unit sphere uses the existing HF5 presentation diameter.
     core.scale.setScalar(diameter);
@@ -57,6 +58,12 @@ export function createSurfaceStarVisualSURF2(identity:StellarVisualIdentitySURF2
     if(skyColor)skyFloor.copy(skyColor).convertLinearToSRGB();else skyFloor.setRGB(0,0,0);
     (material.uniforms['uBaseColor']!.value as THREE.Color).copy(baseColor).lerp(warmDisplay,haze*.49);
     (material.uniforms['uHotColor']!.value as THREE.Color).copy(hotColor).lerp(warmDisplay,haze*.49);
+    if(spectralFilter404){
+      filterLinear404.setRGB(...spectralFilter404);
+      filterDisplay404.copy(filterLinear404).convertLinearToSRGB();
+      (material.uniforms['uBaseColor']!.value as THREE.Color).multiply(filterDisplay404);
+      (material.uniforms['uHotColor']!.value as THREE.Color).multiply(filterDisplay404);
+    }
     const pointWeight=stellarPointWeightORBVIS1R3(diameterPixels);
     for(let i=0;i<layers.length;i++){
       const layer=layers[i]!,s=layer.sprite;
@@ -66,6 +73,7 @@ export function createSurfaceStarVisualSURF2(identity:StellarVisualIdentitySURF2
       s.scale.set(size,size,1);s.position.copy(core.position);
       s.renderOrder=rank+i+1;
       s.material.color.copy(layer.color).lerp(warmLinear,haze*(layer.role==='outer'||layer.role==='inner'?.70:.49));
+      if(spectralFilter404)s.material.color.multiply(filterLinear404);
       s.material.opacity=layer.opacity*haloTransmission;
       s.visible=s.material.opacity>0;
     }

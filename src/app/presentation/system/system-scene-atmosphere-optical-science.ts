@@ -178,15 +178,7 @@ export function buildAtmosphereOpticalScienceV1(
   const stellarContinuumRelativeTo550Nm = input.stellarEffectiveTemperatureKelvin === null ||
     input.referenceBolometricFluxEarth === 0
     ? null
-    : (() => {
-      const temperatureKelvin = input.stellarEffectiveTemperatureKelvin;
-      const centerLog = planckLogSpectralRadiance(550, temperatureKelvin);
-      return bands(
-        Math.exp(planckLogSpectralRadiance(450, temperatureKelvin) - centerLog),
-        1,
-        Math.exp(planckLogSpectralRadiance(650, temperatureKelvin) - centerLog),
-      );
-    })();
+    : atmosphereStellarContinuumV1(input.stellarEffectiveTemperatureKelvin);
 
   return Object.freeze({
     version: ATMOSPHERE_OPTICAL_SCIENCE_VERSION,
@@ -214,6 +206,15 @@ function compositionMoments(
     polarizabilitySquared: components.reduce((sum, item) =>
       sum + item.moleFraction01 * POLARIZABILITY_ANGSTROM_CUBED[item.gas] ** 2, 0) / total,
   };
+}
+
+/** Same ATM-VIS continuum for each resolved ordinary photosphere in SkyModel. */
+export function atmosphereStellarContinuumV1(temperatureKelvin:number): AtmosphereOpticalScienceBandsV1|null {
+  if(!Number.isFinite(temperatureKelvin)||temperatureKelvin<=0)return null;
+  const centerLog=planckLogSpectralRadiance(550,temperatureKelvin);
+  const result=bands(Math.exp(planckLogSpectralRadiance(450,temperatureKelvin)-centerLog),1,
+    Math.exp(planckLogSpectralRadiance(650,temperatureKelvin)-centerLog));
+  return [result.at450Nm,result.at550Nm,result.at650Nm].every(Number.isFinite)?result:null;
 }
 
 function planckLogSpectralRadiance(wavelengthNanometers: number, temperatureKelvin: number): number {

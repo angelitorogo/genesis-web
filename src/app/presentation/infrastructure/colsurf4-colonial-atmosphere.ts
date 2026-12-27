@@ -67,17 +67,17 @@ export function colsurf4AtmosphereTintFromModel(...sources:readonly unknown[]):s
 /** Una presión conocida nula significa cielo negro. Para una luna cuya
  * atmósfera se conoce solo cualitativamente se usa densidad visual moderada,
  * SIN registrar ni inferir una presión atmosférica científica. */
-export function colsurf4SkyProfile(env:Colsurf3Environment):Colsurf4SkyProfile{
+export function colsurf4SkyProfile(env:Colsurf3Environment,molecularTintHex?:string|null):Colsurf4SkyProfile{
   const pa=env.pressurePascal;
   const present=env.atmospherePresent===false?false:
-    (pa!==null&&Number.isFinite(pa)?pa>=20:env.atmospherePresent===true);
+    (pa!==null&&Number.isFinite(pa)?pa>0:env.atmospherePresent===true);
   if(!present)return Object.freeze({hasAtmosphere:false,skyHex:'#02040a',
     horizonHex:'#02040a',hazeNearFootprints:0,hazeFarFootprints:0,opticalDensity01:0});
-  const pressurePa=pa!==null&&Number.isFinite(pa)?Math.max(20,pa):42000;
+  const pressurePa=pa!==null&&Number.isFinite(pa)?Math.max(0,pa):42000;
   const density=clamp(Math.log1p(pressurePa/400)/Math.log1p(101325/400));
   const thin=1-clamp((density-.24)/.64);
   const thick=clamp((density-.78)/.65);
-  const tint=color(colsurf4NormalizeAtmosphereTint(env.atmosphereTintHex)??(env.moon?'#a4a4a4':DEFAULT_SKY));
+  const tint=color(colsurf4NormalizeAtmosphereTint(env.atmosphereTintHex)??colsurf4NormalizeAtmosphereTint(molecularTintHex)??(env.moon?'#a4a4a4':DEFAULT_SKY));
   // En gases muy tenues domina la oscuridad; en densos la dispersión lava el color.
   const luminous=blend(tint,env.moon?[12,12,12]:[7,13,24],thin*.88);
   const milky=blend(luminous,env.moon?[209,209,209]:[204,209,213],thick*.58);
@@ -85,7 +85,8 @@ export function colsurf4SkyProfile(env:Colsurf3Environment):Colsurf4SkyProfile{
   // bajo esa capa se vuelve lechosa aunque el gas sea azul. No usar albedo.
   const localCloud=clamp(env.cloudCoverageFraction01??0);
   const overcast=smoothCloud(localCloud)*.80;
-  const skyHex=hex(blend(milky,env.moon?[225,225,225]:[222,225,226],overcast));
+  const thinPresence=clamp(pressurePa/20);
+  const skyHex=mixHex('#02040a',hex(blend(milky,env.moon?[225,225,225]:[222,225,226],overcast)),thinPresence);
   // El horizonte no debe teñir el terreno del mismo azul que el cielo.
   // Se permite una ligera mezcla con el albedo superficial SOLO en la bruma,
   // nunca en el color del cielo, para que la transición lea como superficie.
@@ -100,8 +101,8 @@ export function colsurf4SkyProfile(env:Colsurf3Environment):Colsurf4SkyProfile{
   // atenuación gradual sin teñir de beige el paisaje a corta distancia.
   const near=lerp(300,175,clamp((density-.2)/.9));
   const far=lerp(1850,1000,clamp((density-.2)/.9));
-  return Object.freeze({hasAtmosphere:true,skyHex,horizonHex:horizonMix,
-    hazeNearFootprints:near,hazeFarFootprints:far,opticalDensity01:density});
+  return Object.freeze({hasAtmosphere:true,skyHex,horizonHex:mixHex('#02040a',horizonMix,thinPresence),
+    hazeNearFootprints:near/Math.max(.0001,thinPresence),hazeFarFootprints:far/Math.max(.0001,thinPresence),opticalDensity01:density});
 }
 
 /** Change only the chromaticity of the existing diffuse hemisphere. Preserve

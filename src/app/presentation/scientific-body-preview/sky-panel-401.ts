@@ -1,3 +1,4 @@
+import type {SkyAtmosphereFrame404} from '../../simulation/astronomy/sky-atmosphere-404';
 import type {SkyBodyDetails402} from './sky-panel-402';
 import {skyModel401,type SkyTimeMode401,type SkySource401,type SkySpin401,type SkyCycle401} from '../../simulation/astronomy/sky-model-401';
 /** Narrow read-only contracts, structurally compatible with the confirmed scene.
@@ -18,6 +19,7 @@ export interface SkyPanelSource401 {
   readonly sourceLuminositySolar?:number|null;
   readonly weight01:number;
   readonly directTransmissionHF14?:number;
+  readonly atmosphereDirect404?:number;
 }
 type ColsurfN1DayState='DAY'|'SUNRISE'|'SUNSET'|'CIVIL_TWILIGHT'|'ASTRONOMICAL_TWILIGHT'|'NIGHT';
 
@@ -77,6 +79,8 @@ export function skyPanel401(options:{
   factor:number;direction:-1|1;paused:boolean;visualState:ColsurfN1DayState|null;
   bodyDetails402?:readonly SkyBodyDetails402[];observerNote402?:string|null;
   directBudget403?:number|null;
+  atmosphere404?:SkyAtmosphereFrame404;
+  inspectionAtmosphere404HF1?:SkyAtmosphereFrame404;
   observerRadiusMeters402?:number;observerHeightMeters402?:number|null;
 }):SkyPanel401 {
   const {reference}=options;
@@ -88,7 +92,7 @@ export function skyPanel401(options:{
   const sources:SkySource401[]=real.map(({source,direction})=>({id:source.sourceStarId!,direction,luminous:true,resolution:'RECONSTRUCTED',
     stellarOrbitHours:reference.simple&&source.sourceStarId===refId?reference.period:null,
     meanCycle:reference.simple&&source.sourceStarId===refId,
-    directTransmission01:source.directTransmissionHF14??null,visualWeight01:source.weight01}));
+    directTransmission01:source.directTransmissionHF14===undefined?null:source.directTransmissionHF14*(source.atmosphereDirect404??1),visualWeight01:source.weight01}));
   const complete=reference.stars.length>0&&reference.stars.every(s=>
     // An unmodelled or unconfirmed luminous channel makes a global duration unsafe.
     ((s.sourceLuminositySolar===0||s.sourceLuminositySolar===null&&s.compactHostAccretionLuminositySolar===0)&&!positive(s.compactHostAccretionLuminositySolar))||sources.some(v=>v.id===s.id));
@@ -136,7 +140,12 @@ export function skyPanel401(options:{
     ...(options.observerNote402?[{label:'Referencia de posición',value:options.observerNote402}]:[]),
     ...(ref?[{label:'Referencia estelar',value:title(ref.id)}]:[]),
     ...(model.dominantVisualId?[{label:'Estrella dominante',value:title(model.dominantVisualId)}]:[]),
-    ...(options.directBudget403!=null? [{label:'Luz estelar directa restante (respecto a la ganancia sin ocultar)',value:`${number(options.directBudget403*100)} %`}]:[]),
+    ...(options.directBudget403!=null? [{label:options.atmosphere404?'Luz estelar directa restante (ocultaciones y atmósfera)':'Luz estelar directa restante (respecto a la ganancia sin ocultar)',value:`${number(options.directBudget403*100)} %`}]:[]),
+    ...(options.atmosphere404?[{label:'Óptica atmosférica',value:options.atmosphere404.column.status==='VACUUM'?'Sin atmósfera':options.atmosphere404.column.status==='MOLECULAR'?'Dispersión molecular estimada':'Columna no resuelta; apariencia reconstruida'},
+      ...(valid(options.atmosphere404.molecularFraction)&&options.atmosphere404.column.status==='MOLECULAR'?[{label:'Columna molecular vertical restante (estimada)',value:`${number(options.atmosphere404.molecularFraction*100,2)} %`}]:[])]:[]),
+    ...(options.atmosphere404?.column.status==='MOLECULAR'&&options.inspectionAtmosphere404HF1&&
+      options.inspectionAtmosphere404HF1.heightMeters!==options.atmosphere404.heightMeters&&valid(options.inspectionAtmosphere404HF1.molecularFraction)?
+      [{label:'Columna de inspección (reconstruida)',value:`${number(options.inspectionAtmosphere404HF1.molecularFraction*100,2)} %`}]:[]),
     {label:'Modo temporal',value:skyClockSummary401(options.mode,options.factor,options.direction,options.paused)},
   ];
   return {rows,daylightNote,bodies402:options.bodyDetails402?.filter(b=>!model.sources.some(s=>s.id===b.id)),

@@ -1,3 +1,4 @@
+import {colsurfAtmosphere404} from '../infrastructure/colsurf-atmosphere-404';
 import {skyDynamicSources403,skyHostSources403,skyDirectBudget403} from '../../simulation/astronomy/sky-stellar-403';
 import type {HF14BodyGeometry} from '../infrastructure/colsurf-n2-hf14-eclipses';
 import {surfacePressureLabelHF4,surfaceLightSummaryHF4,surfaceHostRowsHF4,type SurfaceLightSummaryHF4} from './surface-readable-hf4';
@@ -999,8 +1000,8 @@ export class ScientificBodyPreview
     const up403=new THREE.Vector3(0,1,0).applyQuaternion(site.site.getWorldQuaternion(new THREE.Quaternion()));
     const directBudget403=skyDirectBudget403(night.localSourcesHF11R4().filter(s=>s.physicallyResolved!==false).map(s=>({weight:s.weight01,
       horizon:colsurfN2DirectStarTransmission(up403,s),
-      conditional:s.directTransmissionHF14??s.transmission01??1})));
-    this.skyPanelData401.set(buildSkyPanel401({directBudget403:directBudget403.fraction,spin,kind:moon?'moon':'planet',orbitalHours:moon?moon.orbit.orbitalPeriodDays*24:reference.period,
+      conditional:(s.directTransmissionHF14??s.transmission01??1)*(s.atmosphereDirect404??1)})));
+    this.skyPanelData401.set(buildSkyPanel401({atmosphere404:night.atmosphereFrame404?.(),inspectionAtmosphere404HF1:night.inspectionAtmosphereFrame404HF1?.(),directBudget403:directBudget403.fraction,spin,kind:moon?'moon':'planet',orbitalHours:moon?moon.orbit.orbitalPeriodDays*24:reference.period,
       reference,sources,latitude:coord.latitude,longitude:coord.longitude,altitudeLabel:height,instantDays:this.localSimulationDay,
       mode:this.skyTimeMode401(),factor:this.colonySpeedHF12().factor,direction:this.colonyTimeDirectionHF15(),paused:this.colonyAnimationPausedN2(),
       visualState:night.dayState401?.()?.state??null,
@@ -1025,7 +1026,7 @@ export class ScientificBodyPreview
       if(!star)continue; // respect confirmed scene identities; no generated names
       const physical=this.colonyProjectedStars402.find(s=>s.id===id);
       const directGain=source.weight01*colsurfN2DirectStarTransmission(localUp,source)*
-        (source.directTransmissionHF14??source.transmission01??1);
+        (source.directTransmissionHF14??source.transmission01??1)*(source.atmosphereDirect404??1);
       const calibrated=Number.isFinite(source.distanceAuHF14)&&source.distanceAuHF14!>0;
       const physicalRadius=physical?physical.angularRadius:calibrated?source.angularRadiusRadians??null:null;
       add({id,name:star.title,kind:star.compactHostKind?'Objeto compacto':'Estrella',
@@ -1033,8 +1034,8 @@ export class ScientificBodyPreview
         distanceKm:physical?physical.distanceAu*SKY_AU_KM_402:calibrated?source.distanceAuHF14!*SKY_AU_KM_402:null,
         physicalRadiusRadians:physicalRadius,parallaxRadians:physical?.parallaxRadians,
         horizonDirection:physical?horizonDirection(physical.direction):null,horizonProfile:this.skyHorizonProfile402,
-        directGain01:directGain,stellar403:source.eclipse403,fluxEarth403:source.geometry403?.fluxEarth,
-        directRemaining403:colsurfN2DirectStarTransmission(localUp,source)*(source.directTransmissionHF14??source.transmission01??1),
+        directGain01:directGain,stellar403:source.eclipse403,fluxEarth403:source.geometry403?.fluxEarth,atmosphere404:source.atmosphereRay404,physicalAtmosphere404HF1:this.colonyNightN1?.physicalAtmosphereRay404HF1?.(source),
+        directRemaining403:colsurfN2DirectStarTransmission(localUp,source)*(source.directTransmissionHF14??source.transmission01??1)*(source.atmosphereDirect404??1),
         approximation:source.dynamicDirection403?'Efemérides dinámicas relativas al anfitrión; escala y ganancia de inspección conservadas.':physical?'Efemérides del motor orbital orientadas al cielo actual. La posición estelar representada conserva la reconstrucción existente.':'Dirección representada; distancia calibrada por el modelo si está disponible.'});
       seen.add(id);
     }
@@ -1267,7 +1268,14 @@ export class ScientificBodyPreview
     // El albedo del suelo NUNCA determina el cielo. Cielo negro sin aire.
     // Se restauran background y fog al cerrar la inspección.
     if(this.scene&&environment){
-      const atmosphere=colsurf4SkyProfile(environment);
+      // Resolve the *observed* world's column, never borrow the host planet's
+      // pressure, composition or gravity for a lunar surface.
+      const planet404=entry.planet,moon404=entry.moon;
+      const radius404=moon404?.radiusEarth??planet404?.radiusEarth;
+      const optical404=colsurfAtmosphere404(environment,radius404!==undefined?radius404*SKY_EARTH_RADIUS_KM_402*1000:null,
+        moon404?null:planet404?.surface,moon404?null:planet404?.opticalSurfaceGravityMetersPerSecondSquared,
+        moon404?null:planet404?.opticalReferenceInsolationEarth,moon404?null:planet404?.opticalPhotosphereTemperatureKelvin);
+      const atmosphere=colsurf4SkyProfile(environment,optical404.molecularTintHex);
       this.colonySkyPreviousCOLSURF4=this.scene.background;
       this.colonySkyAppliedCOLSURF4=true;
       // COLSURF.4R4: color óptico uniforme. El fondo de textura R3 creaba
@@ -1304,7 +1312,7 @@ export class ScientificBodyPreview
           ?surfaceBackgroundSeed39(worldKey,worldVariant):seed;
         this.colonyNightN1=attachColsurfN1LocalNight(
           this.scene,site.site,site.footprintScene,skySeed,environment,natural||this.colonyLightingHF10!==null,entry.surfaceMesh,
-          this.colonySurfaceContextT7e?.horizonHF16());
+          this.colonySurfaceContextT7e?.horizonHF16(),optical404,site.bodyRadiusScene);
         // Aun sin activar «Mostrar lunas», sus órbitas existen y son fuente
         // válida del cielo. No inventamos ni duplicamos cuerpos físicos.
         this.colonyMoonOrbitsN1=this.lunarModelsHF11R3()
@@ -5174,7 +5182,8 @@ export class ScientificBodyPreview
     const observerEarth402=this.colonyInspectedPlanetHF11R1&&this.skyObserverOffsetWorld402?
       this.skyObserverOffsetWorld402.clone().multiplyScalar(this.colonyInspectedPlanetHF11R1.radiusEarth):undefined;
     night.update(camera,this.colonyStellarSourcesN1,moons,
-      this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15,this.colonyOrbitalNightFillSourcesHF4(),hostObserverHorizonHF5R3,observerEarth402,this.colonyExtraOccluders403);
+      this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15,this.colonyOrbitalNightFillSourcesHF4(),hostObserverHorizonHF5R3,observerEarth402,this.colonyExtraOccluders403,
+      this.skyObserverSample402?.altitudeMeters??this.skyObserverSample402?.heightMeters??null,this.skyObserverOffsetWorld402);
     this.updateSkyPanel401();
     this.colonySurfaceContextT7e?.updateOrbitalNightHF4b?.(night.orbitalObserverHF1b?.(),camera);
     const targets=this.colonyProjectedPlanetsHF14.map(p=>({id:p.id,label:p.label,visible:night.planetVisibleHF14?.(p.id)??false}));
