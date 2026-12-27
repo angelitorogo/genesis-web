@@ -706,6 +706,17 @@ describe('GENESIS 40.1 · panel astronómico opcional',()=>{
       expect(panel()?.textContent).not.toContain('Día solar:');
       expect(panel()?.querySelector('.sky-panel-401__elevation-track span')).not.toBeNull();
       expect(panel()?.textContent).toContain('53,9°');
+      const previousPanel=component.skyPanelData401()!;
+      component.skyPanelData401.set({...previousPanel,bodies402:[{id:'host-planet',name:'Anfitrión confirmado',kind:'Planeta anfitrión',elevation:'30°',rows:[{label:'Azimut geográfico',value:'90°'},{label:'Distancia al centro',value:'384.400 km'}],note:'Geometría estimada.'}],
+        stars:previousPanel.stars.map(star=>({...star,details402:{id:'star-a',name:star.label,kind:'Estrella',elevation:star.elevation,rows:[{label:'Dirección de la sombra geométrica',value:'270°'}],note:null}}))});
+      fixture.detectChanges();
+      const otherBodies=panel()?.querySelector<HTMLDetailsElement>('[data-testid="sky-bodies-402"]');
+      expect(otherBodies?.open).toBe(false);otherBodies!.open=true;
+      const bodyDetails=otherBodies?.querySelector<HTMLDetailsElement>('[data-testid="sky-body-402"]');
+      expect(bodyDetails?.open).toBe(false);bodyDetails!.open=true;
+      expect(bodyDetails?.textContent).toContain('Anfitrión confirmado');expect(bodyDetails?.textContent).toContain('384.400 km');
+      expect(panel()?.querySelector('[data-testid="sky-body-star-402"]')?.textContent).toContain('270°');
+      expect(panel()?.textContent).not.toContain('host-planet');expect(panel()?.textContent).not.toContain('star-a');
       component.colonyAnimationPausedN2.set(true);
       root.querySelector<HTMLButtonElement>('[data-testid="sky-clock-physical-401"]')!.click();fixture.detectChanges();
       expect(component.skyTimeMode401()).toBe('PHYSICAL');expect(component.colonyAnimationPausedN2()).toBe(true);

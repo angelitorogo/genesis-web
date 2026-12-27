@@ -844,7 +844,7 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
 
   /** Ordenación global REAL antes de paginar. Los valores ausentes siempre al final.
    * El índice compuesto evita cargar todos los objetos en el componente Angular. */
-  private async sortedPage(filter:UniversalArchiveFilter38Bis):Promise<UniversalArchivePage38Bis>{
+  private async sortedPage(filter:UniversalArchiveFilter38Bis,allowed?:ReadonlySet<string>):Promise<UniversalArchivePage38Bis>{
     const field=filter.sortKey??'name';
     const option=archiveSortOption38BisB3(filter.category,field);
     const {scope,category,galaxyIndex,subtype}=filter;
@@ -862,7 +862,8 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
     const select=(available:0|1)=>{
       const prefix=[...head,available];
       let cursor=this.sortRows.where(index).between(prefix,[...prefix,[]],false,true);
-      if(searchPrefix || numericRange)cursor=cursor.filter(row=>
+      if(allowed || searchPrefix || numericRange)cursor=cursor.filter(row=>
+        (!allowed || allowed.has(row.galaxyIndex)) &&
         (!searchPrefix || namegen1ArchiveTitleMatches(row.sortTitle,searchPrefix,row.historicalTitle)) &&
         (!numericRange || available===1 && typeof row.value==='number' &&
           (filter.minimum===null||filter.minimum===undefined||row.value>=filter.minimum) &&
@@ -888,12 +889,37 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
 
   async page(filter:UniversalArchiveFilter38Bis):Promise<UniversalArchivePage38Bis> {
     await this.open();
-    return this.transaction('r',this.rows,this.sortRows,()=>this.pageInTransactionArchfast2(filter));
+    if(filter.publishedGalaxiesArchfast4===undefined)
+      return this.transaction('r',this.rows,this.sortRows,()=>this.pageInTransactionArchfast2(filter));
+    // Metadata and the selected page must see the SAME committed revision.
+    // Staging batches and queue completion are never prerequisites for reading.
+    return this.transaction('r',[this.rows,this.sortRows,this.sections,this.sortRevisions],async()=>{
+      const {scope,category,galaxyIndex}=filter;
+      const requested=new Set(filter.publishedGalaxiesArchfast4!.filter(g=>galaxyIndex===null||g===galaxyIndex));
+      const all=await this.sections.where('[scope+category]').equals([scope,category]).toArray();
+      const sections=all.filter(s=>requested.has(s.galaxyIndex));
+      const field=archiveSortOption38BisB3(category,filter.sortKey??'name').key;
+      const revisions=field==='name'?[]:await this.sortRevisions.bulkGet(sections.map(s=>
+        sortRevisionId(scope,category,s.galaxyIndex,field)));
+      const sorted=field==='name'?sections:sections.filter((s,i)=>revisions[i]?.sourceRevision===s.sourceRevision);
+      // A new/temporarily unavailable sort may fall back to the published
+      // alphabetical list, but NEVER ignore an active numeric range.
+      const fallbackToName=field!=='name'&&sorted.length===0&&sections.length>0&&
+        filter.minimum==null&&filter.maximum==null;
+      const eligible=fallbackToName?sections:sorted;
+      const coverage={requested:requested.size,published:sections.length,sorted:sorted.length,fallbackToName};
+      if(!eligible.length)return {items:[],total:0,page:1,pageSize:filter.pageSize,totalPages:1,publishedCoverageArchfast4:coverage};
+      // Fast path: no per-row predicates for the usual fully published scope.
+      const relevant=all.filter(s=>galaxyIndex===null||s.galaxyIndex===galaxyIndex);
+      const allowed=eligible.length===relevant.length?undefined:new Set(eligible.map(s=>s.galaxyIndex));
+      const result=await this.pageInTransactionArchfast2(fallbackToName?{...filter,sortKey:'name'}:filter,allowed);
+      return {...result,publishedCoverageArchfast4:coverage};
+    });
   }
-  private async pageInTransactionArchfast2(filter:UniversalArchiveFilter38Bis):Promise<UniversalArchivePage38Bis> {
+  private async pageInTransactionArchfast2(filter:UniversalArchiveFilter38Bis,allowed?:ReadonlySet<string>):Promise<UniversalArchivePage38Bis> {
     if(filter.sortKey && filter.sortKey!=='name' &&
       archiveSortOption38BisB3(filter.category,filter.sortKey).kind!=='name')
-      return this.sortedPage(filter);
+      return this.sortedPage(filter,allowed);
     const {scope,category,galaxyIndex,subtype}=filter;
     const prefix=universalArchiveFilterKey38Bis(filter.search);
     const indexedPrefix=namegen1ArchiveIndexPrefix(prefix);
@@ -903,7 +929,8 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
     const index=galaxyIndex!==null&&subtype!==null?'[scope+category+galaxyIndex+subtype+sortTitle]':
       galaxyIndex!==null?'[scope+category+galaxyIndex+sortTitle]':
       subtype!==null?'[scope+category+subtype+sortTitle]':'[scope+category+sortTitle]';
-    const range=this.rows.where(index).between(low,high,true,true);
+    const indexedRange=this.rows.where(index).between(low,high,true,true);
+    const range=allowed?indexedRange.filter(row=>allowed.has(row.galaxyIndex)):indexedRange;
     if(prefix){
       // Historic titles can have a completely different prefix. Use the two
       // indexes, deduplicate by canonical row ID, then order before pagination.
@@ -912,7 +939,7 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
         range.filter(row=>namegen1ArchiveTitleMatches(row.sortTitle,prefix,row.historicalTitle)).toArray(),
         this.rows.where('[scope+category+historicalTitle]')
           .between([scope,category,prefix],[scope,category,prefix+'\uffff'],true,true)
-          .filter(row=>(galaxyIndex===null||row.galaxyIndex===galaxyIndex)&&(subtype===null||row.subtype===subtype)).toArray(),
+          .filter(row=>(!allowed||allowed.has(row.galaxyIndex))&&(galaxyIndex===null||row.galaxyIndex===galaxyIndex)&&(subtype===null||row.subtype===subtype)).toArray(),
       ]);
       const rows=[...new Map([...current,...historical].map(row=>[row.id,row] as const)).values()];
       rows.sort((a,b)=>{const order=a.sortTitle<b.sortTitle?-1:a.sortTitle>b.sortTitle?1:a.id<b.id?-1:a.id>b.id?1:0;return filter.descending?-order:order;});

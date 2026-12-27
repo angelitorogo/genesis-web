@@ -126,4 +126,30 @@ describe('38.bis-T3b — apertura por metadatos y actualización solo CONFIRMED'
     expect(ensure).not.toHaveBeenCalled();
     expect(index.ensureSort38BisT3).not.toHaveBeenCalled();
   });
+  it('ARCHFAST.4 abre una página publicada aunque una galaxia esté pendiente y la biología tarde',async()=>{
+    const key=new UniverseGenerationKey(UniverseSeed.parse(seed),GeneratorVersion.V3),scope=archive38BisScope(key);
+    const galaxies=[{index:'0',title:'Galaxia 0',stateCode:5},{index:'1',title:'Galaxia 1',stateCode:5}];
+    const sections=galaxies.map(g=>({scope,category:'planets' as const,galaxyIndex:g.index,count:1,sourceRevision:'r1',indexedAtEpochMs:1,knowledgeComplete:true}));
+    const jobs=[{id:'pending',scope,universeSeed:seed,generatorVersionCode:3,category:'planets',galaxyIndex:'0',status:'RUNNING',serial:1,attempts:0,updatedAtEpochMs:1,startedAtEpochMs:1}];
+    const row={id:'old',scope,category:'planets',galaxyIndex:'0',subtype:'ALL',title:'Anterior',sortTitle:'anterior',subtitle:'',cells:{},actions:[]};
+    let release!:()=>void;
+    const barrier=new Promise<void>(resolve=>{release=resolve;});
+    const store={enqueueNamegen1Migration:vi.fn(async()=>0),openingSnapshot38BisT3b:vi.fn(async()=>({progress:{sections,sortRevisions:[],checkpoints:[]},jobs,paused:false})),
+      page:vi.fn(async()=>({items:[row],total:1,page:1,pageSize:25,totalPages:1,publishedCoverageArchfast4:{requested:2,published:2,sorted:2,fallbackToName:false}}))};
+    const index={knownGalaxies:vi.fn(async()=>galaxies),store,enrichVisibleBiologyB1:vi.fn(async()=>{await barrier;return [row];})};
+    TestBed.configureTestingModule({providers:[GenesisUniversalArchiveFacade38Bis,
+      {provide:GENESIS_LOCAL_REPOSITORIES,useValue:{universeRepository:{getAll:async()=>[key]}}},
+      {provide:UniverseSeedFacade,useValue:{resolvePersistedUniverse:()=>key}},
+      {provide:GenesisUniversalArchiveIndex38Bis,useValue:index}]});
+    const facade=TestBed.inject(GenesisUniversalArchiveFacade38Bis);
+    const loading=facade.load(params);
+    try{
+      for(let i=0;i<30&&!facade.page();i++)await Promise.resolve();
+      expect(facade.page()?.items[0]?.id).toBe('old');
+      expect(facade.pageNoticeArchfast4()).toContain('última versión publicada');
+      expect(facade.busy()).toBe(true);
+      expect(store.page).toHaveBeenCalledWith(expect.objectContaining({publishedGalaxiesArchfast4:['0','1']}));
+    }finally{release();await loading;facade.detachArchfast2();}
+  });
+
 });

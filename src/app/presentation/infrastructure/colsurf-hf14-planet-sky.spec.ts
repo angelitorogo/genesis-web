@@ -69,6 +69,20 @@ describe('DYSON.6-HF14 — planetas en el cielo, efemérides y fotometría aprox
     expect(three.magnitude).toBeLessThan(two.magnitude);
     expect(three.direction).toEqual(two.direction);
   });
+  it('40.2: shares orbital samples and observer with the stellar catalogue without changing planet presentation',()=>{
+    const binary={...scene,stars:[...scene.stars,star('B',0,[part('binary')])],motions:[...scene.motions,motion('binary',12,5000,90)]};
+    const expected=projectColsurfPlanetsHF14(binary,'host',0,ref,zero);
+    let stars:readonly import('./colsurf-hf14-planet-sky').StellarSkyPoint402[]=[];
+    const actual=projectColsurfPlanetsHF14(binary,'host',0,ref,zero,s=>{stars=s;});
+    expect(actual).toEqual(expected);
+    expect(stars.map(s=>s.id)).toEqual(['A','B']);
+    expect(stars[0]!.distanceAu).toBeCloseTo(1,10);
+    expect(stars[1]!.distanceAu).toBeGreaterThan(10);
+    const later=projectColsurfPlanetsHF14(binary,'host',0,ref,{x:earthOffset(),y:0,z:0});
+    expect(later[0]!.parallaxRadians402).toBeGreaterThan(0);
+    expect(later[0]!.distanceAu).not.toBe(expected[0]!.distanceAu);
+    function earthOffset(){return EARTH_RADIUS_AU_HF14;}
+  });
   it('solo oculta por sólidos interpuestos, no por cuerpos situados detrás',()=>{
     const target={x:10,y:0,z:0};
     expect(planetSkyBlockedHF14(zero,target,{x:5,y:.01,z:0},.02)).toBe(true);

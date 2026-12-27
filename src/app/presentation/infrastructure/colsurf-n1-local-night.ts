@@ -90,6 +90,7 @@ export interface ColsurfN1Moon {
   readonly centrePlanetRadiiWorld?:THREE.Vector3;
   readonly hostRadiusEarth?:number;
   readonly distancePlanetRadii?:number;
+  readonly parallaxRadians402?:number|null;
   readonly reflectionHF11R4?:Readonly<{albedo:number;color:HF11R4RGB;observer:THREE.Vector3;occluders:readonly {centre:THREE.Vector3;radius:number}[]}>;
 }
 export interface ColsurfN1State {
@@ -118,7 +119,7 @@ export interface ColsurfN1NightBinding {
   eclipseDiagnosticHF14?():readonly {label:string;value:string}[];
   renderHF11R4(renderer:THREE.WebGLRenderer,camera:THREE.Camera,localOrbitalRoots39?:readonly THREE.Object3D[]):void;
   moonRenderStateHF11R3(id:string):HF11R3MoonRenderState|undefined;
-  update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky,planets?:readonly PlanetSkyPoint[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4?:readonly OrbitalNightFillSource39[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null):void;
+  update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky,planets?:readonly PlanetSkyPoint[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4?:readonly OrbitalNightFillSource39[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null,observerEarthRadii402?:THREE.Vector3):void;
   planetVisibleHF14?(id:string):boolean;
   orbitalObserverHF1b?():SurfaceOrbitalObserver39|undefined;
   dispose():void;
@@ -544,7 +545,7 @@ export function attachColsurfN1LocalNight(
         instance.coreExtentRadius??instance.nativeRadius,layers.map(layer=>layer.enabled?.()===false?0:layer.extentRadius));
   };
   const update=(viewCamera:THREE.Camera,sources:readonly ColsurfN1Source[],
-    moonList:readonly ColsurfN1Moon[],viewportHeightPx=720,dysonSky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY,planetList:readonly PlanetSkyPoint[]=[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4:readonly OrbitalNightFillSource39[]=[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null )=>{
+    moonList:readonly ColsurfN1Moon[],viewportHeightPx=720,dysonSky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY,planetList:readonly PlanetSkyPoint[]=[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4:readonly OrbitalNightFillSource39[]=[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null,observerEarthRadii402?:THREE.Vector3 )=>{
     if(!(viewCamera instanceof THREE.PerspectiveCamera))return;
     const camera=viewCamera;
     const skyDistance=colsurfN1SkyDistance(camera);
@@ -565,7 +566,8 @@ export function attachColsurfN1LocalNight(
     // In free look, all consumers use the natural silhouette of the actual eye.
     const activeHorizonHF15=observerHorizonHF15??horizonHF16;
     const parentRadius=host?.hostRadiusEarth??moonList.find(m=>m.hostRadiusEarth!==undefined)?.hostRadiusEarth;
-    const observerEarth=parentRadius&&parentRadius>0?(observer?observer.clone().multiplyScalar(parentRadius):normal.clone().multiplyScalar(parentRadius)):undefined;
+    const observerEarth=observer&&parentRadius&&parentRadius>0?observer.clone().multiplyScalar(parentRadius):
+      observerEarthRadii402??(parentRadius&&parentRadius>0?normal.clone().multiplyScalar(parentRadius):undefined);
     // HOSTVIS can cap the requested angle to fit stable ring volumes. Resolve
     // the same projection before any visibility decisions, not one frame later.
     const hostInstance=host?.createVisual&&Number.isFinite(host.angularRadiusRadians)&&host.angularRadiusRadians>0&&

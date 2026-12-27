@@ -249,12 +249,32 @@
                     <div class="sky-panel-401__elevation-track" aria-hidden="true"><span [style.left.%]="star.elevationPercent" [class.sky-panel-401__elevation-marker--below]="!star.aboveHorizon"></span></div>
                     <span>Declinación: {{star.declination}} · Luz directa: {{star.transmission}}</span>
                     @if(star.solarDay!==null){<span>Día solar: {{star.solarDay}}</span>}
+                    @if(star.details402; as detail){
+                      <details class="sky-panel-401__details" data-testid="sky-body-star-402">
+                        <summary>Posición y sombra</summary>
+                        <dl>@for(item of detail.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                        @if(detail.note){<small>{{detail.note}}</small>}
+                      </details>
+                    }
                   </div>
                 }
               }
+              @if(info.bodies402?.length){
+                <details class="sky-panel-401__details" data-testid="sky-bodies-402">
+                  <summary>Otros cuerpos celestes ({{info.bodies402.length}})</summary>
+                  @for(body of info.bodies402; track body.id){
+                    <details class="sky-panel-401__details" data-testid="sky-body-402">
+                      <summary>{{body.name}} · {{body.elevation}}</summary>
+                      <small>{{body.kind}}</small>
+                      <dl>@for(item of body.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                      @if(body.note){<small>{{body.note}}</small>}
+                    </details>
+                  }
+                </details>
+              }
               <details class="sky-panel-401__details" data-testid="sky-panel-details-401">
                 <summary>Sobre estos datos</summary>
-                <p>Las duraciones son estimaciones geométricas sin relieve, eclipses ni refracción. La elevación representa la geometría reconstruida del visor, no efemérides físicas completas. La escala muestra solo elevación, no azimut ni separación entre estrellas. «Luz directa» indica la transmisión luminosa del visor, no la irradiación ni la visibilidad óptica. La estrella dominante corresponde a la iluminación directa del visor. Los ciclos individuales no mostrados aún no se han determinado.</p>
+                <p>Las duraciones son estimaciones geométricas sin relieve, eclipses ni refracción. La elevación representa la geometría reconstruida del visor, no efemérides físicas completas. La escala muestra solo elevación, no azimut ni separación entre estrellas. «Luz directa» indica la transmisión luminosa del visor, no la irradiación ni la visibilidad óptica. La estrella dominante corresponde a la iluminación directa del visor. Los ciclos individuales no mostrados aún no se han determinado. Las posiciones orbitales y las direcciones representadas se distinguen cuando difieren. La posición del observador y el horizonte dependen de la reconstrucción disponible; el porcentaje del disco sobre el relieve no incluye eclipses, brillo ni refracción. Las sombras indicadas son estimaciones geométricas sobre el plano tangente, no mapas de sombras medidos.</p>
               </details>
             } @else {<small>No resuelto · esperando datos del cielo local.</small>}
           </section>

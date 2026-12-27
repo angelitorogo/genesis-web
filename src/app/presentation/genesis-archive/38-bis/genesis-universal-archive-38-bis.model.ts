@@ -153,7 +153,16 @@ export interface UniversalArchiveSection38Bis {
   readonly civilizationTierCounts?:UniversalArchiveCivilizationTierCounts38Bis;
 }
 
+/** Coverage of the committed read model, not of the work in staging. */
+export interface ArchivePublishedCoverageArchfast4 {
+  readonly requested:number;
+  readonly published:number;
+  readonly sorted:number;
+  readonly fallbackToName:boolean;
+}
+
 export interface UniversalArchivePage38Bis {
+  readonly publishedCoverageArchfast4?:ArchivePublishedCoverageArchfast4;
   readonly items:readonly UniversalArchiveRow38Bis[];
   readonly total:number;
   readonly page:number;
@@ -162,6 +171,8 @@ export interface UniversalArchivePage38Bis {
 }
 
 export interface UniversalArchiveFilter38Bis {
+  /** Optional confirmed-galaxy allowlist for a non-blocking published read. */
+  readonly publishedGalaxiesArchfast4?:readonly string[];
   readonly scope:string;
   readonly category:UniversalArchiveIndexedCategory38Bis;
   readonly galaxyIndex:string|null;

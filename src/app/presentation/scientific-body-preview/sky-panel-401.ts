@@ -1,3 +1,4 @@
+import type {SkyBodyDetails402} from './sky-panel-402';
 import {skyModel401,type SkyTimeMode401,type SkySource401,type SkySpin401,type SkyCycle401} from '../../simulation/astronomy/sky-model-401';
 /** Narrow read-only contracts, structurally compatible with the confirmed scene.
  * Keeping this adapter pure lets it be tested without Angular or WebGL. */
@@ -22,7 +23,8 @@ type ColsurfN1DayState='DAY'|'SUNRISE'|'SUNSET'|'CIVIL_TWILIGHT'|'ASTRONOMICAL_T
 
 export interface SkyPanel401 {
   readonly rows:readonly {label:string;value:string}[];
-  readonly stars:readonly {label:string;elevation:string;elevationPercent:number;aboveHorizon:boolean;declination:string;state:string;solarDay:string|null;transmission:string}[];
+  readonly stars:readonly {label:string;elevation:string;elevationPercent:number;aboveHorizon:boolean;declination:string;state:string;solarDay:string|null;transmission:string;details402?:SkyBodyDetails402}[];
+  readonly bodies402?:readonly SkyBodyDetails402[];
   readonly daylightNote:string|null;
   readonly lightPercent:number|null;
   readonly progressPercent:number|null;
@@ -73,6 +75,8 @@ export function skyPanel401(options:{
   sources:readonly {source:SkyPanelSource401;direction:SkySource401['direction']}[];
   latitude:number;longitude:number;altitudeLabel:string|null;instantDays:number;mode:SkyTimeMode401;
   factor:number;direction:-1|1;paused:boolean;visualState:ColsurfN1DayState|null;
+  bodyDetails402?:readonly SkyBodyDetails402[];observerNote402?:string|null;
+  observerRadiusMeters402?:number;observerHeightMeters402?:number|null;
 }):SkyPanel401 {
   const {reference}=options;
   const real=options.sources.filter(({source})=>source.physicallyResolved!==false&&!!source.sourceStarId&&positive(source.weight01)&&
@@ -88,7 +92,7 @@ export function skyPanel401(options:{
     // An unmodelled or unconfirmed luminous channel makes a global duration unsafe.
     ((s.sourceLuminositySolar===0||s.sourceLuminositySolar===null&&s.compactHostAccretionLuminositySolar===0)&&!positive(s.compactHostAccretionLuminositySolar))||sources.some(v=>v.id===s.id));
   const model=skyModel401({spin:options.spin,kind:options.kind,orbitalPeriodHours:options.orbitalHours,
-    latitudeDegrees:options.latitude,longitudeDegrees:options.longitude,altitudeMeters:null,radiusMeters:null,instantDays:options.instantDays,
+    latitudeDegrees:options.latitude,longitudeDegrees:options.longitude,altitudeMeters:options.observerHeightMeters402??null,radiusMeters:options.observerRadiusMeters402??null,instantDays:options.instantDays,
     referenceId:refId,sources,completeSources:complete});
   const title=(id:string)=>reference.stars.find(s=>s.id===id)?.title||`Estrella ${Math.max(1,sources.findIndex(s=>s.id===id)+1)}`;
   const ref=model.reference;
@@ -128,11 +132,13 @@ export function skyPanel401(options:{
     {label:'Latitud',value:valid(options.latitude)?`${number(options.latitude,4)}°`:unresolved},
     {label:'Longitud',value:valid(options.longitude)?`${number(options.longitude,4)}°`:unresolved},
     {label:'Altura sobre superficie',value:options.altitudeLabel??unresolved},
+    ...(options.observerNote402?[{label:'Referencia de posición',value:options.observerNote402}]:[]),
     ...(ref?[{label:'Referencia estelar',value:title(ref.id)}]:[]),
     ...(model.dominantVisualId?[{label:'Estrella dominante',value:title(model.dominantVisualId)}]:[]),
     {label:'Modo temporal',value:skyClockSummary401(options.mode,options.factor,options.direction,options.paused)},
   ];
-  return {rows,daylightNote,stars:model.sources.map(s=>({label:title(s.id),elevation:`${number(s.elevationDegrees)}°`,
+  return {rows,daylightNote,bodies402:options.bodyDetails402?.filter(b=>!model.sources.some(s=>s.id===b.id)),
+    stars:model.sources.map(s=>({label:title(s.id),details402:options.bodyDetails402?.find(b=>b.id===s.id),elevation:`${number(s.elevationDegrees)}°`,
       elevationPercent:Math.max(0,Math.min(100,(s.elevationDegrees+90)/1.8)),aboveHorizon:s.elevationDegrees>=0,
       declination:`${number(s.declinationDegrees)}°`,
       state:s.elevationDegrees>0?'Sobre el horizonte':s.elevationDegrees<0?'Bajo el horizonte':'En el horizonte',

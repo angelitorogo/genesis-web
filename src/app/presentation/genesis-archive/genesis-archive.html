@@ -393,6 +393,9 @@
             @if (!facade.count(facade.category()!).knowledgeComplete) { Recuento provisional: podrían faltar registros biológicos o galaxias por indexar. }
           </p>
           @if (facade.page(); as page) {
+            @if (facade.pageNoticeArchfast4(); as notice) {
+              <p class="archive-coverage" role="status" data-testid="archive-published-notice">{{notice}}</p>
+            }
             <div class="archive-page-info">
               <strong>{{page.total.toLocaleString('es-ES')}} resultados indexados</strong>
               <span>Página {{page.page}} / {{page.totalPages}}</span>

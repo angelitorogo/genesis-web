@@ -61,8 +61,7 @@ export class GenesisUniversalArchiveFacade38Bis {
   private readonly submittingSignalArchfast2=signal(false);
   readonly submittingArchfast2=this.submittingSignalArchfast2.asReadonly();
   readonly pausedArchfast2=this.pausedSignalArchfast2.asReadonly();
-  // Prevent a stale derived cache from showing rows until the live discovery
-  // revision has been verified for every selected galaxy in this navigation.
+  // Freshness of published fragments, independent of their availability to read.
   private readonly verifiedSectionsSignal=signal<ReadonlySet<string>>(new Set<string>());
   private readonly verifiedStatisticsSignal=signal<ReadonlySet<string>>(new Set<string>());
   private readonly progressSignal=signal('');
@@ -183,6 +182,21 @@ export class GenesisUniversalArchiveFacade38Bis {
   // Sectores permanece como código de lectura histórica, pero no es una categoría visible.
   readonly categories=UNIVERSAL_ARCHIVE_CATEGORIES_38BIS.filter(category=>category.id!=='sectors');
   readonly indexedGalaxies=computed(()=>this.galaxies().length);
+  readonly pageNoticeArchfast4=computed(()=>{
+    const page=this.page(),category=this.category(),selected=this.selectedGalaxy();
+    if(!page||!category||category==='galaxies')return '';
+    const coverage=page.publishedCoverageArchfast4;
+    const updating=this.updateJobsSignalArchfast1().some(j=>j.category===category&&(selected===null||j.galaxyIndex===selected));
+    const required=selected===null?this.galaxies().map(g=>g.index):[selected];
+    const stale=required.some(g=>!this.verifiedSectionsSignal().has(g));
+    const messages:string[]=[];
+    if(coverage?.published===0)messages.push('Todavía no hay fragmentos publicados para esta selección.');
+    else if(updating||stale)messages.push('Mostrando la última versión publicada del índice. Los cambios recientes se incorporarán en segundo plano.');
+    if(coverage&&coverage.published<coverage.requested)messages.push(`Catálogo disponible: ${coverage.published} de ${coverage.requested} galaxias.`);
+    if(coverage?.fallbackToName)messages.push('Ordenación solicitada aún no disponible: mostrando temporalmente por nombre, sin cambiar tus filtros.');
+    else if(coverage&&coverage.sorted<coverage.requested&&this.sortKey()!=='name')messages.push(`Ordenación disponible: ${coverage.sorted} de ${coverage.requested} galaxias. Resultados parciales.`);
+    return messages.join(' ');
+  });
   readonly sortOptions=computed(()=>{
     const category=this.category();
     return category===null||category==='galaxies'?[]:archiveSortOptions38BisB3(category);
@@ -336,9 +350,9 @@ export class GenesisUniversalArchiveFacade38Bis {
           :stale>0?`${stale} ordenaciones pendientes de reconstrucción; utiliza «Actualizar índice» si deseas reconciliarlas.`
             :'Índices científicos y ordenaciones actualizados.');
       // Legacy cleanup is maintenance, not an Archive-opening prerequisite.
+      if(dirty.length>0||paused)this.schedulePendingRefresh38BisT3(key,scope,call);
       await this.refreshPage();
       if(call!==this.loadSequence)return;
-      if(dirty.length>0||paused)this.schedulePendingRefresh38BisT3(key,scope,call);
       // Solo la categoría colonial abierta se recupera, y exclusivamente en
       // galaxias sin revisión T7b. Esto evita la reconstrucción universal al entrar.
       if(colonialCategory38BisT7b!==null && staleColonialIndices38BisT7b.length>0){
@@ -392,6 +406,11 @@ export class GenesisUniversalArchiveFacade38Bis {
           this.sectionsSignal(),sections,selected,selectedGalaxy);
         this.sectionsSignal.set(sections);
         const previousVerified=this.verifiedSectionsSignal();
+        const field=this.sortKey();
+        const relevantSorts=(value:ArchiveProgressSnapshot38BisB4)=>value.sortRevisions
+          .filter(r=>r.category===selected&&r.field===field&&(selectedGalaxy===null||r.galaxyIndex===selectedGalaxy))
+          .map(r=>JSON.stringify([r.galaxyIndex,r.sourceRevision])).sort().join('|');
+        const sortChanged=field!=='name'&&relevantSorts(this.progressSnapshotSignal())!==relevantSorts(snapshot);
         this.verifiedSectionsSignal.set(new Set(sections.filter(s=>s.category===selected&&
           !pending.has(s.category+'|'+s.galaxyIndex)&&
           !(selected!==null && ['colonies','colonized-planets','colonized-moons'].includes(selected)&&
@@ -411,7 +430,7 @@ export class GenesisUniversalArchiveFacade38Bis {
         const verified=this.verifiedSectionsSignal();
         const changed=previousVerified.size!==verified.size||[...previousVerified].some(g=>!verified.has(g));
         if(selected!==null&&selected!=='galaxies' &&
-            (visibleFragmentChanged||changed||this.pageSignal()===null))
+            (visibleFragmentChanged||sortChanged||changed||this.pageSignal()===null))
           await this.refreshPage();
         if(jobs.length||paused)this.schedulePendingRefresh38BisT3(key,scope,call,paused?5000:2200);
       })().catch(error=>{
@@ -436,38 +455,50 @@ export class GenesisUniversalArchiveFacade38Bis {
     if(this.state()!=='ready'||category===null||scope===''){this.pageSignal.set(null);return;}
     if(category==='galaxies'){this.pageSignal.set(null);return;}
     if(this.galaxies().length===0){this.pageSignal.set({items:[],total:0,page:1,pageSize:this.pageSize(),totalPages:1});return;}
-    const required=this.selectedGalaxy()===null?this.galaxies().map(g=>g.index):[this.selectedGalaxy()!];
+    const key=this.generationKey!;
+    const galaxies=this.galaxies();
+    const selectedGalaxy=this.selectedGalaxy();
+    const required=selectedGalaxy===null?galaxies.map(g=>g.index):[selectedGalaxy];
     const sortKey=this.sortKey();
-    if(sortKey!=='name'){
+    const isCurrent=()=>pageRequest===this.pageRequestSequence&&scope===this.scopeSignal()&&category===this.category();
+    // Read before scheduling any missing work. The previous committed rows are
+    // available even if a knowledge job is RUNNING, PENDING, ERROR or paused.
+    const page=await this.index.store.page({scope,category,galaxyIndex:selectedGalaxy,
+      publishedGalaxiesArchfast4:required,
+      subtype:this.selectedSubtype(),search:this.search(),descending:this.direction()==='desc',
+      sortKey,minimum:this.minimum(),maximum:this.maximum(),
+      page:this.pageNumber(),pageSize:this.pageSize()});
+    if(!isCurrent())return;
+    // Do not wait for live biology reads on the first paint. Cached rows are
+    // previously published; biology is shown as unresolved until verified.
+    const biological=category==='planets'||category==='moons';
+    const titles=new Map(galaxies.map(g=>[g.index,g.title]));
+    const withGalaxy=(row:typeof page.items[number])=>({...row,cells:{...row.cells,galaxy:titles.get(row.galaxyIndex)??row.galaxyIndex}});
+    const initial=biological?{...page,items:page.items.map(row=>withGalaxy({...row,cells:{...row.cells,
+      life:'No evaluable',colonies:'No evaluable',civilization:'No evaluable'}}))}:page;
+    this.pageSignal.set(initial);
+    // Both follow-ups are independent of publishing the already-readable page.
+    const enrich=async()=>{
+      if(!biological||!page.items.length)return;
+      const items=await this.index.enrichVisibleBiologyB1(key,page.items);
+      if(isCurrent())this.pageSignal.set({...page,items:items.map(withGalaxy)});
+    };
+    const queueMissingSort=async()=>{
+      if(sortKey==='name'||!isCurrent())return;
       const snapshot=this.progressSnapshotSignal();
       const current=new Map(snapshot.sections.filter(s=>s.category===category).map(s=>[s.galaxyIndex,s.sourceRevision]));
       const revisions=new Map(snapshot.sortRevisions.filter(s=>s.category===category&&s.field===sortKey)
         .map(s=>[s.galaxyIndex,s.sourceRevision]));
       const missing=required.filter(g=>!current.has(g)||revisions.get(g)!==current.get(g));
-      if(missing.length){
-        // Persist all selected galaxies before beginning any sorting. No UI
-        // coroutine owns the work; route changes only detach the reader.
-        const queued=new Set(this.updateJobsSignalArchfast1().filter(job=>job.category===category).map(job=>job.galaxyIndex));
-        const toQueue=missing.filter(g=>!queued.has(g)||!revisions.has(g));
-        if(toQueue.length)await this.enqueueArchfast2(this.generationKey!,toQueue.map(g=>({category,galaxyIndex:g})),sortKey);
-        if(pageRequest===this.pageRequestSequence)this.pageSignal.set(null);
-        return;
-      }
-    }
-    if(!required.every(g=>this.verifiedSectionsSignal().has(g))){
-      this.pageSignal.set(null);return;
-    }
-    const page=await this.index.store.page({scope,category,galaxyIndex:this.selectedGalaxy(),
-      subtype:this.selectedSubtype(),search:this.search(),descending:this.direction()==='desc',
-      sortKey,minimum:this.minimum(),maximum:this.maximum(),
-      page:this.pageNumber(),pageSize:this.pageSize()});
-    // Solo la página visible consulta registros biológicos certificados.
-    const enriched=category==='planets'||category==='moons'
-      ?{...page,items:(await this.index.enrichVisibleBiologyB1(this.generationKey!,page.items))
-        .map(row=>({...row,cells:{...row.cells,galaxy:
-          this.galaxies().find(g=>g.index===row.galaxyIndex)?.title??row.galaxyIndex}}))}:page;
-    if(pageRequest===this.pageRequestSequence && scope===this.scopeSignal() && category===this.category())
-      this.pageSignal.set(enriched);
+      const queued=new Set(this.updateJobsSignalArchfast1().filter(job=>job.category===category).map(job=>job.galaxyIndex));
+      const toQueue=missing.filter(g=>!queued.has(g)||!revisions.has(g));
+      if(toQueue.length)await this.enqueueArchfast2(key,toQueue.map(g=>({category,galaxyIndex:g})),sortKey);
+    };
+    // A failed enrichment/queue submission must not erase a published list.
+    // No detached UI coroutine writes to a different navigation.
+    await Promise.all([enrich(),queueMissingSort()].map(work=>work.catch(error=>{
+      if(isCurrent())this.errorSignal.set(error instanceof Error?error.message:String(error));
+    })));
   }
 
   /** Shared persistent producer for the manual plan, targeted diagnostics and

@@ -1,4 +1,5 @@
 import {apparentSolarDayHours} from '../../domain/planetary/planet-rotation-properties';
+import {skyFrame402,skyAngles402,skyHorizonDepression402} from './sky-geometry-402';
 
 /** Read-only astronomy. Directions use the body's fixed axes (+Y north,
  * longitude zero at -X, increasing towards +Z). No rendering or persistence. */
@@ -104,8 +105,7 @@ export function skySolarCycle401(spin:SkySpin401,source:Pick<SkySource401,'stell
 
 /** Geometric depression of a spherical horizon; no atmospheric refraction. */
 export function skyHorizon401(radiusMeters:number|null,altitudeMeters:number|null):number {
-  return positive(radiusMeters)&&finite(altitudeMeters)&&altitudeMeters>=0
-    ?-Math.acos(clamp(radiusMeters/(radiusMeters+altitudeMeters)))/RAD:0;
+  return (skyHorizonDepression402(radiusMeters,altitudeMeters)??0)/RAD;
 }
 
 /** Fraction above a fixed geometric horizon with fixed declination. This is
@@ -130,15 +130,15 @@ export function skyDaylight401(latitude:number,declination:number,horizon:number
 export function skyModel401(input:SkyInput401) {
   const {spin}=input;
   const validObserver=Number.isFinite(input.latitudeDegrees)&&Math.abs(input.latitudeDegrees)<=90&&Number.isFinite(input.longitudeDegrees)&&Number.isFinite(input.instantDays);
-  const latitude=input.latitudeDegrees*RAD,longitude=wrap(input.longitudeDegrees*RAD);
-  const normal={x:-Math.cos(latitude)*Math.cos(longitude),y:Math.sin(latitude),z:Math.cos(latitude)*Math.sin(longitude)};
+  const longitude=wrap(input.longitudeDegrees*RAD);
+  const frame=skyFrame402(input.latitudeDegrees,input.longitudeDegrees);
   const horizon=skyHorizon401(input.radiusMeters,input.altitudeMeters);
   const sources:SkySourceState401[]=[];
   const seen=new Set<string>();
-  if(validObserver)for(const source of input.sources){
+  if(validObserver&&frame)for(const source of input.sources){
     const direction=source.luminous&&source.id&&!seen.has(source.id)?unit(source.direction):null;
     if(!direction)continue;seen.add(source.id);
-    const elevation=Math.asin(clamp(normal.x*direction.x+normal.y*direction.y+normal.z*direction.z))/RAD;
+    const elevation=skyAngles402(direction,frame)!.elevationRadians/RAD;
     const declination=Math.asin(clamp(direction.y))/RAD;
     const cycle=skySolarCycle401(spin,source);
     const daylight:SkyDaylight401=cycle.kind==='STATIONARY'&&source.resolution==='CALCULATED'?{

@@ -32,7 +32,7 @@ describe('38.bis-b2 — metadatos etiqueta/valor en todos los listados',()=>{
   const stub={
     state:signal<'ready'>('ready'),error:signal(''),universes:signal([]),galaxies:signal([]),
     selectedUniverseRef:signal('UNIVERSO-PRUEBA'),indexedGalaxies:signal(1),
-    category:selectedCategory,page:selectedPage,busy:signal(false),progress:signal(''),
+    category:selectedCategory,page:selectedPage,pageNoticeArchfast4:signal(''),busy:signal(false),progress:signal(''),
     indexProgress:signal([]),indexProgressStored:signal(0),indexProgressTotal:signal(0),
     globalIndexProgressArchfast3HF1:signal({completed:0,total:0,percent:0,label:'0 %'}),
     sortIndexStats38BisT3:signal({valid:0,stale:0}),dirtyJobCount38BisT3:signal(0),

@@ -33,7 +33,7 @@ describe('38.bis — Archivo GENESIS universal',()=>{
     pausedArchfast2:signal(false),setPausedArchfast2:vi.fn(async()=>undefined),
     submittingArchfast2:signal(false),manualPlanPendingArchfast2:signal(false),detachArchfast2:vi.fn(),
     updateJobsArchfast1,
-    page,selectedGalaxy:signal(null),selectedSubtype:signal(null),
+    page,pageNoticeArchfast4:signal(''),selectedGalaxy:signal(null),selectedSubtype:signal(null),
     direction:signal('asc'),pageNumber:signal(1),pageSize:signal(25),
     sortKey:signal('name'),minimum:signal(null),maximum:signal(null),
     sortOptions:computed(()=>category()!==null&&category()!=='galaxies'
@@ -44,7 +44,7 @@ describe('38.bis — Archivo GENESIS universal',()=>{
     load:vi.fn(async()=>undefined),refreshIndex:vi.fn(async()=>undefined),
   };
   beforeEach(()=>{
-    state.set('empty');category.set(null);page.set(null);indexProgress.set([]);
+    state.set('empty');category.set(null);page.set(null);indexProgress.set([]);stub.pageNoticeArchfast4.set('');
     updateJobsArchfast1.set([]);
     stub.globalIndexProgressArchfast3HF1.set({completed:0,total:0,percent:0,label:'0 %'});
     stub.sortKey.set('name');stub.direction.set('asc');
@@ -146,6 +146,18 @@ describe('38.bis — Archivo GENESIS universal',()=>{
     expect(detail?.textContent).toContain('Masa');
     updateJobsArchfast1.set([]);fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="archive-maintenance-detail"]')).toBeNull();
+  });
+  it('mantiene el listado visible durante la actualización y muestra su aviso de versión publicada',()=>{
+    state.set('ready');category.set('planets');
+    page.set({items:[],total:0,page:1,pageSize:25,totalPages:1});
+    stub.pageNoticeArchfast4.set('Mostrando la última versión publicada del índice.');
+    const fixture=TestBed.createComponent(GenesisArchive);fixture.detectChanges();
+    const root=fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="archive-results"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="archive-published-notice"]')?.textContent).toContain('última versión publicada');
+    expect(root.textContent).not.toContain('Preparando listado indexado');
+    stub.pageNoticeArchfast4.set('');fixture.detectChanges();
+    expect(root.querySelector('[data-testid="archive-published-notice"]')).toBeNull();
   });
   it('muestra ordenación específica, búsqueda y rango únicamente para magnitudes numéricas',()=>{
     state.set('ready');category.set('planets');

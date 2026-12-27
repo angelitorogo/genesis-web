@@ -1,5 +1,6 @@
 /** DYSON.6-HF14 — physical ephemerides and reflected-light point sources.
  * Read-only reconstruction; no visual orbital scale, persistence or light bindings. */
+import {skyRelative402} from '../../simulation/astronomy/sky-geometry-402';
 import {SystemOrbitalMotionEngine} from '../../simulation/orbital/system-orbital-motion-engine';
 import type {SystemSceneSnapshot,SystemSceneBodySnapshot} from '../system/system-scene-snapshot';
 
@@ -7,7 +8,11 @@ export interface PlanetSkyVector {readonly x:number;readonly y:number;readonly z
 export interface PlanetSkyPoint {
   readonly id:string;readonly label:string;readonly direction:PlanetSkyVector;
   readonly magnitude:number;readonly colorHex:string;readonly angularRadius:number;
-  readonly distanceAu:number;readonly occulted:boolean;
+  readonly distanceAu:number;readonly occulted:boolean;readonly parallaxRadians402?:number|null;
+}
+export interface StellarSkyPoint402 {
+  readonly id:string;readonly label:string;readonly compactKind?:SystemSceneBodySnapshot['compactHostKind'];
+  readonly direction:PlanetSkyVector;readonly distanceAu:number;readonly angularRadius:number|null;readonly parallaxRadians:number|null;
 }
 export interface PlanetSkyReference extends PlanetSkyVector {
   readonly sourceStarId?:string;readonly weight01:number;readonly physicallyResolved?:boolean;
@@ -84,7 +89,8 @@ function transform(v:PlanetSkyVector,from:ReturnType<typeof basis>,to:ReturnType
   return add(add(mul(to.x,dot(v,from.x)),mul(to.y,dot(v,from.y))),mul(to.z,dot(v,from.z)));
 }
 export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'planets'|'pulsarPlanetVisuals'|'stars'|'motions'>,
-  hostId:string,day:number,references:readonly PlanetSkyReference[],observerOffsetWorldAu:PlanetSkyVector):readonly PlanetSkyPoint[] {
+  hostId:string,day:number,references:readonly PlanetSkyReference[],observerOffsetWorldAu:PlanetSkyVector,
+  onStars402?:(stars:readonly StellarSkyPoint402[])=>void):readonly PlanetSkyPoint[] {
   if(!Array.isArray(snapshot.motions)||!Number.isFinite(day))return [];
   const planets=[...snapshot.planets,...(snapshot.pulsarPlanetVisuals??[])];
   // The host's barycentric motions are shared by all orbiting bodies.
@@ -115,6 +121,14 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
   if(!from||!to)return [];
   const sourceBasis=basis(from),worldBasis=basis(to);
   const observer=add(hostPosition,transform(observerOffsetWorldAu,worldBasis,sourceBasis));
+  // Reuse the SAME orbital samples and observer. No extra orbital pass for
+  // the information panel, and no movement of the approved stellar optics.
+  if(onStars402)onStars402(stars.flatMap(star=>{
+    const geometry=skyRelative402(star.p,observer,star.radius>0?star.radius:null,hostPosition);
+    return geometry?[{id:star.body.id,label:star.body.title,compactKind:star.body.compactHostKind,
+      direction:transform(geometry.direction,sourceBasis,worldBasis),distanceAu:geometry.distance,
+      angularRadius:geometry.angularRadiusRadians,parallaxRadians:geometry.parallaxRadians}]:[];
+  }));
   const bodies=planets.flatMap(body=>{
     const p=position(body,samples),radius=(body.physicalRadiusEarthCOLVIS1??0)*EARTH_RADIUS_AU_HF14;
     return p&&radius>0&&Number.isFinite(radius)?[{body,p,radius}]:[];
@@ -122,8 +136,9 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
   const solids=[...bodies,...stars];
   return bodies.flatMap(target=>{
     if(target.body.id===hostId)return [];
-    const delta=sub(target.p,observer),distance=length(delta),direction=unit(delta);
-    if(!direction||distance<=target.radius)return [];
+    const geometry=skyRelative402(target.p,observer,target.radius,hostPosition);
+    if(!geometry||geometry.angularRadiusRadians===null)return [];
+    const {distance,direction}=geometry;
     const occulted=solids.some(blocker=>blocker.body.id!==target.body.id&&planetSkyBlockedHF14(observer,target.p,blocker.p,blocker.radius));
     let flux=0;
     for(const star of stars){
@@ -137,6 +152,6 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
     // uses its original visual direction (binary/triple sky convention).
     const conjunction=stars.some(star=>star.luminosity>0&&Math.acos(clamp(dot(direction,unit(sub(star.p,observer))??ZERO),-1,1))<4*Math.PI/180);
     return [{id:target.body.id,label:target.body.title,direction:worldDirection,magnitude:planetSkyMagnitudeHF14(flux),
-      colorHex:target.body.colorHex,angularRadius:Math.asin(target.radius/distance),distanceAu:distance,occulted:occulted||conjunction}];
+      colorHex:target.body.colorHex,angularRadius:geometry.angularRadiusRadians,distanceAu:distance,parallaxRadians402:geometry.parallaxRadians,occulted:occulted||conjunction}];
   });
 }
