@@ -14,7 +14,8 @@ import {attachSurfaceRimSealHF9} from './surface-rim-seal-three-hf9-396';
 import {bindSnowGroundHF5} from '../environment/environment-snow-material-hf4-396';
 import {surfaceRayBatchPERF1} from './surface-perf1-ray-39';
 import type {SurfaceSettlementContact39} from './surface-settlement-render-39';
-import {aerialEnvelopeFromMeshes39} from './surface-aerial-envelope-three-39';
+import type {SurfaceRoadReuse403} from './surface-open-perf-403';
+import {aerialEnvelopeFromMeshes39,surfaceRelativeMatrix403} from './surface-aerial-envelope-three-39';
 import type {AerialEnvelope39} from './surface-aerial-camera-39';
 import {cachedMaterial398} from './surface-material-cache-398';
 import {attachTerrainChunks398} from './surface-chunks-render-398';
@@ -43,6 +44,7 @@ export interface Colvis3NativeTerrainT7i {
   /** One-shot world-space contact against the triangles in the active parcel. */
   sampleContactHF3(origin:THREE.Vector3,up:THREE.Vector3):SurfaceContactHF3|null;
   terrainPerformancePERF1?:unknown;
+  roadReuse403?():SurfaceRoadReuse403;
   finishRemoteContactsPERF1?():Readonly<{queries:number;originalTriangles:number;candidateTriangles:number;fallbacks:number}>;
   setZoom(zoom:number):void;
   /** Cota real del terreno renderizado, en coordenadas locales del enclave. */
@@ -589,7 +591,7 @@ export function attachColvis3NativeTerrainT7i(
       const key=decorated.customProgramCacheKey();
       surface.updateWorldMatrix(true,false);colonySite.updateWorldMatrix(true,false);
       // Fixed body-to-site transform; independent of camera, zoom and spin.
-      const surfaceToSite=colonySite.matrixWorld.clone().invert().multiply(surface.matrixWorld);
+      const surfaceToSite=surfaceRelativeMatrix403(surface,colonySite);
       const cutRadius={value:surfaceNativeCutRadius39(planetPatch.radiusFootprints,planetPatch.outerSectors39??168)*footprintScene};
       const centreY={value:surfaceToSite.elements[13]!};
       nativeCut39={radius:cutRadius.value,centreY:centreY.value};
@@ -740,6 +742,14 @@ export function attachColvis3NativeTerrainT7i(
     [surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh,planetPatch?.river395?.mesh],nativeCut39,bodyRadiusScene);
   const context:Colvis3NativeTerrainT7i={
     terrainPerformancePERF1:planetPatch?.terrain.userData['riverPerformanceHF1'],
+    ...(planetPatch?.roadReuse403&&nativeCut39?{roadReuse403:()=>{
+      const input=planetPatch.roadReuse403!();
+      const meshes=[surface,planetPatch.terrain,aqua?.water.mesh,planetPatch.river395?.mesh];
+      const layout=meshes.map(m=>m?[m.visible,...surfaceRelativeMatrix403(m,colonySite).elements]:null);
+      // Explicitly validate every rendered mesh used by the clearance index.
+      const guards=[...input.guards];for(const m of meshes){if(!m)continue;const pos=m.geometry.getAttribute('position'),idx=m.geometry.getIndex();if(pos)guards.push(pos.array);if(idx)guards.push(idx.array);}
+      return {key:JSON.stringify([input.key,nativeCut39,layout]),guards:[...new Set(guards)]};
+    }}:{}),
     finishRemoteContactsPERF1:()=>{remoteRayBatchPERF1.dispose();return {...remoteRayBatchPERF1.stats};},
     sampleContactHF3:(origin,up)=>{
       if(disposed||!planetPatch||up.lengthSq()<1e-12)return null;
@@ -815,7 +825,7 @@ export function attachColvis3NativeTerrainT7i(
     },
     sampleInfrastructureContact39:(x,z,building)=>{
       if(disposed||!Number.isFinite(x)||!Number.isFinite(z))return null;
-      const ground=planetPatch?.sampleSurfaceAt(x,z)?.height??null;
+      const ground=planetPatch?.sampleHeight403?planetPatch.sampleHeight403(x,z):planetPatch?.sampleSurfaceAt(x,z)?.height??null;
       const components395=planetPatch?.sampleWaterComponents395?.(x,z);
       const water=components395?(components395.river===null?components395.basin:Math.max(components395.river,components395.basin??-Infinity)):planetPatch?.sampleWaterAt39?.(x,z)??null;
       const clearances=building?planetPatch?.riverClearancesHF1?.(x,z):undefined;

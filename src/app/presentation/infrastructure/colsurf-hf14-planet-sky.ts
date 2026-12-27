@@ -1,5 +1,7 @@
 /** DYSON.6-HF14 — physical ephemerides and reflected-light point sources.
  * Read-only reconstruction; no visual orbital scale, persistence or light bindings. */
+import {skyFlux403,type SkyStellarGeometry403} from '../../simulation/astronomy/sky-stellar-403';
+import {physicalLuminosityORBVIS1R7} from '../system/system-scene-multistellar-light-orbvis1r7';
 import {skyRelative402} from '../../simulation/astronomy/sky-geometry-402';
 import {SystemOrbitalMotionEngine} from '../../simulation/orbital/system-orbital-motion-engine';
 import type {SystemSceneSnapshot,SystemSceneBodySnapshot} from '../system/system-scene-snapshot';
@@ -10,7 +12,7 @@ export interface PlanetSkyPoint {
   readonly magnitude:number;readonly colorHex:string;readonly angularRadius:number;
   readonly distanceAu:number;readonly occulted:boolean;readonly parallaxRadians402?:number|null;
 }
-export interface StellarSkyPoint402 {
+export interface StellarSkyPoint402 extends SkyStellarGeometry403 {
   readonly id:string;readonly label:string;readonly compactKind?:SystemSceneBodySnapshot['compactHostKind'];
   readonly direction:PlanetSkyVector;readonly distanceAu:number;readonly angularRadius:number|null;readonly parallaxRadians:number|null;
 }
@@ -88,9 +90,20 @@ function basis(direction:PlanetSkyVector){
 function transform(v:PlanetSkyVector,from:ReturnType<typeof basis>,to:ReturnType<typeof basis>):PlanetSkyVector {
   return add(add(mul(to.x,dot(v,from.x)),mul(to.y,dot(v,from.y))),mul(to.z,dot(v,from.z)));
 }
+/** Fixed orientation of the multi-star reference at entry. The spin clock
+ * already advances the body, so do not rotate the inertial sky every frame
+ * to keep the primary artificially fixed. The legacy call remains unchanged. */
+export interface StellarFrame403 {
+  readonly referenceDay:number;readonly anchorId:string;
+  readonly sourceBasis:ReturnType<typeof basis>;readonly worldBasis:ReturnType<typeof basis>;
+}
+export interface StellarFrameOptions403 {
+  readonly referenceDay:number;readonly previous?:StellarFrame403|null;
+  readonly onFrame?:(frame:StellarFrame403)=>void;
+}
 export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'planets'|'pulsarPlanetVisuals'|'stars'|'motions'>,
   hostId:string,day:number,references:readonly PlanetSkyReference[],observerOffsetWorldAu:PlanetSkyVector,
-  onStars402?:(stars:readonly StellarSkyPoint402[])=>void):readonly PlanetSkyPoint[] {
+  onStars402?:(stars:readonly StellarSkyPoint402[])=>void,frameOptions403?:StellarFrameOptions403):readonly PlanetSkyPoint[] {
   if(!Array.isArray(snapshot.motions)||!Number.isFinite(day))return [];
   const planets=[...snapshot.planets,...(snapshot.pulsarPlanetVisuals??[])];
   // The host's barycentric motions are shared by all orbiting bodies.
@@ -109,8 +122,10 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
   const stars=snapshot.stars.flatMap(body=>{
     const p=position(body,samples);
     if(!p)return [];
-    const luminosity=body.sourceLuminositySolar??body.compactHostAccretionLuminositySolar??0;
-    return [{body,p,luminosity:Number.isFinite(luminosity)?Math.max(0,luminosity):0,radius:(body.sourceRadiusSolar??0)*SOLAR_RADIUS_AU}];
+    const luminosity=physicalLuminosityORBVIS1R7(body);
+    const resolvedLuminosity=body.compactHostKind==='STELLAR_MASS_BLACK_HOLE'?body.compactHostAccretionLuminositySolar:body.sourceLuminositySolar;
+    const luminosityKnown=luminosity>0||resolvedLuminosity===0;
+    return [{body,p,luminosity:Number.isFinite(luminosity)?Math.max(0,luminosity):0,luminosityKnown,radius:(body.sourceRadiusSolar??0)*SOLAR_RADIUS_AU}];
   });
   const ref=references.filter(s=>s.physicallyResolved!==false&&s.weight01>0&&s.sourceStarId&&unit(s))
     .sort((a,b)=>Number(host.orbitalHomeStarIds?.includes(b.sourceStarId!)??false)-Number(host.orbitalHomeStarIds?.includes(a.sourceStarId!)??false)||b.weight01-a.weight01)
@@ -119,15 +134,40 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
   const from=anchor&&unit(sub(anchor.p,hostPosition)),to=ref&&unit(ref);
   // In an unresolved system do not invent a sky catalogue or a reference frame.
   if(!from||!to)return [];
-  const sourceBasis=basis(from),worldBasis=basis(to);
+  let sourceBasis=basis(from),worldBasis=basis(to);
+  // 40.3: physical and inspection clocks retain their existing day samples.
+  // Anchor the reference orientation once, at the explicit inspection epoch,
+  // not at the last frame. This prevents drift and basis flips near the poles.
+  if(frameOptions403&&stars.length>1&&stars.length===snapshot.stars.length&&anchor&&Number.isFinite(frameOptions403.referenceDay)){
+    const previous=frameOptions403.previous;
+    if(previous&&previous.referenceDay===frameOptions403.referenceDay&&previous.anchorId===anchor.body.id){
+      sourceBasis=previous.sourceBasis;worldBasis=previous.worldBasis;
+    }else{
+      const referenceSamples=new Map<string,PlanetSkyVector|null>();
+      const required=new Set([...host.motionContributions,...anchor.body.motionContributions].map(part=>part.motionId));
+      for(const motion of snapshot.motions){
+        if(!required.has(motion.id))continue;
+        if(day===frameOptions403.referenceDay){referenceSamples.set(motion.id,samples.get(motion.id)??null);continue;}
+        try{const p=SystemOrbitalMotionEngine.positionAtSimulationDay(motion,frameOptions403.referenceDay);
+          referenceSamples.set(motion.id,{x:p.xAu,y:p.yAu,z:p.zAu});}catch{referenceSamples.set(motion.id,null);}
+      }
+      const h=position(host,referenceSamples),a=position(anchor.body,referenceSamples);
+      const reference=h&&a?unit(sub(a,h)):null;
+      if(reference){sourceBasis=basis(reference);worldBasis=basis(to);
+        frameOptions403.onFrame?.({referenceDay:frameOptions403.referenceDay,anchorId:anchor.body.id,sourceBasis,worldBasis});}
+    }
+  }
   const observer=add(hostPosition,transform(observerOffsetWorldAu,worldBasis,sourceBasis));
-  // Reuse the SAME orbital samples and observer. No extra orbital pass for
-  // the information panel, and no movement of the approved stellar optics.
+  // One sample for planets, physical stellar geometry and the dynamic sky.
+  // The existing host-relative reference frame preserves the solar-cycle convention.
   if(onStars402)onStars402(stars.flatMap(star=>{
     const geometry=skyRelative402(star.p,observer,star.radius>0?star.radius:null,hostPosition);
-    return geometry?[{id:star.body.id,label:star.body.title,compactKind:star.body.compactHostKind,
+    const hostGeometry=skyRelative402(star.p,hostPosition,star.radius>0?star.radius:null);
+    return geometry&&hostGeometry?[{id:star.body.id,label:star.body.title,compactKind:star.body.compactHostKind,
       direction:transform(geometry.direction,sourceBasis,worldBasis),distanceAu:geometry.distance,
-      angularRadius:geometry.angularRadiusRadians,parallaxRadians:geometry.parallaxRadians}]:[];
+      angularRadius:geometry.angularRadiusRadians,parallaxRadians:geometry.parallaxRadians,
+      hostDirection:transform(hostGeometry.direction,sourceBasis,worldBasis),hostDistanceAu:hostGeometry.distance,hostAngularRadius:hostGeometry.angularRadiusRadians,
+      luminositySolar:star.luminosityKnown?star.luminosity:null,fluxEarth:skyFlux403(star.luminosityKnown?star.luminosity:null,geometry.distance)}]:[];
   }));
   const bodies=planets.flatMap(body=>{
     const p=position(body,samples),radius=(body.physicalRadiusEarthCOLVIS1??0)*EARTH_RADIUS_AU_HF14;

@@ -90,15 +90,16 @@ function indexAerialMesh39(mesh:AerialTriangleMesh39){
   minX=Math.min(minX,bounds[k]!);maxX=Math.max(maxX,bounds[k+1]!);
   minZ=Math.min(minZ,bounds[k+2]!);maxZ=Math.max(maxZ,bounds[k+3]!);maximumY=Math.max(maximumY,bounds[k+4]!);
  }
- const size=Math.max(1,Math.min(96,Math.ceil(Math.sqrt(count)/4))),width=maxX-minX||1,depth=maxZ-minZ||1;
+ const size=Math.max(1,Math.min(256,Math.ceil(Math.sqrt(count)/2))),width=maxX-minX||1,depth=maxZ-minZ||1;
  const gx=(x:number)=>clamp(Math.floor((x-minX)/width*size),0,size-1);
  const gz=(z:number)=>clamp(Math.floor((z-minZ)/depth*size),0,size-1);
  const cells:number[][]=Array.from({length:size*size},()=>[]),large:number[]=[];
+ const cellTop=new Float64Array(size*size).fill(-Infinity);
  for(let i=0;i<count;i++){
   const k=5*i;if(!Number.isFinite(bounds[k+4]))continue;
   const x0=gx(bounds[k]!),x1=gx(bounds[k+1]!),z0=gz(bounds[k+2]!),z1=gz(bounds[k+3]!);
-  if((x1-x0+1)*(z1-z0+1)>36){large.push(i);continue;}
-  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)cells[z*size+x]!.push(i);
+  if((x1-x0+1)*(z1-z0+1)>144){large.push(i);continue;}
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const cell=z*size+x;cells[cell]!.push(i);cellTop[cell]=Math.max(cellTop[cell]!,bounds[k+4]!);}
  }
  const seen=new Uint32Array(count);let stamp=0;
  return {maximumY,upperAt(x:number,z:number,r:number,high:number):number{
@@ -119,11 +120,12 @@ function indexAerialMesh39(mesh:AerialTriangleMesh39){
   };
   for(const i of large)visit(i);
   const lx=gx(x0),hx=gx(x1),lz=gz(z0),hz=gz(z1);
-  for(let row=lz;row<=hz;row++)for(let col=lx;col<=hx;col++)for(const i of cells[row*size+col]!)visit(i);
+  for(let row=lz;row<=hz;row++)for(let col=lx;col<=hx;col++){const cell=row*size+col;if(cellTop[cell]!>high)for(const i of cells[cell]!)visit(i);}
   return high;
  },roadClearance(road:readonly [Point,Point,Point]):number{
-  const x0=Math.min(...road.map(v=>v[0])),x1=Math.max(...road.map(v=>v[0])),z0=Math.min(...road.map(v=>v[2])),z1=Math.max(...road.map(v=>v[2]));
-  const y0=Math.min(...road.map(v=>v[1]));
+  const [a,b,c]=road;
+  const x0=Math.min(a[0],b[0],c[0]),x1=Math.max(a[0],b[0],c[0]),z0=Math.min(a[2],b[2],c[2]),z1=Math.max(a[2],b[2],c[2]);
+  const y0=Math.min(a[1],b[1],c[1]);
   if(maxX<x0||minX>x1||maxZ<z0||minZ>z1||maximumY<=y0)return 0;
   const insideCut=cut&&road.every(v=>Math.hypot(v[0],v[2])<cut.radius);
   stamp=(stamp+1)>>>0;if(!stamp){seen.fill(0);stamp=1;}
@@ -136,7 +138,8 @@ function indexAerialMesh39(mesh:AerialTriangleMesh39){
    for(let j=1;j+1<visible.length;j++)lift=Math.max(lift,roadTriangleClearanceHF3([visible[0]!,visible[j]!,visible[j+1]!],road));
   };
   for(const i of large)visit(i);
-  for(let row=gz(z0);row<=gz(z1);row++)for(let col=gx(x0);col<=gx(x1);col++)for(const i of cells[row*size+col]!)visit(i);
+  const loX=gx(x0),hiX=gx(x1),loZ=gz(z0),hiZ=gz(z1);
+  for(let row=loZ;row<=hiZ;row++)for(let col=loX;col<=hiX;col++){const cell=row*size+col;if(cellTop[cell]!>y0)for(const i of cells[cell]!)visit(i);}
   return lift;
  }};
 }

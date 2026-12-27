@@ -17,6 +17,9 @@ export interface SkyBodyInput402 {
   readonly horizonDirection?:SkyVector402|null;readonly horizonProfile?:HF16HorizonProfile|null;
   readonly directGain01?:number;readonly ringOuterRadiusKm?:number|null;
   readonly approximation?:string;
+  readonly stellar403?:Readonly<{kind:'NONE'|'CONTACT'|'PARTIAL'|'ANNULAR'|'TOTAL';coverage:number;calibrated:boolean;ringTransmission:number|null}>;
+  readonly directRemaining403?:number;
+  readonly fluxEarth403?:number|null;
 }
 const RAD=180/Math.PI;
 const number=(n:number,digits=2)=>n.toLocaleString('es-ES',{maximumFractionDigits:digits});
@@ -63,6 +66,14 @@ export function skyBodyDetails402(body:SkyBodyInput402,frame:SkyFrame402,radiusM
       rows.push({label:'Disco físico sobre el relieve (estimado)',value:`${number(available*100,1)} %`});
     }
   }
+  if(body.stellar403){
+    const e=body.stellar403;
+    rows.push({label:'Eclipse físico',value:e.calibrated?({NONE:'Sin eclipse',CONTACT:'Contacto',PARTIAL:'Parcial',ANNULAR:'Anular',TOTAL:'Total'} as const)[e.kind]:'No resuelto'});
+    if(e.calibrated)rows.push({label:'Cobertura física',value:`${number(e.coverage*100,2)} %`});
+    if(valid(e.ringTransmission))rows.push({label:'Transmisión anular de la luz disponible',value:`${number(e.ringTransmission*100,2)} %`});
+  }
+  if(valid(body.directRemaining403))rows.push({label:'Luz directa local restante (visor)',value:`${number(body.directRemaining403*100,2)} %`});
+  if(valid(body.fluxEarth403))rows.push({label:'Irradiancia sin ocultar (relativa a Tierra)',value:number(body.fluxEarth403,6)});
   // Geometric shadow of a vertical element relative to the local tangent,
   // consuming the *same* relative direct gain as the existing light gate.
   if(body.visualDirection&&valid(body.directGain01)){

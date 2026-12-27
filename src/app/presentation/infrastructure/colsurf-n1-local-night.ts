@@ -1,3 +1,4 @@
+import {skyHostSources403,type SkyStellarGeometry403} from '../../simulation/astronomy/sky-stellar-403';
 import {hostProjectedReflectionHF5R5} from './host-projected-reflection-hf5r5';
 import {hostLitReflectionHF5R4} from './host-lit-horizon-hf5r4';
 import {hostLocalReflectionHF5R2} from './host-reflection-continuity-hf5r2';
@@ -16,7 +17,7 @@ import {EMPTY_COLSURF_DYSON_SKY,projectColsurfDyson,colsurfDysonTexture,type Col
  * puntos de contexto procedurales, NO observaciones astrométricas catalogadas.
  */
 import * as THREE from 'three';
-import {hf14Snapshot,hf14VisualStarRadius,type HF14SourceState,type HF14Disc} from './colsurf-n2-hf14-eclipses';
+import {hf14Eclipse,hf14Snapshot,hf14VisualStarRadius,type HF14SourceState,type HF14Disc,type HF14BodyGeometry} from './colsurf-n2-hf14-eclipses';
 import {hf16DiscVisibility,type HF16HorizonProfile} from './colsurf-n2-hf16-topographic-horizon';
 import {hf13StellarOptics,hf13DiffractionRGBA,type HF13OpticalIdentity} from './colsurf-n2-hf13-stellar-optics';
 import {hf9LunarLights,hf9AtmosphericVeil,hf9PhaseFraction,type HF9Light} from './colsurf-n2-hf9-lunar-light';
@@ -55,6 +56,9 @@ export interface ColsurfN1Source extends HF13OpticalIdentity {
   readonly horizonDiffuseHF16?:number;
   readonly diffuseTransmissionHF16?:number;
   readonly distanceAuHF14?:number;
+  readonly geometry403?:SkyStellarGeometry403;
+  readonly dynamicDirection403?:boolean;
+  readonly eclipse403?:Readonly<{kind:HF14SourceState['physical']['kind'];coverage:number;calibrated:boolean;ringTransmission:number|null}>;
   /** Radio angular inferido con irradiancia física cuando esos datos existen. */
   readonly angularRadiusRadians?:number;
 }
@@ -119,7 +123,7 @@ export interface ColsurfN1NightBinding {
   eclipseDiagnosticHF14?():readonly {label:string;value:string}[];
   renderHF11R4(renderer:THREE.WebGLRenderer,camera:THREE.Camera,localOrbitalRoots39?:readonly THREE.Object3D[]):void;
   moonRenderStateHF11R3(id:string):HF11R3MoonRenderState|undefined;
-  update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky,planets?:readonly PlanetSkyPoint[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4?:readonly OrbitalNightFillSource39[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null,observerEarthRadii402?:THREE.Vector3):void;
+  update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky,planets?:readonly PlanetSkyPoint[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4?:readonly OrbitalNightFillSource39[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null,observerEarthRadii402?:THREE.Vector3,extraOccluders403?:readonly HF14BodyGeometry[]):void;
   planetVisibleHF14?(id:string):boolean;
   orbitalObserverHF1b?():SurfaceOrbitalObserver39|undefined;
   dispose():void;
@@ -464,13 +468,35 @@ export function attachColsurfN1LocalNight(
   const compositor=hf11r4SkyCompositor();
   const skyDraws:HF11R4SkyDraw[]=[];
   const planetPointsHF14=new Map<string,THREE.Sprite>();
+  // Only resolvable physical transits own a silhouette. Never enlarge the
+  // reflected-light marker or turn it into a physical eclipse radius.
+  const transitDiscs403=new Map<string,THREE.Sprite>();
   const hostLights=(host:ColsurfN1Moon,sources:readonly ColsurfN1Source[]):readonly HF9Light[]=>{
-    const lights=hf9LunarLights(sources);
+    const hostSources=skyHostSources403(sources);
+    const lights=hf9LunarLights(hostSources);
     const occluders=host.reflectionHF11R4?.occluders??[];
-    return lights.map(light=>{
+    const resolvedHostSources=hostSources.filter(s=>s.physicallyResolved!==false&&Number.isFinite(s.weight01)&&s.weight01>0&&
+      Number.isFinite(Math.hypot(s.x,s.y,s.z))&&Math.hypot(s.x,s.y,s.z)>1e-12);
+    return lights.map((light,i)=>{
       const direction=new THREE.Vector3(light.direction.x,light.direction.y,light.direction.z);
-      const source=sources.find(s=>s.physicallyResolved!==false&&s.weight01>0&&new THREE.Vector3(s.x,s.y,s.z).normalize().dot(direction)>1-1e-10);
+      const source=resolvedHostSources[i];
       let transmission=1;
+      if(source?.dynamicDirection403&&source.geometry403&&host.hostRadiusEarth&&source.geometry403.hostAngularRadius!==null){
+        const radiusAu=host.hostRadiusEarth*EARTH_RADIUS_AU_HF14;
+        const star:HF14Disc={id:source.sourceStarId??'source',direction,angularRadius:source.geometry403.hostAngularRadius,
+          distance:source.geometry403.hostDistanceAu/radiusAu};
+        const discs:HF14Disc[]=occluders.flatMap((o,i)=>{
+          const distance=o.centre.length();return distance>o.radius&&o.radius>0?[{id:`moon:${i}`,direction:o.centre,
+            angularRadius:Math.asin(o.radius/distance),distance}]:[];
+        });
+        for(const other of hostSources){
+          const g=other.geometry403;
+          if(other===source||!other.sourceStarId||other.physicallyResolved===false||!g||g.hostAngularRadius===null)continue;
+          discs.push({id:other.sourceStarId,direction:g.hostDirection,angularRadius:g.hostAngularRadius,distance:g.hostDistanceAu/radiusAu});
+        }
+        transmission=hf14Eclipse(star,discs).transmission;
+        return {...light,gain:light.gain*transmission,transmission:light.transmission*transmission};
+      }
       for(const occluder of occluders){
         const distance=occluder.centre.dot(direction);
         if(distance>0)transmission*=hf11r4HostShadow(occluder.centre.clone().addScaledVector(direction,-distance).length(),occluder.radius,source?.angularRadiusRadians??0,distance);
@@ -545,7 +571,7 @@ export function attachColsurfN1LocalNight(
         instance.coreExtentRadius??instance.nativeRadius,layers.map(layer=>layer.enabled?.()===false?0:layer.extentRadius));
   };
   const update=(viewCamera:THREE.Camera,sources:readonly ColsurfN1Source[],
-    moonList:readonly ColsurfN1Moon[],viewportHeightPx=720,dysonSky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY,planetList:readonly PlanetSkyPoint[]=[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4:readonly OrbitalNightFillSource39[]=[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null,observerEarthRadii402?:THREE.Vector3 )=>{
+    moonList:readonly ColsurfN1Moon[],viewportHeightPx=720,dysonSky:ColsurfDysonSky=EMPTY_COLSURF_DYSON_SKY,planetList:readonly PlanetSkyPoint[]=[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4:readonly OrbitalNightFillSource39[]=[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null,observerEarthRadii402?:THREE.Vector3,extraOccluders403:readonly HF14BodyGeometry[]=[] )=>{
     if(!(viewCamera instanceof THREE.PerspectiveCamera))return;
     const camera=viewCamera;
     const skyDistance=colsurfN1SkyDistance(camera);
@@ -573,11 +599,19 @@ export function attachColsurfN1LocalNight(
     const hostInstance=host?.createVisual&&Number.isFinite(host.angularRadiusRadians)&&host.angularRadiusRadians>0&&
       Number.isFinite(host.directionWorld.lengthSq())&&host.directionWorld.lengthSq()>1e-12?ensureMoonHF4(host):undefined;
     const hostProjection=host&&hostInstance?projectionHF4(host,hostInstance,camera.near,skyDistance):null;
-    const bodies=moonList.map(m=>({id:m.id,direction:m.directionWorld,visualDirectionHF6:m.visualDirectionWorldHF6,
+    const bodies:HF14BodyGeometry[]=moonList.map(m=>({id:m.id,direction:m.directionWorld,visualDirectionHF6:m.visualDirectionWorldHF6,
       physicalAngle:m.angularRadiusRadians,
       visualAngle:m===host&&hostInstance?hf4ProjectedSolidAngle(hostProjection,hostInstance.solidInscribedRadiusHF4??hostInstance.nativeRadius):
         m.visualAngularRadiusRadians??(m.createVisual?m.angularRadiusRadians:Math.asin(Math.min(.999999,Math.tan(Math.min(.35,m.angularRadiusRadians))))),
       distance:(m.distancePlanetRadii??NaN)*(m.hostRadiusEarth??parentRadius??NaN)}));
+    // Reflected-light markers stay points. Only their physical radii enter
+    // HF14, including when glare suppresses their display.
+    for(const planet of planetList){
+      if(!Number.isFinite(planet.distanceAu)||planet.distanceAu<=0||!Number.isFinite(planet.angularRadius)||planet.angularRadius<=0)continue;
+      bodies.push({id:`planet:${planet.id}`,direction:planet.direction,physicalAngle:planet.angularRadius,visualAngle:0,
+        distance:planet.distanceAu/EARTH_RADIUS_AU_HF14,physicalOnly403:true});
+    }
+    bodies.push(...extraOccluders403);
     const ringNormal=host?.orientationWorldHF12?new THREE.Vector3(0,1,0).applyQuaternion(host.orientationWorldHF12):undefined;
     const hostRing=hostInstance?.naturalRingsHF4;
     const physicalPlane:HF4RingPlane|undefined=host&&hostRing&&ringNormal&&observer?{
@@ -615,7 +649,9 @@ export function attachColsurfN1LocalNight(
     localSources=sources.map((source,index)=>{
       const eclipse=eclipses[index];if(!eclipse)return source;
       return {...source,...hf4LocalIllumination(eclipse,source.transmission01,
-        physicalRings[index]?.transmission??1,directRings[index]?.transmission??1,!sky.hasAtmosphere)};
+        physicalRings[index]?.transmission??1,directRings[index]?.transmission??1,!sky.hasAtmosphere),
+        ...(source.geometry403?{eclipse403:{kind:eclipse.physical.kind,coverage:1-eclipse.physical.transmission,
+          calibrated:eclipse.physicalCalibrated,ringTransmission:directRings[index]?.transmission??null}}:{})};
     });
     const directGain=(source:ColsurfN1Source)=>source.physicallyResolved===false?0:source.weight01*colsurfN2DirectStarTransmission(normal,source);
     directDiagnostic=localSources.filter(source=>source.physicallyResolved!==false&&source.weight01>0).map((source,i)=>
@@ -1105,6 +1141,40 @@ export function attachColsurfN1LocalNight(
     skyDraws.length=0;
     camera.updateWorldMatrix(true,false);
     const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const desiredTransits403=new Set<string>();
+    // Existing compositor supplies physical body ordering and terrain depth.
+    // No silhouette is made for subpixel transits or ambiguous foreground
+    // stellar overlap; the physical transmission is independent of visibility.
+    const transitIds403=new Set(eclipses.flatMap(e=>e?.physicalCalibrated?e.physical.occultors.filter(id=>id.startsWith('planet:')):[]));
+    for(const planet of planetList){
+      const id=`planet:${planet.id}`;
+      if(!transitIds403.has(id)||!(planet.angularRadius>0&&planet.angularRadius<Math.PI/2))continue;
+      const dir=new THREE.Vector3(planet.direction.x,planet.direction.y,planet.direction.z).normalize();
+      const pixelDiameter=Math.tan(planet.angularRadius)*referenceViewportHF14*camera.zoom/Math.tan(camera.fov*Math.PI/360);
+      if(pixelDiameter<1||!Number.isFinite(pixelDiameter))continue;
+      const distanceEarth=planet.distanceAu/EARTH_RADIUS_AU_HF14;
+      const overlaps=(i:number)=>dir.angleTo(new THREE.Vector3(sources[i]!.x,sources[i]!.y,sources[i]!.z))<planet.angularRadius+(opticalRadii[i]??0);
+      if(!eclipses.some((e,i)=>e?.physical.occultors.includes(id)&&e.distance>distanceEarth&&overlaps(i)))continue;
+      if(eclipses.some((e,i)=>e&&e.distance<=distanceEarth&&overlaps(i)))continue;
+      const distance=Math.min(skyDistance*.7,skyDistance*.9/(1+Math.tan(planet.angularRadius)));
+      const radius=distance*Math.tan(planet.angularRadius);
+      if(distance<=camera.near||!(radius>0))continue;
+      const position=cameraPosition.clone().addScaledVector(dir,distance);
+      const inFrame=frustum.intersectsSphere(new THREE.Sphere(position,radius));
+      if(!inFrame)continue;
+      const elevation=Math.asin(clamp(normal.dot(dir),-1,1));
+      if(!topographicOcclusionHF15R1&&!hf11r5OpticalHorizon(elevation,planet.angularRadius))continue;
+      desiredTransits403.add(id);
+      let sprite=transitDiscs403.get(id);
+      if(!sprite){sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:sunCoreTexture,color:0x000000,
+        transparent:true,alphaTest:.5,depthTest:true,depthWrite:true,fog:false,toneMapped:false,blending:THREE.NormalBlending}));
+        sprite.name='Tránsito planetario '+planet.id;scene.add(sprite);transitDiscs403.set(id,sprite);}
+      sprite.position.copy(position);sprite.scale.set(2*radius,2*radius,1);sprite.visible=true;
+      skyDraws.push({id,distancePlanetRadii:distanceEarth/(parentRadius??1),object:sprite,direction:dir,
+        visualAngle:planet.angularRadius,inFrame,renderDistance:distance,renderRadius:radius});
+    }
+    for(const [id,sprite] of transitDiscs403){if(desiredTransits403.has(id))continue;
+      scene.remove(sprite);sprite.material.dispose();transitDiscs403.delete(id);}
     const desired=new Set(moonList.map(m=>m.id));
     for(const [id,moon] of moons){if(!desired.has(id)){moon.object.visible=false;moon.updateDetailHF3?.(0);}}
     for(const moon of moonList){
@@ -1138,7 +1208,9 @@ export function attachColsurfN1LocalNight(
         if(!hf11r5OpticalHorizon(opticalElevation,conservativeExtent))continue;
       }
       if(!instance)instance=ensureMoonHF4(moon);
-      const lunarLights=moon.id==='host-planet'?reflectedLights:hf9LunarLights(sources,moon.centrePlanetRadiiWorld,moon.hostRadiusEarth);
+      const lunarLights=moon.id==='host-planet'?reflectedLights:sources.some(s=>s.dynamicDirection403)
+        ?hf9LunarLights(skyHostSources403(sources),moon.centrePlanetRadiiWorld,moon.hostRadiusEarth)
+        :hf9LunarLights(sources,moon.centrePlanetRadiiWorld,moon.hostRadiusEarth);
       const altitude=opticalElevation;
       const observerDirection=moon.directionWorld.clone().negate();
       const illuminated=lunarLights.some(light=>light.gain>0&&hf9PhaseFraction(observerDirection,light.direction)>1e-6);
@@ -1247,6 +1319,8 @@ export function attachColsurfN1LocalNight(
     solarDiscs.clear();canonicalResourcesSURF2?.dispose();
     for(const sprite of planetPointsHF14.values()){scene.remove(sprite);sprite.material.dispose();}
     planetPointsHF14.clear();
+    for(const sprite of transitDiscs403.values()){scene.remove(sprite);sprite.material.dispose();}
+    transitDiscs403.clear();
     for(const key of dysonDiscs.keys())removeDyson(key);
     sunCoreTexture.dispose();sunHaloTexture.dispose();sunGlareTexture.dispose();
     for(const moon of moons.values()){

@@ -11,10 +11,10 @@ const disc=(id,r,angle=0,distance=10,azimuth=0)=>({id,angularRadius:r,direction:
 function load(p,req){const exports={};const out=ts.transpileModule(read(p),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},reportDiagnostics:true});assert.equal(out.diagnostics.length,0);vm.runInNewContext(out.outputText,{exports,require:req});return exports;}
 try{
  const entry=path.join(root,dir+'colsurf-n2-hf14-eclipses.ts');
- const program=ts.createProgram([entry],{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,strict:true,noImplicitReturns:true,skipLibCheck:true,types:[],outDir:tmp,noEmitOnError:true});
+ const program=ts.createProgram([entry],{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,strict:true,noImplicitReturns:true,skipLibCheck:true,types:[],outDir:tmp,rootDir:path.join(root,'src/app'),noEmitOnError:true});
  const emitted=program.emit();const diagnostics=ts.getPreEmitDiagnostics(program).concat(emitted.diagnostics);
  assert.equal(diagnostics.length,0,ts.formatDiagnosticsWithColorAndContext(diagnostics,{getCanonicalFileName:f=>f,getCurrentDirectory:()=>root,getNewLine:()=> '\n'}));
- const {hf14Eclipse:eclipse,hf14Snapshot:snapshot,hf14VisualStarRadius:visualRadius,hf14PhysicalStar:physicalStar}=require(path.join(tmp,'colsurf-n2-hf14-eclipses.js'));
+ const {hf14Eclipse:eclipse,hf14Snapshot:snapshot,hf14VisualStarRadius:visualRadius,hf14PhysicalStar:physicalStar}=require(path.join(tmp,'presentation/infrastructure/colsurf-n2-hf14-eclipses.js'));
  // Independent planar analytic comparison, only in its small-angle domain.
  function equalDiscTransmission(k){if(k>=2)return 1;if(k<=0)return 0;return 1-(2*Math.acos(k/2)-k/2*Math.sqrt(4-k*k))/Math.PI;}
  for(const r of [1e-9,1e-7,1e-5,.0001,.001,.005,.01,.03,.09,.3]){

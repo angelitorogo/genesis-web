@@ -11,6 +11,7 @@ export interface ColsurfN2IlluminatingSource {
   readonly y:number;
   readonly z:number;
   readonly weight01?:number;
+  readonly dynamicDirection403?:boolean;
   readonly physicallyResolved?:boolean;
   readonly angularRadiusRadians?:number;
   readonly sourceStarColorHex?:string;
@@ -138,6 +139,7 @@ export function colsurfN2CreateStellarHorizonGate(
     (light):light is THREE.DirectionalLight=>light instanceof THREE.DirectionalLight,
   );
   const original=directions.map(light=>light.intensity);
+  const originalPosition403=new Map<THREE.DirectionalLight,THREE.Vector3>();
   const originalColors=directions.map(light=>light.color.clone());
   const tint=new THREE.Color();
   const mixture=new THREE.Color();
@@ -180,6 +182,18 @@ export function colsurfN2CreateStellarHorizonGate(
         const source=active[index];
         light.intensity=localUp===null?original[index]!:original[index]! *
           (source && source.physicallyResolved!==false ? colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1):0);
+        // Keep the existing lights and gains; move the light along the same
+        // sky direction, restoring the original fiche pose on exit/fallback.
+        if(localUp!==null&&source?.dynamicDirection403){
+          const length=Math.hypot(source.x,source.y,source.z);
+          if(Number.isFinite(length)&&length>0){
+            let saved=originalPosition403.get(light);
+            if(!saved){saved=light.position.clone();originalPosition403.set(light,saved);}
+            light.position.set(source.x,source.y,source.z).multiplyScalar(saved.length()/length);
+          }
+        }else{
+          const saved=originalPosition403.get(light);if(saved){light.position.copy(saved);originalPosition403.delete(light);}
+        }
         // Only the colony receives this correction; orbital shaders already
         // apply their own stellar chroma. Restore their original white lights.
         if(localUp!==null&&source&&/^#[0-9a-f]{6}$/i.test(source.sourceStarColorHex??''))light.color.set(source.sourceStarColorHex!);

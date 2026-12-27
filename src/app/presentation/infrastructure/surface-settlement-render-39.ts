@@ -1,6 +1,8 @@
 /** Local realization of the existing VIDA light atlas and urban graph. No
  * scientific records, heightfield, or orbital atlas are mutated. */
 import * as THREE from 'three';
+import {SurfaceContactCache403,readSurfaceStatic403,retainSurfaceStatic403,surfaceStaticBudget403,type SurfaceRoadReuse403} from './surface-open-perf-403';
+import {surfaceRelativeMatrix403} from './surface-aerial-envelope-three-39';
 import {indexRoadVerticesHF1,roadNightKeyHF1} from './surface-river-performance-r11-hf1';
 import {riverBridgeDeckR11} from './surface-river-section-39-5-r4';
 import {createUrbanFacadeSamplerHF3} from './urban-facade-lights-hf3-39';
@@ -38,23 +40,20 @@ function profilePaletteHF6(profile:UrbanCivilizationProfileHF6){
 export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,radius:number,footprint:number,
  plan:Vida38DayUrbanPlan386a|null,atlas:Vida38DayUrbanRaster386a|null,
  originalUrban:THREE.Group|null,nativeSites:readonly THREE.Group[],colonies:readonly THREE.Group[],
- sampleContact:(x:number,z:number,building?:boolean)=>SurfaceSettlementContact39|null,styleHint:SurfaceSettlementStyleHint39|null=null,roadClearance?:(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3)=>number,networkHF4g?:UrbanRoadNetworkHF5,metroAtmosphereHF6fR7=false):SurfaceSettlementBinding39 {
+ sampleContact:(x:number,z:number,building?:boolean)=>SurfaceSettlementContact39|null,styleHint:SurfaceSettlementStyleHint39|null=null,roadClearance?:(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3)=>number,networkHF4g?:UrbanRoadNetworkHF5,metroAtmosphereHF6fR7=false,reuse403?:SurfaceRoadReuse403):SurfaceSettlementBinding39 {
  // Exact, bounded construction-only cache shared by road and urban mesh builders.
  const startedHF1=performance.now();
- const contactCacheHF1=new Map<string,SurfaceSettlementContact39|null>();
- let contactRequestsHF1=0,contactMissesHF1=0,buildingPhaseHF1=true;
- const contact=(x:number,z:number,building=false):SurfaceSettlementContact39|null=>{
-  if(!buildingPhaseHF1)return sampleContact(x,z,building);
-  contactRequestsHF1++;const key=`${x}/${z}/${building?1:0}`,old=contactCacheHF1.get(key);if(old!==undefined)return old;
-  contactMissesHF1++;const value=sampleContact(x,z,building);if(contactCacheHF1.size>=32768)contactCacheHF1.clear();contactCacheHF1.set(key,value);return value;
- };
+ const contactCacheHF1=new SurfaceContactCache403<SurfaceSettlementContact39|null>();
+ let buildingPhaseHF1=true;
+ const contact=(x:number,z:number,building=false):SurfaceSettlementContact39|null=>buildingPhaseHF1
+  ?contactCacheHF1.get(x,z,building,sampleContact):sampleContact(x,z,building);
  const layer=new THREE.Group();layer.name='39.4 reconstructed settlements and roads (not observed)';site.add(layer);
  const resources:{dispose():void}[]=[],restore:(()=>void)[]=[];
  const beforeUrban=originalUrban?.visible;if(originalUrban){originalUrban.visible=false;restore.push(()=>{originalUrban.visible=beforeUrban!;});}
  site.updateWorldMatrix(true,false);surface.updateWorldMatrix(true,false);
- const bodyToSite=site.matrixWorld.clone().invert().multiply(surface.matrixWorld);
+ const bodyToSite=surfaceRelativeMatrix403(surface,site);
  const centre=new THREE.Vector3().setFromMatrixPosition(bodyToSite);
- const observer=surface.worldToLocal(site.getWorldPosition(new THREE.Vector3())).normalize();
+ const observer=new THREE.Vector3().setFromMatrixPosition(surfaceRelativeMatrix403(site,surface)).normalize();
  // The sphere geometry may use native radius with a scaled mesh. Use the
  // actual geometry radius rather than applying the scene radius twice.
  surface.geometry.computeBoundingSphere();const nativeRadius=surface.geometry.boundingSphere?.radius??radius;
@@ -66,7 +65,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  const blockedWater395=(v:SurfaceSettlementContact39)=>wet(v)||riverOnly395(v);
  const blockedBuilding395=(v:SurfaceSettlementContact39,margin=0)=>blockedWater395(v)||(v.riverBankClearance395??Infinity)<=margin;
  const windows:THREE.Matrix4[]=[],windowUp:THREE.Vector3[]=[],lampPoints:{position:THREE.Vector3;windowIndex?:number;up?:THREE.Vector3;tint?:THREE.Color}[]=[];
- const routeBindings:{gain:THREE.BufferAttribute;normals:Float32Array;enabled:number[];secondary:boolean}[]=[];
+ const routeBindings:{gain:THREE.BufferAttribute;normals:Float32Array;enabled:ArrayLike<number>;secondary:boolean}[]=[];
  let buildingCount=0;
  const palette:THREE.Color[]=[];
  const buildingStyles:UrbanBuildingHF5['style'][]=[];
@@ -79,10 +78,10 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  const baseMat=new THREE.MeshStandardMaterial({color:colors.base,roughness:.96});
  const windowMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
  resources.push(box,hexPrism,octPrism,hive,mainMat,accentMat,portMat,baseMat,windowMat);
- const colonyPoints=colonies.map(c=>site.worldToLocal(c.getWorldPosition(new THREE.Vector3())));
+ const colonyPoints=colonies.map(c=>new THREE.Vector3().setFromMatrixPosition(surfaceRelativeMatrix403(c,site)));
  const nearColony=(p:THREE.Vector3)=>colonyPoints.some(c=>Math.hypot(c.x-p.x,c.z-p.z)<footprint*4);
  const visibleDirection=(d:THREE.Vector3)=>observer.dot(d)>HF6E_VISIBLE_DOT;
- const directionOf=(g:THREE.Group):UrbanDirectionHF5=>surface.worldToLocal(g.getWorldPosition(new THREE.Vector3())).normalize().toArray();
+ const directionOf=(g:THREE.Group):UrbanDirectionHF5=>new THREE.Vector3().setFromMatrixPosition(surfaceRelativeMatrix403(g,surface)).normalize().toArray();
  const network=networkHF4g??buildUrbanNetworkHF5(plan,atlas,[...nativeSites.map(directionOf),...colonies.map(directionOf)]);
  const routes=urbanEffectiveMainRoadsHF6e(network);
  const secondaryRoutes=network.secondaryHF6h??secondaryRoadsHF6h(plan,atlas,network);
@@ -458,6 +457,24 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  const riverAbutmentsR10:{row:RoadRow;width:number;secondary:boolean}[]=[];
  const bridgeEmission:number[]=[],secondaryPositions:number[]=[],secondaryBridgePositions:number[]=[],secondaryBridgePiers:THREE.Matrix4[]=[];
  const observerDirection=asDirection(observer);
+ type RoadMesh403={positions:Float64Array;indices:Uint16Array|Uint32Array|null;enabled:Uint8Array|null;inputVertices:number;name:string;hex:number;emissionScale:number};
+ type RoadSnapshot403={meshes:RoadMesh403[];piers:Float64Array[];secondaryPiers:Float64Array[];abutments:Float64Array[];
+  coverage:{mainRoutes:number;requestedMainAngle:number;coveredMainAngle:number;maxRoadLift:number;coverage:number};
+  diagnostics:{main:number;secondary:number;street:number;partial:number};secondaryCoverage:{routes:number;dryVertices:number;bridgeVertices:number}};
+ const roadInput403=reuse403?{key:JSON.stringify([reuse403.key,radius,footprint,nativeRadius,bodyToSite.elements,observerDirection,!!roadClearance,
+  [routes,streets,secondaryRoutes].map(list=>list.map(r=>[r.a,r.b,r.kind,(r as SurfaceRoadHF3).continuousAccessHF3??false,(r as SurfaceRoadHF3).allowUndulationHF6??false]))]),guards:reuse403.guards}:undefined;
+ const roadStarted403=performance.now();
+ const roadCached403=roadInput403?readSurfaceStatic403<RoadSnapshot403>(roadInput403):undefined;
+ const roadCacheLookupMs403=performance.now()-roadStarted403;
+ let roadClearanceQueries403=0;
+ const capturedRoadMeshes403:RoadMesh403[]=[];
+ let capturedAbutments403:Float64Array[]=[];
+ let captureBudget403=roadInput403&&!roadCached403?surfaceStaticBudget403(roadInput403):0;
+ let capture403=captureBudget403>0;
+ const reserveCapture403=(bytes:number)=>{if(!capture403)return false;if(bytes>captureBudget403){capture403=false;capturedRoadMeshes403.length=0;capturedAbutments403=[];return false;}captureBudget403-=bytes;return true;};
+ const matrixCopy403=(m:THREE.Matrix4)=>Float64Array.from(m.elements);
+ const restoredMatrix403=(m:Float64Array)=>new THREE.Matrix4().fromArray(Array.from(m));
+
  let requestedMainAngle=0,coveredMainAngle=0,mainRoutes=0,maxRoadLift=0;
  const riverBridgeDiagnosticsR11={main:0,secondary:0,street:0,partial:0};
  // A corrected vertex is shared by every adjoining pavement triangle. The
@@ -531,7 +548,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
     // pavement mesh; no second coplanar emission layer can fight its depth.
     for(const tri of [[u,uv,wu],[uv,v,vw],[wu,vw,w],[uv,vw,wu]]){
      if(roadClearance&&continuous){
-      const lift=roadClearance(tri[0]!,tri[1]!,tri[2]!);
+      roadClearanceQueries403++;const lift=roadClearance(tri[0]!,tri[1]!,tri[2]!);
       if(Number.isFinite(lift)&&lift>0){const correction=lift+radius*3e-7;if(!secondary)maxRoadLift=Math.max(maxRoadLift,correction);
        for(const point of tri){const key=vertexKey(point.x,point.y,point.z);corrections.set(key,Math.max(corrections.get(key)??0,correction));}
       }
@@ -605,13 +622,17 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   }
   for(const segment of segments)emit(segment.a,segment.b,segment.length);
  }
- for(const route of routes)renderRoad(route);
- for(const street of streets)renderRoad(street);
- for(const route of secondaryRoutes)renderRoad(route);
- const applyCorrections=(map:Map<string,number>,arrays:readonly number[][])=>{if(map.size)for(const positions of arrays)for(let i=0;i<positions.length;i+=3){const key=vertexKey(positions[i]!,positions[i+1]!,positions[i+2]!);positions[i+1]!+=map.get(key)??0;}};
- applyCorrections(roadCorrections,[roadPositions,streetPositions,accessPositions,bridgePositions]);
- applyCorrections(secondaryCorrections,[secondaryPositions,secondaryBridgePositions]);
- layer.userData['hf3RoadCoverage']={mainRoutes,requestedMainAngle,coveredMainAngle,maxRoadLift,coverage:requestedMainAngle>0?Math.min(1,coveredMainAngle/requestedMainAngle):1};
+ if(!roadCached403){
+  for(const route of routes)renderRoad(route);
+  for(const street of streets)renderRoad(street);
+  for(const route of secondaryRoutes)renderRoad(route);
+  const applyCorrections=(map:Map<string,number>,arrays:readonly number[][])=>{if(map.size)for(const positions of arrays)for(let i=0;i<positions.length;i+=3){const key=vertexKey(positions[i]!,positions[i+1]!,positions[i+2]!);positions[i+1]!+=map.get(key)??0;}};
+  applyCorrections(roadCorrections,[roadPositions,streetPositions,accessPositions,bridgePositions]);
+  applyCorrections(secondaryCorrections,[secondaryPositions,secondaryBridgePositions]);
+ }
+ const roadBuildMs403=performance.now()-roadStarted403-roadCacheLookupMs403;
+ const coverage403=roadCached403?.coverage??{mainRoutes,requestedMainAngle,coveredMainAngle,maxRoadLift,coverage:requestedMainAngle>0?Math.min(1,coveredMainAngle/requestedMainAngle):1};
+ layer.userData['hf3RoadCoverage']={...coverage403};
  function instances(geometry:THREE.BufferGeometry,matrices:readonly THREE.Matrix4[],material:THREE.Material,name?:string):THREE.InstancedMesh|null{
   if(!matrices.length)return null;const m=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(name)m.name=name;layer.add(m);resources.push(m);return m;
  }
@@ -638,20 +659,26 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
  const lights=instances(box,windows,windowMat,'HF6 windows');
  if(lights){palette.forEach((c,i)=>lights.setColorAt(i,c.clone().multiplyScalar(.035)));if(lights.instanceColor)lights.instanceColor.needsUpdate=true;}
  let roadInputVerticesHF1=0,roadOutputVerticesHF1=0;
- const addRoadMesh=(positions:number[],name:string,hex:number,emission?:true|number[],emissionScale=1)=>{
-  if(!positions.length)return;
+ const meshStarted403=performance.now();
+ const addRoadMesh=(raw:number[],name:string,hex:number,emission?:true|number[],emissionScale=1,retained?:RoadMesh403)=>{
+  if(!raw.length&&!retained)return;
   const g=new THREE.BufferGeometry();
-  const inputVertices=positions.length/3;
-  const indexed=emission?indexRoadVerticesHF1(positions,emission):null;
-  if(indexed){positions=indexed.positions;g.setIndex(indexed.indices);}
+  const inputVertices=retained?.inputVertices??raw.length/3;
+  const indexed=retained?null:emission?indexRoadVerticesHF1(raw,emission):null;
+  const positions=retained?.positions??indexed?.positions??raw;
+  const indices=retained?.indices??(indexed?(positions.length/3>65535?Uint32Array.from(indexed.indices):Uint16Array.from(indexed.indices)):null);
+  const enabled=retained?.enabled??indexed?.enabled??null;
+  const emits=enabled!==null;
+  if(indices)g.setIndex(new THREE.BufferAttribute(indices.slice(),1));
   roadInputVerticesHF1+=inputVertices;roadOutputVerticesHF1+=positions.length/3;
-  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();
-  const mat=new THREE.MeshStandardMaterial({color:hex,roughness:.93,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:emission?-3:-1,polygonOffsetUnits:emission?-8:-2,flatShading:!!indexed&&emissionScale===1});
-  if(emission){
-   const count=positions.length/3,enabled=indexed!.enabled;
+  g.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(positions),3));g.computeVertexNormals();
+  if(!retained&&reserveCapture403(positions.length*8+(indices?.byteLength??0)+(enabled?.length??0)+name.length*2))capturedRoadMeshes403.push({positions:Float64Array.from(positions),indices,enabled:enabled?Uint8Array.from(enabled):null,inputVertices,name,hex,emissionScale});
+  const mat=new THREE.MeshStandardMaterial({color:hex,roughness:.93,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:emits?-3:-1,polygonOffsetUnits:emits?-8:-2,flatShading:emits&&emissionScale===1});
+  if(enabled){
+   const count=positions.length/3;
    const gain=new THREE.BufferAttribute(new Float32Array(count),1);gain.setUsage(THREE.DynamicDrawUsage);g.setAttribute('hfRoadNight',gain);
    const normals=new Float32Array(positions.length),normal=new THREE.Vector3();
-   for(let i=0;i<count;i++)normal.fromArray(positions,i*3).sub(centre).normalize().toArray(normals,i*3);
+   for(let i=0;i<count;i++)normal.set(positions[i*3]!,positions[i*3+1]!,positions[i*3+2]!).sub(centre).normalize().toArray(normals,i*3);
    mat.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float hfRoadNight; varying float vHfRoadNight;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHfRoadNight=hfRoadNight;');
     shader.fragmentShader='varying float vHfRoadNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.24,0.424,0.624)*vHfRoadNight'+(emissionScale===1?'':'*'+emissionScale.toFixed(5))+';');
@@ -660,6 +687,13 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   }
   const mesh=new THREE.Mesh(g,mat);mesh.name=name;layer.add(mesh);resources.push(g,mat);
  };
+ if(roadCached403){
+  for(const mesh of roadCached403.meshes)if(mesh.name!=='39.5-R8 river bridge fascia')addRoadMesh([],mesh.name,mesh.hex,undefined,mesh.emissionScale,mesh);
+  instances(box,roadCached403.abutments.map(restoredMatrix403),baseMat,'39.5-R10 river bridge abutments');
+  for(const mesh of roadCached403.meshes)if(mesh.name==='39.5-R8 river bridge fascia')addRoadMesh([],mesh.name,mesh.hex,undefined,mesh.emissionScale,mesh);
+  for(const pier of roadCached403.piers)bridgePiers.push(restoredMatrix403(pier));
+  for(const pier of roadCached403.secondaryPiers)secondaryBridgePiers.push(restoredMatrix403(pier));
+ }else{
  addRoadMesh(roadPositions,'HF5 inter-settlement roads',0x51585e,true);
  addRoadMesh(streetPositions,'HF5 local streets',0x666762);
  addRoadMesh(accessPositions,'HF3 illuminated port approaches',0x51585e,true);
@@ -675,6 +709,7 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
    return new THREE.Matrix4().compose(new THREE.Vector3(p.x,(top+bottom)*.5,p.z),new THREE.Quaternion(),new THREE.Vector3(width*1.7,top-bottom,width*1.2));
   });
   instances(box,matrices,baseMat,'39.5-R10 river bridge abutments');
+  if(reserveCapture403(matrices.length*16*8))capturedAbutments403=matrices.map(matrixCopy403);
  }
  if(riverEdges395.length){
   const positions:number[]=[];
@@ -686,12 +721,27 @@ export function attachSurfaceSettlements39(site:THREE.Group,surface:THREE.Mesh,r
   addRoadMesh(positions,'39.5-R8 river bridge fascia',0x59636b);
  }
 
- layer.userData['riverBridgeDiagnosticsR11']=riverBridgeDiagnosticsR11;
- layer.userData['riverPerformanceHF1']={contactRequests:contactRequestsHF1,contactMisses:contactMissesHF1,roadInputVertices:roadInputVerticesHF1,roadOutputVertices:roadOutputVerticesHF1,
-  roadTriangles:roadInputVerticesHF1/3};
+ }
+ const roadMeshMs403=performance.now()-meshStarted403;
+ const diagnostics403=roadCached403?.diagnostics??riverBridgeDiagnosticsR11;
+ const secondaryCoverage403=roadCached403?.secondaryCoverage??{routes:secondaryRoutes.length,dryVertices:secondaryPositions.length/3,bridgeVertices:secondaryBridgePositions.length/3};
+ let retained403=!!roadCached403;
+ if(roadInput403&&!roadCached403&&reserveCapture403((bridgePiers.length+secondaryBridgePiers.length)*16*8)){
+  const payload:RoadSnapshot403={meshes:[...capturedRoadMeshes403],piers:bridgePiers.map(matrixCopy403),secondaryPiers:secondaryBridgePiers.map(matrixCopy403),abutments:capturedAbutments403,
+   coverage:coverage403,diagnostics:diagnostics403,secondaryCoverage:secondaryCoverage403};
+  const bytes=payload.meshes.reduce((sum,m)=>sum+m.positions.byteLength+(m.indices?.byteLength??0)+(m.enabled?.byteLength??0)+m.name.length*2,0)+
+   (payload.piers.length+payload.secondaryPiers.length+payload.abutments.length)*16*8;
+  retained403=retainSurfaceStatic403(roadInput403,payload,bytes);
+ }
+ capturedRoadMeshes403.length=0;capturedAbutments403=[];
+ layer.userData['riverBridgeDiagnosticsR11']={...diagnostics403};
+ const contactStats403=contactCacheHF1.stats();
+ layer.userData['riverPerformanceHF1']={contactRequests:contactStats403.requests,contactMisses:contactStats403.misses,roadInputVertices:roadInputVerticesHF1,roadOutputVertices:roadOutputVerticesHF1,
+  roadTriangles:roadInputVerticesHF1/3,contactCache403:contactStats403,roadCacheHit403:!!roadCached403,roadCacheRetained403:retained403,
+  roadCacheLookupMs403,roadBuildMs403,roadMeshMs403,roadClearanceQueries403,roadInputRebuilt403:roadCached403?0:roadInputVerticesHF1};
  contactCacheHF1.clear();buildingPhaseHF1=false;
  roadCorrections.clear();secondaryCorrections.clear();
- layer.userData['hf6hSecondaryCoverage']={routes:secondaryRoutes.length,dryVertices:secondaryPositions.length/3,bridgeVertices:secondaryBridgePositions.length/3};
+ layer.userData['hf6hSecondaryCoverage']={...secondaryCoverage403};
  for(const a of [roadPositions,streetPositions,accessPositions,bridgePositions,secondaryPositions,secondaryBridgePositions,bridgeEmission,riverEdges395,riverAbutmentsR10])a.length=0;
  const piers=instances(box,bridgePiers,baseMat,'HF5 bridge supports');if(piers)piers.name='HF5 bridge supports';
  instances(box,secondaryBridgePiers,baseMat,'HF6h secondary bridge supports');

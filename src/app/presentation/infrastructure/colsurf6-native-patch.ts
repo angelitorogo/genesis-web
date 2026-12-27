@@ -1,4 +1,6 @@
 import {spatialRocks399} from './surface-spatial-rocks-399';
+import {surfaceTriangleHeight403,type SurfaceRoadReuse403} from './surface-open-perf-403';
+import {surfaceRelativeMatrix403} from './surface-aerial-envelope-three-39';
 import {resourceIdentity398,surfaceResourceCache398} from './surface-resource-cache-398';
 /** GENESIS COLSURF.6G — parche local físicamente apoyado en la MISMA superficie
  * del planeta o de la luna. Sin capas de horizonte, placas transparentes ni cintas flotantes.
@@ -39,6 +41,8 @@ export interface Colsurf6NativePatch {
  readonly river395?:Aqua1Water;
  /** Posición y normal reales interpoladas de los triángulos renderizados. */
  sampleSurfaceAt(x:number,z:number):Colsurf6IRenderedContact|null;
+ sampleHeight403?(x:number,z:number):number|null;
+ roadReuse403?():SurfaceRoadReuse403;
  /** Exact water height on the same rendered terrain triangle (null on dry ground). */
  sampleWaterAt39?(x:number,z:number):number|null;
  /** Distinguish the new rivers from the already-approved basin water. */
@@ -100,7 +104,7 @@ export function attachColsurf6NativePatch(
  let lastCandidates:Uint32Array|null=null;
  if(nativePosition&&nativeGeometry.drawRange.start===0&&nativeGeometry.drawRange.count>=nativeCount&&
     Object.keys(nativeGeometry.morphAttributes).length===0){
-   const transform=site.matrixWorld.clone().invert().multiply(surface.matrixWorld),point=new THREE.Vector3();
+   const transform=surfaceRelativeMatrix403(surface,site),point=new THREE.Vector3();
    const positions=new Float64Array(nativePosition.count*3);
    for(let i=0;i<nativePosition.count;i++){point.set(nativePosition.getX(i),nativePosition.getY(i),nativePosition.getZ(i)).applyMatrix4(transform);positions[i*3]=point.x;positions[i*3+1]=point.y;positions[i*3+2]=point.z;}
    const indices=nativeIndex?Uint32Array.from({length:nativeIndex.count},(_,i)=>nativeIndex.getX(i)):null;
@@ -143,8 +147,8 @@ export function attachColsurf6NativePatch(
  // COLSURF.6H: cobertura continua hasta detrás del horizonte aparente.
  // La distancia de horizonte es mucho mayor que las antiguas 165 huellas.
  // Un SOLO dominio radial evita islotes o anillos geométricos independientes.
- const siteToSurface=new THREE.Matrix4().copy(surface.matrixWorld).invert().multiply(site.matrixWorld);
- const centre=site.worldToLocal(surface.getWorldPosition(new THREE.Vector3()));
+ const siteToSurface=surfaceRelativeMatrix403(site,surface);
+ const centre=new THREE.Vector3().setFromMatrixPosition(surfaceRelativeMatrix403(surface,site));
  const aquaCandidate=aqua1Geography(originalMaterial.map,siteToSurface,centre,radius,footprint);
  const riverNetwork395=originalMaterial.map?.userData['genesisRiverNetwork395'] as RiverNetwork395|undefined;
  const riverLevels395:number[]|null=riverNetwork395&&aquaCandidate?[]:null;
@@ -205,9 +209,17 @@ export function attachColsurf6NativePatch(
    return null;
  }
  const GRID=45;
+ // A rigid common rotation does not change ray support. For nonuniform or
+ // manually supplied transforms retain the full world identity, since the
+ // raycaster's finite world-distance limit can otherwise change the result.
+ let uniformScale403=1,rigidScale403=true;
+ for(let node:THREE.Object3D|null=site;node;node=node.parent){
+   if(!node.matrixAutoUpdate||!node.matrixWorldAutoUpdate||node.scale.x!==node.scale.y||node.scale.y!==node.scale.z){rigidScale403=false;break;}
+   uniformScale403*=Math.abs(node.scale.x);
+ }
  const supportKey398=['39.8:support',resourceIdentity398(nativeGeometry),resourceIdentity398(nativePosition),resourceIdentity398(nativeIndex),
-  nativePosition&&'version' in nativePosition?nativePosition.version:0,nativeIndex?.version??0,outer,footprint,radius,
-  ...site.matrixWorld.elements,...surface.matrixWorld.elements].join(':');
+  nativePosition&&'version' in nativePosition?nativePosition.version:0,nativeIndex?.version??0,nativePosition?.normalized??false,nativePosition?.itemSize??0,outer,footprint,radius,
+  ...(rigidScale403?[uniformScale403]:[...site.matrixWorld.elements,...surface.matrixWorld.elements]),...siteToSurface.elements].join(':');
  const cacheSupport398=nativePosition instanceof THREE.BufferAttribute&&Object.keys(nativeGeometry.morphAttributes).length===0&&nativeGeometry.drawRange.start===0&&nativeGeometry.drawRange.count>=nativeCount;
  const cachedSupport398=cacheSupport398?surfaceResourceCache398.get<(number|null)[][]>(supportKey398):undefined;
  const nativeGrid:(number|null)[][]=cachedSupport398??[];
@@ -856,7 +868,7 @@ export function attachColsurf6NativePatch(
  const heights=geometry.getAttribute('position') as THREE.BufferAttribute;
  const renderedPoint=(index:number):THREE.Vector3=>new THREE.Vector3(
    heights.getX(index),heights.getY(index),heights.getZ(index));
- type TriangleContactHF1={a:number;b:number;c:number;contact:Colsurf6IRenderedContact};
+ type TriangleContactHF1={a:number;b:number;c:number;height:number};
  let lastContactXHF1=NaN,lastContactZHF1=NaN,lastContactHF1:TriangleContactHF1|null=null;
  const locateContactHF1=(x:number,z:number):TriangleContactHF1|null=>{
    if(!Number.isFinite(x)||!Number.isFinite(z))return null;
@@ -865,15 +877,15 @@ export function attachColsurf6NativePatch(
    const triangles=contactTriangles395(x,z);
    for(let i=0;i<triangles.length;i+=3){
      const a=triangles[i]!,b=triangles[i+1]!,c=triangles[i+2]!;
-     const contact=colsurf6iContactOnTriangle(renderedPoint(a),renderedPoint(b),renderedPoint(c),x,z);
-     if(contact)return lastContactHF1={a,b,c,contact};
+     const height=surfaceTriangleHeight403(heights.getX(a),heights.getY(a),heights.getZ(a),heights.getX(b),heights.getY(b),heights.getZ(b),heights.getX(c),heights.getY(c),heights.getZ(c),x,z);
+     if(height!==null)return lastContactHF1={a,b,c,height};
    }
    return null;
  };
  const sampleSurfaceAt=(x:number,z:number):Colsurf6IRenderedContact|null=>{
-   const contact=locateContactHF1(x,z)?.contact;
-   // Public callers may transform the normal in place: never expose cached mutable data.
-   return contact?{height:contact.height,normal:contact.normal.clone()}:null;
+   const hit=locateContactHF1(x,z);
+   // Only consumers that require a normal pay for vector construction.
+   return hit?colsurf6iContactOnTriangle(renderedPoint(hit.a),renderedPoint(hit.b),renderedPoint(hit.c),x,z):null;
  };
  const waterPositions39=water?.mesh.geometry.getAttribute('position');
  const hasBasinContact395=!!waterPositions39||joinedWater395;
@@ -882,17 +894,18 @@ export function attachColsurf6NativePatch(
    const waterPoint=(i:number)=>waterPositions39?new THREE.Vector3(waterPositions39.getX(i),waterPositions39.getY(i),waterPositions39.getZ(i)):new THREE.Vector3(heights.getX(i),Math.fround(joinedWater395?combinedWaterLevels395![i]!:aqua!.level(heights.getX(i),heights.getZ(i))),heights.getZ(i));
    const riverPoint=(i:number)=>new THREE.Vector3(heights.getX(i),Math.fround(riverLevels395![i]!),heights.getZ(i));
    const hit=locateContactHF1(x,z);
-   if(hit){const {a,b,c,contact:bed}=hit;
-     const wet=hasBasinContact395?colsurf6iContactOnTriangle(waterPoint(a),waterPoint(b),waterPoint(c),x,z):null;
-     const stream=riverWetVertices395&&riverLevels395?colsurf6iContactOnTriangle(riverPoint(a),riverPoint(b),riverPoint(c),x,z):null;
-     if(joinedWater395){const level=wet&&wet.height>bed.height?wet.height:null;
+   if(hit){const {a,b,c,height:bed}=hit;
+     const height=(u:THREE.Vector3,v:THREE.Vector3,w:THREE.Vector3)=>surfaceTriangleHeight403(u.x,u.y,u.z,v.x,v.y,v.z,w.x,w.y,w.z,x,z);
+     const wet=hasBasinContact395?height(waterPoint(a),waterPoint(b),waterPoint(c)):null;
+     const stream=riverWetVertices395&&riverLevels395?height(riverPoint(a),riverPoint(b),riverPoint(c)):null;
+     if(joinedWater395){const level=wet!==null&&wet>bed?wet:null;
        if(level!==null&&aqua!.shore(x,z)<0){
-         if(stream&&stream.height>bed.height)return {basin:null,river:level};
+         if(stream!==null&&stream>bed)return {basin:null,river:level};
          const reach=riverAt395(x/footprint,z/footprint);
          if(reach&&reach.distance<reach.halfWidth*1.2&&localReach395.has(reach.reach.from))return {basin:null,river:level};
        }
        return {basin:level,river:null};}
-     return {basin:wet&&wet.height>bed.height?wet.height:null,river:stream&&stream.height>bed.height?stream.height:null};
+     return {basin:wet!==null&&wet>bed?wet:null,river:stream!==null&&stream>bed?stream:null};
    }
    return {basin:null,river:null};
  };
@@ -1044,7 +1057,19 @@ export function attachColsurf6NativePatch(
      scientificStatus:'RECONSTRUCTION_NOT_OBSERVED',waterTint:waterTint??'#236f93'});
  }
  terrain.userData['riverPerformanceHF1']={buildMs:performance.now()-startedHF1,vertices:heights.count,triangles:indices.length/3,refinedVertices:refinement395?.added??0,supportCache398:!!cachedSupport398};
- return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),...(river395?{river395}:{}),...(supportOnly39&&aqua?{supportGeography39:aqua}:{}),sampleSurfaceAt,sampleWaterAt39,...(riverWetVertices395?{sampleWaterComponents395}:{}),...(riverNetwork395?{riverBankClearance395,riverBridgeClearanceR11,riverClearancesHF1}:{}),radiusFootprints:supportOnly39?nearLimit:outer,outerSectors39:layout39.rings[layout39.rings.length-1]!.sectors,outerRingOffset39:layout39.rings[layout39.rings.length-1]!.offset,
+ const roadReuse403=():SurfaceRoadReuse403=>{
+   const map=originalMaterial.map,detail=map?.userData['genesisAqua1ClassAtlas'],source=map?.userData['genesisSolidSurfaceSourceVISSURF1'];
+   const mask=detail?.mask??source?.surfaceClassMask;
+   const guards:ArrayLike<number>[]=[heights.array,geometry.getIndex()!.array,nativePosition!.array,...(nativeIndex?[nativeIndex.array]:[]),
+     ...(waterPositions39?[waterPositions39.array]:[]),...(riverLevels395?[riverLevels395]:[]),...(combinedWaterLevels395?[combinedWaterLevels395]:[]),
+     ...(mask instanceof Uint8Array?[mask]:[])];
+   if(riverNetwork395){guards.push(riverNetwork395.downstream,riverNetwork395.filled,riverNetwork395.runoff);}
+   const key=JSON.stringify(['40.3:roads',supportKey398,seed,naturalRegion39,resourceIdentity398(map),map?.version,map?.flipY,
+     detail?.width??source?.width,detail?.height??source?.height,resourceIdentity398(riverNetwork395),!!aqua,joinedWater395,
+     [...localReach395],mouthExtensionsR11.map(e=>[e.reach.from,e.ax,e.az,e.bx,e.bz,e.width,e.metric])]);
+   return {key,guards};
+ };
+ return Object.freeze({terrain,rocks:Object.freeze(rocks),...(aqua&&water?{aqua:{geography:aqua,water}}:{}),...(river395?{river395}:{}),...(supportOnly39&&aqua?{supportGeography39:aqua}:{}),sampleSurfaceAt,sampleHeight403:(x:number,z:number)=>locateContactHF1(x,z)?.height??null, ...(cacheSupport398?{roadReuse403}:{}),sampleWaterAt39,...(riverWetVertices395?{sampleWaterComponents395}:{}),...(riverNetwork395?{riverBankClearance395,riverBridgeClearanceR11,riverClearancesHF1}:{}),radiusFootprints:supportOnly39?nearLimit:outer,outerSectors39:layout39.rings[layout39.rings.length-1]!.sectors,outerRingOffset39:layout39.rings[layout39.rings.length-1]!.offset,
    triangles:indices.length/3,layout398:layout39,diagnostics,
    dispose:()=>{
      if(disposed)return;disposed=true;

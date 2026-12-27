@@ -111,9 +111,11 @@ export interface HF4LocalIllumination {
 export function hf4LocalIllumination(eclipse:HF14SourceState,external:number|undefined,ringFull=1,ringDirect=1,vacuum=false):HF4LocalIllumination {
   const physical=eclipse.physicalDiscHF4!==undefined;
   const bound=external!==undefined&&Number.isFinite(external)?clamp(external):1;
-  const full=physical?Math.min(bound,eclipse.physical.transmission,eclipse.transmission)*clamp(ringFull):eclipse.transmission;
+  const opticalLight=eclipse.lightTransmission403??eclipse.transmission;
+  const opticalDirect=eclipse.lightDirectTransmission403??eclipse.directTransmission;
+  const full=physical?Math.min(bound,eclipse.physical.transmission,opticalLight)*clamp(ringFull):opticalLight;
   const direct=physical?Math.min(bound,eclipse.physicalHorizonHF4?.conditional??eclipse.physical.directTransmission,
-    eclipse.directTransmission)*clamp(ringDirect):eclipse.directTransmission;
+    opticalDirect)*clamp(ringDirect):opticalDirect;
   const horizon=physical?eclipse.physicalHorizonHF4?.available:eclipse.horizonTransmissionHF16;
   return {transmission01:full,directTransmissionHF14:direct,horizonTransmissionHF16:horizon,
     ...(vacuum&&horizon!==undefined?{horizonDiffuseHF16:horizon,diffuseTransmissionHF16:direct}:physical?{diffuseTransmissionHF16:full}:{})};

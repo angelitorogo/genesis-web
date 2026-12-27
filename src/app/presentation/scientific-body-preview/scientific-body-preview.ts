@@ -1,3 +1,5 @@
+import {skyDynamicSources403,skyHostSources403,skyDirectBudget403} from '../../simulation/astronomy/sky-stellar-403';
+import type {HF14BodyGeometry} from '../infrastructure/colsurf-n2-hf14-eclipses';
 import {surfacePressureLabelHF4,surfaceLightSummaryHF4,surfaceHostRowsHF4,type SurfaceLightSummaryHF4} from './surface-readable-hf4';
 import {skyPanel401 as buildSkyPanel401,skyReference401,skyClockSummary401,type SkyPanel401} from './sky-panel-401';
 import {skyFrameFromDirection402,skyObserver402,skyRelative402,SKY_EARTH_RADIUS_KM_402,SKY_AU_KM_402} from '../../simulation/astronomy/sky-geometry-402';
@@ -7,7 +9,8 @@ import {colsurfN2DirectStarTransmission} from '../infrastructure/colsurf-n2-stel
 import type {SkyTimeMode401} from '../../simulation/astronomy/sky-model-401';
 import {hf4RingBands} from '../infrastructure/colsurf-ringvis1-hf4-optics';
 import {environmentKey398,rememberRasters398,validRasters398} from '../environment/environment-cache-398';
-import {surfaceResourceCache398} from '../infrastructure/surface-resource-cache-398';
+import {surfaceRelativeMatrix403} from '../infrastructure/surface-aerial-envelope-three-39';
+import {resourceIdentity398,surfaceResourceCache398} from '../infrastructure/surface-resource-cache-398';
 import {prewarmMaterial398} from '../infrastructure/surface-material-cache-398';
 import {inputForWorld398,type MapRasters398} from '../environment/environment-parallel-398-core';
 import {runEnvironment398} from '../environment/environment-parallel-398';
@@ -31,7 +34,7 @@ import {navLimit39,navSpeed39,navPixels39,navDelta39,navBound39,navSafeEye39,nav
 import {surfaceCoordinateEqual39,surfaceLegacyColonySeed39,surfaceBackgroundSeed39,surfaceColonyLocalDistance39,SURFACE_COLONY_NEAR_FOOTPRINTS_39, type SurfaceInspectionClock39} from '../surface-scene/surface-shared-context-39';
 import {surfaceCoordinateFromDirection39,surfaceDirection39,surfaceRegion39,type SurfaceRegion39} from '../surface-scene/surface-coordinates-39';
 import {surfaceWorld39} from '../surface-scene/surface-scene-model-39';
-import {projectColsurfPlanetsHF14,EARTH_RADIUS_AU_HF14,type PlanetSkyPoint,type StellarSkyPoint402} from '../infrastructure/colsurf-hf14-planet-sky';
+import {projectColsurfPlanetsHF14,EARTH_RADIUS_AU_HF14,type PlanetSkyPoint,type StellarSkyPoint402,type StellarFrame403} from '../infrastructure/colsurf-hf14-planet-sky';
 import type {SystemSceneSnapshot} from '../system/system-scene-snapshot';
 import {EMPTY_COLSURF_DYSON_SKY,type ColsurfDysonSky} from '../infrastructure/colsurf-dyson-stellar-visual';
 import {orbitalRingSamplePointsHF4a,orbitalReflectingSampleHF4a,type OrbitalNightFillSource39,type OrbitalReflectingOccluderHF4a} from '../infrastructure/orbital-night-fill-hf4-39';
@@ -695,6 +698,7 @@ export class ScientificBodyPreview
   private surfacePrewarmPERF1:(()=>void)|null=null;
   private surfacePrewarmMapPERF1:THREE.Texture|null=null;
   private surfaceOpenPERF1:SurfaceOpenPERF1|null=null;
+  private surfaceAnchorPERF403:{key:string;position:THREE.Vector3;quaternion:THREE.Quaternion}|null=null;
   private prepareSurfacePERF1():void{
     const material=this.surfaceHost39?.surfaceMesh.material;
     const map=material instanceof THREE.MeshStandardMaterial?material.map:null;
@@ -755,6 +759,7 @@ export class ScientificBodyPreview
     this.surfaceMarker39.scale.setScalar(r);
     this.surfaceMarker39.position.copy(mesh.worldToLocal(hit.point.clone())).addScaledVector(dir,r*.0025);
     this.surfaceMarker39.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
+    this.rememberSurfaceAnchor403(mesh,region,hit.point);
     this.surfaceRegionSelected39.set(region);this.environmentPoint396(region.latitude,region.longitude);this.surfaceFeedback39.set('Región seleccionada. Puedes abrir el paisaje local.');
     this.prepareSurfacePERF1();
   }
@@ -813,17 +818,38 @@ export class ScientificBodyPreview
     if(existing){this.inspectColonyCOLVIS2(existing.index);return;}
     if(nearby){this.surfaceNearbyColony39=true;this.inspectColonyCOLVIS2(nearby.index);return;}
     const mesh=host.surfaceMesh;
-    const point=this.surfaceNativePoint39(mesh,region);
-    if(!point){this.abortSurface39('La región carece de apoyo sobre la malla nativa.');return;}
-    const centre=mesh.getWorldPosition(new THREE.Vector3());
+    const anchorKey=this.surfaceAnchorKey403(mesh,host.parent,region);
+    const previousAnchor=anchorKey&&this.surfaceAnchorPERF403?.key===anchorKey?this.surfaceAnchorPERF403:null;
     const site=new THREE.Group();site.name='GENESIS 39.1-HF2 región natural (sin infraestructura inventada)';
-    // Same body-relative hierarchy and units as the existing colonial anchors.
-    site.position.copy(host.parent.worldToLocal(point));
-    const localCentre=host.parent.worldToLocal(centre.clone());
-    site.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),site.position.clone().sub(localCentre).normalize());
+    if(previousAnchor){site.position.copy(previousAnchor.position);site.quaternion.copy(previousAnchor.quaternion);}
+    else{
+      const point=this.surfaceNativePoint39(mesh,region);
+      if(!point){this.abortSurface39('La región carece de apoyo sobre la malla nativa.');return;}
+      const centre=mesh.getWorldPosition(new THREE.Vector3());
+      // Same body-relative hierarchy and units as the existing colonial anchors.
+      site.position.copy(host.parent.worldToLocal(point));
+      const localCentre=host.parent.worldToLocal(centre.clone());
+      site.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),site.position.clone().sub(localCentre).normalize());
+      this.surfaceAnchorPERF403=anchorKey?{key:anchorKey,position:site.position.clone(),quaternion:site.quaternion.clone()}:null;
+    }
+    this.surfaceOpenPERF1?.counter('anchorCache403',!!previousAnchor);
     host.parent.add(site);site.updateWorldMatrix(true,false);
     this.naturalSurfaceSite39={site,footprintScene:host.radius*SURFACE_FOOTPRINT_39,bodyRadiusScene:host.radius};
     this.inspectColonyCOLVIS2(NATURAL_SURFACE_INDEX_39);
+  }
+  private surfaceAnchorKey403(mesh:THREE.Mesh,parent:THREE.Object3D,region:SurfaceRegion39):string|null{
+    const positionAttribute=mesh.geometry.getAttribute('position'),indexAttribute=mesh.geometry.getIndex();
+    const cacheable=positionAttribute instanceof THREE.BufferAttribute&&Object.keys(mesh.geometry.morphAttributes).length===0;
+    return cacheable?JSON.stringify([region.key,resourceIdentity398(mesh.geometry),resourceIdentity398(positionAttribute),positionAttribute.version,
+      resourceIdentity398(indexAttribute),indexAttribute?.version,positionAttribute.normalized,resourceIdentity398(mesh.material),mesh.geometry.drawRange.start,mesh.geometry.drawRange.count,
+      ...surfaceRelativeMatrix403(mesh,parent).elements]):null;
+  }
+  private rememberSurfaceAnchor403(mesh:THREE.Mesh,region:SurfaceRegion39,point:THREE.Vector3):void{
+    const host=this.surfaceHost39;if(!host||host.surfaceMesh!==mesh)return;
+    const key=this.surfaceAnchorKey403(mesh,host.parent,region);if(!key||this.surfaceAnchorPERF403?.key===key)return;
+    const position=host.parent.worldToLocal(point.clone()),centre=host.parent.worldToLocal(mesh.getWorldPosition(new THREE.Vector3()));
+    const quaternion=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),position.clone().sub(centre).normalize());
+    this.surfaceAnchorPERF403={key,position,quaternion};
   }
   private surfaceNativePoint39(mesh:THREE.Mesh,region:SurfaceRegion39):THREE.Vector3|null{
     const dir=new THREE.Vector3(...surfaceDirection39(region));
@@ -970,7 +996,11 @@ export class ScientificBodyPreview
     const height=sample?formatAerialAltitudeHF4i(sample.heightMeters):freeEye?formatAerialAltitudeHF4i(aerialAltitudeMetersHF4i(freeEye.y,
       this.colonySurfaceContextT7e?.sampleGroundAt(freeEye.x,freeEye.z)??null,site.bodyRadiusScene,moon?.radiusEarth??planet?.radiusEarth??0))
       :this.colonyCameraModeN2()==='ORBIT'?this.aerialAltitudeLabelHF4i():null;
-    this.skyPanelData401.set(buildSkyPanel401({spin,kind:moon?'moon':'planet',orbitalHours:moon?moon.orbit.orbitalPeriodDays*24:reference.period,
+    const up403=new THREE.Vector3(0,1,0).applyQuaternion(site.site.getWorldQuaternion(new THREE.Quaternion()));
+    const directBudget403=skyDirectBudget403(night.localSourcesHF11R4().filter(s=>s.physicallyResolved!==false).map(s=>({weight:s.weight01,
+      horizon:colsurfN2DirectStarTransmission(up403,s),
+      conditional:s.directTransmissionHF14??s.transmission01??1})));
+    this.skyPanelData401.set(buildSkyPanel401({directBudget403:directBudget403.fraction,spin,kind:moon?'moon':'planet',orbitalHours:moon?moon.orbit.orbitalPeriodDays*24:reference.period,
       reference,sources,latitude:coord.latitude,longitude:coord.longitude,altitudeLabel:height,instantDays:this.localSimulationDay,
       mode:this.skyTimeMode401(),factor:this.colonySpeedHF12().factor,direction:this.colonyTimeDirectionHF15(),paused:this.colonyAnimationPausedN2(),
       visualState:night.dayState401?.()?.state??null,
@@ -1003,7 +1033,9 @@ export class ScientificBodyPreview
         distanceKm:physical?physical.distanceAu*SKY_AU_KM_402:calibrated?source.distanceAuHF14!*SKY_AU_KM_402:null,
         physicalRadiusRadians:physicalRadius,parallaxRadians:physical?.parallaxRadians,
         horizonDirection:physical?horizonDirection(physical.direction):null,horizonProfile:this.skyHorizonProfile402,
-        directGain01:directGain,approximation:physical?'Efemérides del motor orbital orientadas al cielo actual. La posición estelar representada conserva la reconstrucción existente.':'Dirección representada; distancia calibrada por el modelo si está disponible.'});
+        directGain01:directGain,stellar403:source.eclipse403,fluxEarth403:source.geometry403?.fluxEarth,
+        directRemaining403:colsurfN2DirectStarTransmission(localUp,source)*(source.directTransmissionHF14??source.transmission01??1),
+        approximation:source.dynamicDirection403?'Efemérides dinámicas relativas al anfitrión; escala y ganancia de inspección conservadas.':physical?'Efemérides del motor orbital orientadas al cielo actual. La posición estelar representada conserva la reconstrucción existente.':'Dirección representada; distancia calibrada por el modelo si está disponible.'});
       seen.add(id);
     }
     // Non-emitting compact bodies can have a resolved position without
@@ -1100,6 +1132,10 @@ export class ScientificBodyPreview
   private colonyMoonOrbitsN1:readonly {moon:ScientificMoonPreviewVisual;motion:SystemOrbitalMotionDefinition}[]=[];
   /** N1R1: mismas direcciones estelares que la iluminación del planeta. */
   private colonyStellarSourcesN1:readonly ColsurfN1Source[]=[];
+  private colonyReferenceSources403:readonly ColsurfN1Source[]=[];
+  private colonyHostSources403:readonly ColsurfN1Source[]=[];
+  private colonyExtraOccluders403:readonly HF14BodyGeometry[]=[];
+  private colonyStellarFrame403:StellarFrame403|null=null;
   /** N1R3: reloj único de rotación y órbitas solo en inspección colonial. */
   private colonySkyCadenceN1:ColsurfN1R3SkyCadence|null=null;
   /** HF12: segundos equivalentes a HF11R5 acumulados, no segundos de pared. */
@@ -1259,6 +1295,8 @@ export class ScientificBodyPreview
           this.previewStellarSources()??[],
           (this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1())?.opticalReferenceInsolationEarth,
         );
+        this.colonyReferenceSources403=this.colonyStellarSourcesN1;
+        this.colonyHostSources403=this.colonyStellarSourcesN1;
         this.colonyStarTargetsN2.set(colsurfN2HF5Targets(this.colonyStellarSourcesN1));
         const worldKey=this.surfaceWorldKey39;
         const worldVariant=entry.planet?.surfaceVisualVariantUint32??entry.moon?.visualVariantUint32;
@@ -1401,7 +1439,7 @@ export class ScientificBodyPreview
     this.skyHorizonProfile402=null;this.skyHostHorizonProfile402=null;
     this.colonyProjectedPlanetsHF14=[];
     this.colonyPlanetTargetsHF14.set([]);
-    this.colonyStellarSourcesN1=[];
+    this.colonyStellarSourcesN1=[];this.colonyReferenceSources403=[];this.colonyHostSources403=[];this.colonyExtraOccluders403=[];this.colonyStellarFrame403=null;
     this.resetColonyStarFocusN2();
     this.colonyStarTargetsN2.set([]);
     if(this.colonyFogAppliedCOLSURF3&&this.scene){
@@ -1846,7 +1884,7 @@ export class ScientificBodyPreview
       if(!primitiveLegacy39.length||urban39.plan||advancedNative39.length||colonies39.length){
         this.surfaceSettlements39=attachSurfaceSettlements39(activeSite.site,urbanEntry.surfaceMesh,urbanEntry.radius,activeSite.footprintScene,
           urban39.plan,urban39.atlas,urban39.high,advancedNative39,colonies39,
-          (x,z,building)=>terrain.sampleInfrastructureContact39!(x,z,building),this.surfaceUrbanStyleHint39(urban39.plan?.tier??null),terrain.roadClearanceHF3,urban39.networkHF4g,this.colonyFogAppliedCOLSURF3&&this.scene?.fog instanceof THREE.Fog);
+          (x,z,building)=>terrain.sampleInfrastructureContact39!(x,z,building),this.surfaceUrbanStyleHint39(urban39.plan?.tier??null),terrain.roadClearanceHF3,urban39.networkHF4g,this.colonyFogAppliedCOLSURF3&&this.scene?.fog instanceof THREE.Fog,terrain.roadReuse403?.());
       }
     }
     const primitiveMesh39=this.activeSurfaceMesh39(index);
@@ -1868,7 +1906,7 @@ export class ScientificBodyPreview
     this.updateColonyInspectionCameraCOLVIS2();
     // El mismo WebGL y la misma geometría se amplían: no se crea otro visor.
     if(isPlatformBrowser(this.platformId))this.canvasRef.nativeElement.focus({preventScroll:true});
-    this.surfaceOpenPERF1?.step('cameraAndFinalSetup');
+    this.surfaceOpenPERF1?.step('cameraAndFinalSetup');this.surfaceOpenPERF1?.beginDetails403();
   }
 
 
@@ -4468,6 +4506,7 @@ export class ScientificBodyPreview
         this.lastAnimationTimestampMs =
           timestampMs;
         if(this.surfaceOpenPERF1?.ready){this.surfaceOpenPERF1.finish();this.surfaceOpenPERF1=null;}
+        const opening403=this.surfaceOpenPERF1;opening403?.detailStep403('waitForAnimationFrame');
 
         // N1R5: el reloj colonial debe avanzar según tiempo REAL transcurrido.
         // El clamp de 100 ms se mantiene para la ficha orbital estándar, pero
@@ -4574,30 +4613,41 @@ export class ScientificBodyPreview
           }
         }
 
+        opening403?.detailStep403('orbitAndClock');
         this.ficheNightUniformHF4hR4.value=this.ficheNightActiveHF4hR4()?1:0;
-        this.updateStellarLightBinding();
-        this.updateColonyNightLightsT7c();
-        this.updateArtificialSatelliteBinding();
-        this.orbitalSurfaceShadowVISCIV6n?.update(
-          this.camera, this.colonyInspectionIndexCOLVIS2()!==null?true:this.artificialSatellitesVisible(),
-        );
+        // The orbital view retains its original update order. The surface
+        // consumes the new stellar sample before updating its light bindings.
+        const localField403=this.colonyNightN1!==null;
+        if(!localField403){
+          this.updateStellarLightBinding();
+          this.updateColonyNightLightsT7c();
+          this.updateArtificialSatelliteBinding();
+          this.orbitalSurfaceShadowVISCIV6n?.update(this.camera,this.colonyInspectionIndexCOLVIS2()!==null?true:this.artificialSatellitesVisible());
+        }
         this.updateInfrastructureLod386();
         // 40.2: move the observer before sampling the sky, including while paused.
         this.tickSurfaceNavigation39(elapsedRealSeconds);
         this.updateEnvironmentLocal396();
         if(this.colonyCameraModeN2()==='ORBIT')this.updateColonyInspectionCameraCOLVIS2();
-        this.updateColonyStarTrackingN2(wallElapsedSeconds);
         this.updateColonyMoonProjectionN2();
         this.updateColonyPlanetProjectionHF14();
+        this.updateColonyStarTrackingN2(wallElapsedSeconds);
         this.updateColonyMoonTrackingN2(wallElapsedSeconds);
         this.updateColonyPlanetTrackingHF14(wallElapsedSeconds);
         if(this.colonyCameraModeN2()!=='ORBIT')this.updateColonyInspectionCameraCOLVIS2();
-        if(this.colonyInspectionIndexCOLVIS2()!==null&&this.colonyCameraModeN2()==='ORBIT')this.updateStellarLightBinding();
+        if(localField403){
+          this.updateStellarLightBinding();
+          this.updateColonyNightLightsT7c();
+          this.updateArtificialSatelliteBinding();
+          this.orbitalSurfaceShadowVISCIV6n?.update(this.camera,true);
+        }else if(this.colonyInspectionIndexCOLVIS2()!==null&&this.colonyCameraModeN2()==='ORBIT')this.updateStellarLightBinding();
+        opening403?.detailStep403('observerAndSkyProjection');
         this.updateColonyNightSceneN1();
         this.updateSurfaceOrbitalOpticsHF1b();
         // N2-HF2: impedir que luces estelares globales atraviesen el planeta
         // e iluminen desde abajo las normales de las rocas MeshStandardMaterial.
         this.updateColonyStellarHorizonLightingN2();
+        opening403?.detailStep403('localSkyEclipsesAndLight');
         this.colonySurfaceContextT7e?.updateAqua(this.colonySkyElapsedRealSecondsN1,
           this.scene.background instanceof THREE.Color?this.scene.background:null,
           this.colonyNightN1?.localSourcesHF11R4()??[]);
@@ -4615,6 +4665,7 @@ export class ScientificBodyPreview
           const {mesh,atlas}=this.gasvisPreviewHF3;
           atlas.update(this.colonyNightN1?0:gasvisPreviewDiameterHF3(mesh,this.camera,this.renderer.domElement.clientHeight||this.renderer.domElement.height),this.renderer);
         }
+        opening403?.detailStep403('waterUrbanAndOtherPreparation');
         if(this.colonyNightN1){
           const roots39=this.surfaceOrbitalVisible39()?Array.from(new Set(this.artificialSatelliteBindings
             .filter(binding=>binding.orbitPivot.parent?.visible)
@@ -4622,6 +4673,12 @@ export class ScientificBodyPreview
           this.colonyNightN1.renderHF11R4(this.renderer,this.camera,roots39);
         }
         else this.renderer.render(this.scene,this.camera);
+        if(opening403){
+          opening403.detailStep403('renderCpuSubmission');
+          const info=this.renderer.info;
+          opening403.counter('renderer403',{programs:info.programs?.length??null,geometries:info.memory.geometries,textures:info.memory.textures,
+            calls:info.render.calls,triangles:info.render.triangles});
+        }
         if(this.colonySurfaceContextT7e&&this.surfaceExplorationActive39())this.surfaceOpenPERF1?.submit();
 
         this.animationFrameId =
@@ -5011,6 +5068,11 @@ export class ScientificBodyPreview
   }
   private updateColonyPlanetProjectionHF14():void{
     this.colonyProjectedStars402=[];
+    this.colonyExtraOccluders403=[];
+    // Never use the preceding frame as the reference: time reversal and
+    // changes of observer must reconstruct the same field deterministically.
+    this.colonyStellarSourcesN1=this.colonyReferenceSources403;
+    this.colonyHostSources403=this.colonyReferenceSources403;
     const snapshot=this.colonyPlanetSkyHF14,site=this.colonyNightSiteN1;
     const planet=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
     if(!snapshot||!site||!this.colonyNightN1||!planet||!(planet.radiusEarth>0)){
@@ -5022,8 +5084,21 @@ export class ScientificBodyPreview
     const hostObserver=this.colonyProjectedMoonsN2.find(m=>m.id==='host-planet')?.reflectionHF11R4?.observer;
     if(this.colonyInspectedMoonHF11R1&&!hostObserver){this.colonyProjectedPlanetsHF14=[];return;}
     const offset=(hostObserver?.clone()??this.skyObserverOffsetWorld402?.clone()??up.multiplyScalar(1.000001)).multiplyScalar(planet.radiusEarth*EARTH_RADIUS_AU_HF14);
-    this.colonyProjectedPlanetsHF14=projectColsurfPlanetsHF14(snapshot,planet.planetId,this.localSimulationDay,this.colonyStellarSourcesN1,offset,
-      this.skyPanelOpen401()?stars=>{this.colonyProjectedStars402=stars;}:undefined);
+    this.colonyProjectedPlanetsHF14=projectColsurfPlanetsHF14(snapshot,planet.planetId,this.localSimulationDay,this.colonyReferenceSources403,offset,
+      stars=>{this.colonyProjectedStars402=stars;},{referenceDay:this.colonyOrbitEpochSimulationDayN1,previous:this.colonyStellarFrame403,
+        onFrame:frame=>{this.colonyStellarFrame403=frame;}});
+    this.colonyStellarSourcesN1=skyDynamicSources403(this.colonyReferenceSources403,this.colonyProjectedStars402,snapshot.stars.length);
+    this.colonyHostSources403=skyHostSources403(this.colonyStellarSourcesN1);
+    // A non-emitting or otherwise unbound stellar body may occult another
+    // source, but must never become a synthetic DirectionalLight.
+    const bound=new Set(this.colonyStellarSourcesN1.filter(s=>s.geometry403&&s.physicallyResolved!==false).map(s=>s.sourceStarId));
+    this.colonyExtraOccluders403=this.colonyProjectedStars402.flatMap(star=>{
+      if(bound.has(star.id)||star.angularRadius===null||star.angularRadius<=0)return [];
+      // Do not duplicate an unresolved legacy luminous source.
+      if(this.colonyStellarSourcesN1.some(s=>s.sourceStarId===star.id&&s.weight01>0))return [];
+      return [{id:`physical-star:${star.id}`,direction:star.direction,physicalAngle:star.angularRadius,visualAngle:0,
+        distance:star.distanceAu/EARTH_RADIUS_AU_HF14,physicalOnly403:true}];
+    });
   }
 
   private colonyOrbitalNightFillSourcesHF4():readonly OrbitalNightFillSource39[]{
@@ -5031,7 +5106,7 @@ export class ScientificBodyPreview
     const planet=this.colonyInspectedPlanetHF11R1;
     if(!site||!planet||!this.surfaceOrbitalVisible39())return [];
     const observer=site.getWorldPosition(new THREE.Vector3());
-    const stars=this.colonyStellarSourcesN1.filter(source=>source.physicallyResolved!==false&&source.weight01>0)
+    const stars=this.colonyHostSources403.filter(source=>source.physicallyResolved!==false&&source.weight01>0)
       .map(source=>({direction:new THREE.Vector3(source.x,source.y,source.z),weight:source.weight01,color:source.sourceStarColorHex}));
     const result:OrbitalNightFillSource39[]=[];
     for(const binding of this.artificialSatelliteBindings){
@@ -5099,7 +5174,7 @@ export class ScientificBodyPreview
     const observerEarth402=this.colonyInspectedPlanetHF11R1&&this.skyObserverOffsetWorld402?
       this.skyObserverOffsetWorld402.clone().multiplyScalar(this.colonyInspectedPlanetHF11R1.radiusEarth):undefined;
     night.update(camera,this.colonyStellarSourcesN1,moons,
-      this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15,this.colonyOrbitalNightFillSourcesHF4(),hostObserverHorizonHF5R3,observerEarth402);
+      this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15,this.colonyOrbitalNightFillSourcesHF4(),hostObserverHorizonHF5R3,observerEarth402,this.colonyExtraOccluders403);
     this.updateSkyPanel401();
     this.colonySurfaceContextT7e?.updateOrbitalNightHF4b?.(night.orbitalObserverHF1b?.(),camera);
     const targets=this.colonyProjectedPlanetsHF14.map(p=>({id:p.id,label:p.label,visible:night.planetVisibleHF14?.(p.id)??false}));
@@ -5153,7 +5228,7 @@ export class ScientificBodyPreview
     if(!this.camera||this.infrastructureVisuals.length===0)return;
     this.camera.updateMatrixWorld(true);
     this.scene?.updateMatrixWorld(true);
-    const sources=this.previewStellarSources();
+    const sources=(this.colonyNightN1?this.colonyHostSources403:this.previewStellarSources());
     const directions:THREE.Vector3[]=[];
     const weights=new THREE.Vector3();
     if(sources?.length){
@@ -5199,10 +5274,10 @@ export class ScientificBodyPreview
     const binding = this.stellarLightBinding;
     const camera = this.camera;
     if (binding === null || camera === null) return;
-    const sources = this.previewStellarSources() ?? [];
+    const sources = (this.colonyNightN1?this.colonyHostSources403:this.previewStellarSources()) ?? [];
     const nightPreview=this.ficheNightActiveHF4hR4();
     const naturalRing=this.naturalRingPreviewRINGVIS1;
-    if(naturalRing)naturalRing.light.update(colsurfN1CalibrateStellarSources(sources,naturalRing.planet.opticalReferenceInsolationEarth),
+    if(naturalRing)naturalRing.light.update(this.colonyNightN1?this.colonyHostSources403:colsurfN1CalibrateStellarSources(sources,naturalRing.planet.opticalReferenceInsolationEarth),
       this.naturalRingMoonsRINGVIS1(naturalRing.planet),nightPreview,true);
     if (this.model.kind !== ScientificBodyPreviewKind.PLANET &&
         !sources.some(source => source.compactFieldORBVIS3)) {
@@ -5268,7 +5343,7 @@ export class ScientificBodyPreview
       const radius=moon.radiusEarth/planet.radiusEarth;
       moons.push({id:`moon:${moon.moonOrdinal}`,center:[point.x,point.y,point.z],radius});
     }
-    updatePreviewRingHullHF2R2(ring,colsurfN1CalibrateStellarSources(this.previewStellarSources()??[],planet.opticalReferenceInsolationEarth),moons,planet.radiusEarth);
+    updatePreviewRingHullHF2R2(ring,this.colonyNightN1?this.colonyHostSources403:colsurfN1CalibrateStellarSources(this.previewStellarSources()??[],planet.opticalReferenceInsolationEarth),moons,planet.radiusEarth);
   }
 
   private updateArtificialSatelliteBinding(): void {
@@ -5295,7 +5370,7 @@ export class ScientificBodyPreview
     this.artificialSatelliteCameraDirection
       .subVectors(this.cameraWorldPositionScratch(), this.artificialSatellitePlanetWorldPosition)
       .normalize();
-    const sources = this.previewStellarSources() ?? [];
+    const sources = (this.colonyNightN1?this.colonyHostSources403:this.previewStellarSources()) ?? [];
     let weightedNight = 0;
     let totalWeight = 0;
     for (const source of sources) {
@@ -5350,7 +5425,7 @@ export class ScientificBodyPreview
   private updateSurfaceOrbitalOpticsHF1b():void{
     if(this.colonyInspectionIndexCOLVIS2()===null)return;
     const observer=this.colonyNightN1?.orbitalObserverHF1b?.();
-    const sources=(this.previewStellarSources()??[]).map(source=>({
+    const sources=((this.colonyNightN1?this.colonyHostSources403:this.previewStellarSources())??[]).map(source=>({
       direction:new THREE.Vector3(source.x,source.y,source.z),weight:source.weight01}));
     for(const binding of this.artificialSatelliteBindings){
       if(!binding.orbitPivot.parent?.visible)continue;
@@ -5395,7 +5470,7 @@ export class ScientificBodyPreview
     this.clearSurfaceSelection39();this.surfaceOpenPERF1=null;
     this.cancelEnvironmentMap396();this.environmentWorld396=null;this.environmentGrid396=null;this.environmentRasters398=null;this.environmentTone396=undefined;this.environmentMapOpen396.set(false);this.environmentLocalOpen396.set(false);
     this.environmentImage396.set(null);this.environmentLegend396.set(null);this.environmentPointRows396.set([]);this.environmentLocalRows396.set([]);this.environmentLocalKey396='';
-    this.surfaceMesh39=null;this.surfaceHost39=null;this.surfaceTemporal39=null;
+    this.surfaceMesh39=null;this.surfaceHost39=null;this.surfaceTemporal39=null;this.surfaceAnchorPERF403=null;
     this.surfaceOrbitalReturn39=null;this.surfaceOrbitalPlaceholderHeight39.set(0);
     this.naturalSurfaceSite39?.site.removeFromParent();this.naturalSurfaceSite39=null;
     this.surfaceExplorationActive39.set(false);this.activeSurfaceRegion39.set(null);

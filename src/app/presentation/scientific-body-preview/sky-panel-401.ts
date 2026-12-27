@@ -76,6 +76,7 @@ export function skyPanel401(options:{
   latitude:number;longitude:number;altitudeLabel:string|null;instantDays:number;mode:SkyTimeMode401;
   factor:number;direction:-1|1;paused:boolean;visualState:ColsurfN1DayState|null;
   bodyDetails402?:readonly SkyBodyDetails402[];observerNote402?:string|null;
+  directBudget403?:number|null;
   observerRadiusMeters402?:number;observerHeightMeters402?:number|null;
 }):SkyPanel401 {
   const {reference}=options;
@@ -135,6 +136,7 @@ export function skyPanel401(options:{
     ...(options.observerNote402?[{label:'Referencia de posición',value:options.observerNote402}]:[]),
     ...(ref?[{label:'Referencia estelar',value:title(ref.id)}]:[]),
     ...(model.dominantVisualId?[{label:'Estrella dominante',value:title(model.dominantVisualId)}]:[]),
+    ...(options.directBudget403!=null? [{label:'Luz estelar directa restante (respecto a la ganancia sin ocultar)',value:`${number(options.directBudget403*100)} %`}]:[]),
     {label:'Modo temporal',value:skyClockSummary401(options.mode,options.factor,options.direction,options.paused)},
   ];
   return {rows,daylightNote,bodies402:options.bodyDetails402?.filter(b=>!model.sources.some(s=>s.id===b.id)),
