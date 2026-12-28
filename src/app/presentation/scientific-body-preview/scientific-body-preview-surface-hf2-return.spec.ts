@@ -25,7 +25,7 @@ function fixture(autoRotate=false){
     naturalSurfaceSite39:null,colonyInspectionIndexCOLVIS2:signalDouble<number|null>(null),
     localSpinSimulationDay:12,localSimulationDay:34,colonySkyCadenceN1:null,
     colonySkyElapsedRealSecondsN1:0,colonyOrbitEpochSimulationDayN1:34,
-    lunarEntryPhasesHF11R3:new Map(),lunarPhaseOffsetsHF11R3:new Map([[1,.25]]),colonyBodySpinOffsetsHF11R1:new Map(),
+    lunarEntryPhasesHF11R3:new Map(),lunarPhaseOffsetsHF11R3:new Map([[1,.25]]),colonyBodySpinOffsetsHF11R1:new Map(),colonySpinAnchors405:new Map(),
     colonySpeedIndexHF12:signalDouble(0),colonyTimeDirectionHF15:signalDouble(1),colonyAnimationPausedN2:signalDouble(false),
     skyTimeMode401:signalDouble('PHYSICAL'),skyPanelOpen401:signalDouble(true),skyPanelData401:signalDouble(null),skyPanelTick401:0,
     colonyCameraModeN2:signalDouble('ORBIT'),colonyFreeEyeLocalN2:null,colonyFreeYawN2:0,colonyFreePitchN2:0,colonyFreeZoomN2:1,

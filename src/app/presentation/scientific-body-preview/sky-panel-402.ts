@@ -18,6 +18,7 @@ export interface SkyBodyInput402 {
   readonly horizonDirection?:SkyVector402|null;readonly horizonProfile?:HF16HorizonProfile|null;
   readonly directGain01?:number;readonly ringOuterRadiusKm?:number|null;
   readonly approximation?:string;
+  readonly hostRows405?:readonly {label:string;value:string}[];
   readonly stellar403?:Readonly<{kind:'NONE'|'CONTACT'|'PARTIAL'|'ANNULAR'|'TOTAL';coverage:number;calibrated:boolean;ringTransmission:number|null}>;
   readonly directRemaining403?:number;
   readonly fluxEarth403?:number|null;
@@ -92,6 +93,7 @@ export function skyBodyDetails402(body:SkyBodyInput402,frame:SkyFrame402,radiusM
       if(shadow.direction){const a=skyAngles402(shadow.direction,frame);rows.push({label:'Dirección de la sombra geométrica',value:angle(a?.azimuthRadians)});}
     }
   }
+  if(body.hostRows405)rows.push(...body.hostRows405);
   return {id:body.id,name:body.name,kind:body.kind,elevation:angle((visual??p)?.elevationRadians),rows,
     note:body.approximation??null};
 }

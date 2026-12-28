@@ -77,16 +77,16 @@ for(let speedIndex=0;speedIndex<clock.HF12_SPEEDS.length;speedIndex++)for(const 
     colonySkyCadenceN1:{epochSimulationDay:4},colonySkyElapsedRealSecondsN1:elapsed,
     skyTimeMode401:sig(mode),colonySpeedIndexHF12:sig(speedIndex),colonyTimeDirectionHF15:sig(direction),colonyAnimationPausedN2:sig(paused),
     localSpinSimulationDay:8,localSimulationDay:9,colonyOrbitEpochSimulationDayN1:6,
-    lunarEntryPhasesHF11R3:new Map([[1,{clock:4,day:7}]]),lunarPhaseOffsetsHF11R3:new Map([[1,2]]),colonyBodySpinOffsetsHF11R1:new Map([[spin,3]]),
+    lunarEntryPhasesHF11R3:new Map([[1,{clock:4,day:7}]]),lunarPhaseOffsetsHF11R3:new Map([[1,2]]),colonyBodySpinOffsetsHF11R1:new Map([[spin,3]]),colonySpinAnchors405:new Map([[spin,{mode,offset:.4}]]),
     colonyCameraModeN2:sig('FREE'),colonyFreeEyeLocalN2:new V(14),colonyFreeYawN2:1.2,colonyFreePitchN2:.4,colonyFreeZoomN2:2,
     colonyOrbitAzimuthT7n:.7,colonyOrbitElevationT7n:.8,colonyInspectionZoomCOLVIS2:1.3,
     updateLocalOrbitalDynamics:()=>orbitalCalls++,updateLocalSpinDynamics:()=>spinCalls++});
   inst.saveSurfaceTemporal39();inst.skyTimeMode401.set(mode==='PHYSICAL'?'INSPECTION':'PHYSICAL');inst.colonySpeedIndexHF12.set(0);inst.colonyTimeDirectionHF15.set(1);inst.colonyAnimationPausedN2.set(false);
-  inst.colonyFreeEyeLocalN2.a=88;inst.root.quaternion.a=19;inst.localSimulationDay=100;inst.lunarEntryPhasesHF11R3.clear();inst.colonyBodySpinOffsetsHF11R1.clear();
+  inst.colonyFreeEyeLocalN2.a=88;inst.root.quaternion.a=19;inst.localSimulationDay=100;inst.lunarEntryPhasesHF11R3.clear();inst.colonyBodySpinOffsetsHF11R1.clear();inst.colonySpinAnchors405.clear();
   inst.restoreSurfaceTemporal39(7);
   equal(inst.skyTimeMode401(),mode);equal(inst.colonySpeedIndexHF12(),speedIndex);equal(inst.colonyTimeDirectionHF15(),direction);equal(inst.colonyAnimationPausedN2(),paused);
   equal(inst.colonySkyElapsedRealSecondsN1,elapsed);equal(inst.localSimulationDay,9);equal(inst.localSpinSimulationDay,8);
-  equal(inst.colonyFreeEyeLocalN2.a,14);equal(inst.root.quaternion.a,5);equal(inst.lunarEntryPhasesHF11R3.get(1),{clock:4,day:7});equal(inst.colonyBodySpinOffsetsHF11R1.get(spin),3);
+  equal(inst.colonyFreeEyeLocalN2.a,14);equal(inst.root.quaternion.a,5);equal(inst.lunarEntryPhasesHF11R3.get(1),{clock:4,day:7});equal(inst.colonyBodySpinOffsetsHF11R1.get(spin),3);equal(inst.colonySpinAnchors405.get(spin),{mode,offset:.4});
   equal(inst.colonyClockBoundaryHF12,true);equal(orbitalCalls,1);equal(spinCalls,1);
 }
 const html=fs.readFileSync(base+'scientific-body-preview/scientific-body-preview.html','utf8');

@@ -6,7 +6,7 @@ import {hf11r5DepthRange} from './colsurf-n2-hf11r5-optics';
 /** Each globe keeps its own depth buffer (solid, rings, shells). Different
  * bodies are composited far-to-near in physical order. The terrain is rendered
  * last, so it occludes the sky independently of artificial sky mesh depth. */
-export interface HF11R4SkyDraw {readonly id:string;readonly distancePlanetRadii:number;readonly object:THREE.Object3D;readonly direction:THREE.Vector3;readonly visualAngle:number;readonly inFrame:boolean;readonly renderDistance?:number;readonly renderRadius?:number}
+export interface HF11R4SkyDraw {readonly id:string;readonly distancePlanetRadii:number;readonly object:THREE.Object3D;readonly direction:THREE.Vector3;readonly visualAngle:number;readonly inFrame:boolean;readonly renderDistance?:number;readonly renderRadius?:number;readonly near405HF1?:number}
 export function hf11r4SkyCompositor(){
   const sky=new THREE.Scene();
   const orbitalDepth39=createLocalOrbitalDepthPass39();
@@ -22,13 +22,20 @@ export function hf11r4SkyCompositor(){
       minCos=Math.min(minCos,-ray.z);
     }
     const range=hf11r5DepthRange(camera.near,camera.far,minCos,batch.map(b=>({distance:b.renderDistance!,radius:b.renderRadius!})));
-    if(!range)return camera;
+    const localNear405HF1=batch.map(b=>b.near405HF1).filter((n):n is number=>n!==undefined&&Number.isFinite(n)&&n>0);
+    if(!range&&!localNear405HF1.length)return camera;
+    // An immersed ring envelope may contain the eye, so the legacy
+    // distance-minus-radius near bound is not defined. Only this sky pass
+    // gets a closer near plane; the native terrain camera remains unchanged.
+    const near=localNear405HF1.length?Math.min(range?.near??camera.near,...localNear405HF1)*minCos:range!.near;
+    const far=range?.far??Math.min(camera.far,Math.max(...batch.map(b=>b.renderDistance!+b.renderRadius!))*1.05);
+    if(!(near>0&&far>near))return camera;
     depthCamera??=new THREE.PerspectiveCamera();
     depthCamera.copy(camera,false);
     camera.matrixWorld.decompose(depthCamera.position,depthCamera.quaternion,depthCamera.scale);
     depthCamera.matrixAutoUpdate=true;depthCamera.matrixWorldAutoUpdate=true;
     depthCamera.updateMatrixWorld(true);
-    depthCamera.near=range.near;depthCamera.far=range.far;
+    depthCamera.near=near;depthCamera.far=far;
     depthCamera.updateProjectionMatrix();
     return depthCamera;
   };
