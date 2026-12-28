@@ -1,3 +1,6 @@
+import {SKY_SPEEDS407,visualSkyClock407,visualSkySpin407,type SkyClock407} from '../../simulation/astronomy/sky-clock-407';
+import type {SkyTimeMode401} from '../../simulation/astronomy/sky-model-401';
+import {systemScenePhysicalTime407} from './system-scene-time-407';
 import {bindStellarExteriorOpticsSURF2HF1} from './system-scene-stellar-exterior-optics-surf2-hf1';
 import {bindVolsurfOrbitalHF3} from '../infrastructure/surface-volcanism-orbital-material-hf3';
 import {buildVolsurfOrbitalAtlasHF3,VOLSURF_ORBITAL_RADIANCE_SCALE_HF3} from '../infrastructure/surface-volcanism-orbital-volsurf1-hf3';
@@ -97,7 +100,7 @@ import {
   type SystemSceneSnapshot,
 } from './system-scene-snapshot';
 
-import { Orbvis2Clock, ORBVIS2_SPEEDS } from './system-scene-clock-orbvis2';
+import { Orbvis2Clock } from './system-scene-clock-orbvis2';
 import { orbvis2ScaleSceneMoons } from './system-scene-moon-scale-orbvis2';
 import { orbvis2Destinations, orbvis2DestinationGroups, type Orbvis2Destination } from './system-scene-object-navigator-orbvis2';
 import { Orbvis2LabelOverlay, type Orbvis2LabelCandidate } from './system-scene-labels-orbvis2';
@@ -873,15 +876,24 @@ export class SystemScene
   private formatDysonNumber(value:number, maximumFractionDigits:number):string{
     return new Intl.NumberFormat('es-ES',{maximumFractionDigits,minimumFractionDigits:0}).format(value);
   }
-  readonly clockSpeedsORBVIS2=ORBVIS2_SPEEDS;
+  readonly clockSpeedsORBVIS2=SKY_SPEEDS407;
+  readonly clockMode407=signal<SkyTimeMode401>('PHYSICAL');
+  private syncClock407():void{
+    if(!this.gameplaySceneControls||!this.snapshot)return;
+    const state=visualSkyClock407(this.snapshot).state;
+    this.clockSpeedIndexORBVIS2.set(SKY_SPEEDS407.findIndex(v=>v===state.factor));
+    this.clockDirectionORBVIS2.set(state.direction);this.clockPausedORBVIS2.set(state.paused);this.clockMode407.set(state.mode);
+  }
+  setClockMode407(mode:SkyTimeMode401):void{this.syncClock407();this.clockMode407.set(mode);this.applyClockORBVIS2();}
+  resetClockInstant407():void{if(!this.gameplaySceneControls||!this.snapshot)return;visualSkyClock407(this.snapshot).reset(currentHighResolutionTimestampMilliseconds());this.syncClock407();this.applyClockORBVIS2();}
   readonly clockSpeedIndexORBVIS2=signal(3);
   readonly clockDirectionORBVIS2=signal<1|-1>(1);
   readonly clockPausedORBVIS2=signal(false);
   readonly navigatorSearchORBVIS2=signal('');
   readonly navigatorCategoryORBVIS2=signal('Planetas');
   readonly navigatorEntriesORBVIS2=signal<readonly Orbvis2Destination[]>([]);
-  clockSpeedORBVIS2():number{return ORBVIS2_SPEEDS[this.clockSpeedIndexORBVIS2()]??1;}
-  toggleClockPanelORBVIS2():void{this.clockPanelORBVIS2.update(v=>!v);}
+  clockSpeedORBVIS2():number{return SKY_SPEEDS407[this.clockSpeedIndexORBVIS2()]??1;}
+  toggleClockPanelORBVIS2():void{this.syncClock407();this.clockPanelORBVIS2.update(v=>!v);}
   toggleLabelsORBVIS2():void{this.labelsORBVIS2.update(v=>!v);this.runtime?.setLabelsORBVIS2?.(this.labelsORBVIS2());}
   toggleDysonShipMarkers():void{
     if(!this.artificialSatellitesVisibleSignal())return;
@@ -889,12 +901,17 @@ export class SystemScene
     this.runtime?.setDysonShipMarkersVisible?.(this.dysonShipMarkersVisible());
   }
   changeClockSpeedORBVIS2(delta:number):void{
-    this.clockSpeedIndexORBVIS2.update(i=>Math.max(0,Math.min(ORBVIS2_SPEEDS.length-1,i+delta)));this.applyClockORBVIS2();
+    this.clockSpeedIndexORBVIS2.update(i=>Math.max(0,Math.min(SKY_SPEEDS407.length-1,i+delta)));this.applyClockORBVIS2();
   }
   changeClockDirectionORBVIS2(direction:1|-1):void{this.clockDirectionORBVIS2.set(direction);this.applyClockORBVIS2();}
   toggleClockPauseORBVIS2():void{this.clockPausedORBVIS2.update(v=>!v);this.applyClockORBVIS2();}
   resetClockRateORBVIS2():void{this.clockSpeedIndexORBVIS2.set(3);this.clockDirectionORBVIS2.set(1);this.applyClockORBVIS2();}
-  private applyClockORBVIS2():void{this.runtime?.setClockRateORBVIS2?.(this.clockPausedORBVIS2()?0:this.clockSpeedORBVIS2()*this.clockDirectionORBVIS2());}
+  private applyClockORBVIS2():void{
+    if(this.gameplaySceneControls&&this.snapshot){const clock=visualSkyClock407(this.snapshot),now=currentHighResolutionTimestampMilliseconds();
+      if(clock.state.mode==='PHYSICAL'&&this.clockMode407()==='INSPECTION')clock.setInspectionRate(this.snapshot.simulation.playbackDaysPerRealSecond,now);
+      clock.configure({mode:this.clockMode407(),factor:this.clockSpeedORBVIS2(),direction:this.clockDirectionORBVIS2(),paused:this.clockPausedORBVIS2()},now);}
+    this.runtime?.setClockRateORBVIS2?.(this.clockPausedORBVIS2()?0:this.clockSpeedORBVIS2()*this.clockDirectionORBVIS2());
+  }
   readonly navigatorGroupsORBVIS2=computed(()=>orbvis2DestinationGroups(this.navigatorEntriesORBVIS2(),this.navigatorSearchORBVIS2()));
   navigateToObjectORBVIS2(id:string):void{
     const entry=this.navigatorEntriesORBVIS2().find(e=>e.id===id);
@@ -1652,7 +1669,7 @@ export class SystemScene
               .sceneCanvasRef
               .nativeElement,
             selection => this.handleBodySelectionChange(selection),
-            day => this.updateLaboratoryDistances(day),
+            day => {this.syncClock407();this.updateLaboratoryDistances(day);},
           );
 
       this.installResizeHandling();
@@ -2193,7 +2210,7 @@ export class SystemScene
       this.runtime.setManualFreeWheelORBVIS1R6?.(this.gameplaySceneControls ? this.manualFreeWheelORBVIS1R6() : null);
       if(this.gameplaySceneControls){
         this.navigatorEntriesORBVIS2.set(orbvis2Destinations(this.snapshot,this.runtime.artificialDestinationsORBVIS2?.()??[]));
-        this.applyClockORBVIS2();this.runtime.setLabelsORBVIS2?.(this.labelsORBVIS2());
+        this.syncClock407();this.applyClockORBVIS2();this.runtime.setLabelsORBVIS2?.(this.labelsORBVIS2());
       }
       if(!this.artificialLayerAvailableHF11()){
         this.artificialSatellitesVisibleSignal.set(false);
@@ -2925,6 +2942,7 @@ class ThreeSystemSceneRuntime
   private pageVisible =
     true;
   private orbvis2Context=false;
+  private visualClock407:SkyClock407|null=null;
   setOrbvis2Context(enabled:boolean):void{this.orbvis2Context=enabled;}
   private labelsEnabledORBVIS2=false;
   private dysonShipMarkersEnabled=false;
@@ -2985,6 +3003,7 @@ class ThreeSystemSceneRuntime
     this.labelsOverlayORBVIS2??=new Orbvis2LabelOverlay(this.canvas);this.labelsOverlayORBVIS2.draw(candidates);
   }
 
+  private readonly moonMotion407=new Map<string,SystemSceneOrbitalMotionSnapshot>();
   private motionById =
     new Map<string, SystemSceneOrbitalMotionSnapshot>();
 
@@ -3011,10 +3030,9 @@ class ThreeSystemSceneRuntime
           realTimestampMilliseconds,
         );
 
-      const simulationState =
-        this.simulationClock.read(
-          activeTimestampMilliseconds,
-        );
+      const simulationState = this.visualClock407
+        ? {simulationDay:this.visualClock407.read(realTimestampMilliseconds)}
+        : this.simulationClock.read(activeTimestampMilliseconds);
 
       this.applySimulationDay(
         simulationState.simulationDay,
@@ -3291,10 +3309,14 @@ class ThreeSystemSceneRuntime
 
     this.assertAlive();
     if(this.orbvis2Context)snapshot=orbvis2ScaleSceneMoons(snapshot);
+    this.visualClock407=this.orbvis2Context?visualSkyClock407(snapshot):null;
+    if(this.visualClock407?.state.mode==='PHYSICAL'){this.visualClock407.setInspectionRate(snapshot.simulation.playbackDaysPerRealSecond,currentHighResolutionTimestampMilliseconds());}
+
     assertSystemSceneProjectionSnapshot(
       snapshot,
     );
 
+    if(this.visualClock407)snapshot=systemScenePhysicalTime407(snapshot);
     this.stellarOpticsEnabledORBVIS1R3 = stellarOpticsEnabled;
 
     this.scene.name =
@@ -3363,6 +3385,12 @@ class ThreeSystemSceneRuntime
             ] as const,
         ),
       );
+
+    this.moonMotion407.clear();
+    if(this.visualClock407){
+      const orbits=new Map(snapshot.orbits.map(o=>[o.id,o.motionId]));
+      for(const moon of snapshot.moons){const id=orbits.get(moon.orbitId),motion=id?this.motionById.get(id):undefined;if(motion)this.moonMotion407.set(moon.id,motion);}
+    }
 
     this.minorBodyOrbitLayerKeys =
       new Map(
@@ -3519,10 +3547,7 @@ class ThreeSystemSceneRuntime
 
     this.applyLayerVisibilityToObjects();
 
-    this.applySimulationDay(
-      snapshot.simulation
-        .epochSimulationDay,
-    );
+    this.applySimulationDay(this.visualClock407?.read(currentHighResolutionTimestampMilliseconds())??snapshot.simulation.epochSimulationDay);
     this.renderFrame();
 
     this.updateAnimationLoop();
@@ -3927,7 +3952,7 @@ class ThreeSystemSceneRuntime
       null;
     this.simulationClock =
       null;
-    this.motionById.clear();
+    this.motionById.clear();this.moonMotion407.clear();
 
     this.clearFrameObjects();
     this.giantAtmosphereFineSphereVISCATM1c?.dispose();
@@ -7225,8 +7250,9 @@ class ThreeSystemSceneRuntime
           spinObject !==
             undefined
         ) {
-          spinObject.rotation.y =
-            body.kind ===
+          spinObject.rotation.y = this.visualClock407&&(body.kind==='moon'||body.kind==='planet')
+            ? visualSkySpin407(body.spin,body.kind,simulationDay,this.moonMotion407.get(body.id))
+            : body.kind ===
               'moon'
               ? systemSceneMoonDisplaySpinRadiansV2(
                   body.spin,

@@ -232,6 +232,10 @@
       @if (clockPanelORBVIS2()) {
         <section class="system-scene__clock-orbvis2" aria-label="Reloj astronómico" data-testid="system-scene-clock-panel">
           <strong>CONTROL TEMPORAL ASTRONÓMICO</strong>
+          <div class="system-scene__clock-actions-orbvis2">
+            <button type="button" [attr.aria-pressed]="clockMode407()==='PHYSICAL'" (click)="setClockMode407('PHYSICAL')">Tiempo físico</button>
+            <button type="button" [attr.aria-pressed]="clockMode407()==='INSPECTION'" (click)="setClockMode407('INSPECTION')">Ciclo visual</button>
+          </div>
           <div class="system-scene__clock-rate-orbvis2">
             <button type="button" aria-label="Reducir velocidad" [disabled]="clockSpeedIndexORBVIS2()===0" (click)="changeClockSpeedORBVIS2(-1)">−</button>
             <output>{{clockDirectionORBVIS2()===1?'+':'−'}}×{{clockSpeedORBVIS2().toLocaleString('es-ES')}} <small>{{clockPausedORBVIS2()?'Pausado':clockSpeedORBVIS2()===1?'Normal':clockSpeedORBVIS2()<1?'Lenta':'Acelerada'}}</small></output>
@@ -242,6 +246,7 @@
             <button type="button" [attr.aria-pressed]="clockDirectionORBVIS2()===1" [class.system-scene__layer-button--active]="clockDirectionORBVIS2()===1" (click)="changeClockDirectionORBVIS2(1)">AVANZAR »</button>
             <button type="button" [attr.aria-pressed]="clockPausedORBVIS2()" (click)="toggleClockPauseORBVIS2()">{{clockPausedORBVIS2()?'REANUDAR':'PAUSAR'}}</button>
             <button type="button" (click)="resetClockRateORBVIS2()">NORMAL ×1</button>
+            <button type="button" (click)="resetClockInstant407()">Restablecer tiempo inicial</button>
           </div>
         </section>
       }

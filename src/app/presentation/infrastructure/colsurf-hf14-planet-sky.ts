@@ -102,6 +102,9 @@ export interface StellarFrame403 {
 export interface StellarFrameOptions403 {
   readonly referenceDay:number;readonly previous?:StellarFrame403|null;
   readonly onFrame?:(frame:StellarFrame403)=>void;
+  readonly physical407?:boolean;
+  readonly orientation407?:ReturnType<typeof basis>;
+  readonly starsOnly407?:boolean;
 }
 export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'planets'|'pulsarPlanetVisuals'|'stars'|'motions'>,
   hostId:string,day:number,references:readonly PlanetSkyReference[],observerOffsetWorldAu:PlanetSkyVector,
@@ -140,7 +143,10 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
   // 40.3: physical and inspection clocks retain their existing day samples.
   // Anchor the reference orientation once, at the explicit inspection epoch,
   // not at the last frame. This prevents drift and basis flips near the poles.
-  if(frameOptions403&&stars.length>1&&stars.length===snapshot.stars.length&&anchor&&Number.isFinite(frameOptions403.referenceDay)){
+  if(frameOptions403?.orientation407){
+    sourceBasis={x:{x:1,y:0,z:0},y:{x:0,y:1,z:0},z:{x:0,y:0,z:1}};
+    worldBasis=frameOptions403.orientation407;
+  }else if(frameOptions403&&(stars.length>1||frameOptions403.physical407)&&stars.length===snapshot.stars.length&&anchor&&Number.isFinite(frameOptions403.referenceDay)){
     const previous=frameOptions403.previous;
     if(previous&&previous.referenceDay===frameOptions403.referenceDay&&previous.anchorId===anchor.body.id){
       sourceBasis=previous.sourceBasis;worldBasis=previous.worldBasis;
@@ -172,6 +178,7 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
       hostOrbitalDirection406:hostGeometry.direction,
       luminositySolar:star.luminosityKnown?star.luminosity:null,fluxEarth:skyFlux403(star.luminosityKnown?star.luminosity:null,geometry.distance)}]:[];
   }));
+  if(frameOptions403?.starsOnly407)return [];
   const bodies=planets.flatMap(body=>{
     const p=position(body,samples),radius=(body.physicalRadiusEarthCOLVIS1??0)*EARTH_RADIUS_AU_HF14;
     return p&&radius>0&&Number.isFinite(radius)?[{body,p,radius}]:[];

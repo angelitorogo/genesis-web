@@ -33,14 +33,14 @@ export function skyFlux403(luminositySolar:number|null,distanceAu:number):number
  * Only a resolved multi-star field is moved; a single source retains its optical
  * direction and gains a physical sample. Incomplete samples use the original
  * field atomically. No sort, synthetic light, or renormalisation after eclipse. */
-export function skyDynamicSources403<T extends SkySource403>(base:readonly T[],samples:readonly SkyStellarSample403[],expectedCount:number):readonly T[]{
+export function skyDynamicSources403<T extends SkySource403>(base:readonly T[],samples:readonly SkyStellarSample403[],expectedCount:number,physical407=false):readonly T[]{
   if(expectedCount<1||samples.length!==expectedCount||new Set(samples.map(s=>s.id)).size!==expectedCount)return base;
   const byId=new Map(samples.map(s=>[s.id,s]));
   if(base.some(s=>s.physicallyResolved!==false&&s.weight01>0&&(!s.sourceStarId||!byId.has(s.sourceStarId))))return base;
   return base.map(source=>{
     const sample=source.sourceStarId?byId.get(source.sourceStarId):undefined;
     if(!sample||source.physicallyResolved===false||!skyUnit402(sample.direction)||!skyUnit402(sample.hostDirection))return source;
-    return {...source,...(expectedCount>1?sample.direction:{}),geometry403:sample,dynamicDirection403:expectedCount>1};
+    return {...source,...(expectedCount>1||physical407?sample.direction:{}),geometry403:sample,dynamicDirection403:expectedCount>1||physical407};
   });
 }
 /** Host illumination is a different ray path from the observer's direct light.

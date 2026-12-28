@@ -310,14 +310,14 @@
           <span class="scientific-preview__clock-label">Velocidad de reproducción</span>
           <div class="scientific-preview__clock-controls">
             <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-slower"
-              aria-label="Disminuir velocidad astronómica" [disabled]="colonySpeedIndexHF12()===0"
+              aria-label="Disminuir velocidad astronómica" [disabled]="clockMinimum407()"
               (click)="changeColonySpeedHF12(-1)">−</button>
             <div class="scientific-preview__clock-value" aria-live="polite" data-testid="colsurf-n2-hf12-speed">
               <strong>{{ colonyTimeDirectionHF15()===-1 ? '−' : '' }}×{{ colonySpeedHF12().factor }}</strong>
               <span>{{ colonyAnimationPausedN2() ? 'En pausa' : colonyTimeDirectionHF15()===-1 ? 'Retroceso' : 'Avance' }}</span>
             </div>
             <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-faster"
-              aria-label="Aumentar velocidad astronómica" [disabled]="colonySpeedIndexHF12()===colonyMaxSpeedIndexHF12"
+              aria-label="Aumentar velocidad astronómica" [disabled]="clockMaximum407()"
               (click)="changeColonySpeedHF12(1)">+</button>
           </div>
           <div class="scientific-preview__clock-cycle" data-testid="sky-clock-rate-401">
@@ -342,6 +342,43 @@
             (click)="toggleColonyAnimationPauseN2()">
             {{ colonyAnimationPausedN2() ? 'Reanudar reloj' : 'Pausar reloj' }}
           </button>
+          @if(sharedClockAvailable407()) {
+            <button type="button" class="scientific-preview__action" data-testid="sky-reset-407" (click)="resetVisualTime407()">Restablecer tiempo inicial</button>
+            <button type="button" class="scientific-preview__action" data-testid="sky-events-407" [attr.aria-expanded]="eventsOpen407()" (click)="toggleEvents407()">Ir a un acontecimiento astronómico</button>
+            @if(eventsOpen407()) {
+              <div class="scientific-preview__colony-playback" aria-label="Acontecimientos astronómicos">
+                <label>Estrella de referencia
+                  <select #star407 [value]="eventStar407()" (change)="eventStar407.set(star407.value)">
+                    @for(star of eventStars407(); track star.id) { <option [value]="star.id">{{star.label}}</option> }
+                  </select>
+                </label>
+                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('SUNRISE')">Próximo amanecer</button>
+                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('SUNSET')">Próximo atardecer</button>
+                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('CULMINATION')">Culminación estelar</button>
+                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('ECLIPSE')">Próximo eclipse</button>
+                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('PERIAPSIS')">Periapsis</button>
+                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('APOAPSIS')">Apoapsis</button>
+                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('EQUINOX')">Equinoccio</button>
+                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('SOLSTICE')">Solsticio</button>
+                @if(eventMoons407().length>0) {
+                  <label>Luna de referencia
+                    <select #moon407 [value]="eventMoon407()" (change)="eventMoon407.set(moon407.value)">
+                      @for(moon of eventMoons407(); track moon.id) { <option [value]="moon.id">{{moon.label}}</option> }
+                    </select>
+                  </label>
+                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('FULL')">Máximo de fase lunar</button>
+                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('NEW')">Mínimo de fase lunar</button>
+                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('QUARTER')">Cuarto lunar</button>
+                }
+                @if(colonyHostModeHF11()) {
+                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('HOST_RISE')">Salida del anfitrión</button>
+                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('HOST_SET')">Ocultación del anfitrión</button>
+                }
+                <small>Geometría reconstruida. Si no se localiza el acontecimiento, el reloj no cambia.</small>
+              </div>
+            }
+            @if(eventFeedback407()) { <small role="status">{{eventFeedback407()}}</small> }
+          }
           <small class="scientific-preview__clock-note">Solo afecta a la visualización. No altera la evolución del universo.</small>
         </div>
         @if (surfaceSettlementCount39()>0) {
