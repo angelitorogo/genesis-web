@@ -15,6 +15,8 @@ export interface PlanetSkyPoint {
 export interface StellarSkyPoint402 extends SkyStellarGeometry403 {
   readonly id:string;readonly label:string;readonly compactKind?:SystemSceneBodySnapshot['compactHostKind'];
   readonly direction:PlanetSkyVector;readonly distanceAu:number;readonly angularRadius:number|null;readonly parallaxRadians:number|null;
+  /** 40.6: centre-relative direction before the sky anchor rotation. */
+  readonly hostOrbitalDirection406?:PlanetSkyVector;
 }
 export interface PlanetSkyReference extends PlanetSkyVector {
   readonly sourceStarId?:string;readonly weight01:number;readonly physicallyResolved?:boolean;
@@ -167,6 +169,7 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
       direction:transform(geometry.direction,sourceBasis,worldBasis),distanceAu:geometry.distance,
       angularRadius:geometry.angularRadiusRadians,parallaxRadians:geometry.parallaxRadians,
       hostDirection:transform(hostGeometry.direction,sourceBasis,worldBasis),hostDistanceAu:hostGeometry.distance,hostAngularRadius:hostGeometry.angularRadiusRadians,
+      hostOrbitalDirection406:hostGeometry.direction,
       luminositySolar:star.luminosityKnown?star.luminosity:null,fluxEarth:skyFlux403(star.luminosityKnown?star.luminosity:null,geometry.distance)}]:[];
   }));
   const bodies=planets.flatMap(body=>{

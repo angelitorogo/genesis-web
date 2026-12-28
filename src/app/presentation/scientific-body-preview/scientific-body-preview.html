@@ -238,6 +238,19 @@
                 <div class="sky-panel-401__legend"><span>Luz {{info.lightPercent.toFixed(1).replace('.',',')}} %</span><span>Oscuridad {{(100-info.lightPercent).toFixed(1).replace('.',',')}} %</span></div>
               }
               @if(info.progressPercent!==null){<p>Progreso del ciclo desde la culminación inferior: {{info.progressPercent.toFixed(1).replace('.',',')}} %</p>}
+              @if(info.season406; as season){
+                <details class="sky-panel-401__details" data-testid="sky-season-406">
+                  <summary>Estaciones y exposición local</summary>
+                  <dl>@for(item of season.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                  @for(star of season.stars; track $index){
+                    <details class="sky-panel-401__details">
+                      <summary>{{star.label}}</summary>
+                      <dl>@for(item of star.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                    </details>
+                  }
+                  <small>{{season.note}}</small>
+                </details>
+              }
               @if(info.stars.length){
                 <h4 class="sky-panel-401__heading">Estrellas locales</h4>
                 <small class="sky-panel-401__caption">Elevación respecto al horizonte</small>

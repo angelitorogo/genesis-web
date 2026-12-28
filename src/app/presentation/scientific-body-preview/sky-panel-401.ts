@@ -1,3 +1,4 @@
+import type {SkyPanel406} from './sky-panel-406';
 import type {SkyAtmosphereFrame404} from '../../simulation/astronomy/sky-atmosphere-404';
 import type {SkyBodyDetails402} from './sky-panel-402';
 import {skyModel401,type SkyTimeMode401,type SkySource401,type SkySpin401,type SkyCycle401} from '../../simulation/astronomy/sky-model-401';
@@ -24,6 +25,7 @@ export interface SkyPanelSource401 {
 type ColsurfN1DayState='DAY'|'SUNRISE'|'SUNSET'|'CIVIL_TWILIGHT'|'ASTRONOMICAL_TWILIGHT'|'NIGHT';
 
 export interface SkyPanel401 {
+  readonly season406?:SkyPanel406;
   readonly rows:readonly {label:string;value:string}[];
   readonly stars:readonly {label:string;elevation:string;elevationPercent:number;aboveHorizon:boolean;declination:string;state:string;solarDay:string|null;transmission:string;details402?:SkyBodyDetails402}[];
   readonly bodies402?:readonly SkyBodyDetails402[];
@@ -79,6 +81,7 @@ export function skyPanel401(options:{
   factor:number;direction:-1|1;paused:boolean;visualState:ColsurfN1DayState|null;
   bodyDetails402?:readonly SkyBodyDetails402[];observerNote402?:string|null;
   directBudget403?:number|null;
+  season406?:SkyPanel406;
   atmosphere404?:SkyAtmosphereFrame404;
   inspectionAtmosphere404HF1?:SkyAtmosphereFrame404;
   observerRadiusMeters402?:number;observerHeightMeters402?:number|null;
@@ -148,7 +151,7 @@ export function skyPanel401(options:{
       [{label:'Columna de inspección (reconstruida)',value:`${number(options.inspectionAtmosphere404HF1.molecularFraction*100,2)} %`}]:[]),
     {label:'Modo temporal',value:skyClockSummary401(options.mode,options.factor,options.direction,options.paused)},
   ];
-  return {rows,daylightNote,bodies402:options.bodyDetails402?.filter(b=>!model.sources.some(s=>s.id===b.id)),
+  return {rows,daylightNote,season406:options.season406,bodies402:options.bodyDetails402?.filter(b=>!model.sources.some(s=>s.id===b.id)),
     stars:model.sources.map(s=>({label:title(s.id),details402:options.bodyDetails402?.find(b=>b.id===s.id),elevation:`${number(s.elevationDegrees)}°`,
       elevationPercent:Math.max(0,Math.min(100,(s.elevationDegrees+90)/1.8)),aboveHorizon:s.elevationDegrees>=0,
       declination:`${number(s.declinationDegrees)}°`,

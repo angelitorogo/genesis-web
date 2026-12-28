@@ -1,3 +1,5 @@
+import type {SkySeasonSource406} from '../../simulation/astronomy/sky-season-406';
+import {skyPanel406} from './sky-panel-406';
 import {skyRotation405,skyMeanSpin405,skyReconcileSpin405,skyOpticalLibration405,skySigned405,type SkySpinAnchor405} from '../../simulation/astronomy/sky-host-405';
 import {colsurfAtmosphere404} from '../infrastructure/colsurf-atmosphere-404';
 import {skyDynamicSources403,skyHostSources403,skyDirectBudget403} from '../../simulation/astronomy/sky-stellar-403';
@@ -1004,7 +1006,30 @@ export class ScientificBodyPreview
     const directBudget403=skyDirectBudget403(night.localSourcesHF11R4().filter(s=>s.physicallyResolved!==false).map(s=>({weight:s.weight01,
       horizon:colsurfN2DirectStarTransmission(up403,s),
       conditional:(s.directTransmissionHF14??s.transmission01??1)*(s.atmosphereDirect404??1)})));
-    this.skyPanelData401.set(buildSkyPanel401({atmosphere404:night.atmosphereFrame404?.(),inspectionAtmosphere404HF1:night.inspectionAtmosphereFrame404HF1?.(),directBudget403:directBudget403.fraction,spin,kind:moon?'moon':'planet',orbitalHours:moon?moon.orbit.orbitalPeriodDays*24:reference.period,
+    // 40.6: consume HF14's unrotated host-relative sample. Do not anchor the
+    // orbital seasons to a single fixed presentation sun or to optical rings.
+    // This diagnostic is evaluated only on the existing open-panel cadence.
+    const snapshot406=this.colonyPlanetSkyHF14;
+    const host406=planet?[...(snapshot406?.planets??[]),...(snapshot406?.pulsarPlanetVisuals??[])].find(p=>p.id===planet.planetId):undefined;
+    const orbit406=snapshot406?.orbits?.find(o=>o.id===host406?.orbitId&&o.kind==='planetary');
+    const motion406=snapshot406?.motions?.find(m=>m.id===orbit406?.motionId)??null;
+    const seasonalSources406:SkySeasonSource406[]=this.colonyProjectedStars402.map(s=>{
+      const eclipse=sources.find(v=>v.source.sourceStarId===s.id&&v.source.physicallyResolved!==false)?.source.eclipse403;
+      return {id:s.id,luminositySolar:s.luminositySolar,distanceAu:s.distanceAu,hostDistanceAu:s.hostDistanceAu,
+        hostOrbitalDirection:s.hostOrbitalDirection406??null,bodyDirection:new THREE.Vector3(s.direction.x,s.direction.y,s.direction.z).applyQuaternion(inverse),
+        angularRadiusRadians:s.angularRadius,eclipseTransmission01:eclipse?.calibrated?1-eclipse.coverage:null};
+    });
+    for(const star of snapshot406?.stars??[]){
+      if(seasonalSources406.some(s=>s.id===star.id))continue;
+      const dark=star.compactHostKind==='STELLAR_MASS_BLACK_HOLE'?star.compactHostAccretionLuminositySolar===0:star.sourceLuminositySolar===0;
+      if(dark)seasonalSources406.push({id:star.id,luminositySolar:0,distanceAu:null,hostDistanceAu:null,hostOrbitalDirection:null,bodyDirection:null});
+    }
+    const season406=skyPanel406({kind:moon?'moon':'planet',spin,day:this.localSimulationDay,orbit:motion406,
+      lunarOrbit:moon&&planet?localScientificMoonMotion(moon,planet.radiusEarth*EARTH_RADIUS_AU_HF14):null,
+      lunarDay:moon?this.lunarDayHF11R3(moon):undefined,latitude:coord.latitude,longitude:coord.longitude,
+      referenceId:reference.referenceId,simple:reference.simple,expectedIds:reference.stars.map(s=>s.id),sources:seasonalSources406},
+      reference.stars,this.skyTimeMode401(),(moon??planet)?.environmentFacts396);
+    this.skyPanelData401.set(buildSkyPanel401({season406,atmosphere404:night.atmosphereFrame404?.(),inspectionAtmosphere404HF1:night.inspectionAtmosphereFrame404HF1?.(),directBudget403:directBudget403.fraction,spin,kind:moon?'moon':'planet',orbitalHours:moon?moon.orbit.orbitalPeriodDays*24:reference.period,
       reference,sources,latitude:coord.latitude,longitude:coord.longitude,altitudeLabel:height,instantDays:this.localSimulationDay,
       mode:this.skyTimeMode401(),factor:this.colonySpeedHF12().factor,direction:this.colonyTimeDirectionHF15(),paused:this.colonyAnimationPausedN2(),
       visualState:night.dayState401?.()?.state??null,
