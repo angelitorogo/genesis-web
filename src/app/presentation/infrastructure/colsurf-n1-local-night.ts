@@ -151,6 +151,9 @@ export interface ColsurfN1NightBinding {
   hostOpticalAngle405HF1?(host:ColsurfN1Moon,camera:THREE.PerspectiveCamera):number|undefined;
   update(camera:THREE.Camera, sources:readonly ColsurfN1Source[], moons:readonly ColsurfN1Moon[], viewportHeightPx?:number,dysonSky?:ColsurfDysonSky,planets?:readonly PlanetSkyPoint[],observerHorizonHF15?:HF16HorizonProfile|null,orbitalFillSourcesHF4?:readonly OrbitalNightFillSource39[],hostObserverHorizonHF5R3?:HF16HorizonProfile|null,observerEarthRadii402?:THREE.Vector3,extraOccluders403?:readonly HF14BodyGeometry[],observerHeight404?:number|null,observerUp404?:THREE.Vector3|null,megaHF5?:ColsurfMegaTargetHF5|null):void;
   planetVisibleHF14?(id:string):boolean;
+  /** Visible sky centres from the most recent rendered sample, no geometry mutation. */
+  enableSkyCentres4010?(enabled:boolean,horizon?:HF16HorizonProfile|null):void;
+  skyCentres4010?():readonly {id:string;kind:'star'|'moon'|'planet'|'mega';direction:THREE.Vector3}[];
   orbitalObserverHF1b?():SurfaceOrbitalObserver39|undefined;
   dispose():void;
 }
@@ -516,6 +519,8 @@ export function attachColsurfN1LocalNight(
   let phaseHost405:ColsurfN1Moon|undefined;
   let phaseLights405:readonly HF9Light[]=[];
   let localSources:readonly ColsurfN1Source[]=[];
+  let centresEnabled4010=false,centresHorizon4010:HF16HorizonProfile|null|undefined;
+  let skyCentres4010: {id:string;kind:'star'|'moon'|'planet'|'mega';direction:THREE.Vector3}[]=[];
   let directDiagnostic='No evaluada';
   let eclipseRows:()=>readonly {label:string;value:string}[]=()=>[];
   const compositor=hf11r4SkyCompositor();
@@ -1464,6 +1469,28 @@ export function attachColsurfN1LocalNight(
         });
       }
     }
+    // Only actual drawn centres, with the same horizon and depth ordering.
+    // Keep a small immutable-in-practice snapshot; no raycasts or GPU readbacks.
+    if(centresEnabled4010){
+    const centreVisible4010=(direction:THREE.Vector3,distance:number,id:string)=>{
+      const d=direction.clone().normalize(),local=d.clone().applyQuaternion(inverseSiteHF16);
+      if(Math.asin(clamp(local.y,-1,1))<((centresHorizon4010??activeHorizonHF15)?.elevationAt(Math.atan2(local.x,local.z))??0))return false;
+      return !moonList.some(m=>m.id!==id&&(m.distancePlanetRadii??Infinity)*(m.hostRadiusEarth??Infinity)<distance&&
+        d.angleTo(m.visualDirectionWorldHF6??m.directionWorld)<(m.visualAngularRadiusRadians??m.angularRadiusRadians));
+    };
+    skyCentres4010=[];
+    for(const [index,source] of sources.entries()){
+      const id=source.sourceStarId;if(!id||source.physicallyResolved===false)continue;
+      const sun=solarDiscs.get(index+':'+id),direction=new THREE.Vector3(source.x,source.y,source.z).normalize();
+      if(sun?.core.visible&&centreVisible4010(direction,(source.distanceAuHF14??Infinity)/EARTH_RADIUS_AU_HF14,id))skyCentres4010.push({id,kind:'star',direction});
+    }
+    for(const p of planetList){const direction=new THREE.Vector3(p.direction.x,p.direction.y,p.direction.z);if(planetPointsHF14.get(p.id)?.visible&&centreVisible4010(direction,p.distanceAu/EARTH_RADIUS_AU_HF14,p.id))skyCentres4010.push({id:p.id,kind:'planet',direction});}
+    for(const draw of skyDraws){if(!draw.inFrame||!draw.object.visible)continue;
+      const moon=moonList.find(m=>m.id===draw.id),mega=megaHF5?.id===draw.id;
+      if(!moon&&!mega)continue;
+      if(centreVisible4010(draw.direction,draw.distancePlanetRadii*(moon?.hostRadiusEarth??megaHF5?.hostRadiusEarth??Infinity),draw.id))skyCentres4010.push({id:draw.id,kind:mega?'mega':'moon',direction:draw.direction.clone()});
+    }
+    }else if(skyCentres4010.length)skyCentres4010=[];
     // Update no altera campos de cámara ni modifica la semilla/persistencia.
   };
   const _rotation=new THREE.Quaternion();
@@ -1487,7 +1514,7 @@ export function attachColsurfN1LocalNight(
       // Hidden bodies remain hidden in the terrain pass. Avoid a per-body
       // pass if its enclosing sphere is outside the camera frustum.
       compositor.render(renderer,scene,camera,background,skyDraws,localOrbitalRoots39);
-    },moonRenderStateHF11R3:(id:string)=>moonRenderStatesHF11R3.get(id),planetVisibleHF14:(id:string)=>planetPointsHF14.get(id)?.visible??false,dispose:()=>{
+    },enableSkyCentres4010:(enabled:boolean,horizon?:HF16HorizonProfile|null)=>{centresEnabled4010=enabled;centresHorizon4010=enabled?horizon:undefined;if(!enabled&&skyCentres4010.length)skyCentres4010=[];},skyCentres4010:()=>skyCentres4010,moonRenderStateHF11R3:(id:string)=>moonRenderStatesHF11R3.get(id),planetVisibleHF14:(id:string)=>planetPointsHF14.get(id)?.visible??false,dispose:()=>{
     if(disposed)return;disposed=true;
     scene.remove(stars,lamp,colonyFill,colonyFill.target,orbitalNightFill,orbitalNightFill.target,orbitalNightHemi,planetshine,planetshine.target,planetshineFill);
     for(const beacon of beacons)site.remove(beacon);

@@ -66,6 +66,20 @@ describe('GENESIS COLSURF.N1 — noche local, visibilidad y cuerpos físicos',()
     // COLSURF.4 restituye fondo y niebla al cerrar la inspección.
     scene.background=original;fog.color.copy(originalFog);
   });
+  it('publica centros celestes solo bajo demanda, sin inventar etiquetas bajo el horizonte',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.01,100);
+    scene.add(site);site.updateMatrixWorld(true);
+    const context=attachColsurfN1LocalNight(scene,site,.01,123,env)!;
+    const direction=new THREE.Vector3(0,.6,-.8),source={...direction,weight01:1,sourceStarId:'estrella-confirmada',angularRadiusRadians:.005,distanceAuHF14:1};
+    camera.lookAt(direction);camera.updateMatrixWorld(true);
+    try{
+      context.update(camera,[source],[]);expect(context.skyCentres4010?.()).toEqual([]);
+      context.enableSkyCentres4010?.(true);context.update(camera,[source],[]);
+      expect(context.skyCentres4010?.().map(p=>p.id)).toContain('estrella-confirmada');
+      context.update(camera,[{...source,y:-.6}],[]);expect(context.skyCentres4010?.().map(p=>p.id)).not.toContain('estrella-confirmada');
+      context.enableSkyCentres4010?.(false);expect(context.skyCentres4010?.()).toEqual([]);
+    }finally{context.dispose();}
+  });
   it('crea y libera el contexto nocturno lunar',()=>{
     const scene=new THREE.Scene(),site=new THREE.Group();
     const binding=attachColsurfN1LocalNight(scene,site,.01,1,{...env,moon:true});

@@ -746,3 +746,48 @@ describe('GENESIS 40.1 · panel astronómico opcional',()=>{
     }finally{getContext.mockRestore();}
   });
 });
+
+describe('GENESIS 40.10-HF1 · panel superficial por secciones',()=>{
+  it('agrupa controles existentes, conserva el estado al plegar y muestra el nombre del cuerpo',async()=>{
+    const getContext=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+    try{
+      await TestBed.configureTestingModule({imports:[ScientificBodyPreview]}).compileComponents();
+      const fixture=TestBed.createComponent(ScientificBodyPreview);
+      try{
+        const model=planetPreviewModel();
+        if(model.kind!=='PLANET') throw new Error('Modelo planetario requerido');
+        fixture.componentRef.setInput('model',{...model,primary:{...model.primary,title:'Xephus A-3'}});
+        fixture.detectChanges();
+        const component=fixture.componentInstance;
+        component.colonyInspectionIndexCOLVIS2.set(-2);
+        component.surfaceExplorationActive39.set(true);
+        fixture.detectChanges();
+        const root=fixture.nativeElement as HTMLElement;
+        const sidebar=root.querySelector<HTMLElement>('[data-testid="t7c-colony-details"]')!;
+        const section=(key:string)=>sidebar.querySelector<HTMLDetailsElement>(`[data-testid="surface-section-${key}-4010-hf1"]`)!;
+        expect(sidebar.querySelector(':scope > header h3')?.textContent?.trim()).toBe('Xephus A-3');
+        const navigation=section('navigation'),sky=section('sky'),clock=section('clock'),info=section('information');
+        expect(navigation.open).toBe(true);
+        expect(sky.open).toBe(false);expect(clock.open).toBe(false);expect(info.open).toBe(false);
+        expect(navigation.querySelector('[data-testid="colsurf-n2-free-look-toggle"]')).not.toBeNull();
+        expect(clock.querySelector('[data-testid="colsurf-n2-animation-pause"]')).not.toBeNull();
+        expect(info.querySelector('[data-testid="sky-panel-toggle-401"]')).not.toBeNull();
+        expect(sidebar.querySelectorAll('[data-testid="colsurf-n2-hf12-speed"]').length).toBe(1);
+        sky.open=true;clock.open=true;
+        const compass=sky.querySelector<HTMLButtonElement>('.sky-controls-4010 button')!;
+        component.compassOpen4010.set(true);fixture.detectChanges();
+        expect(compass.getAttribute('aria-pressed')).toBe('true');
+        const originalSpeed=component.colonySpeedHF12().factor;
+        const originalPause=component.colonyAnimationPausedN2();
+        sky.open=false;clock.open=false;fixture.detectChanges();
+        expect(component.compassOpen4010()).toBe(true);
+        expect(component.colonySpeedHF12().factor).toBe(originalSpeed);
+        expect(component.colonyAnimationPausedN2()).toBe(originalPause);
+        sky.open=true;clock.open=true;fixture.detectChanges();
+        expect(sky.querySelector('.sky-controls-4010 button')).toBe(compass);
+        expect(compass.getAttribute('aria-pressed')).toBe('true');
+        expect(clock.querySelector('.surface-clock-summary-4010-hf1')?.textContent).toContain(`×${originalSpeed}`);
+      }finally{fixture.destroy();}
+    }finally{getContext.mockRestore();}
+  });
+});

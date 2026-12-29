@@ -1,3 +1,6 @@
+import {RouterLink} from '@angular/router';
+import {systemScenePlanetFicheRoute,systemSceneMoonFicheRoute} from '../system/system-scene-scientific-route';
+import {compass4010,degrees4010,layoutLabels4010,phase4010,apparentTrack4010,type SkyTarget4010,type SkyLabel4010,type SkyTrack4010} from './sky-orientation-4010';
 import {buildColonialHubPlanHF5} from '../system/system-scene-colonial-hub-plan-hf5';
 import {createSystemSceneColonialHubVisualVISCIV7,type SystemSceneColonialHubPlanVISCIV7} from '../system/system-scene-colonial-hub-visciv7';
 import {systemScenePlanetSurfaceTextureSeedV1} from '../system/system-scene-planet-surface-texture';
@@ -519,6 +522,7 @@ const NATURAL_SURFACE_INDEX_39=-2;
   standalone:
     true,
 
+  imports:[RouterLink],
   templateUrl:
     './scientific-body-preview.html',
 
@@ -1166,6 +1170,154 @@ export class ScientificBodyPreview
     if(result.day===null){this.eventFeedback407.set(result.message);return;}
     clock.jump(result.day,performance.now());this.syncVisualClock407();this.applyVisualDay407(result.day);
     this.skyPanelTick401=-Infinity;this.eventFeedback407.set(result.message);
+  }
+  readonly compassOpen4010=signal(false);
+  readonly labelsOpen4010=signal(false);
+  readonly tracksOpen4010=signal(false);
+  readonly compassData4010=signal<ReturnType<typeof compass4010>>(null);
+  readonly labels4010=signal<readonly SkyLabel4010[]>([]);
+  readonly targets4010=signal<readonly SkyTarget4010[]>([]);
+  readonly selected4010=signal<string|null>(null);
+  readonly selectedDetails4010=signal<SkyBodyDetails402|null>(null);
+  readonly trackLines4010=signal<readonly string[]>([]);
+  readonly trackNote4010=signal('Selecciona un cuerpo celeste para calcular su trayectoria.');
+  readonly trackFollowingPlanet4010=signal(false);
+  private track4010:SkyTrack4010|null=null;
+  private trackLocation4010:string|null=null;
+  private skyTick4010=-Infinity;
+  private skyDetailTick4010=-Infinity;
+  private skyPick4010:readonly SkyLabel4010[]=[];
+  private resetOrientation4010():void{
+    this.compassOpen4010?.set(false);this.labelsOpen4010?.set(false);this.tracksOpen4010?.set(false);
+    this.compassData4010?.set(null);this.labels4010?.set([]);this.targets4010?.set([]);this.selected4010?.set(null);
+    this.selectedDetails4010?.set(null);this.trackLines4010?.set([]);this.trackNote4010?.set('Selecciona un cuerpo celeste para calcular su trayectoria.');
+    this.trackFollowingPlanet4010?.set(false);this.track4010=null;this.trackLocation4010=null;this.skyTick4010=-Infinity;this.skyDetailTick4010=-Infinity;this.skyPick4010=[];
+  }
+  toggleOrientation4010(mode:'compass'|'labels'|'tracks'):void{
+    if(this.colonyInspectionIndexCOLVIS2()===null)return;
+    if(mode==='compass')this.compassOpen4010.update(v=>!v);
+    if(mode==='labels'){this.labelsOpen4010.update(v=>!v);if(!this.labelsOpen4010())this.labels4010.set([]);}
+    if(mode==='tracks'){this.tracksOpen4010.update(v=>!v);if(this.tracksOpen4010())this.calculateTrack4010();else this.trackLines4010.set([]);}
+    if(!this.labelsOpen4010()&&!this.tracksOpen4010())this.clearSky4010();
+    this.skyTick4010=-Infinity;
+  }
+  angle4010(value:number|null):string{return degrees4010(value);}
+  selectedTarget4010():SkyTarget4010|undefined{return this.targets4010().find(t=>t.key===this.selected4010());}
+  selectSky4010(key:string):void{
+    if(!this.targets4010().some(t=>t.key===key))return;
+    this.selected4010.set(key);this.selectedDetails4010.set(null);this.skyDetailTick4010=-Infinity;
+    if(this.tracksOpen4010())this.calculateTrack4010();
+  }
+  clearSky4010():void{this.selected4010.set(null);this.selectedDetails4010.set(null);this.track4010=null;this.trackLines4010.set([]);this.trackNote4010.set('Selecciona un cuerpo celeste para calcular su trayectoria.');}
+  centreSky4010(follow=false):void{
+    const t=this.selectedTarget4010();if(!t)return;
+    if(t.kind==='star'){
+      const i=this.colonyStellarSourcesN1.findIndex(s=>s.sourceStarId===t.id);if(i<0)return;
+      if(follow&&this.colonyStarSelectedIndexN2()===i&&this.colonyStarFollowingN2()){this.toggleColonyStarFollowN2();return;}
+      this.centreColonyStarN2(i);if(follow&&this.colonyCameraModeN2()==='FREE'&&!this.colonyStarFollowingN2())this.toggleColonyStarFollowN2();
+    }else if(t.kind==='planet'){
+      if(follow&&this.trackFollowingPlanet4010()&&this.colonyPlanetAimHF14===t.id){this.cancelColonyMoonTrackingN2();return;}
+      this.centreColonyPlanetHF14(t.id);this.trackFollowingPlanet4010.set(follow&&this.colonyPlanetAimHF14===t.id);
+    }else{
+      if(follow&&this.colonyMoonSelectedIdN2()===t.id&&this.colonyMoonFollowingN2()){this.toggleColonyMoonFollowN2();return;}
+      this.centreColonyMoonN2(t.id);if(follow&&this.colonyCameraModeN2()==='FREE'&&!this.colonyMoonFollowingN2())this.toggleColonyMoonFollowN2();
+    }
+  }
+  followingSky4010():boolean{
+    const t=this.selectedTarget4010();if(!t)return false;
+    return t.kind==='star'?this.colonyStarFollowingN2()&&this.colonyStellarSourcesN1[this.colonyStarSelectedIndexN2()??-1]?.sourceStarId===t.id:
+      t.kind==='planet'?this.trackFollowingPlanet4010()&&this.colonyPlanetAimHF14===t.id:this.colonyMoonFollowingN2()&&this.colonyMoonSelectedIdN2()===t.id;
+  }
+  skyRoute4010():readonly string[]|null{
+    const t=this.selectedTarget4010(),snapshot=this.colonyPlanetSkyHF14;if(!t||!snapshot)return null;
+    const host=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
+    if(t.kind==='planet'||t.kind==='host')return systemScenePlanetFicheRoute(snapshot,t.kind==='host'?host?.planetId??'':t.id);
+    if(t.kind==='moon'){
+      const matches=snapshot.moons.filter(m=>m.hostPlanetId===host?.planetId&&m.title===t.name);
+      return matches.length===1?systemSceneMoonFicheRoute(snapshot,matches[0]!.id):null;
+    }
+    return t.kind==='star'?['/system',snapshot.address.galaxyIndex,snapshot.address.sectorKey,snapshot.address.galacticObjectIndex]:null; // No individual stellar/mega route in this context.
+  }
+  private trackInput4010():CalendarInput409|null{
+    const snapshot=this.colonyPlanetSkyHF14,observer=this.skyObserverSample402,root=this.root;
+    const index=this.colonyInspectionIndexCOLVIS2(),mesh=index===null?null:this.activeSurfaceMesh39(index);
+    const moon=this.colonyInspectedMoonHF11R1,planet=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
+    if(!snapshot||!observer||!root||!mesh||!planet)return null;
+    const plain=(v:{x:number;y:number;z:number})=>({x:v.x,y:v.y,z:v.z});
+    const basis=(q:THREE.Quaternion)=>({x:plain(new THREE.Vector3(1,0,0).applyQuaternion(q)),y:plain(new THREE.Vector3(0,1,0).applyQuaternion(q)),z:plain(new THREE.Vector3(0,0,1).applyQuaternion(q))});
+    return {snapshot:{planets:snapshot.planets,pulsarPlanetVisuals:snapshot.pulsarPlanetVisuals,stars:snapshot.stars,motions:snapshot.motions,orbits:snapshot.orbits},planet:{planetId:planet.planetId,radiusEarth:planet.radiusEarth,spin:planet.spin},moon,moons:this.lunarModelsHF11R3(),day:this.localSimulationDay,starId:'',moonId:'',references:this.colonyReferenceSources403.map(s=>({...plain(s),sourceStarId:s.sourceStarId,weight01:s.weight01,physicallyResolved:s.physicallyResolved})),orientation:basis(root.getWorldQuaternion(new THREE.Quaternion())),bodyBasis:basis(mesh.getWorldQuaternion(new THREE.Quaternion())),observerBody:plain(observer.positionBodyRadii),observerUp:plain(observer.frame.up)};
+  }
+  calculateTrack4010():void{
+    this.track4010=null;this.trackLines4010.set([]);this.trackLocation4010=this.calendarLocationKey409();
+    const target=this.selectedTarget4010(),input=this.trackInput4010();
+    if(!target||!input){this.trackNote4010.set('Selecciona un cuerpo con geometría resuelta.');return;}
+    this.track4010=apparentTrack4010(input,target);
+    this.trackNote4010.set(this.track4010?`Trayectoria geométrica estimada desde el instante y ubicación de cálculo · ${calendarDuration409(this.track4010.days)} físicos. No incluye ocultación por relieve ni magnificación óptica.`:'No resuelta: datos insuficientes o sin recorrido sobre el horizonte de referencia.');
+  }
+  private updateOrientation4010():void{
+    if(!this.compassOpen4010?.()&&!this.labelsOpen4010?.()&&!this.tracksOpen4010?.()&&!this.selected4010?.())return;
+    const camera=this.camera,observer=this.skyObserverSample402,index=this.colonyInspectionIndexCOLVIS2();
+    const mesh=index===null?null:this.activeSurfaceMesh39(index),night=this.colonyNightN1,snapshot=this.colonyPlanetSkyHF14;
+    if(!camera||!mesh||!observer||!night)return;
+    const now=performance.now();if(now-this.skyTick4010<50)return;this.skyTick4010=now;
+    const canvas=this.canvasRef.nativeElement,rotation=mesh.getWorldQuaternion(new THREE.Quaternion()),inverse=rotation.clone().invert();
+    camera.updateMatrixWorld(true);
+    if(this.compassOpen4010())this.compassData4010.set(compass4010(camera.getWorldDirection(new THREE.Vector3()).applyQuaternion(inverse),observer.frame));
+    const project=(v:{x:number;y:number;z:number})=>{
+      const direction=new THREE.Vector3(v.x,v.y,v.z).normalize(),forward=camera.getWorldDirection(new THREE.Vector3());
+      if(direction.dot(forward)<=1e-6)return null;
+      const p=camera.getWorldPosition(new THREE.Vector3()).addScaledVector(direction,Math.max(camera.near*2,Math.min(1,camera.far*.5))).project(camera);
+      return Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1?{x:(p.x+1)*50,y:(1-p.y)*50}:null;
+    };
+    if(this.labelsOpen4010()||this.tracksOpen4010()||this.selected4010()){
+      const targets:SkyTarget4010[]=[];
+      // Names come only from the same authorized snapshot/models as the existing sky.
+      for(const star of this.colonyProjectedStars402){if(!snapshot?.stars.some(s=>s.id===star.id))continue;targets.push({key:'star:'+star.id,id:star.id,name:star.label,kind:'star',direction:star.direction,distanceKm:star.distanceAu*SKY_AU_KM_402,radius:star.angularRadius});}
+      for(const moon of this.colonyProjectedMoonsN2){if(!moon.label)continue;
+        targets.push({key:'moon:'+moon.id,id:moon.id,name:moon.label,kind:moon.id==='host-planet'?'host':'moon',direction:moon.directionWorld,distanceKm:moon.distancePlanetRadii!==undefined&&moon.hostRadiusEarth!==undefined?moon.distancePlanetRadii*moon.hostRadiusEarth*SKY_EARTH_RADIUS_KM_402:null,radius:moon.angularRadiusRadians});}
+      for(const planet of this.colonyProjectedPlanetsHF14){if(!snapshot||![...snapshot.planets,...(snapshot.pulsarPlanetVisuals??[])].some(p=>p.id===planet.id))continue;targets.push({key:'planet:'+planet.id,id:planet.id,name:planet.label,kind:'planet',direction:planet.direction,distanceKm:planet.distanceAu*SKY_AU_KM_402,radius:planet.angularRadius});}
+      const mega=this.colonyMegaHF5;if(mega)targets.push({key:'mega:'+mega.id,id:mega.id,name:mega.label,kind:'mega',direction:mega.direction,distanceKm:null,radius:null});
+      this.targets4010.set(targets);
+      const points:SkyLabel4010[]=[];
+      for(const centre of night.skyCentres4010?.()??[]){const key=centre.kind+':'+centre.id,t=targets.find(v=>v.key===key);if(!t)continue;const p=project(centre.direction);if(p)points.push({...p,key,name:t.name});}
+      this.skyPick4010=points;
+      const labelPoints=this.compassOpen4010()?points.filter(p=>canvas.clientWidth>820?!(p.y<12&&p.x>24&&p.x<76):!(p.y>77&&p.x>10&&p.x<90)):points;
+      this.labels4010.set(this.labelsOpen4010()?layoutLabels4010(labelPoints,canvas.clientWidth,canvas.clientHeight,this.selected4010()):[]);
+      if(this.selected4010()&&!targets.some(t=>t.key===this.selected4010()))this.clearSky4010();
+      if(now-this.skyDetailTick4010>=250){
+        this.skyDetailTick4010=now;const t=this.selectedTarget4010();
+        if(t){const body=this.buildSkyBodyDetails402(observer,inverse,night.localSourcesHF11R4()).find(b=>b.id===t.id&& (t.kind==='star'?b.kind==='Estrella'||b.kind==='Objeto compacto':t.kind==='planet'?b.kind==='Planeta':t.kind==='host'?b.kind==='Planeta anfitrión':b.kind==='Luna'));
+          const detail=body??skyBodyDetails402({id:t.id,name:t.name,kind:t.kind==='mega'?'Megaestación orbital':t.kind==='star'?'Estrella':t.kind==='planet'?'Planeta':t.kind==='host'?'Planeta anfitrión':'Luna',physicalDirection:new THREE.Vector3(t.direction.x,t.direction.y,t.direction.z).applyQuaternion(inverse),distanceKm:t.distanceKm,physicalRadiusRadians:t.radius,approximation:'Geometría estimada; la escala de inspección no es una medida física.'},observer.frame,observer.radiusMeters,observer.altitudeMeters??observer.heightMeters);
+          const rows=[...detail.rows];
+          const styles:Readonly<Record<string,string>>={rocky:'Rocoso',oceanic:'Oceánico',icy:'Helado',gaseous:'Gaseoso',volcanic:'Volcánico',mixed:'Mixto'};
+          if(t.kind==='star'){
+            const star=snapshot?.stars.find(s=>s.id===t.id);
+            const families:Readonly<Record<string,string>>={WHITE_DWARF:'Enana blanca',BROWN_DWARF:'Enana marrón',RGB:'Gigante roja',AGB:'Gigante evolucionada',SUPERGIANT:'Supergigante',O:'Clase espectral O',B:'Clase espectral B',A:'Clase espectral A',F:'Clase espectral F',G:'Clase espectral G',K:'Clase espectral K',M:'Clase espectral M'};
+            if(star?.starvisFamily&&!star.compactHostKind)rows.push({label:'Familia de presentación estelar',value:families[star.starvisFamily]??'No resuelta'});
+          }else if(t.kind==='planet'||t.kind==='host'){
+            const planetId=t.kind==='host'?this.colonyHostPlanetHF11R1()?.planetId:t.id;
+            const planet=[...(snapshot?.planets??[]),...(snapshot?.pulsarPlanetVisuals??[])].find(p=>p.id===planetId);
+            rows.push({label:'Tipo de mundo',value:styles[planet?.surfaceStyle??'']??'No resuelto'});
+          }else if(t.kind==='moon'){
+            const moon=this.lunarModelsHF11R3().find(m=>String(m.moonOrdinal)===t.id);
+            rows.push({label:'Tipo de superficie',value:styles[moon?.surfaceStyle.toLowerCase()??'']??'No resuelto'});
+          }
+          if(this.labelsOpen4010())rows.push({label:'Centro en la vista actual',value:points.some(p=>p.key===t.key)?'Visible en el visor (estimado)':'No visible en la vista actual'});if(t.kind==='moon'||t.kind==='planet'||t.kind==='host')for(const star of targets.filter(s=>s.kind==='star'&&this.colonyProjectedStars402.some(p=>p.id===s.id&&p.luminositySolar!==null&&p.luminositySolar>0))){const fraction=phase4010(t.direction,t.distanceKm??NaN,star.direction,star.distanceKm??NaN);rows.push({label:`Fase geométrica · ${star.name}`,value:fraction===null?'No resuelta':`${(fraction*100).toLocaleString('es-ES',{maximumFractionDigits:1})} %`});}
+          this.selectedDetails4010.set({...detail,rows});
+        }else this.selectedDetails4010.set(null);
+      }
+    }
+    if(this.tracksOpen4010()){
+      if(this.track4010&&this.trackLocation4010!==this.calendarLocationKey409()){this.track4010=null;this.trackNote4010.set('Ubicación modificada. Pulsa Actualizar trayectoria.');}
+      const lines:string[]=[];let segment:string[]=[];const flush=()=>{if(segment.length>1)lines.push(segment.join(' '));segment=[];};
+      for(const v of this.track4010?.samples??[]){const p=v?project(new THREE.Vector3(v.x,v.y,v.z).applyQuaternion(rotation)):null;if(p)segment.push(`${p.x.toFixed(2)},${p.y.toFixed(2)}`);else flush();}flush();this.trackLines4010.set(lines);
+    }
+  }
+  private pickSky4010(x:number,y:number):void{
+    if(!this.labelsOpen4010?.())return;
+    const rect=this.canvasRef.nativeElement.getBoundingClientRect();let best=15,key:string|null=null;
+    for(const p of this.skyPick4010){const d=Math.hypot(x-rect.left-p.x*rect.width/100,y-rect.top-p.y*rect.height/100);if(d<best){best=d;key=p.key;}}
+    if(key)this.selectSky4010(key);
   }
   readonly skyPanelOpen401=signal(false);
   readonly skyPanelData401=signal<SkyPanel401|null>(null);
@@ -1940,6 +2092,7 @@ export class ScientificBodyPreview
   }
 
   private resetColonyPlanetFocusHF14():void{
+    this.trackFollowingPlanet4010?.set(false);
     this.colonyPlanetMenuHF14.set(false);this.colonyPlanetSelectedHF14.set(null);
     this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('');
   }
@@ -1966,10 +2119,10 @@ export class ScientificBodyPreview
     const point=this.colonyProjectedPlanetsHF14.find(p=>p.id===id);
     const aim=point&&!point.occulted&&this.colonyNightN1?.planetVisibleHF14?.(id)
       ?colsurfN2HF5AimForSource(site.getWorldQuaternion(new THREE.Quaternion()),{...point.direction,weight01:1}):null;
-    if(!aim){this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('Planeta no visible ahora.');return;}
+    if(!aim){this.trackFollowingPlanet4010?.set(false);this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('Planeta no visible ahora.');return;}
     const next=colsurfN2HF5Approach(this.colonyFreeYawN2,this.colonyFreePitchN2,aim.yaw,aim.pitch,deltaSeconds);
     this.colonyFreeYawN2=next.yaw;this.colonyFreePitchN2=next.pitch;
-    if(next.done){this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('Planeta centrado. Su brillo y posición son estimaciones orbitales.');}
+    if(next.done&&!this.trackFollowingPlanet4010?.()){this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('Planeta centrado. Su brillo y posición son estimaciones orbitales.');}
   }
   private resetColonyMoonFocusN2():void{
     this.resetColonyPlanetFocusHF14();
@@ -1982,6 +2135,7 @@ export class ScientificBodyPreview
   }
 
   private cancelColonyMoonTrackingN2():void{
+    this.trackFollowingPlanet4010?.set(false);
     if(this.colonyPlanetAimHF14!==null){this.colonyPlanetAimHF14=null;this.colonyPlanetFeedbackHF14.set('Centrado detenido por movimiento manual.');}
     if(this.colonyMoonFollowingN2()||this.colonyMoonAimIdN2!==null){
       this.colonyMoonFollowingN2.set(false);
@@ -2143,7 +2297,7 @@ export class ScientificBodyPreview
       this.skyTimeMode401.set('INSPECTION');this.colonySpeedIndexHF12.set(0);
       this.colonyTimeDirectionHF15.set(1);this.colonyAnimationPausedN2.set(false);
     }else this.syncVisualClock407();
-    this.closeSkyPanel401();this.eventsOpen407?.set(false);this.eventFeedback407?.set('');this.invalidateCalendar409('');
+    this.resetOrientation4010();this.closeSkyPanel401();this.eventsOpen407?.set(false);this.eventFeedback407?.set('');this.invalidateCalendar409('');
     this.colonyClockBoundaryHF12=true;
     this.resetColonyStarFocusN2();
     this.colonyOrbitEpochSimulationDayN1=this.localSimulationDay;
@@ -2404,7 +2558,7 @@ export class ScientificBodyPreview
     this.colonySkyElapsedRealSecondsN1=0;
     if(!this.visualClock407){this.skyTimeMode401.set('INSPECTION');this.colonySpeedIndexHF12.set(0);this.colonyTimeDirectionHF15.set(1);this.colonyAnimationPausedN2.set(false);}
     else this.syncVisualClock407();
-    this.closeSkyPanel401();this.eventsOpen407?.set(false);this.eventFeedback407?.set('');this.invalidateCalendar409('');
+    this.resetOrientation4010();this.closeSkyPanel401();this.eventsOpen407?.set(false);this.eventFeedback407?.set('');this.invalidateCalendar409('');
     this.colonyClockBoundaryHF12=false;
     this.colonyInspectionIndexCOLVIS2.set(null);this.setInspectionRate407();
     this.applyArtificialSatelliteVisibility();
@@ -3207,6 +3361,7 @@ export class ScientificBodyPreview
           event.pointerId,
         );
     }
+    if(event.type==='pointerup'&&!this.pointerDraggedT7c&&this.colonyInspectionIndexCOLVIS2()!==null&&Math.hypot(event.clientX-this.pointerStartXT7c,event.clientY-this.pointerStartYT7c)<=7)this.pickSky4010(event.clientX,event.clientY);
     if(event.type==='pointerup'&&!this.pointerDraggedT7c &&
        Math.hypot(event.clientX-this.pointerStartXT7c,event.clientY-this.pointerStartYT7c)<=7 &&
        this.colonyInspectionIndexCOLVIS2()===null){
@@ -5142,6 +5297,7 @@ export class ScientificBodyPreview
           this.colonyNightN1.renderHF11R4(this.renderer,this.camera,roots39);
         }
         else this.renderer.render(this.scene,this.camera);
+        this.updateOrientation4010();
         if(opening403){
           opening403.detailStep403('renderCpuSubmission');
           const info=this.renderer.info;
@@ -5734,6 +5890,10 @@ export class ScientificBodyPreview
     }else if(!this.skyPanelOpen401()){this.skyHorizonProfile402=null;this.skyHostHorizonProfile402=null;}
     const observerEarth402=this.colonyInspectedPlanetHF11R1&&this.skyObserverOffsetWorld402?
       this.skyObserverOffsetWorld402.clone().multiplyScalar(this.colonyInspectedPlanetHF11R1.radiusEarth):undefined;
+    // Optional identification uses the measured silhouette without altering illumination.
+    const identify4010=this.labelsOpen4010?.()===true;
+    night.enableSkyCentres4010?.(identify4010,identify4010&&hostEyeHF5R3?
+      (observerHorizonHF15??hostObserverHorizonHF5R3??this.colonySurfaceContextT7e?.horizonHF16(hostEyeHF5R3))??null:undefined);
     night.update(camera,this.colonyStellarSourcesN1,moons,
       this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15,this.colonyOrbitalNightFillSourcesHF4(),hostObserverHorizonHF5R3,observerEarth402,this.colonyExtraOccluders403,
       this.skyObserverSample402?.altitudeMeters??this.skyObserverSample402?.heightMeters??null,this.skyObserverOffsetWorld402,this.colonyMegaHF5);
@@ -6100,7 +6260,7 @@ export class ScientificBodyPreview
     this.colonySkyCadenceN1=null;
     this.colonySkyElapsedRealSecondsN1=0;
     this.skyTimeMode401.set('INSPECTION');
-    this.closeSkyPanel401();this.eventsOpen407?.set(false);this.invalidateCalendar409('');
+    this.resetOrientation4010();this.closeSkyPanel401();this.eventsOpen407?.set(false);this.invalidateCalendar409('');
     this.colonySpeedIndexHF12.set(0);
     this.colonyTimeDirectionHF15.set(1);
     this.colonyClockBoundaryHF12=false;

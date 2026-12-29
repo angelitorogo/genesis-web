@@ -183,6 +183,34 @@
       (blur)="onSurfaceNavigationBlur39()"
     ></canvas>
 
+    @if (colonyInspectionIndexCOLVIS2() !== null && (compassOpen4010() || labelsOpen4010() || tracksOpen4010())) {
+      <div class="sky-overlay-4010" data-testid="sky-overlay-4010">
+        @if (tracksOpen4010()) {
+          <svg class="sky-track-4010" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            @for (line of trackLines4010(); track $index) { <polyline [attr.points]="line" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-dasharray="5 5" /> }
+          </svg>
+        }
+        @if (labelsOpen4010()) {
+          @for (label of labels4010(); track label.key) {
+            <button type="button" class="sky-label-4010" [style.left.%]="label.x" [style.top.%]="label.y" [attr.aria-pressed]="selected4010()===label.key" (click)="selectSky4010(label.key)">{{label.name}}</button>
+          }
+        }
+        @if (compassOpen4010()) {
+          <section class="sky-compass-4010" aria-label="Orientación geográfica de la cámara" data-testid="sky-compass-4010">
+            @if(compassData4010(); as compass) {
+              @if(compass.azimuth!==null) {
+                <div class="sky-compass-scale-4010" aria-hidden="true">
+                  @for(tick of compass.ticks; track $index){<span [style.left.%]="tick.x" [class.major]="tick.major">{{tick.label}}</span>}
+                  <i></i>
+                </div>
+              } @else {<small>{{compass.polar?'Orientación geográfica no definida en el polo':'Azimut no definido: cámara vertical'}}</small>}
+              <div class="sky-compass-values-4010"><span>Azimut {{angle4010(compass.azimuth)}} {{compass.cardinal}}</span><span>Elevación {{angle4010(compass.elevation)}}</span></div>
+            } @else {<small>Orientación no resuelta</small>}
+          </section>
+        }
+      </div>
+    }
+
     @if (colonyInspectionIndexCOLVIS2() !== null && colonyCameraModeN2() === 'ORBIT') {
       @if (aerialAltitudeLabelHF4i(); as altitude) {
         <div class="scientific-preview__aerial-altitude" data-testid="surface-aerial-altitude-hf4i"
@@ -198,13 +226,16 @@
       <aside class="scientific-preview__colony-panel" data-testid="t7c-colony-details" [attr.data-surface-entry]="surfaceExplorationActive39() ? 'coordinates' : 'colony'">
         <header>
           <div><small>{{surfaceExplorationActive39() ? 'EXPLORACIÓN SUPERFICIAL' : 'INSPECCIÓN COLONIAL'}}</small>
-            <h3>{{colony ? 'Colonia confirmada ' + ((colonyInspectionIndexCOLVIS2() ?? 0) + 1) : colonyHostBodyLabelT7d()}}</h3>
+            <h3 [attr.title]="colonyHostBodyLabelT7d()">{{colony ? 'Colonia confirmada ' + ((colonyInspectionIndexCOLVIS2() ?? 0) + 1) : ((model.kind==='PLANET' || model.kind==='MOON') ? (model.primary.title || colonyHostBodyLabelT7d()) : colonyHostBodyLabelT7d())}}</h3>
           </div>
           <button type="button" class="scientific-preview__action"
             data-testid="t7c-colony-close" (click)="exitColonyInspectionCOLVIS2()"
             aria-label="Cerrar exploración superficial">CERRAR ✕</button>
         </header>
         <div class="scientific-preview__colony-scroll" tabindex="0" role="region" aria-label="Controles y datos de la superficie">
+        <details class="surface-section-4010-hf1" data-testid="surface-section-navigation-4010-hf1" open>
+          <summary><span>Navegación</span></summary>
+          <div class="surface-section-content-4010-hf1">
         <div class="scientific-preview__colony-views" role="group" aria-label="Modo de vista colonial">
           <button type="button" class="scientific-preview__action"
             data-testid="colsurf-n2-colony-view"
@@ -215,92 +246,154 @@
             [attr.aria-pressed]="colonyCameraModeN2()==='FREE'"
             (click)="colonyCameraModeN2()!=='FREE' && toggleColonyFreeCameraN2()">MIRADA LIBRE 360°</button>
         </div>
-        @if(environmentLocalAvailable396()) {
-          <button type="button" class="scientific-preview__action" data-testid="environment-local-toggle-396" [attr.aria-expanded]="environmentLocalOpen396()" (click)="toggleEnvironmentLocal396()">{{environmentLocalOpen396()?'OCULTAR ENTORNO LOCAL':'ENTORNO LOCAL'}}</button>
-          @if(environmentLocalOpen396()) {
-            <section data-testid="environment-local-396" class="environment-local396"><small>Clima medio reconstruido · no meteorología instantánea</small>
-              @if(colonyCameraModeN2()==='ORBIT' ? aerialAltitudeLabelHF4i() : null; as altitude){<p>Altura de vuelo sobre la superficie visible: {{altitude}}</p>}
-              <dl>@for(item of environmentLocalRows396(); track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
-            </section>
-          }
+        @if (surfaceExplorationActive39()) {
+          <div class="surface-navigation-actions-4010-hf1" role="group" aria-label="Acciones de navegación">
+            <button type="button" class="scientific-preview__action" (click)="resetView()">RESTABLECER VISTA</button>
+            <button type="button" class="scientific-preview__action" (click)="exitColonyInspectionCOLVIS2()">CAMBIAR REGIÓN</button>
+          </div>
         }
-        <button type="button" class="scientific-preview__action" data-testid="sky-panel-toggle-401"
-          [attr.aria-expanded]="skyPanelOpen401()" (click)="toggleSkyPanel401()">{{skyPanelOpen401()?'OCULTAR INFORMACIÓN ASTRONÓMICA':'INFORMACIÓN ASTRONÓMICA'}}</button>
-        @if(skyPanelOpen401()) {
-          <section class="sky-panel-401" data-testid="sky-panel-401" aria-label="Información astronómica local">
-            @if(skyPanelData401(); as info) {
-              <small class="sky-panel-401__caption">Estado del cielo local · geometría estimada</small>
-              <strong class="sky-panel-401__state">{{info.visualState}}</strong>
-              <dl>@for(item of info.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
-              @if(info.daylightNote){<p class="sky-panel-401__note" data-testid="sky-daylight-note-401">{{info.daylightNote}}</p>}
-              @if(info.lightPercent!==null){
-                <small>Fracción iluminada del ciclo estimado (horizonte geométrico)</small>
-                <div class="sky-panel-401__bar" role="img" [attr.aria-label]="'Fracción de iluminación: '+info.lightPercent.toFixed(1)+' %'">
-                  <span [style.width.%]="info.lightPercent"></span>
-                </div>
-                <div class="sky-panel-401__legend"><span>Luz {{info.lightPercent.toFixed(1).replace('.',',')}} %</span><span>Oscuridad {{(100-info.lightPercent).toFixed(1).replace('.',',')}} %</span></div>
-              }
-              @if(info.progressPercent!==null){<p>Progreso del ciclo desde la culminación inferior: {{info.progressPercent.toFixed(1).replace('.',',')}} %</p>}
-              @if(info.season406; as season){
-                <details class="sky-panel-401__details" data-testid="sky-season-406">
-                  <summary>Estaciones y exposición local</summary>
-                  <dl>@for(item of season.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
-                  @for(star of season.stars; track $index){
-                    <details class="sky-panel-401__details">
-                      <summary>{{star.label}}</summary>
-                      <dl>@for(item of star.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
-                    </details>
-                  }
-                  <small>{{season.note}}</small>
-                </details>
-              }
-              @if(info.stars.length){
-                <h4 class="sky-panel-401__heading">Estrellas locales</h4>
-                <small class="sky-panel-401__caption">Elevación respecto al horizonte</small>
-                <div class="sky-panel-401__legend" aria-hidden="true"><span>−90°</span><span>0°</span><span>+90°</span></div>
-                @for(star of info.stars; track $index){
-                  <div class="sky-panel-401__star">
-                    <div class="sky-panel-401__star-title"><strong>{{star.label}}</strong><strong class="sky-panel-401__elevation">{{star.elevation}}</strong></div>
-                    <span>{{star.state}}</span>
-                    <div class="sky-panel-401__elevation-track" aria-hidden="true"><span [style.left.%]="star.elevationPercent" [class.sky-panel-401__elevation-marker--below]="!star.aboveHorizon"></span></div>
-                    <span>Declinación: {{star.declination}} · Luz directa: {{star.transmission}}</span>
-                    @if(star.solarDay!==null){<span>Día solar: {{star.solarDay}}</span>}
-                    @if(star.details402; as detail){
-                      <details class="sky-panel-401__details" data-testid="sky-body-star-402">
-                        <summary>Posición y sombra</summary>
-                        <dl>@for(item of detail.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
-                        @if(detail.note){<small>{{detail.note}}</small>}
-                      </details>
-                    }
-                  </div>
-                }
-              }
-              @if(info.bodies402?.length){
-                <details class="sky-panel-401__details" data-testid="sky-bodies-402">
-                  <summary>Otros cuerpos celestes ({{info.bodies402.length}})</summary>
-                  @for(body of info.bodies402; track body.id){
-                    <details class="sky-panel-401__details" data-testid="sky-body-402">
-                      <summary>{{body.name}} · {{body.elevation}}</summary>
-                      <small>{{body.kind}}</small>
-                      <dl>@for(item of body.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
-                      @if(body.note){<small>{{body.note}}</small>}
-                    </details>
-                  }
-                </details>
-              }
-              <details class="sky-panel-401__details" data-testid="sky-panel-details-401">
-                <summary>Sobre estos datos</summary>
-                <p>Las duraciones son estimaciones geométricas sin relieve, eclipses ni refracción. La elevación representa la geometría reconstruida del visor, no efemérides físicas completas. La escala muestra solo elevación, no azimut ni separación entre estrellas. «Luz directa» indica la transmisión luminosa del visor, no la irradiación ni la visibilidad óptica. La estrella dominante corresponde a la iluminación directa del visor. Los ciclos individuales no mostrados aún no se han determinado. Las posiciones orbitales y las direcciones representadas se distinguen cuando difieren. La posición del observador y el horizonte dependen de la reconstrucción disponible; el porcentaje del disco sobre el relieve no incluye eclipses, brillo ni refracción. Las sombras indicadas son estimaciones geométricas sobre el plano tangente, no mapas de sombras medidos.</p>
-              </details>
-            } @else {<small>No resuelto · esperando datos del cielo local.</small>}
-          </section>
-        }
+        <details class="surface-help-4010-hf1">
+          <summary>Ayuda de navegación</summary>
         <p class="scientific-preview__colony-hint" data-testid="surface-nav1-help">
           Ctrl + arrastrar · desplazar &nbsp;·&nbsp; WASD / flechas · navegar<br>
           Mayús · acelerar &nbsp;·&nbsp; Alt + flechas · orientar<br>
           Táctil: dos dedos · desplazar / pellizcar · zoom<br>
           Home · restablecer vista. Navegación limitada a la región cargada.
         </p>
+        </details>
+          </div>
+        </details>
+        <details class="surface-section-4010-hf1" data-testid="surface-section-sky-4010-hf1">
+          <summary><span>Orientación y cielo</span></summary>
+          <div class="surface-section-content-4010-hf1">
+        <div class="sky-controls-4010" role="group" aria-label="Orientación e identificación celeste">
+          <button type="button" class="scientific-preview__action" [attr.aria-pressed]="compassOpen4010()" (click)="toggleOrientation4010('compass')">BRÚJULA</button>
+          <button type="button" class="scientific-preview__action" [attr.aria-pressed]="labelsOpen4010()" (click)="toggleOrientation4010('labels')">ETIQUETAS CELESTES</button>
+          <button type="button" class="scientific-preview__action" [attr.aria-pressed]="tracksOpen4010()" (click)="toggleOrientation4010('tracks')">TRAYECTORIAS CELESTES</button>
+        </div>
+        @if(labelsOpen4010() || tracksOpen4010()) {
+          <section class="sky-panel-401 sky-identification-4010" data-testid="sky-identification-4010">
+            <label for="sky-target-4010">Cuerpo celeste confirmado</label>
+            <select id="sky-target-4010" [value]="selected4010() ?? ''" (change)="$any($event.target).value ? selectSky4010($any($event.target).value) : clearSky4010()">
+              <option value="">Seleccionar cuerpo</option>
+              @for(target of targets4010(); track target.key){<option [value]="target.key">{{target.name}}</option>}
+            </select>
+            @if(selectedDetails4010(); as detail){
+              <header><div><strong>{{detail.name}}</strong><small>{{detail.kind}}</small></div><button type="button" class="scientific-preview__action" (click)="clearSky4010()" aria-label="Cerrar identificación">✕</button></header>
+              <dl>@for(row of detail.rows; track $index){<div><dt>{{row.label}}</dt><dd>{{row.value}}</dd></div>}</dl>
+              @if(detail.note){<p>{{detail.note}}</p>}
+              <div class="sky-actions-4010">
+                <button type="button" class="scientific-preview__action" (click)="centreSky4010()">CENTRAR CÁMARA</button>
+                <button type="button" class="scientific-preview__action" (click)="centreSky4010(true)" [attr.aria-pressed]="followingSky4010()">{{followingSky4010()?'DETENER SEGUIMIENTO':'SEGUIR OBJETO'}}</button>
+              </div>
+              @if(skyRoute4010(); as route){<a class="scientific-preview__action sky-fiche-link-4010" [routerLink]="route" queryParamsHandling="preserve" target="_blank" rel="noopener">{{selectedTarget4010()?.kind==='star'?'ABRIR SISTEMA CIENTÍFICO':'ABRIR FICHA CIENTÍFICA'}}</a>}
+              @else {<small>Ficha individual no disponible desde esta vista.</small>}
+            }
+            @if(tracksOpen4010()){
+              <p>{{trackNote4010()}}</p>
+              <button type="button" class="scientific-preview__action" [disabled]="!selected4010()" (click)="calculateTrack4010()">ACTUALIZAR TRAYECTORIA</button>
+            }
+          </section>
+        }
+        @if (colonyStarTargetsN2().length > 0) {
+          <div class="scientific-preview__colony-stars" aria-label="Observación de estrellas locales">
+            <button type="button" class="scientific-preview__action"
+              data-testid="colsurf-n2-hf5-star-menu"
+              [attr.aria-expanded]="colonyStarMenuOpenN2()"
+              (click)="toggleColonyStarMenuN2()">CENTRAR EN ESTRELLA</button>
+            @if (colonyStarMenuOpenN2()) {
+              <div class="scientific-preview__star-list" aria-label="Soles reales del sistema">
+                @for (star of colonyStarTargetsN2(); track star.index) {
+                  <button type="button" class="scientific-preview__action"
+                    [attr.aria-pressed]="colonyStarSelectedIndexN2()===star.index"
+                    (click)="centreColonyStarN2(star.index)">
+                    {{ star.label }}
+                  </button>
+                }
+              </div>
+              @if (colonyStarSelectedIndexN2() !== null) {
+                <button type="button" class="scientific-preview__action"
+                  data-testid="colsurf-n2-hf5-star-follow"
+                  [attr.aria-pressed]="colonyStarFollowingN2()"
+                  (click)="toggleColonyStarFollowN2()">
+                  {{ colonyStarFollowingN2() ? 'DETENER SEGUIMIENTO' : 'SEGUIR ESTRELLA' }}
+                </button>
+              }
+              @if (colonyStarFeedbackN2()) {
+                <p class="scientific-preview__star-status" role="status">{{ colonyStarFeedbackN2() }}</p>
+              }
+              <small>Discos ampliados para inspección; los tamaños físicos y las posiciones no cambian.</small>
+            }
+          </div>
+        }
+        @if (colonyMoonTargetsN2().length > 0) {
+          <div class="scientific-preview__colony-stars" [attr.aria-label]="colonyHostModeHF11() ? 'Observación del planeta anfitrión' : 'Observación de lunas locales'">
+            @if (colonyHostModeHF11()) {
+              @for (host of colonyMoonTargetsN2(); track host.id) {
+                @if (host.id === 'host-planet') {
+                  <button type="button" class="scientific-preview__action" (click)="centreColonyMoonN2(host.id)">CENTRAR EN PLANETA ANFITRIÓN</button>
+                }
+              }
+            }
+            @if (colonyMegaTargetHF5(); as mega) {
+              <button type="button" class="scientific-preview__action" data-testid="colsurf-mega-centre-hf5"
+                [attr.title]="mega.label" [attr.aria-pressed]="colonyMoonSelectedIdN2()===mega.id" (click)="centreColonyMoonN2(mega.id)">CENTRAR EN MEGAESTACIÓN</button>
+            }
+            @if (colonyHasSiblingTargetsHF11R2()) {
+            <button type="button" class="scientific-preview__action"
+              data-testid="colsurf-n2-hf8-moon-menu"
+              [attr.aria-expanded]="colonyMoonMenuOpenN2()"
+              (click)="toggleColonyMoonMenuN2()">{{ colonyHostModeHF11() ? 'CENTRAR EN OTRAS LUNAS' : 'CENTRAR EN LUNA' }}</button>
+            }
+            @if (colonyMoonMenuOpenN2()) {
+              @if (colonyHasSiblingTargetsHF11R2()) {
+              <div class="scientific-preview__star-list" aria-label="Lunas reales del cuerpo anfitrión">
+                @for (moon of colonyMoonTargetsN2(); track moon.id) {
+                  @if (moon.id !== 'host-planet' && !moon.id.startsWith('mega:')) {
+                  <button type="button" class="scientific-preview__action"
+                    [attr.aria-pressed]="colonyMoonSelectedIdN2()===moon.id"
+                    (click)="centreColonyMoonN2(moon.id)">{{ moon.label }}</button>
+                  }
+                }
+              </div>
+              }
+              @if (colonyMoonSelectedIdN2() !== null) {
+                <button type="button" class="scientific-preview__action"
+                  data-testid="colsurf-n2-hf8-moon-follow"
+                  [attr.aria-pressed]="colonyMoonFollowingN2()"
+                  (click)="toggleColonyMoonFollowN2()">
+                  {{ colonyMoonFollowingN2() ? 'DETENER SEGUIMIENTO' : colonyMoonFollowLabelHF5() }}
+                </button>
+              }
+              @if (colonyMoonFeedbackN2()) {
+                <p class="scientific-preview__star-status" role="status">{{ colonyMoonFeedbackN2() }}</p>
+              }
+            }
+          </div>
+        }
+        @if (colonyPlanetTargetsHF14().length > 0) {
+          <div class="scientific-preview__colony-stars" aria-label="Observación de otros planetas del sistema">
+            <button type="button" class="scientific-preview__action" data-testid="colsurf-hf14-planet-menu"
+              [attr.aria-expanded]="colonyPlanetMenuHF14()" (click)="toggleColonyPlanetMenuHF14()">CENTRAR EN PLANETA</button>
+            @if (colonyPlanetMenuHF14()) {
+              <div class="scientific-preview__star-list" aria-label="Planetas del sistema confirmado">
+                @for (planet of colonyPlanetTargetsHF14(); track planet.id) {
+                  <button type="button" class="scientific-preview__action" [attr.aria-pressed]="colonyPlanetSelectedHF14()===planet.id"
+                    (click)="centreColonyPlanetHF14(planet.id)">{{ planet.label }}{{ planet.visible ? '' : ' · No visible' }}</button>
+                }
+              </div>
+              @if (colonyPlanetFeedbackHF14()) {
+                <p class="scientific-preview__star-status" role="status">{{ colonyPlanetFeedbackHF14() }}</p>
+              }
+              <small>Brillo reflejado estimado; los puntos no representan tamaños físicos ampliados.</small>
+            }
+          </div>
+        }
+          </div>
+        </details>
+        <details class="surface-section-4010-hf1" data-testid="surface-section-clock-4010-hf1">
+          <summary><span>Reloj y calendario</span><small class="surface-clock-summary-4010-hf1">{{colonyTimeDirectionHF15()===-1 ? '−' : ''}}×{{colonySpeedHF12().factor}}{{colonyAnimationPausedN2() ? ' · Pausa' : ''}}</small></summary>
+          <div class="surface-section-content-4010-hf1">
         <div class="scientific-preview__colony-playback" aria-label="Reloj astronómico">
           <span class="scientific-preview__clock-label">Modo del reloj astronómico</span>
           <div class="scientific-preview__clock-direction" role="group" aria-label="Modo temporal">
@@ -440,6 +533,21 @@
           }
           <small class="scientific-preview__clock-note">Solo afecta a la visualización. No altera la evolución del universo.</small>
         </div>
+          </div>
+        </details>
+        @if (environmentLocalAvailable396() || surfaceSettlementCount39()>0 || surfaceOrbitalAvailable39()) {
+        <details class="surface-section-4010-hf1" data-testid="surface-section-environment-4010-hf1">
+          <summary><span>Entorno e infraestructura</span></summary>
+          <div class="surface-section-content-4010-hf1">
+        @if(environmentLocalAvailable396()) {
+          <button type="button" class="scientific-preview__action" data-testid="environment-local-toggle-396" [attr.aria-expanded]="environmentLocalOpen396()" (click)="toggleEnvironmentLocal396()">{{environmentLocalOpen396()?'OCULTAR ENTORNO LOCAL':'ENTORNO LOCAL'}}</button>
+          @if(environmentLocalOpen396()) {
+            <section data-testid="environment-local-396" class="environment-local396"><small>Clima medio reconstruido · no meteorología instantánea</small>
+              @if(colonyCameraModeN2()==='ORBIT' ? aerialAltitudeLabelHF4i() : null; as altitude){<p>Altura de vuelo sobre la superficie visible: {{altitude}}</p>}
+              <dl>@for(item of environmentLocalRows396(); track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+            </section>
+          }
+        }
         @if (surfaceSettlementCount39()>0) {
           <small>{{surfaceSettlementCount39()}} edificios reconstruidos (no observados)</small>
         }
@@ -447,99 +555,82 @@
           <button type="button" class="scientific-preview__action" data-testid="surface-orbital-infrastructure-39"
             [attr.aria-pressed]="surfaceOrbitalVisible39()" (click)="toggleSurfaceOrbital39()">{{surfaceOrbitalVisible39()?'OCULTAR INFRAESTRUCTURA ORBITAL':'MOSTRAR INFRAESTRUCTURA ORBITAL'}}</button>
         }
-        @if (colonyStarTargetsN2().length > 0) {
-          <div class="scientific-preview__colony-stars" aria-label="Observación de estrellas locales">
-            <button type="button" class="scientific-preview__action"
-              data-testid="colsurf-n2-hf5-star-menu"
-              [attr.aria-expanded]="colonyStarMenuOpenN2()"
-              (click)="toggleColonyStarMenuN2()">CENTRAR EN ESTRELLA</button>
-            @if (colonyStarMenuOpenN2()) {
-              <div class="scientific-preview__star-list" aria-label="Soles reales del sistema">
-                @for (star of colonyStarTargetsN2(); track star.index) {
-                  <button type="button" class="scientific-preview__action"
-                    [attr.aria-pressed]="colonyStarSelectedIndexN2()===star.index"
-                    (click)="centreColonyStarN2(star.index)">
-                    {{ star.label }}
-                  </button>
-                }
-              </div>
-              @if (colonyStarSelectedIndexN2() !== null) {
-                <button type="button" class="scientific-preview__action"
-                  data-testid="colsurf-n2-hf5-star-follow"
-                  [attr.aria-pressed]="colonyStarFollowingN2()"
-                  (click)="toggleColonyStarFollowN2()">
-                  {{ colonyStarFollowingN2() ? 'DETENER SEGUIMIENTO' : 'SEGUIR ESTRELLA' }}
-                </button>
-              }
-              @if (colonyStarFeedbackN2()) {
-                <p class="scientific-preview__star-status" role="status">{{ colonyStarFeedbackN2() }}</p>
-              }
-              <small>Discos ampliados para inspección; los tamaños físicos y las posiciones no cambian.</small>
-            }
           </div>
+        </details>
         }
-        @if (colonyMoonTargetsN2().length > 0) {
-          <div class="scientific-preview__colony-stars" [attr.aria-label]="colonyHostModeHF11() ? 'Observación del planeta anfitrión' : 'Observación de lunas locales'">
-            @if (colonyHostModeHF11()) {
-              @for (host of colonyMoonTargetsN2(); track host.id) {
-                @if (host.id === 'host-planet') {
-                  <button type="button" class="scientific-preview__action" (click)="centreColonyMoonN2(host.id)">CENTRAR EN PLANETA ANFITRIÓN</button>
-                }
+        <details class="surface-section-4010-hf1" data-testid="surface-section-information-4010-hf1">
+          <summary><span>Información y diagnósticos</span></summary>
+          <div class="surface-section-content-4010-hf1">
+        <button type="button" class="scientific-preview__action" data-testid="sky-panel-toggle-401"
+          [attr.aria-expanded]="skyPanelOpen401()" (click)="toggleSkyPanel401()">{{skyPanelOpen401()?'OCULTAR INFORMACIÓN ASTRONÓMICA':'INFORMACIÓN ASTRONÓMICA'}}</button>
+        @if(skyPanelOpen401()) {
+          <section class="sky-panel-401" data-testid="sky-panel-401" aria-label="Información astronómica local">
+            @if(skyPanelData401(); as info) {
+              <small class="sky-panel-401__caption">Estado del cielo local · geometría estimada</small>
+              <strong class="sky-panel-401__state">{{info.visualState}}</strong>
+              <dl>@for(item of info.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+              @if(info.daylightNote){<p class="sky-panel-401__note" data-testid="sky-daylight-note-401">{{info.daylightNote}}</p>}
+              @if(info.lightPercent!==null){
+                <small>Fracción iluminada del ciclo estimado (horizonte geométrico)</small>
+                <div class="sky-panel-401__bar" role="img" [attr.aria-label]="'Fracción de iluminación: '+info.lightPercent.toFixed(1)+' %'">
+                  <span [style.width.%]="info.lightPercent"></span>
+                </div>
+                <div class="sky-panel-401__legend"><span>Luz {{info.lightPercent.toFixed(1).replace('.',',')}} %</span><span>Oscuridad {{(100-info.lightPercent).toFixed(1).replace('.',',')}} %</span></div>
               }
-            }
-            @if (colonyMegaTargetHF5(); as mega) {
-              <button type="button" class="scientific-preview__action" data-testid="colsurf-mega-centre-hf5"
-                [attr.title]="mega.label" [attr.aria-pressed]="colonyMoonSelectedIdN2()===mega.id" (click)="centreColonyMoonN2(mega.id)">CENTRAR EN MEGAESTACIÓN</button>
-            }
-            @if (colonyHasSiblingTargetsHF11R2()) {
-            <button type="button" class="scientific-preview__action"
-              data-testid="colsurf-n2-hf8-moon-menu"
-              [attr.aria-expanded]="colonyMoonMenuOpenN2()"
-              (click)="toggleColonyMoonMenuN2()">{{ colonyHostModeHF11() ? 'CENTRAR EN OTRAS LUNAS' : 'CENTRAR EN LUNA' }}</button>
-            }
-            @if (colonyMoonMenuOpenN2()) {
-              @if (colonyHasSiblingTargetsHF11R2()) {
-              <div class="scientific-preview__star-list" aria-label="Lunas reales del cuerpo anfitrión">
-                @for (moon of colonyMoonTargetsN2(); track moon.id) {
-                  @if (moon.id !== 'host-planet' && !moon.id.startsWith('mega:')) {
-                  <button type="button" class="scientific-preview__action"
-                    [attr.aria-pressed]="colonyMoonSelectedIdN2()===moon.id"
-                    (click)="centreColonyMoonN2(moon.id)">{{ moon.label }}</button>
+              @if(info.progressPercent!==null){<p>Progreso del ciclo desde la culminación inferior: {{info.progressPercent.toFixed(1).replace('.',',')}} %</p>}
+              @if(info.season406; as season){
+                <details class="sky-panel-401__details" data-testid="sky-season-406">
+                  <summary>Estaciones y exposición local</summary>
+                  <dl>@for(item of season.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                  @for(star of season.stars; track $index){
+                    <details class="sky-panel-401__details">
+                      <summary>{{star.label}}</summary>
+                      <dl>@for(item of star.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                    </details>
                   }
+                  <small>{{season.note}}</small>
+                </details>
+              }
+              @if(info.stars.length){
+                <h4 class="sky-panel-401__heading">Estrellas locales</h4>
+                <small class="sky-panel-401__caption">Elevación respecto al horizonte</small>
+                <div class="sky-panel-401__legend" aria-hidden="true"><span>−90°</span><span>0°</span><span>+90°</span></div>
+                @for(star of info.stars; track $index){
+                  <div class="sky-panel-401__star">
+                    <div class="sky-panel-401__star-title"><strong>{{star.label}}</strong><strong class="sky-panel-401__elevation">{{star.elevation}}</strong></div>
+                    <span>{{star.state}}</span>
+                    <div class="sky-panel-401__elevation-track" aria-hidden="true"><span [style.left.%]="star.elevationPercent" [class.sky-panel-401__elevation-marker--below]="!star.aboveHorizon"></span></div>
+                    <span>Declinación: {{star.declination}} · Luz directa: {{star.transmission}}</span>
+                    @if(star.solarDay!==null){<span>Día solar: {{star.solarDay}}</span>}
+                    @if(star.details402; as detail){
+                      <details class="sky-panel-401__details" data-testid="sky-body-star-402">
+                        <summary>Posición y sombra</summary>
+                        <dl>@for(item of detail.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                        @if(detail.note){<small>{{detail.note}}</small>}
+                      </details>
+                    }
+                  </div>
                 }
-              </div>
               }
-              @if (colonyMoonSelectedIdN2() !== null) {
-                <button type="button" class="scientific-preview__action"
-                  data-testid="colsurf-n2-hf8-moon-follow"
-                  [attr.aria-pressed]="colonyMoonFollowingN2()"
-                  (click)="toggleColonyMoonFollowN2()">
-                  {{ colonyMoonFollowingN2() ? 'DETENER SEGUIMIENTO' : colonyMoonFollowLabelHF5() }}
-                </button>
+              @if(info.bodies402?.length){
+                <details class="sky-panel-401__details" data-testid="sky-bodies-402">
+                  <summary>Otros cuerpos celestes ({{info.bodies402.length}})</summary>
+                  @for(body of info.bodies402; track body.id){
+                    <details class="sky-panel-401__details" data-testid="sky-body-402">
+                      <summary>{{body.name}} · {{body.elevation}}</summary>
+                      <small>{{body.kind}}</small>
+                      <dl>@for(item of body.rows; track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                      @if(body.note){<small>{{body.note}}</small>}
+                    </details>
+                  }
+                </details>
               }
-              @if (colonyMoonFeedbackN2()) {
-                <p class="scientific-preview__star-status" role="status">{{ colonyMoonFeedbackN2() }}</p>
-              }
-            }
-          </div>
-        }
-        @if (colonyPlanetTargetsHF14().length > 0) {
-          <div class="scientific-preview__colony-stars" aria-label="Observación de otros planetas del sistema">
-            <button type="button" class="scientific-preview__action" data-testid="colsurf-hf14-planet-menu"
-              [attr.aria-expanded]="colonyPlanetMenuHF14()" (click)="toggleColonyPlanetMenuHF14()">CENTRAR EN PLANETA</button>
-            @if (colonyPlanetMenuHF14()) {
-              <div class="scientific-preview__star-list" aria-label="Planetas del sistema confirmado">
-                @for (planet of colonyPlanetTargetsHF14(); track planet.id) {
-                  <button type="button" class="scientific-preview__action" [attr.aria-pressed]="colonyPlanetSelectedHF14()===planet.id"
-                    (click)="centreColonyPlanetHF14(planet.id)">{{ planet.label }}{{ planet.visible ? '' : ' · No visible' }}</button>
-                }
-              </div>
-              @if (colonyPlanetFeedbackHF14()) {
-                <p class="scientific-preview__star-status" role="status">{{ colonyPlanetFeedbackHF14() }}</p>
-              }
-              <small>Brillo reflejado estimado; los puntos no representan tamaños físicos ampliados.</small>
-            }
-          </div>
+              <details class="sky-panel-401__details" data-testid="sky-panel-details-401">
+                <summary>Sobre estos datos</summary>
+                <p>Las duraciones son estimaciones geométricas sin relieve, eclipses ni refracción. La elevación representa la geometría reconstruida del visor, no efemérides físicas completas. La escala muestra solo elevación, no azimut ni separación entre estrellas. «Luz directa» indica la transmisión luminosa del visor, no la irradiación ni la visibilidad óptica. La estrella dominante corresponde a la iluminación directa del visor. Los ciclos individuales no mostrados aún no se han determinado. Las posiciones orbitales y las direcciones representadas se distinguen cuando difieren. La posición del observador y el horizonte dependen de la reconstrucción disponible; el porcentaje del disco sobre el relieve no incluye eclipses, brillo ni refracción. Las sombras indicadas son estimaciones geométricas sobre el plano tangente, no mapas de sombras medidos.</p>
+              </details>
+            } @else {<small>No resuelto · esperando datos del cielo local.</small>}
+          </section>
         }
         <div class="scientific-preview__colony-stars" data-testid="colsurf-n2-hf14-diagnostic">
           <button type="button" class="scientific-preview__action"
@@ -586,12 +677,11 @@
             }
           </div>
         }
-        @if (surfaceExplorationActive39()) {
-          <button type="button" class="scientific-preview__action" (click)="resetView()">RESTABLECER VISTA</button>
-          <button type="button" class="scientific-preview__action" (click)="exitColonyInspectionCOLVIS2()">CAMBIAR REGIÓN</button>
-        }
-        <details class="scientific-preview__colony-data" data-testid="colony-data-disclosure">
-          <summary class="scientific-preview__action">{{colony ? 'DATOS DE LA COLONIA' : 'DATOS DEL PAISAJE'}}</summary>
+          </div>
+        </details>
+        <details class="scientific-preview__colony-data surface-section-4010-hf1" data-testid="colony-data-disclosure">
+          <summary class="scientific-preview__action"><span>{{colony ? 'Datos de la colonia' : 'Datos del paisaje'}}</span></summary>
+          <div class="surface-section-content-4010-hf1">
           <p class="scientific-preview__colony-note">{{colony ? 'Reconstrucción arquitectónica procedural; sus coordenadas y edificios no son observaciones científicas.' : 'Reconstrucción geográfica procedural; no constituye una observación científica.'}}</p>
           <dl>
             <div><dt>Cuerpo anfitrión</dt><dd>{{colonyHostBodyLabelT7d()}}</dd></div>
@@ -625,6 +715,7 @@
             <div><dt>Población</dt><dd>{{colony.populationLabel}}</dd></div>
             }
           </dl>
+          </div>
         </details>
         </div>
       </aside>
