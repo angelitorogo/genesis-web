@@ -561,18 +561,7 @@
   flex-direction: column;
   gap: var(--surface-gap);
   padding: 12px 12px 16px;
-  scrollbar-width: thin;
-  scrollbar-color: #416c81 #0a1722;
 }
-.scientific-preview__colony-scroll::-webkit-scrollbar { width: 8px; }
-.scientific-preview__colony-scroll::-webkit-scrollbar-track { background: #0a1722; }
-.scientific-preview__colony-scroll::-webkit-scrollbar-thumb {
-  background: #416c81;
-  border: 2px solid #0a1722;
-  border-radius: 8px;
-}
-.scientific-preview__colony-scroll::-webkit-scrollbar-thumb:hover { background: #6eaac1; }
-.scientific-preview__colony-scroll::-webkit-scrollbar-button { display: none; }
 .scientific-preview__colony-panel .surface-section-4010-hf1 {
   flex: none;
   min-width: 0;

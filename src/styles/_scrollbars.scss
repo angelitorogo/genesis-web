@@ -1,0 +1,59 @@
+/* GENESIS UI.1 — native scrollbars, shared by every route and scroll container.
+ * Preserve overflow, scrolling behaviour, gutters and layout rules in each view.
+ * The palette and thumb border come from the approved surface panel (40.10-HF1).
+ */
+:root {
+  --genesis-scrollbar-size: 8px;
+  --genesis-scrollbar-track: #0a1722;
+  --genesis-scrollbar-thumb: #416c81;
+  --genesis-scrollbar-thumb-hover: #6eaac1;
+  --genesis-scrollbar-thumb-border: 2px;
+  --genesis-scrollbar-radius: 8px;
+}
+
+/* Let the browser and OS provide accessible system scrollbars in forced colours. */
+@media not (forced-colors: active) {
+  /* Standard CSS (Firefox and browsers without WebKit scrollbar pseudo-elements).
+   * "thin" is platform-defined; it does not promise exactly 8 CSS pixels.
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--genesis-scrollbar-thumb) var(--genesis-scrollbar-track);
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    /* Modern Chromium also implements the standard properties. Non-auto values
+     * would override the WebKit pseudo-elements, losing the custom size, rounded
+     * thumb and hover colour. Use only one rendering mechanism per browser.
+     */
+    * {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+
+    *::-webkit-scrollbar {
+      width: var(--genesis-scrollbar-size);
+      height: var(--genesis-scrollbar-size);
+    }
+
+    *::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-corner {
+      background: var(--genesis-scrollbar-track);
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background: var(--genesis-scrollbar-thumb);
+      border: var(--genesis-scrollbar-thumb-border) solid var(--genesis-scrollbar-track);
+      border-radius: var(--genesis-scrollbar-radius);
+    }
+
+    *::-webkit-scrollbar-thumb:hover,
+    *::-webkit-scrollbar-thumb:active {
+      background: var(--genesis-scrollbar-thumb-hover);
+    }
+
+    *::-webkit-scrollbar-button {
+      display: none;
+    }
+  }
+}
