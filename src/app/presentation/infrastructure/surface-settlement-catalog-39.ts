@@ -1,6 +1,7 @@
 /** 39.4-HF1: read-only reconstruction of every significant texel in the
  * canonical VISCIV atlas. Coordinates and IDs do not depend on camera/parcel. */
 import type {Vida38DayUrbanRaster386a} from './vida38-day-urban-38-6a';
+import {artificialNight408,artificialRegionalExposure408,type ArtificialStellarSource408} from './artificial-lighting-408';
 export const SURFACE_SETTLEMENT_THRESHOLD_39=112;
 export interface SurfaceLightAnchor39 {
  readonly id:string;readonly x:number;readonly y:number;readonly brightness:number;
@@ -36,17 +37,9 @@ export function surfaceLightDetail39(anchor:SurfaceLightAnchor39,w:number,h:numb
  }
  return out;
 }
-export interface SurfaceArtificialSource39 {x:number;y:number;z:number;weight01?:number;transmission01?:number;directTransmissionHF14?:number;physicallyResolved?:boolean}
+export type SurfaceArtificialSource39=ArtificialStellarSource408;
 export function surfaceArtificialNightXYZ39(x:number,y:number,z:number,sources:readonly SurfaceArtificialSource39[]):number{
- let exposure=0;
- for(const s of sources){
-  if(s.physicallyResolved===false)continue;
-  const n=Math.hypot(s.x,s.y,s.z),weight=s.weight01??1,transmission=s.directTransmissionHF14??s.transmission01??1;
-  if(n<=0||!Number.isFinite(n)||!Number.isFinite(weight)||!Number.isFinite(transmission))continue;
-  const dot=(x*s.x+y*s.y+z*s.z)/n;
-  exposure+=Math.max(0,Math.min(1,(dot+.03)/.18))*Math.max(0,weight)*Math.max(0,Math.min(1,transmission));
- }
- const day=Math.max(0,Math.min(1,exposure));return 1-day*day*(3-2*day);
+ return artificialNight408(artificialRegionalExposure408(x,y,z,sources));
 }
 export function surfaceArtificialNight39(up:readonly number[],sources:readonly SurfaceArtificialSource39[]):number{
  return surfaceArtificialNightXYZ39(up[0]!,up[1]!,up[2]!,sources);

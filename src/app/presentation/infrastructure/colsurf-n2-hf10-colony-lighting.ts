@@ -120,7 +120,7 @@ export function attachColsurfN2HF10Lighting(site:THREE.Object3D,footprint:number
  return {site,update(sources){
   if(disposed)return;
   site.getWorldQuaternion(q);up.set(0,1,0).applyQuaternion(q);
-  const exposure=colsurfN2HF7Exposure(up,sources);
+  const exposure=colsurfN2HF7Exposure(up,sources,true);
   const activity=colsurfN2HF10Activity(exposure);
   material.opacity=activity;
   for(const previous of legacy.keys())previous.opacity=activity;

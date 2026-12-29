@@ -214,6 +214,7 @@ export function createVida38InfrastructureSurfaceVisual386(
     // callers keep their original optical behaviour, including zoom.
     const scaleHF4=presentationScaleHF4!==undefined&&Number.isFinite(presentationScaleHF4)&&presentationScaleHF4>0?presentationScaleHF4:1;
     const zoomHF4=presentationScaleHF4!==undefined&&camera&&Number.isFinite(camera.zoom)&&camera.zoom>0?camera.zoom:1;
+    const referenceBudget408=Math.max(1,weights.x+weights.y+weights.z);
     // Site geometry is instanced inside a rotated, moving body. Its own mesh
     // origin is the settlement, NOT the lunar centre; use the parent group.
     group.getWorldPosition(colonialBodyCenterWorld386c4);
@@ -223,9 +224,8 @@ export function createVida38InfrastructureSurfaceVisual386(
       lampNormalView.copy(UP).applyQuaternion(lampWorldQuaternion)
         .transformDirection(cameraMatrixWorldInverse);
       const localWeights=localWeightsAtViewPoint?localWeightsAtViewPoint(site.getWorldPosition(lampViewPositionR8).applyMatrix4(cameraMatrixWorldInverse)):weights;
-      const availability=localWeightsAtViewPoint?Math.min(1,(localWeights.x+localWeights.y+localWeights.z)/Math.max(1e-12,weights.x+weights.y+weights.z)):1;
       const opacity = vida38ColonialLampOpacity386c3(
-        vida38ColonialDirectStellarExposure386c3(lampNormalView,directionsView,localWeights)*availability);
+        vida38ColonialDirectStellarExposure386c3(lampNormalView,directionsView,localWeights,referenceBudget408));
       // Remove only the legacy daylight floor in the scientific scene.
       // Full night remains 1; the shared surface/fiche path is unchanged.
       material.opacity=orbitalCivilPresentationHF4h?Math.max(0,Math.min(1,(opacity-.18)/.82)):opacity;
@@ -246,9 +246,8 @@ export function createVida38InfrastructureSurfaceVisual386(
       beaconToCameraT7r.copy(beaconViewPositionT7r).negate().normalize();
       const facing=beaconNormalViewT7r.dot(beaconToCameraT7r);
       const beaconWeights=localWeightsAtViewPoint?localWeightsAtViewPoint(beaconViewPositionT7r):weights;
-      const availability=localWeightsAtViewPoint?Math.min(1,(beaconWeights.x+beaconWeights.y+beaconWeights.z)/Math.max(1e-12,weights.x+weights.y+weights.z)):1;
       const exposure=vida38ColonialDirectStellarExposure386c3(
-        beaconNormalViewT7r,directionsView,beaconWeights)*availability;
+        beaconNormalViewT7r,directionsView,beaconWeights,referenceBudget408);
       const heightPixelsT7r=viewportHeightPixels??0;
       if(!camera||heightPixelsT7r<=0){
         material.opacity=0;sprite.visible=false;continue;

@@ -109,7 +109,7 @@ export function colsurfN2DirectStarTransmission(
 /** HF7: balance visual compartido por cielo, nubes y ambiente. Nunca
  * renormalizar por las estrellas visibles; los pesos ya vienen del sistema. */
 export function colsurfN2HF7Exposure(localUp:THREE.Vector3,
-  sources:readonly ColsurfN2IlluminatingSource[]):number|null{
+  sources:readonly ColsurfN2IlluminatingSource[],artificial408=false):number|null{
   let sum=0,valid=0;
   for(const source of sources){
     const weight=source.weight01;
@@ -118,7 +118,8 @@ export function colsurfN2HF7Exposure(localUp:THREE.Vector3,
       source.x*source.x+source.y*source.y+source.z*source.z<=1e-12)continue;
     valid++;
     sum+=colsurfN2HF7SourceGain({weight01:weight,
-      direct01:colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1),
+      direct01:colsurfN2DirectStarTransmission(localUp,source)*clamp01(source.directTransmissionHF14??source.transmission01??1)*
+        (artificial408?clamp01(source.atmosphereDirect404??1):1),
       diffuse01:colsurfN2TwilightDiffuseTransmission(localUp,[source])*clamp01(source.diffuseTransmissionHF16??source.transmission01??1)});
   }
   return valid?clamp01(sum):null;

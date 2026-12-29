@@ -46,6 +46,7 @@ export function civilizedLightsVisibilityVISCIV6d(
   dayFactors: readonly number[],
   weights: readonly number[],
   hostFlags: readonly boolean[],
+  transmissions408: readonly number[] = [],
 ): number {
   const bounded = (value: number) => Math.max(0, Math.min(1, value));
   const smoothstep = (a: number, b: number, x: number) => {
@@ -55,7 +56,8 @@ export function civilizedLightsVisibilityVISCIV6d(
   let totalDay = 0;
   let homeIncidence = 0;
   for (let i = 0; i < dayFactors.length; i += 1) {
-    const day = bounded(dayFactors[i] ?? 0);
+    const rawTransmission=transmissions408[i]??1;
+    const day = bounded(dayFactors[i] ?? 0) * (Number.isFinite(rawTransmission)?bounded(rawTransmission):0);
     totalDay += day * bounded(weights[i] ?? 0);
     if (hostFlags[i]) homeIncidence = Math.max(homeIncidence, day);
   }

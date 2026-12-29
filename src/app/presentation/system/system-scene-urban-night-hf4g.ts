@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type {SystemScenePlanetLightBindingV1} from './system-scene-atmosphere-material';
 import {ECLIPSE_GLSL_R8} from './system-scene-eclipses-orbvis1r8';
+import {ARTIFICIAL_ROAD_INCIDENCE_GLSL_408,ARTIFICIAL_NIGHT_GLSL_408} from '../infrastructure/artificial-lighting-408';
 
 export type UrbanNightKindHF4g='ROAD'|'FACADE';
 export function patchUrbanNightVertexHF4g(vertex:string,kind:UrbanNightKindHF4g,eclipses:boolean):string{
@@ -22,13 +23,13 @@ export function patchUrbanNightVertexHF4g(vertex:string,kind:UrbanNightKindHF4g,
      float weight=max(0.0,uHF4gWeights[i]);
      float n=length(uHF4gDirections[i]);
      if(weight<=0.0||n<=0.0)continue;
-     float incidence=clamp((dot(radial,uHF4gDirections[i])/n+0.03)/0.18,0.0,1.0);
+     float incidence=${ARTIFICIAL_ROAD_INCIDENCE_GLSL_408};
      if(incidence<=0.0)continue;
      float transmission=${eclipses?'genesisR8Transmission(pointView,i)':'1.0'};
      exposure+=incidence*weight*clamp(transmission,0.0,1.0);
    }
    float day=clamp(exposure,0.0,1.0);
-   return 1.0-day*day*(3.0-2.0*day);
+   return ${ARTIFICIAL_NIGHT_GLSL_408};
  }
  `;
  // Same sample location as the HF3 CPU path: road vertex or radial projection

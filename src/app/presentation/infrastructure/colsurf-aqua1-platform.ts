@@ -157,7 +157,7 @@ export function attachAqua1Platform(site:THREE.Object3D,patch:Colsurf6NativePatc
   return true;
  },update(sources){if(disposed)return;
   const worldUp=new THREE.Vector3(0,1,0).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion()));
-  lampMaterial.opacity=colsurfN2HF10Activity(colsurfN2HF7Exposure(worldUp,sources));
+  lampMaterial.opacity=colsurfN2HF10Activity(colsurfN2HF7Exposure(worldUp,sources,true));
  },dispose(){if(disposed)return;disposed=true;
   for(const p of affected)p.mesh.setMatrixAt(p.index,p.matrix);refresh();site.remove(group);
   plates.dispose();columns.dispose();pontoons.dispose();braces.dispose();lamps.dispose();plinths.dispose();plateGeometry.dispose();columnGeometry.dispose();lampGeometry.dispose();deckMaterial.dispose();supportMaterial.dispose();lampMaterial.dispose();

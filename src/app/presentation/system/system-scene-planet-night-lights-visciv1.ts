@@ -51,6 +51,7 @@ export function buildSystemScenePlanetNightLightsV1(
   const output = new Uint8Array(width * height * 4);
   // All pixels are opaque *black*: interpolation does not invent bright fringes.
   for (let p = 3; p < output.length; p += 4) output[p] = 255;
+  if(tier!=='PRIMITIVE'&&tier!=='ADVANCED'&&tier!=='VERY_ADVANCED')return {width,height,rgba:output,cityCount:0,connectionCount:0};
   const cityRgbaHF4g=input.separateUrbanRoadsHF4g&&tier==='VERY_ADVANCED'?output.slice():undefined;
   let paintingCities=false;
   const tierTag = tier === 'PRIMITIVE' ? 11 : tier === 'ADVANCED' ? 29 : 47;

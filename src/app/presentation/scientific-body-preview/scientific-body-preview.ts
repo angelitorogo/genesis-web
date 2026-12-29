@@ -114,6 +114,7 @@ import { createVida38InfrastructureSurfaceVisual386, vida38MoonVisibleInfrastruc
 import { installSystemSceneDayNightMaterialV1, type SystemScenePlanetLightBindingV1 } from '../system/system-scene-atmosphere-material';
 import { createV2BodyLightBinding, v2SmallBodyDayNightProfile } from '../system/system-scene-v2-body-lighting';
 import { installSystemSceneUrbanNightHF4g } from '../system/system-scene-urban-night-hf4g';
+import {artificialRemainingWeight408} from '../infrastructure/artificial-lighting-408';
 import { updatePreviewStellarLightBindingVISSURF6,suppressPreviewStellarLightHF4hR4,installPreviewMoonNightHF4hR4 } from './scientific-body-preview-stellar-binding-vissurf6';
 
 import {GasvisProgressiveAtlasHF3,gasvisCanonicalSeedHF3,gasvisCloudMaterialHF3,gasvisPreviewDiameterHF3} from '../system/system-scene-giant-atmosphere-progressive-gasvis1-hf3';
@@ -4962,12 +4963,14 @@ export class ScientificBodyPreview
         if(this.colonyCameraModeN2()!=='ORBIT')this.updateColonyInspectionCameraCOLVIS2();
         if(localField403){
           this.updateStellarLightBinding();
-          this.updateColonyNightLightsT7c();
           this.updateArtificialSatelliteBinding();
           this.orbitalSurfaceShadowVISCIV6n?.update(this.camera,true);
         }else if(this.colonyInspectionIndexCOLVIS2()!==null&&this.colonyCameraModeN2()==='ORBIT')this.updateStellarLightBinding();
         opening403?.detailStep403('observerAndSkyProjection');
         this.updateColonyNightSceneN1();
+        // 40.8: the local lamps must sample this frame's eclipses, not the
+        // previous sky frame (particularly when paused or jumping time).
+        if(localField403)this.updateColonyNightLightsT7c();
         this.updateSurfaceOrbitalOpticsHF1b();
         // N2-HF2: impedir que luces estelares globales atraviesen el planeta
         // e iluminen desde abajo las normales de las rocas MeshStandardMaterial.
@@ -4983,7 +4986,9 @@ export class ScientificBodyPreview
           this.primitiveSettlements39.update(this.colonyNightN1?.localSourcesHF11R4()??this.previewStellarSources()??[],this.camera,this.primitiveElapsed39);
         }
         if(this.remoteColonySupportsHF3?.length){
-          const sources=this.previewStellarSources()??[];
+          const sources=this.colonyNightN1?.localSourcesHF11R4().map(source=>({...source,
+            directTransmissionHF14:source.transmission01??source.directTransmissionHF14,horizonTransmissionHF16:undefined,
+            horizonDiffuseHF16:undefined,diffuseTransmissionHF16:source.transmission01??source.diffuseTransmissionHF16}))??this.previewStellarSources()??[];
           for(const support of this.remoteColonySupportsHF3)support.update(sources);
         }
         if(this.gasvisPreviewHF3){
@@ -5475,7 +5480,7 @@ export class ScientificBodyPreview
     this.surfaceLightSummaryHF4.set(surfaceLightSummaryHF4(rows,sources,namedBodies,
       this.colonyNightN1?.dayState401?.()?.state??null,this.colonyAnimationPausedN2(),this.colonyTimeDirectionHF15()));
     const site=this.colonyNightSiteN1;
-    const exposure=site?colsurfN2HF7Exposure(new THREE.Vector3(0,1,0).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion())),sources):null;
+    const exposure=site?colsurfN2HF7Exposure(new THREE.Vector3(0,1,0).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion())),sources,true):null;
     const activity=colsurfN2HF10Activity(exposure);
     this.colonyEclipseDiagnosticHF14.set([...rows,
       {label:'Luces coloniales HF10 (intensidad relativa)',value:this.colonyLightingHF10?`${(100*(activity-.08)/.92).toFixed(2)} %`:'No disponible (balizas de respaldo)'},
@@ -5673,8 +5678,30 @@ export class ScientificBodyPreview
     if(exterior)updatePreviewStellarLightBindingVISSURF6(this.orbitalInfrastructureLightHF4hR3,sources??[],this.camera.matrixWorldInverse,nightPreview);
     if(nightPreview)weights.set(0,0,0);
     const height=exterior?(this.canvasRef.nativeElement.clientHeight||500):undefined;
-    for(const {visual} of this.infrastructureVisuals){
-      visual.updateColonialNightLighting386c3(directions,weights,this.camera.matrixWorldInverse,exterior?this.camera:undefined,height);
+    // A surface's sampled eclipse belongs to the inspected body only.
+    // Its geographically distributed emitters use their own radial incidence.
+    // Keep the host sky replica and ordinary orbital fiches on their own path.
+    const inspection=this.colonyInspectionIndexCOLVIS2();
+    const localSources408=inspection!==null?this.colonyNightN1?.localSourcesHF11R4():undefined;
+    const activeMesh408=inspection!==null?this.activeSurfaceMesh39(inspection):null;
+    const localDirections408:THREE.Vector3[]=localSources408?[]:directions;
+    const localWeights408=localSources408?new THREE.Vector3():weights;
+    const localBaseWeights408=localSources408?new THREE.Vector3():weights;
+    if(localSources408){
+      for(const source of localSources408){
+        if(localDirections408.length>=3)break;
+        if(source.physicallyResolved===false)continue;
+        const direction=new THREE.Vector3(source.x,source.y,source.z);
+        if(!Number.isFinite(direction.lengthSq())||direction.lengthSq()<=1e-12)continue;
+        localBaseWeights408.setComponent(localDirections408.length,Number.isFinite(source.weight01)?Math.max(0,source.weight01):0);
+        localWeights408.setComponent(localDirections408.length,artificialRemainingWeight408(source));
+        localDirections408.push(direction.normalize().transformDirection(this.camera.matrixWorldInverse));
+      }
+    }
+    for(const {visual,surfaceMesh} of this.infrastructureVisuals){
+      const local=localSources408!==undefined&&surfaceMesh===activeMesh408;
+      visual.updateColonialNightLighting386c3(local?localDirections408:directions,local?localBaseWeights408:weights,
+        this.camera.matrixWorldInverse,exterior?this.camera:undefined,height,local?()=>localWeights408:undefined);
     }
   }
 
