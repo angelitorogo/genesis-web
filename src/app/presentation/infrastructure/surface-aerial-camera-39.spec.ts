@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {aerialAltitudeMetersHF4i,formatAerialAltitudeHF4i,aerialOpticalZoomHF4e,aerialDistance39,aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,createAerialEnvelope39,AERIAL_ZOOM_MIN_39,AERIAL_ZOOM_MAX_39,AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39} from './surface-aerial-camera-39';
+import {aerialAltitudeMetersHF4i,formatAerialAltitudeHF4i,aerialOpticalZoomHF4e,aerialHeightRatio409HF1,aerialCameraZoom409HF1,aerialDistance39,aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,createAerialEnvelope39,AERIAL_ZOOM_MIN_39,AERIAL_ZOOM_MAX_39,AERIAL_ELEVATION_MIN_39,AERIAL_ELEVATION_MAX_39} from './surface-aerial-camera-39';
 const plane=(y:number)=>({positions:[-2,y,-2,2,y,-2,2,y,2,-2,y,2],indices:[0,1,2,0,2,3]});
 describe('GENESIS 39.3-HF1 — aerial distance and surface collision',()=>{
  it('HF4i measures local vertical height in physical metres, independent of render scale',()=>{
@@ -70,5 +70,50 @@ describe('GENESIS 39.3-HF1 — aerial distance and surface collision',()=>{
    expect(near).toBeGreaterThan(0);expect(corner).toBeLessThanOrEqual(pose.clearance/4+1e-12);
   }
   expect(aerialElevation39(-99)).toBe(AERIAL_ELEVATION_MIN_39);expect(aerialElevation39(99)).toBe(AERIAL_ELEVATION_MAX_39);
+ });
+});
+
+
+describe('GENESIS 40.9-HF1 — campo de visión aéreo adaptado al radio',()=>{
+ const effective=(fov:number,zoom:number)=>2*Math.atan(Math.tan(fov*Math.PI/360)/zoom)*180/Math.PI;
+ it('utiliza la altura relativa al radio del cuerpo, no el tamaño absoluto ni el zoom',()=>{
+  const ratio=306.74/5901.74;
+  expect(aerialHeightRatio409HF1(306.74,0,5901.74)).toBeCloseTo(ratio,12);
+  expect(aerialHeightRatio409HF1(.30674,0,5.90174)).toBeCloseTo(ratio,12);
+  expect(aerialHeightRatio409HF1(306.74,0,1737)).toBeGreaterThan(ratio);
+  expect(aerialHeightRatio409HF1(1,null,1)).toBeNull();
+  expect(aerialHeightRatio409HF1(1,0,0)).toBeNull();
+  expect(aerialHeightRatio409HF1(NaN,0,1)).toBeNull();
+ });
+ it('limita el gran angular de Yamum A-4 y mantiene una apertura mayor a gran altura',()=>{
+  const ratio=306.74/5901.74,aspect=1445/838;
+  const old=effective(38,aerialOpticalZoomHF4e(4));
+  const low=effective(38,aerialCameraZoom409HF1(38,aspect,0,.6));
+  const current=effective(38,aerialCameraZoom409HF1(38,aspect,ratio,.6));
+  const high=effective(38,aerialCameraZoom409HF1(38,aspect,.3,.6));
+  expect(old).toBeGreaterThan(59);expect(current).toBeLessThan(37);
+  expect(current).toBeGreaterThan(low);expect(high).toBeGreaterThan(current);
+ });
+ it('acota las dos aperturas y no ensancha el objetivo ni pierde la magnificación cercana',()=>{
+  for(const fov of [38,45,54])for(const aspect of [.4,1,1.73,2.4,4])for(const ratio of [null,0,.001,.052,.12,.36])for(const step of [.002,.02,.5,1,2,4]){
+   const requested=aerialOpticalZoomHF4e(step),zoom=aerialCameraZoom409HF1(fov,aspect,ratio,requested);
+   const vfov=effective(fov,zoom),hfov=2*Math.atan(aspect*Math.tan(vfov*Math.PI/360))*180/Math.PI;
+   expect(zoom).toBeGreaterThanOrEqual(Math.max(1,requested));
+   expect(vfov).toBeLessThanOrEqual(38+1e-10);expect(hfov).toBeLessThanOrEqual(66+1e-10);
+  }
+  expect(aerialCameraZoom409HF1(38,1.73,0,3)).toBe(3);
+  expect(aerialCameraZoom409HF1(38,1.73,null,.6)).toBe(aerialCameraZoom409HF1(38,1.73,0,.6));
+ });
+ it('conserva cada paso de distancia y la progresión de encuadre sobre una superficie de referencia',()=>{
+  for(const footprint of [.00001,.00015,.002,.025])for(const aspect of [.45,1.73,3.5]){
+   let last=0;
+   for(let i=0;i<=120;i++){
+    const step=AERIAL_ZOOM_MIN_39*Math.pow(AERIAL_ZOOM_MAX_39/AERIAL_ZOOM_MIN_39,i/120);
+    const distance=aerialDistance39(footprint,1,step),ratio=distance*Math.sin(.82);
+    const zoom=aerialCameraZoom409HF1(38,aspect,ratio,aerialOpticalZoomHF4e(step));
+    const width=distance*Math.tan(38*Math.PI/360)/zoom;
+    expect(width).toBeGreaterThan(last);last=width;
+   }
+  }
  });
 });

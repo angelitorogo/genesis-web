@@ -33,6 +33,26 @@ export function aerialOpticalZoomHF4e(zoom:number):number{
  return factor<=1?Math.pow(3,Math.log(factor)/Math.log(AERIAL_ZOOM_MIN_39)):
   Math.pow(.6,Math.log(factor)/Math.log(AERIAL_ZOOM_MAX_39));
 }
+/** 40.9-HF1: altitude/radius in the same scene units as the HUD's height.
+ * Unknown terrain is not interpreted as a known height above the surface. */
+export function aerialHeightRatio409HF1(eyeY:number,groundY:number|null,radius:number):number|null{
+ if(groundY===null||![eyeY,groundY,radius].every(Number.isFinite)||radius<=0)return null;
+ const ratio=Math.max(0,eyeY-groundY)/radius;
+ return Number.isFinite(ratio)?ratio:null;
+}
+/** Limit the rectilinear camera aperture, not the physical curvature.
+ * A low observer has a narrower field; high observers progressively regain
+ * a wider view. The horizontal bound also protects ultrawide canvases.
+ * Existing close-up magnification may narrow the aperture further. */
+export function aerialCameraZoom409HF1(baseFov:number,aspect:number,heightRatio:number|null,requestedOpticalZoom:number):number{
+ const ratio=heightRatio!==null&&Number.isFinite(heightRatio)?Math.max(0,heightRatio):0;
+ const t=clamp(ratio/.12,0,1),smooth=t*t*(3-2*t);
+ const verticalLimit=34+4*smooth,horizontalLimit=60+6*smooth;
+ const tangent=Math.tan(clamp(finite(baseFov,38),1,170)*Math.PI/360);
+ const maxTangent=Math.min(Math.tan(verticalLimit*Math.PI/360),Math.tan(horizontalLimit*Math.PI/360)/Math.max(.01,finite(aspect,1)));
+ // No optical widening beyond the base lens. Distance is the primary zoom.
+ return Math.max(1,finite(requestedOpticalZoom,1),tangent/maxTangent);
+}
 type Point=[number,number,number];
 /** Exact linear clipping to a vertical square, no reliance on a finite set of ray probes. */
 function clip(poly:Point[],axis:0|1|2,edge:number,sign:number):Point[]{

@@ -83,7 +83,7 @@ import { scientificPreviewDaylightCameraT7s } from './scientific-preview-dayligh
 import { viscorbPreviewStellarSourcesV1 } from './viscorb-preview-stellar-illumination';
 import {hostRingFicheDistance405HF2} from '../infrastructure/colsurf-host-ring-local-405-hf1';
 import { lunarvisSolidHostRadius,viscorbLocalOrbitLayoutV1, viscorbPresentedMoonRadiusV1,type ViscorbLocalOrbitLayoutV1 } from '../system/viscorb-local-orbit-projection';
-import {aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,aerialOpticalZoomHF4e,aerialAltitudeMetersHF4i,formatAerialAltitudeHF4i,AERIAL_ELEVATION_DEFAULT_39,type AerialPose39,type AerialEnvelope39} from '../infrastructure/surface-aerial-camera-39';
+import {aerialElevation39,aerialZoom39,aerialPose39,aerialNear39,aerialOpticalZoomHF4e,aerialHeightRatio409HF1,aerialCameraZoom409HF1,aerialAltitudeMetersHF4i,formatAerialAltitudeHF4i,AERIAL_ELEVATION_DEFAULT_39,type AerialPose39,type AerialEnvelope39} from '../infrastructure/surface-aerial-camera-39';
 import {aerialEnvelopeFromMeshes39,aerialWorldClearance39} from '../infrastructure/surface-aerial-envelope-three-39';
 import { attachColvis3ColonyGroundContactT7o, type Colvis3ColonyGroundContactT7o } from '../infrastructure/colvis3-colony-ground-contact-t7o';
 import { COLVIS3_MAX_INSPECTION_ZOOM_T7E } from '../infrastructure/colvis3-colony-camera-t7e';
@@ -949,7 +949,7 @@ export class ScientificBodyPreview
   /** T7n: cámara orbital alrededor de la colonia, sin rotar el cuerpo ni sus luces. */
   private colonyOrbitAzimuthT7n=0;
   private colonyOrbitElevationT7n=AERIAL_ELEVATION_DEFAULT_39;
-  private aerialPoseCacheHF1:{site:THREE.Object3D;key:string;pose:AerialPose39;envelope:AerialEnvelope39;anchorX:number;anchorZ:number}|null=null;
+  private aerialPoseCacheHF1:{site:THREE.Object3D;key:string;pose:AerialPose39;envelope:AerialEnvelope39;anchorX:number;anchorZ:number;heightRatio409HF1:number|null}|null=null;
   /** N2: modo alternativo; ORBIT conserva 100% el encuadre T7n. */
   readonly colonyCameraModeN2=signal<'ORBIT'|'FREE'>('ORBIT');
   readonly aerialAltitudeLabelHF4i=signal<string|null>(null);
@@ -2491,12 +2491,13 @@ export class ScientificBodyPreview
       const target=reference?.pose.target??{x,y:ground+entry.footprintScene*.12,z};
       const pose=aerialPose39(target,entry.footprintScene,entry.bodyRadiusScene,this.colonyInspectionZoomCOLVIS2,
         this.colonyOrbitAzimuthT7n,this.colonyOrbitElevationT7n,envelope.upperAt,envelope.maximumY);
-      this.aerialPoseCacheHF1={site:entry.site,key,pose,envelope,anchorX:x,anchorZ:z};
       // A single indexed sample per changed pose. It is independent of spin,
       // the astronomical clock and optical zoom. Use the actual host's radius
       // (not the radius of the parent planet when inspecting a moon).
       const radiusEarth=this.colonyInspectedMoonHF11R1?.radiusEarth??this.colonyInspectedPlanetHF11R1?.radiusEarth;
       const groundBelow=envelope.sampleAt?.(pose.eye.x,pose.eye.z)??null;
+      this.aerialPoseCacheHF1={site:entry.site,key,pose,envelope,anchorX:x,anchorZ:z,
+        heightRatio409HF1:aerialHeightRatio409HF1(pose.eye.y,groundBelow,entry.bodyRadiusScene)};
       this.aerialAltitudeLabelHF4i.set(formatAerialAltitudeHF4i(
         aerialAltitudeMetersHF4i(pose.eye.y,groundBelow,entry.bodyRadiusScene,radiusEarth??0)));
     }
@@ -2510,7 +2511,8 @@ export class ScientificBodyPreview
     camera.up.copy(normal);
     camera.position.copy(eye);
     camera.lookAt(target);
-    camera.zoom=aerialOpticalZoomHF4e(this.colonyInspectionZoomCOLVIS2);
+    camera.zoom=aerialCameraZoom409HF1(camera.fov,camera.aspect,this.aerialPoseCacheHF1.heightRatio409HF1,
+      aerialOpticalZoomHF4e(this.colonyInspectionZoomCOLVIS2));
     camera.near=aerialNear39(Math.max(framing?.nearScene??entry.footprintScene*.02,eye.distanceTo(target)*.001),worldClearance,camera.getEffectiveFOV(),camera.aspect);
     camera.far=Math.max(framing?.farScene??entry.bodyRadiusScene*3,eye.distanceTo(target)*2);
     camera.updateProjectionMatrix();
