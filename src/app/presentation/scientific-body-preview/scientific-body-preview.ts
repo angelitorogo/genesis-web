@@ -1,3 +1,4 @@
+import {nightMoonAlbedo4011,type NightContext4011} from '../infrastructure/natural-night-lighting-4011';
 import {RouterLink} from '@angular/router';
 import {systemScenePlanetFicheRoute,systemSceneMoonFicheRoute} from '../system/system-scene-scientific-route';
 import {compass4010,degrees4010,layoutLabels4010,phase4010,apparentTrack4010,type SkyTarget4010,type SkyLabel4010,type SkyTrack4010} from './sky-orientation-4010';
@@ -5272,7 +5273,7 @@ export class ScientificBodyPreview
         opening403?.detailStep403('localSkyEclipsesAndLight');
         this.colonySurfaceContextT7e?.updateAqua(this.colonySkyElapsedRealSecondsN1,
           this.scene.background instanceof THREE.Color?this.scene.background:null,
-          this.colonyNightN1?.localSourcesHF11R4()??[]);
+          this.colonyNightN1?.localSourcesHF11R4()??[],this.colonyNightN1?.orbitalObserverHF1b?.()?.naturalNight4011);
         this.colonyLightingHF10?.update(this.colonyNightN1?.localSourcesHF11R4()??this.previewStellarSources()??[]);
         this.surfaceSettlements39?.update(this.colonyNightN1?.localSourcesHF11R4()??this.previewStellarSources()??[],this.camera);
         if(this.primitiveSettlements39){
@@ -5615,6 +5616,7 @@ export class ScientificBodyPreview
         centrePlanetRadiiWorld:new THREE.Vector3(pos.xAu,pos.yAu,pos.zAu).applyQuaternion(rotation),
         hostRadiusEarth:activePlanet.radiusEarth,
         colorHex:moon.presentationBaseColorHex,
+        albedo4011:nightMoonAlbedo4011(moon.surfaceStyle,moon.presentationIceCoverage01,moon.presentationLiquidCoverage01),
         orientationWorldHF12:skyOrientationHF12('moon',moon.spin),
         presentation:moonPresentation(moon)});
     }
@@ -5683,7 +5685,7 @@ export class ScientificBodyPreview
           moons.push({id:String(moon.moonOrdinal),label:moon.title,directionWorld:physicalDirection,visualDirectionWorldHF6:visualDirection,horizonHF11R3:horizon(physicalDirection,angle),
             angularRadiusRadians:angle,distancePlanetRadii:distance,parallaxRadians402:sibling.parallaxRadians,visualAngularRadiusRadians:visualAngle,
             centrePlanetRadiiWorld:siblingCentre,hostRadiusEarth:planet.radiusEarth,
-            colorHex:moon.presentationBaseColorHex,orientationWorldHF12:skyOrientationHF12('moon',moon.spin),presentation:moonPresentation(moon)});
+            colorHex:moon.presentationBaseColorHex,albedo4011:nightMoonAlbedo4011(moon.surfaceStyle,moon.presentationIceCoverage01,moon.presentationLiquidCoverage01),orientationWorldHF12:skyOrientationHF12('moon',moon.spin),presentation:moonPresentation(moon)});
         }
       }
     }
@@ -5772,8 +5774,9 @@ export class ScientificBodyPreview
     const namedBodies=[...(this.colonyPlanetSkyHF14?.stars??[]).map(star=>({id:star.id,label:star.title})),
       ...this.colonyProjectedMoonsN2.map(moon=>({id:moon.id,label:moon.label})),
       ...this.colonyProjectedPlanetsHF14.map(planet=>({id:planet.id,label:planet.label}))];
-    this.surfaceLightSummaryHF4.set(surfaceLightSummaryHF4(rows,sources,namedBodies,
-      this.colonyNightN1?.dayState401?.()?.state??null,this.colonyAnimationPausedN2(),this.colonyTimeDirectionHF15()));
+    const summary4011=surfaceLightSummaryHF4(rows,sources,namedBodies,
+      this.colonyNightN1?.dayState401?.()?.state??null,this.colonyAnimationPausedN2(),this.colonyTimeDirectionHF15());
+    this.surfaceLightSummaryHF4.set({...summary4011,rows:[...summary4011.rows,...(this.colonyNightN1?.naturalNightDiagnostic4011?.()??[])]});
     const site=this.colonyNightSiteN1;
     const exposure=site?colsurfN2HF7Exposure(new THREE.Vector3(0,1,0).applyQuaternion(site.getWorldQuaternion(new THREE.Quaternion())),sources,true):null;
     const activity=colsurfN2HF10Activity(exposure);
@@ -5803,7 +5806,7 @@ export class ScientificBodyPreview
     this.colonyProjectedPlanetsHF14=projectColsurfPlanetsHF14(snapshot,planet.planetId,this.localSimulationDay,this.colonyReferenceSources403,offset,
       stars=>{this.colonyProjectedStars402=stars;},{referenceDay:this.colonyOrbitEpochSimulationDayN1,previous:this.colonyStellarFrame403,
         ...(this.visualClock407?{physical407:true,orientation407:this.orientation407()}:{}),
-        onFrame:frame=>{this.colonyStellarFrame403=frame;}});
+        onFrame:frame=>{this.colonyStellarFrame403=frame;},nightReflection4011:true});
     this.colonyStellarSourcesN1=skyDynamicSources403(this.colonyReferenceSources403,this.colonyProjectedStars402,snapshot.stars.length,!!this.visualClock407);
     this.colonyHostSources403=skyHostSources403(this.colonyStellarSourcesN1);
     // A non-emitting or otherwise unbound stellar body may occult another
@@ -5821,13 +5824,13 @@ export class ScientificBodyPreview
   private colonyOrbitalNightFillSourcesHF4():readonly OrbitalNightFillSource39[]{
     const site=this.colonyNightSiteN1;
     const planet=this.colonyInspectedPlanetHF11R1;
-    if(!site||!planet||!this.surfaceOrbitalVisible39())return [];
+    if(!site||!planet)return [];
     const observer=site.getWorldPosition(new THREE.Vector3());
     const stars=this.colonyHostSources403.filter(source=>source.physicallyResolved!==false&&source.weight01>0)
       .map(source=>({direction:new THREE.Vector3(source.x,source.y,source.z),weight:source.weight01,color:source.sourceStarColorHex}));
     const result:OrbitalNightFillSource39[]=[];
     for(const binding of this.artificialSatelliteBindings){
-      if(binding.ownerPlanetId!==String(planet.planetId)||!binding.orbitPivot.parent?.visible)continue;
+      if(binding.ownerPlanetId!==String(planet.planetId))continue;
       const ring=binding.ringVisualVISCIV6g;
       const root=binding.infrastructureRoot39;
       const centre=root.getWorldPosition(new THREE.Vector3());
@@ -5865,6 +5868,23 @@ export class ScientificBodyPreview
     return result;
   }
 
+  private naturalNightContext4011():NightContext4011|undefined{
+    const planet=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
+    const moon=this.colonyInspectedMoonHF11R1,offset=this.skyObserverOffsetWorld402;
+    if(!planet||!offset||!this.root||!(planet.radiusEarth>0))return undefined;
+    const radius=moon?.radiusEarth??planet.radiusEarth;
+    if(!(radius>0))return undefined;
+    const observerBody={id:'observer-body',centre:offset.clone().multiplyScalar(-radius),radius};
+    const host=this.colonyProjectedMoonsN2.find(m=>m.id==='host-planet');
+    const centre=moon?host?.directionWorld.clone().multiplyScalar((host.distancePlanetRadii??0)*planet.radiusEarth):observerBody.centre;
+    const ring=planet.ring;
+    const normal=host?.orientationWorldHF12?new THREE.Vector3(0,1,0).applyQuaternion(host.orientationWorldHF12):
+      new THREE.Vector3(0,1,0).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),systemSceneBodyAxialTiltRadians(planet.spin))));
+    return {observerBody,...(centre&&ring?{ring:{centre,normal,inner:ring.innerRadiusPlanetRadii*planet.radiusEarth,
+      outer:ring.outerRadiusPlanetRadii*planet.radiusEarth,opacity:ring.opticalDepth01*ring.bandCount/Math.max(1,ring.bandCount+ring.gapCount),
+      albedo:.12+.38*ring.iceFraction01,colorHex:ring.presentationBaseColorHex}}:{})};
+  }
+
   private updateColonyNightSceneN1():void{
     const night=this.colonyNightN1;
     const camera=this.camera;
@@ -5896,7 +5916,7 @@ export class ScientificBodyPreview
       (observerHorizonHF15??hostObserverHorizonHF5R3??this.colonySurfaceContextT7e?.horizonHF16(hostEyeHF5R3))??null:undefined);
     night.update(camera,this.colonyStellarSourcesN1,moons,
       this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15,this.colonyOrbitalNightFillSourcesHF4(),hostObserverHorizonHF5R3,observerEarth402,this.colonyExtraOccluders403,
-      this.skyObserverSample402?.altitudeMeters??this.skyObserverSample402?.heightMeters??null,this.skyObserverOffsetWorld402,this.colonyMegaHF5);
+      this.skyObserverSample402?.altitudeMeters??this.skyObserverSample402?.heightMeters??null,this.skyObserverOffsetWorld402,this.colonyMegaHF5,this.naturalNightContext4011());
     this.updateCalendar409();this.updateSkyPanel401();
     this.colonySurfaceContextT7e?.updateOrbitalNightHF4b?.(night.orbitalObserverHF1b?.(),camera);
     const targets=this.colonyProjectedPlanetsHF14.map(p=>({id:p.id,label:p.label,visible:night.planetVisibleHF14?.(p.id)??false}));

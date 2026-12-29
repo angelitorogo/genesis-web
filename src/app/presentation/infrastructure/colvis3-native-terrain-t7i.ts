@@ -67,7 +67,7 @@ export interface Colvis3NativeTerrainT7i {
   updateOrbitalNightHF4b?(observer:SurfaceOrbitalObserver39|undefined,camera:THREE.Camera):void;
   updateAerialStellarHF4d?(sources:readonly AerialStellarSourceHF4d[],camera:THREE.Camera,ambient?:AerialAmbientHF4e):void;
   readonly aquaTargetOffset:number;
-  updateAqua(seconds:number,sky:THREE.Color|null,sources:readonly ColsurfN2IlluminatingSource[]):void;
+  updateAqua(seconds:number,sky:THREE.Color|null,sources:readonly ColsurfN2IlluminatingSource[],natural?:SurfaceOrbitalObserver39['naturalNight4011']):void;
   dispose():void;
 }
 
@@ -208,6 +208,7 @@ export function attachColvis3NativeTerrainT7i(
   const orbitalColorHF4b=new THREE.Color(0xffffff);
   const orbitalGainsHF4b=new THREE.Vector2();
   const hostDirectionHF5=new THREE.Vector3(0,1,0),hostColorHF5=new THREE.Color(0),hostReferenceColorHF5R1=new THREE.Color(0),hostGainsHF5=new THREE.Vector2();
+  const naturalColor4011=new THREE.Color(0),naturalDiffuse4011={value:0};
   const aerialEnabledHF4d={value:0};
   const aerialDirectionsHF4d=Array.from({length:3},()=>new THREE.Vector4());
   const aerialFullHF4d=Array.from({length:3},()=>new THREE.Vector3());
@@ -239,6 +240,7 @@ export function attachColvis3NativeTerrainT7i(
     uHostTerrainColorHF5:{value:hostColorHF5},
     uHostTerrainReferenceColorHF5R1:{value:hostReferenceColorHF5R1},
     uHostTerrainGainsHF5:{value:hostGainsHF5},
+    uNaturalColor4011:{value:naturalColor4011},uNaturalDiffuse4011:naturalDiffuse4011,
     uGeologyViewToBody39:{value:viewToBody39},
     uGeologyWorldFootprint39:{value:bodyRadiusScene*.00015},
     uColsurf4MineralTextureR6:{value:mineralTexture},
@@ -522,8 +524,20 @@ export function attachColvis3NativeTerrainT7i(
     shader.fragmentShader=patchAerialStellarFrontHF4d(shader.fragmentShader);
     shader.fragmentShader=patchTerrainOrbitalBounceHF4b(shader.fragmentShader);
     if(moon)shader.fragmentShader=patchHostTerrainFillHF5(shader.fragmentShader);
+    // Aerial/legacy stellar masks can suppress the indirect BRDF. Recover
+    // only diffuse energy, proportional to the removed mask, never an
+    // unshadowed directional term. Native surface/chunks share this hook.
+    const f4011=shader.fragmentShader;
+    const masks4011=[f4011.includes('float genesisNightVisibility')&&f4011.includes('outgoingLight *= genesisNightVisibility')?'clamp(genesisNightVisibility,0.0,1.0)':null,
+      f4011.includes('float genesisR7Indirect')&&f4011.includes('reflectedLight.indirectDiffuse *= genesisR7Indirect')?'clamp(genesisR7Indirect,0.0,1.0)':null,
+      f4011.includes('reflectedLight.indirectDiffuse *= mix(uGenesisNightFloor,1.0,genesisR8T.x);')?'clamp(mix(uGenesisNightFloor,1.0,genesisR8T.x),0.0,1.0)':null,
+      f4011.includes('uniform float uFicheNightHF4hR4;')&&f4011.includes('outgoingLight = mix(outgoingLight, totalEmissiveRadiance')?'mix(1.0,0.008,clamp(uFicheNightHF4hR4,0.0,1.0))':null].filter(Boolean);
+    if(masks4011.length)shader.fragmentShader=f4011.replace('#include <common>','#include <common>\n uniform vec3 uNaturalColor4011; uniform float uNaturalDiffuse4011;')
+      .replace('#include <opaque_fragment>',`float localNatural4011=smoothstep(.86,.98,dot(normalize(vColvisTerrainViewPositionT7l-uColvisTerrainBodyCenterViewT7l),uColvisTerrainNormalViewT7l));
+        outgoingLight+=diffuseColor.rgb*uNaturalColor4011*uNaturalDiffuse4011*.28*(1.0-(${masks4011.join('*')}))*localNatural4011;
+        #include <opaque_fragment>`);
   };
-  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE${moon?'|HOST-NIGHT-FILL-HF5R1':''}${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}${dryPlanetOptics399?'|DRY-PLANET-NORMAL-39.9':''}`;
+  decorated.customProgramCacheKey=()=>`${previousKey}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE|NATURAL-NIGHT-4011${moon?'|HOST-NIGHT-FILL-HF5R1':''}${naturalRegion39?'|SURFACE39-NATURAL':''}${globalGeology39?'|GLOBAL-GEOLOGY-39.2':''}${lunarNaturalHF2?'|LUNAR-39.3-HF2':''}${dryLunarOpticsHF2R3?'|DRY-LUNAR-NORMAL-39.3-HF2R3':''}${dryPlanetOptics399?'|DRY-PLANET-NORMAL-39.9':''}`;
   surface.material=decorated;
   decorated.needsUpdate=true;
   // Nunca volver a dibujar la malla beige de R6: usar exactamente el mismo
@@ -779,15 +793,15 @@ export function attachColvis3NativeTerrainT7i(
       return {ground:ground.point.clone(),water:water&&water.distance<ground.distance?water.point.clone():null};
     },
     aquaTargetOffset:platform?.descriptor39.deckTop??(aqua?Math.max(planetPatch?.sampleSurfaceAt(0,0)?.height??-Infinity,aqua.geography.level(0,0)):0),
-    updateAqua:(seconds,sky,sources)=>{if(!disposed){
+    updateAqua:(seconds,sky,sources,natural)=>{if(!disposed){
       if(aqua||planetPatch?.river395){
         const inverseSite=colonySite.getWorldQuaternion(inverseSiteHF1R4).invert();
         const localSources=sources.map(source=>{
           const direction=sourceDirectionHF1R4.set(source.x,source.y,source.z).applyQuaternion(inverseSite);
           return {...source,x:direction.x,y:direction.y,z:direction.z};
         });
-        aqua?.water.update(seconds,sky,localSources,observerHorizonHF1R3());
-        planetPatch?.river395?.update(seconds,sky,localSources,observerHorizonHF1R3());
+        aqua?.water.update(seconds,sky,localSources,observerHorizonHF1R3(),natural);
+        planetPatch?.river395?.update(seconds,sky,localSources,observerHorizonHF1R3(),natural);
       }
       platform?.update(sources);
     }},
@@ -924,7 +938,9 @@ export function attachColvis3NativeTerrainT7i(
     },
     updateOrbitalNightHF4b:(observer,camera)=>{
       orbitalGainsHF4b.set(0,0);
-      hostGainsHF5.set(0,0);
+      hostGainsHF5.set(0,0);naturalDiffuse4011.value=0;
+      const natural=observer?.naturalNight4011;
+      if(!disposed&&natural&&Number.isFinite(natural.hemisphere)){naturalColor4011.copy(natural.diffuseColor??natural.color);naturalDiffuse4011.value=Math.max(0,Math.min(.075,natural.hemisphere));}
       const host=observer?.hostNightFillHF5;
       if(!disposed&&moon&&host&&[host.directional,host.hemisphere,host.direction.lengthSq(),host.color.r,host.color.g,host.color.b].every(Number.isFinite)&&host.direction.lengthSq()>1e-12){
         camera.updateWorldMatrix(true,false);

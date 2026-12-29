@@ -1,3 +1,4 @@
+import type {SurfaceOrbitalObserver39} from './surface-orbital-light-39';
 /** AQUA.1-HF1R3-HF1 — native indexed water mesh, variance-preserving specular filtering and observer mask.
  * Linear construction cost: no raycasts, rectangular resampling or new terrain. */
 import * as THREE from 'three';
@@ -48,7 +49,7 @@ export function aqua1Geography(map:THREE.Texture|null,siteToSurface:THREE.Matrix
 }
 export interface Aqua1Water {
  readonly mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
- update(seconds:number,sky:THREE.Color|null,sources?:readonly ColsurfN2IlluminatingSource[],observerHorizon?:HF16HorizonProfile|null):void;
+ update(seconds:number,sky:THREE.Color|null,sources?:readonly ColsurfN2IlluminatingSource[],observerHorizon?:HF16HorizonProfile|null,natural?:SurfaceOrbitalObserver39['naturalNight4011']):void;
  dispose():void;
 }
 const clamp=(v:number,a:number,b:number):number=>Math.max(a,Math.min(b,v));
@@ -150,10 +151,10 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
  const material=new THREE.MeshStandardMaterial({color,roughness:.22,metalness:0,transparent:true,
   depthTest:true,depthWrite:true,side:THREE.FrontSide});
  const time={value:0},sky={value:new THREE.Color(0)},foamUniform={value:foam?1:0},
-  directVisibility={value:1},diffuseVisibility={value:1};
+  directVisibility={value:1},diffuseVisibility={value:1},natural4011={value:new THREE.Color(0)},naturalDirection4011={value:new THREE.Vector3(0,1,0)},naturalSpecular4011={value:new THREE.Color(0)};
  material.onBeforeCompile=shader=>{
   shader.uniforms['aquaFootprint']={value:footprint};shader.uniforms['aquaTime']=time;shader.uniforms['aquaSky']=sky;shader.uniforms['aquaFoam']=foamUniform;
-  shader.uniforms['aquaDirectVisibility']=directVisibility;shader.uniforms['aquaDiffuseVisibility']=diffuseVisibility;
+  shader.uniforms['aquaNatural4011']=natural4011;shader.uniforms['aquaNaturalDirection4011']=naturalDirection4011;shader.uniforms['aquaNaturalSpecular4011']=naturalSpecular4011;shader.uniforms['aquaDirectVisibility']=directVisibility;shader.uniforms['aquaDiffuseVisibility']=diffuseVisibility;
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
    uniform float aquaFootprint; attribute float aquaRiverR10; varying float vAquaRiverR10; attribute float aquaMouthHF4; varying float vAquaMouthHF4; attribute float aquaDepth; attribute float aquaExposure39; varying float vAquaExposure39; varying float vAquaDepth; varying vec2 vAquaUV;
    varying vec3 vAquaAxisX; varying vec3 vAquaAxisZ;`)
@@ -163,7 +164,7 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
    vAquaAxisZ=normalize(normalMatrix*vec3(0.0,0.0,1.0));`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
    uniform float aquaTime; uniform vec3 aquaSky; uniform float aquaFoam;
-   uniform float aquaDirectVisibility; uniform float aquaDiffuseVisibility; varying float vAquaRiverR10; varying float vAquaMouthHF4; varying float vAquaExposure39;
+   uniform vec3 aquaNatural4011; uniform vec3 aquaNaturalDirection4011; uniform vec3 aquaNaturalSpecular4011; uniform float aquaDirectVisibility; uniform float aquaDiffuseVisibility; varying float vAquaRiverR10; varying float vAquaMouthHF4; varying float vAquaExposure39;
    varying float vAquaDepth; varying vec2 vAquaUV;
    varying vec3 vAquaAxisX; varying vec3 vAquaAxisZ;
    // Fade unresolved bands in screen space, before any non-uniform discard.
@@ -238,6 +239,13 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
     outgoingLight+=aquaSpecularShoulder(reflectedLight.directSpecular)-reflectedLight.directSpecular;
     outgoingLight-=aquaSpecularShoulder(reflectedLight.directSpecular)*(1.0-aquaDirectVisibility);
     outgoingLight-=reflectedLight.directDiffuse*(1.0-aquaDiffuseVisibility);
+    outgoingLight+=diffuseColor.rgb*aquaNatural4011*(1.0-aquaDiffuseVisibility)*.28;
+    // Recover a small part of the reflected-source glint removed by the
+    // stellar visibility mask. Do not recover it when that mask is open.
+    vec3 aquaNightDir4011=normalize(mat3(viewMatrix)*aquaNaturalDirection4011);
+    float aquaNightIncidence4011=max(0.0,dot(normal,aquaNightDir4011));
+    float aquaNightGlint4011=pow(max(0.0,dot(reflect(-aquaNightDir4011,normal),normalize(vViewPosition))),24.0);
+    outgoingLight+=aquaNaturalSpecular4011*(1.0-aquaDirectVisibility)*aquaNightIncidence4011*aquaNightGlint4011*.35;
     outgoingLight+=aquaSky*aFresnel*.42*aquaDiffuseVisibility;
     // The zero-depth contour is transparent, even at grazing incidence.
     // Prevent sub-pixel blue/white lines from a coplanar shoreline.
@@ -248,7 +256,7 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
     diffuseColor.a=max(diffuseColor.a,.99*mouthHF4*smoothstep(0.0,.00015,physicalDepthHF4));
     #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'COLSURF-AQUA1-PBR-v5-HF1R2-HF1R3-HF1|WET-TOPOLOGY-39.2-HF3|HYDROLOGY-39.3'+'|RIVER-39.5-R10|MOUTH-HF4';
+ material.customProgramCacheKey=()=> 'COLSURF-AQUA1-PBR-v5-HF1R2-HF1R3-HF1|WET-TOPOLOGY-39.2-HF3|HYDROLOGY-39.3'+'|RIVER-39.5-R10|MOUTH-HF4|NATURAL-NIGHT-4011';
  const mesh=new THREE.Mesh(geometry,material);mesh.name=riverLevels395?'GENESIS 39.5 superficie fluvial':'COLSURF.AQUA.1 superficie líquida';
  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.renderOrder=0;
  // A small depth-buffer bias for stand-alone river surfaces avoids distant
@@ -256,7 +264,15 @@ export function aqua1Water(terrain:THREE.BufferGeometry,geo:Aqua1Geography,footp
  if(riverLevels395){material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-1;}
  geometry.computeBoundingSphere();site.add(mesh);
  let disposed=false;
- return {mesh,update(seconds,background,sources=[],observerHorizon=null){if(disposed)return;
+ return {mesh,update(seconds,background,sources=[],observerHorizon=null,natural){if(disposed)return;
+  natural4011.value.set(0);naturalSpecular4011.value.set(0);
+  if(natural&&Number.isFinite(natural.directional)){
+    natural4011.value.copy(natural.color).multiplyScalar(Math.max(0,Math.min(.075,natural.directional)));
+    if(natural.dominantColor&&Number.isFinite(natural.dominantGain)&&natural.direction.lengthSq()>1e-12){
+      naturalDirection4011.value.copy(natural.direction).normalize();
+      naturalSpecular4011.value.copy(natural.dominantColor).multiplyScalar(Math.max(0,Math.min(.075,natural.dominantGain??0)));
+    }
+  }
   time.value=aqua1TimePhase(seconds)*Math.PI*2/86400;if(background)sky.value.copy(background);else sky.value.set(0);
   const exposure=aqua1ReflectionExposure(observerHorizon,sources);
   directVisibility.value=exposure.direct;diffuseVisibility.value=exposure.diffuse;

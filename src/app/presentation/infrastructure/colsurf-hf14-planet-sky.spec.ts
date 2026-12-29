@@ -83,6 +83,13 @@ describe('DYSON.6-HF14 — planetas en el cielo, efemérides y fotometría aprox
     expect(later[0]!.distanceAu).not.toBe(expected[0]!.distanceAu);
     function earthOffset(){return EARTH_RADIUS_AU_HF14;}
   });
+  it('40.11 publica el flujo planetario sin alterar la óptica ni el calendario',()=>{
+    const base=projectColsurfPlanetsHF14(scene,'host',0,ref,zero);
+    const result=projectColsurfPlanetsHF14(scene,'host',0,ref,zero,undefined,{referenceDay:0,nightReflection4011:true});
+    expect(result.map(({reflectedFluxEarth4011,...p})=>p)).toEqual(base);
+    expect(result[0]!.reflectedFluxEarth4011).toBeGreaterThan(0);
+    expect(base[0]!.reflectedFluxEarth4011).toBeUndefined();
+  });
   it('solo oculta por sólidos interpuestos, no por cuerpos situados detrás',()=>{
     const target={x:10,y:0,z:0};
     expect(planetSkyBlockedHF14(zero,target,{x:5,y:.01,z:0},.02)).toBe(true);

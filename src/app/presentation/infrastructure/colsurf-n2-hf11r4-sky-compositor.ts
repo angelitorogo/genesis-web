@@ -40,9 +40,10 @@ export function hf11r4SkyCompositor(){
     return depthCamera;
   };
   return {render(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.Camera,
-    background:readonly THREE.Object3D[],bodies:readonly HF11R4SkyDraw[],localOrbitalRoots39:readonly THREE.Object3D[]=[]):void{
+    background:readonly THREE.Object3D[],bodies:readonly HF11R4SkyDraw[],localOrbitalRoots39:readonly THREE.Object3D[]=[],naturalShadow4011=false):void{
     const savedBackground=scene.background,autoClear=renderer.autoClear,clipping=renderer.localClippingEnabled;
     const autoReset=renderer.info.autoReset;
+    const shadowEnabled=renderer.shadowMap?.enabled;
     const all=[...background,...bodies.map(b=>b.object)];
     const localVisibility39=new Map<THREE.Object3D,boolean>();
     // Bodies not in the frustum are also removed from the terrain pass.
@@ -75,6 +76,7 @@ export function hf11r4SkyCompositor(){
       }
       renderer.clearDepth();
       scene.background=null;
+      if(naturalShadow4011&&renderer.shadowMap)renderer.shadowMap.enabled=true;
       renderer.render(scene,camera);
     }finally{
       for(const [object,visible] of localVisibility39)object.visible=visible;
@@ -84,6 +86,7 @@ export function hf11r4SkyCompositor(){
       renderer.autoClear=autoClear;
       renderer.localClippingEnabled=clipping;
       renderer.info.autoReset=autoReset;
+      if(renderer.shadowMap&&shadowEnabled!==undefined)renderer.shadowMap.enabled=shadowEnabled;
     }
   }};
 }

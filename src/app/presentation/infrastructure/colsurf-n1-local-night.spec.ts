@@ -80,6 +80,27 @@ describe('GENESIS COLSURF.N1 — noche local, visibilidad y cuerpos físicos',()
       context.enableSkyCentres4010?.(false);expect(context.skyCentres4010?.()).toEqual([]);
     }finally{context.dispose();}
   });
+  it('40.11 añade luz lunar calibrada sin cambiar el reloj ni las fuentes estelares y la elimina al ocultarse',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera();scene.add(site);
+    const context=attachColsurfN1LocalNight(scene,site,.01,123,env)!;
+    const direction={x:0,y:-1,z:0};
+    const source={...direction,weight01:1,sourceStarId:'A',distanceAuHF14:1,angularRadiusRadians:.00465,
+      geometry403:{direction,distanceAu:1,angularRadius:.00465,hostDirection:direction,hostDistanceAu:1,hostAngularRadius:.00465,fluxEarth:1,luminositySolar:1}};
+    const moon={id:'1',label:'Luna I',directionWorld:new THREE.Vector3(.25,.97,0).normalize(),angularRadiusRadians:Math.asin(.27/60),distancePlanetRadii:60,hostRadiusEarth:1,colorHex:'#bbbbbb',albedo4011:.12};
+    const local={observerBody:{id:'observer-body',centre:{x:0,y:-1,z:0},radius:1}};
+    const update=(body:typeof moon)=>context.update(camera,[source],[body],720,undefined,[],undefined,[],undefined,undefined,[],0,undefined,undefined,local);
+    try{
+      update(moon);
+      const fill=context.orbitalObserverHF1b?.()?.naturalNight4011;
+      expect(fill).toBeDefined();expect((fill?.directional??0)+(fill?.hemisphere??0)).toBeGreaterThan(0);
+      expect(context.localSourcesHF11R4()).toHaveLength(1);
+      expect(context.localSourcesHF11R4()[0]?.weight01).toBe(1);
+      update({...moon,directionWorld:new THREE.Vector3(0,-1,0)});
+      expect(context.orbitalObserverHF1b?.()?.naturalNight4011?.directional).toBe(0);
+      expect(context.orbitalObserverHF1b?.()?.naturalNight4011?.hemisphere).toBe(0);
+    }finally{context.dispose();}
+    expect(scene.children.filter(o=>o.name.includes('GENESIS 40.11'))).toHaveLength(0);
+  });
   it('crea y libera el contexto nocturno lunar',()=>{
     const scene=new THREE.Scene(),site=new THREE.Group();
     const binding=attachColsurfN1LocalNight(scene,site,.01,1,{...env,moon:true});

@@ -49,7 +49,7 @@ describe('GENESIS 38.bis-T7l · frame local colonia/superficie bloqueado al zoom
     expect(shader.fragmentShader).toContain('dot(colvisDeltaT7l,uColvisTerrainDualXViewT7l)');
     expect(shader.fragmentShader).not.toContain('uColvisTerrainFootprintT7k');
     const programKey=(surface.material as THREE.MeshStandardMaterial).customProgramCacheKey();
-    expect(programKey).toBe(`${original.customProgramCacheKey()}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE|HOST-NIGHT-FILL-HF5R1`);
+    expect(programKey).toBe(`${original.customProgramCacheKey()}|COLSURF6G-LOCAL-GEOLOGICAL-RECONSTRUCTION-v1|HF4B-ORBITAL-BOUNCE|HF4D-AERIAL-STELLAR-FRONT|HF4E-SPATIAL-DIFFUSE|NATURAL-NIGHT-4011|HOST-NIGHT-FILL-HF5R1`);
     expect(shader.uniforms['uColvisTerrainExtentT7l']!.value).toBe(175);
     const camera=new THREE.PerspectiveCamera(55,1.6,.000001,50);
     for(const zoom of [.32,1,2,4,8]){
@@ -134,7 +134,11 @@ describe('GENESIS 38.bis-T7l · frame local colonia/superficie bloqueado al zoom
       expect((shader.uniforms['uHostTerrainReferenceColorHF5R1']!.value as THREE.Color).equals(referenceColorHF5R1)).toBe(true);
       expect(fragment).toContain('hostTargetYHF5R1/hostActualYHF5R1');
       expect((shader.uniforms['uHostTerrainDirectionHF5']!.value as THREE.Vector3).distanceTo(direction.clone().transformDirection(camera.matrixWorldInverse))).toBeLessThan(1e-9);
+      context.updateOrbitalNightHF4b?.({...observer,naturalNight4011:{direction,color,directional:.02,hemisphere:.013}},camera);
+      expect(shader.uniforms['uNaturalDiffuse4011']!.value).toBe(.013);
+      expect(fragment).toContain('uNaturalDiffuse4011*.28');
       context.updateOrbitalNightHF4b?.(undefined,camera);expect(gains.toArray()).toEqual([0,0]);
+      expect(shader.uniforms['uNaturalDiffuse4011']!.value).toBe(0);
     }finally{context.dispose();surface.geometry.dispose();original.dispose();}
   });
   it('HF4d activa solo el terreno aéreo y restablece los uniformes al volver al ojo libre',()=>{

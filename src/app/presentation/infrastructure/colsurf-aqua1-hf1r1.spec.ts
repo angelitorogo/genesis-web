@@ -38,6 +38,12 @@ describe('COLSURF.AQUA.1-HF1R1 · coste lineal de construcción',()=>{
    expect(probe.intersectObject(water.mesh,false)).toHaveLength(0);
    probe.ray.origin.x=.5;
    expect(probe.intersectObject(water.mesh,false).length).toBeGreaterThan(0);
+   const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader,uniforms:{} as Record<string,THREE.IUniform>};
+   water.mesh.material.onBeforeCompile(shader as never,null as never);
+   expect(shader.fragmentShader).toContain('aquaNaturalSpecular4011*(1.0-aquaDirectVisibility)');
+   water.update(42,null,[],null,{direction:new THREE.Vector3(0,1,0),color:new THREE.Color(1,1,1),directional:.02,hemisphere:.01,dominantGain:.02,dominantColor:new THREE.Color(1,1,1)});
+   expect((shader.uniforms['aquaNatural4011']!.value as THREE.Color).r).toBeCloseTo(.02);
+   water.update(42,null);expect((shader.uniforms['aquaNatural4011']!.value as THREE.Color).r).toBe(0);
    const before=wp.array.slice();
    water.update(42,new THREE.Color('#445577'));water.update(-42,null);
    expect(wp.array).toEqual(before);

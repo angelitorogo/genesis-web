@@ -89,6 +89,17 @@ describe('GENESIS COLSURF.N2-HF11R4 · composición física, horizonte y reflexi
     fail=true;expect(()=>compositor.render(gpu,scene,camera,[background],[draw('host',host,10)])).toThrow('test');
     expect(host.parent).toBe(scene);expect(background.parent).toBe(scene);expect(scene.background).toBe(original);expect(renderer.info.autoReset).toBe(true);
   });
+  it('40.11 activa sombras únicamente en el pase de terreno y restaura el renderer incluso si falla',()=>{
+    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),background=new THREE.Group();scene.add(background);
+    const flags:boolean[]=[];let fail=false;
+    const renderer={autoClear:true,localClippingEnabled:false,info:{autoReset:true,reset:()=>{}},shadowMap:{enabled:false},
+      clearDepth:()=>{},render:(s:THREE.Scene)=>{flags.push(renderer.shadowMap.enabled);if(fail&&s===scene)throw new Error('test');}};
+    const compositor=hf11r4SkyCompositor(),gpu=renderer as unknown as THREE.WebGLRenderer;
+    compositor.render(gpu,scene,camera,[background],[],[],true);
+    expect(flags).toEqual([false,true]);expect(renderer.shadowMap.enabled).toBe(false);
+    fail=true;expect(()=>compositor.render(gpu,scene,camera,[background],[],[],true)).toThrow('test');
+    expect(renderer.shadowMap.enabled).toBe(false);expect(background.parent).toBe(scene);
+  });
   it('planetshine respeta fase Lambert, radio físico, distancia, reflectividad y eclipses',()=>{
     const evaluate=(direction:THREE.Vector3,angle=.04,albedo=.35,gain=1,elevation=1)=>hf11r4Planetshine(angle,elevation,Z,albedo,blue,[light(direction,gain)]);
     const full=evaluate(Z),quarter=evaluate(X),thin=evaluate(new THREE.Vector3(.1,0,-1).normalize()),dark=evaluate(Z.clone().negate());

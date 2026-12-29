@@ -1,0 +1,16 @@
+# GENESIS 40.11 — Iluminación natural nocturna avanzada
+
+Base: reconstrucción de 40.10-HF1. Incremental sin cambios de persistencia, rutas, modelos, cámara, reloj, calendario ni generación procedural.
+
+## Diseño
+- `natural-night-lighting-4011.ts`: contribuciones físicas relativas, Lambert, albedo estimado, radio/distancia, horizonte y ocultaciones. Los flujos de estrellas no se renormalizan después de ocultaciones. No se añade el anfitrión al conjunto suplementario porque HF5 ya es su autoridad visual.
+- Anillos naturales: cuadratura de 32 celdas, reflexión y proyección según orientación, opacidad media y sombra de sólidos. No modifica sus mallas ni los eclipses de iluminación directa.
+- Presupuesto adicional único: máximo de ganancia visual .075, transición progresiva de noche y reducción de margen cuando ya existen rellenos intensos. No impone un mínimo de luz. Dos direccionales y una componente difusa, no una luz por cuerpo. Los colores de los dos canales se ponderan por separado.
+- Motor de cielo superficial: integración del campo adicional y diagnóstico dentro de la sección existente de información. Separación de la iluminación estelar de 40.8, el relleno anterior del anfitrión, el orbital artificial y la nueva reflexión. Ocultar visualmente una infraestructura no suprime su contribución orbital anterior.
+- Terreno nativo, agua y nubes: distribución del campo reflejado y recuperación acotada de su componente atenuada por máscaras estelares, sin modificar los pesos de luz directa. Los materiales compatibles reciben las luces de la escena. Sombras locales de una fuente dominante en terreno nativo cuando la noche, contraste y proximidad lo justifican; un mapa de 512 × 512 y activación solo en la pasada de terreno. Sin sombras independientes para anillos o todas las lunas.
+
+## Validación efectuada
+`node scripts/audit-natural-night-lighting-4011.cjs`: 911 comprobaciones de cálculo CPU y sintaxis; 12 casos de geometría ejecutados con un adaptador limitado de aserciones Node, no con Vitest. Compilación estricta aislada del módulo matemático y sus dependencias directas mediante tsc: superada. El intento de comprobación global TypeScript no concluyó dentro del presupuesto de ejecución. Sin dependencias completas de Angular, Three.js y Vitest en este entorno. No se ha ejecutado WebGL, Angular ni Vitest. Se incluyen seis archivos de prueba nuevos/modificados, más la prueba existente directamente relacionada con el componente de ficha para validación local.
+
+## Límites
+El anfitrión conserva su calibración óptica anterior, incluida la presentación LUNARVIS; los nuevos reflectores no usan esa magnificación para calcular flujos. El albedo lunar se estima por composición y el de anillos por fracción de hielo; los anillos se aproximan mediante una densidad media. La iluminación de planetas distantes usa oclusión de rayo central en el reflector, no penumbra resuelta por disco finito. No es fotometría absoluta ni transporte completo de radiación. El presupuesto visual es una calibración, no una medida en lux. Las sombras dependen de la compatibilidad de las mallas/materiales con sombras de Three.js y se limitan a primeros planos nativos. No se ha medido el rendimiento GPU ni la apariencia real; revisar esos resultados antes de cerrar 40.11.

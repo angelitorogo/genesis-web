@@ -10,7 +10,8 @@ export interface PlanetSkyVector {readonly x:number;readonly y:number;readonly z
 export interface PlanetSkyPoint {
   readonly id:string;readonly label:string;readonly direction:PlanetSkyVector;
   readonly magnitude:number;readonly colorHex:string;readonly angularRadius:number;
-  readonly distanceAu:number;readonly occulted:boolean;readonly parallaxRadians402?:number|null;
+  readonly distanceAu:number;readonly occulted:boolean;
+  readonly reflectedFluxEarth4011?:number;readonly parallaxRadians402?:number|null;
 }
 export interface StellarSkyPoint402 extends SkyStellarGeometry403 {
   readonly id:string;readonly label:string;readonly compactKind?:SystemSceneBodySnapshot['compactHostKind'];
@@ -105,6 +106,7 @@ export interface StellarFrameOptions403 {
   readonly physical407?:boolean;
   readonly orientation407?:ReturnType<typeof basis>;
   readonly starsOnly407?:boolean;
+  readonly nightReflection4011?:boolean;
 }
 export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'planets'|'pulsarPlanetVisuals'|'stars'|'motions'>,
   hostId:string,day:number,references:readonly PlanetSkyReference[],observerOffsetWorldAu:PlanetSkyVector,
@@ -190,18 +192,20 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
     if(!geometry||geometry.angularRadiusRadians===null)return [];
     const {distance,direction}=geometry;
     const occulted=solids.some(blocker=>blocker.body.id!==target.body.id&&planetSkyBlockedHF14(observer,target.p,blocker.p,blocker.radius));
-    let flux=0;
+    let flux=0,reflection4011=0;
     for(const star of stars){
       if(star.luminosity<=0)continue;
       const toward=sub(star.p,target.p),starDirection=unit(toward);
       if(!starDirection)continue;
-      flux+=planetSkyReflectedFluxHF14(star.luminosity,albedo(target.body.surfaceStyle),target.radius,distance,length(toward),-dot(direction,starDirection));
+      const contribution=planetSkyReflectedFluxHF14(star.luminosity,albedo(target.body.surfaceStyle),target.radius,distance,length(toward),-dot(direction,starDirection));
+      flux+=contribution;
+      if(frameOptions403?.nightReflection4011&&!occulted&&!solids.some(blocker=>blocker.body.id!==target.body.id&&blocker.body.id!==star.body.id&&planetSkyBlockedHF14(target.p,star.p,blocker.p,blocker.radius)))reflection4011+=contribution;
     }
     const worldDirection=transform(direction,sourceBasis,worldBasis);
     // Suppress a physical conjunction even when the legacy companion star
     // uses its original visual direction (binary/triple sky convention).
     const conjunction=stars.some(star=>star.luminosity>0&&Math.acos(clamp(dot(direction,unit(sub(star.p,observer))??ZERO),-1,1))<4*Math.PI/180);
     return [{id:target.body.id,label:target.body.title,direction:worldDirection,magnitude:planetSkyMagnitudeHF14(flux),
-      colorHex:target.body.colorHex,angularRadius:geometry.angularRadiusRadians,distanceAu:distance,parallaxRadians402:geometry.parallaxRadians,occulted:occulted||conjunction}];
+      colorHex:target.body.colorHex,...(frameOptions403?.nightReflection4011?{reflectedFluxEarth4011:reflection4011}:{}),angularRadius:geometry.angularRadiusRadians,distanceAu:distance,parallaxRadians402:geometry.parallaxRadians,occulted:occulted||conjunction}];
   });
 }

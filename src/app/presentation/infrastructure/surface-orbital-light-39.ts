@@ -9,6 +9,7 @@ export interface SurfaceOrbitalObserver39 {
  readonly up:THREE.Vector3; readonly sky:THREE.Color;
  /** Independent host reflection recovery; never included in orbital or stellar gains. */
  readonly hostNightFillHF5?:Readonly<{direction:THREE.Vector3;color:THREE.Color;referenceColorHF5R1?:THREE.Color;directional:number;hemisphere:number}>;
+ readonly naturalNight4011?:Readonly<{direction:THREE.Vector3;color:THREE.Color;diffuseColor?:THREE.Color;directional:number;hemisphere:number;dominantGain?:number;dominantColor?:THREE.Color}>;
  readonly orbitalNightFill01?:number;
  readonly orbitalNightFillHemisphere01?:number;
  readonly orbitalNightFillDirection?:THREE.Vector3;
