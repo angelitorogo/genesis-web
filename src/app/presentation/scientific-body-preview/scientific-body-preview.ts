@@ -4,6 +4,7 @@ import {systemScenePlanetSurfaceTextureSeedV1} from '../system/system-scene-plan
 import {megaOrbitHF5,megaSurfaceOrbitRadiusHF6,type ColsurfMegaTargetHF5} from '../infrastructure/colsurf-megastation-hf5';
 import {SKY_SPEEDS407,visualSkyClock407,visualSkySpin407,type SkyClock407} from '../../simulation/astronomy/sky-clock-407';
 import {surfaceSkyEvent407,type SkyEvent407} from './sky-events-surface-407';
+import {calculateCalendarRow409,calendarQueries409,calendarSort409,calendarDuration409,calendarObserverKey409,type CalendarInput409,type CalendarRequest409,type CalendarResponse409,type CalendarRow409,type CalendarGroup409} from './sky-calendar-409';
 import type {SkySeasonSource406} from '../../simulation/astronomy/sky-season-406';
 import {skyPanel406} from './sky-panel-406';
 import {skyRotation405,skyMeanSpin405,skyReconcileSpin405,skyOpticalLibration405,skySigned405,type SkySpinAnchor405} from '../../simulation/astronomy/sky-host-405';
@@ -969,6 +970,23 @@ export class ScientificBodyPreview
   readonly eventFeedback407=signal('');
   readonly eventStar407=signal('');
   readonly eventMoon407=signal('');
+  readonly eventPlanet409=signal('');
+  readonly eventSecondMoon409=signal('');
+  readonly calendarLimit409=signal(30);
+  readonly calendarGroup409=signal<CalendarGroup409|'ALL'>('ALL');
+  readonly calendarRows409=signal<readonly CalendarRow409[]>([]);
+  readonly calendarBusy409=signal(false);
+  readonly calendarNote409=signal('');
+  readonly calendarSite409=signal('');
+  readonly calendarDay409=signal(0);
+  readonly calendarProgress409=signal({completed:0,total:0});
+  readonly calendarShowUnresolved409=signal(true);
+  private calendarWorker409:Worker|null=null;
+  private calendarTimer409:ReturnType<typeof setTimeout>|null=null;
+  private calendarGeneration409=0;
+  private calendarObserver409:string|null=null;
+  private calendarSnapshot409:typeof this.colonyPlanetSkyHF14=null;
+  private calendarTick409=-Infinity;
   private syncVisualClock407():void{
     const clock=this.visualClock407;if(!clock)return;
     const state=clock.state;
@@ -996,6 +1014,7 @@ export class ScientificBodyPreview
     const clock=this.visualClock407;if(!clock||this.colonyInspectionIndexCOLVIS2()===null)return;
     clock.reset(performance.now());this.syncVisualClock407();this.applyVisualDay407(clock.initialDay);
     this.skyPanelTick401=-Infinity;this.eventFeedback407.set('Tiempo visual inicial restablecido.');
+    if(this.eventsOpen407?.())this.invalidateCalendar409('Tiempo inicial restablecido. Actualiza el calendario.');
   }
   clockMinimum407():boolean{return this.visualClock407?this.colonySpeedHF12().factor===SKY_SPEEDS407[0]:this.colonySpeedIndexHF12()===0;}
   clockMaximum407():boolean{return this.visualClock407?this.colonySpeedHF12().factor===SKY_SPEEDS407[SKY_SPEEDS407.length-1]:this.colonySpeedIndexHF12()===this.colonyMaxSpeedIndexHF12;}
@@ -1008,9 +1027,127 @@ export class ScientificBodyPreview
     return this.colonyProjectedStars402.filter(s=>s.luminositySolar!==null&&s.luminositySolar>0).map(s=>({id:s.id,label:s.label}));
   }
   eventMoons407():readonly {id:string;label:string}[]{return this.lunarModelsHF11R3().filter(moon=>moon.moonOrdinal!==this.colonyInspectedMoonHF11R1?.moonOrdinal).map(moon=>({id:String(moon.moonOrdinal),label:moon.title}));}
+  eventPlanets409():readonly {id:string;label:string}[]{
+    const snapshot=this.colonyPlanetSkyHF14,host=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
+    return snapshot?[...snapshot.planets,...(snapshot.pulsarPlanetVisuals??[])].filter(p=>p.id!==host?.planetId&&Number.isFinite(p.physicalRadiusEarthCOLVIS1)&& (p.physicalRadiusEarthCOLVIS1??0)>0).map(p=>({id:p.id,label:p.title})):[];
+  }
   toggleEvents407():void{
     const open=!this.eventsOpen407();this.eventsOpen407.set(open);this.eventFeedback407.set('');
-    if(open){this.eventStar407.set(this.eventStars407()[0]?.id??'');this.eventMoon407.set(this.eventMoons407()[0]?.id??'');}
+    if(open){
+      this.eventStar407.set(this.eventStars407()[0]?.id??'');this.eventMoon407.set(this.eventMoons407()[0]?.id??'');
+      this.eventPlanet409.set(this.eventPlanets409()[0]?.id??'');this.eventSecondMoon409.set(this.eventMoons407().find(m=>m.id!==this.eventMoon407())?.id??'');this.refreshCalendar409();
+    }else this.invalidateCalendar409('');
+  }
+  private stopCalendar409():void{
+    this.calendarGeneration409=(this.calendarGeneration409??0)+1;
+    this.calendarWorker409?.terminate();this.calendarWorker409=null;
+    if(this.calendarTimer409!=null)clearTimeout(this.calendarTimer409);this.calendarTimer409=null;
+    this.calendarBusy409?.set(false);
+  }
+  private invalidateCalendar409(message:string):void{
+    this.stopCalendar409();this.calendarObserver409=null;this.calendarSnapshot409=null;
+    this.calendarRows409?.set([]);this.calendarSite409?.set('');this.calendarProgress409?.set({completed:0,total:0});
+    this.calendarNote409?.set(message);
+  }
+  changeCalendarTarget409(kind:'star'|'moon'|'planet'|'secondMoon'|'limit',value:string):void{
+    if(kind==='star')this.eventStar407.set(value);
+    else if(kind==='moon'){this.eventMoon407.set(value);if(this.eventSecondMoon409()===value)this.eventSecondMoon409.set(this.eventMoons407().find(m=>m.id!==value)?.id??'');}
+    else if(kind==='secondMoon')this.eventSecondMoon409.set(value);
+    else if(kind==='planet')this.eventPlanet409.set(value);
+    else this.calendarLimit409.set(Number(value));
+    this.invalidateCalendar409('Selección modificada. Pulsa Calcular próximos acontecimientos.');
+  }
+  cancelCalendar409():void{
+    this.stopCalendar409();this.calendarNote409.set('Búsqueda cancelada. Se conservan solo los resultados ya calculados.');
+  }
+  calendarVisibleRows409():readonly CalendarRow409[]{
+    return this.calendarRows409().filter(row=>(this.calendarGroup409()==='ALL'||row.group===this.calendarGroup409())&&(this.calendarShowUnresolved409()||row.prediction.day!==null));
+  }
+  calendarDuration409(days:number):string{return calendarDuration409(days);}
+  calendarRemaining409(day:number):string{
+    const delta=day-this.calendarDay409();
+    return Math.abs(delta)*86400<1?'Ahora':delta>0?`En ${calendarDuration409(delta)}`:`Hace ${calendarDuration409(delta)}`;
+  }
+  private calendarLocationKey409():string|null{
+    const observer=this.skyObserverSample402;return observer?calendarObserverKey409(observer.frame,observer.heightMeters):null;
+  }
+  private updateCalendar409():void{
+    if(!this.eventsOpen407?.())return;
+    const now=performance.now();if(now-this.calendarTick409<250)return;this.calendarTick409=now;
+    this.calendarDay409.set(this.localSimulationDay);
+    if(this.calendarObserver409!==null&&(this.calendarObserver409!==this.calendarLocationKey409()||this.calendarSnapshot409!==this.colonyPlanetSkyHF14))
+      this.invalidateCalendar409('Ha cambiado la ubicación o el sistema. Actualiza el calendario para obtener predicciones locales.');
+  }
+  refreshCalendar409():void{
+    this.invalidateCalendar409('');this.eventFeedback407.set('');
+    const clock=this.visualClock407,snapshot=this.colonyPlanetSkyHF14,index=this.colonyInspectionIndexCOLVIS2();
+    const moon=this.colonyInspectedMoonHF11R1,planet=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
+    const mesh=index===null?null:this.activeSurfaceMesh39(index),observer=this.skyObserverSample402,root=this.root;
+    const key=this.calendarLocationKey409();
+    if(!clock||!snapshot||!planet||!mesh||!observer||!root||key===null){this.calendarNote409.set('No resuelto: falta una geometría astronómica local confirmada.');return;}
+    const selection=this.calendarLimit409();let limit:number|undefined=selection>0?selection:undefined;
+    if(selection===-1){
+      const host=[...snapshot.planets,...(snapshot.pulsarPlanetVisuals??[])].find(p=>p.id===planet.planetId);
+      const orbit=snapshot.orbits.find(o=>o.id===host?.orbitId);
+      limit=moon?.orbit.orbitalPeriodDays??snapshot.motions.find(m=>m.id===orbit?.motionId)?.periodDays;
+    }else if(selection===-2){
+      const spin=moon?.spin??planet.spin,motion=moon?localScientificMoonMotion(moon,1):undefined;
+      limit=skyRotation405(spin,moon?'moon':'planet',motion?.periodDays??null,motion)?.periodDays;
+    }
+    if(selection<0&&(!(limit!==undefined&&Number.isFinite(limit)&&limit>0))){this.calendarNote409.set('No resuelto: período de referencia insuficiente. Selecciona un intervalo físico fijo.');return;}
+    if(limit!==undefined)limit=Math.min(limit,3650);
+    const plain=(v:{x:number;y:number;z:number})=>({x:v.x,y:v.y,z:v.z});
+    const basis=(q:THREE.Quaternion)=>({x:plain(new THREE.Vector3(1,0,0).applyQuaternion(q)),y:plain(new THREE.Vector3(0,1,0).applyQuaternion(q)),z:plain(new THREE.Vector3(0,0,1).applyQuaternion(q))});
+    const star=this.eventStars407().find(s=>s.id===this.eventStar407());
+    const targetMoon=this.eventMoons407().find(m=>m.id===this.eventMoon407());
+    const targetPlanet=this.eventPlanets409().find(p=>p.id===this.eventPlanet409());
+    const secondMoon=this.eventMoons407().find(m=>m.id===this.eventSecondMoon409()&&m.id!==targetMoon?.id);
+    const queries=calendarQueries409(star?.label??'',targetMoon?.label??'',targetPlanet?.label??'',moon?planet.title:'',secondMoon?.label??'');
+    const input:CalendarInput409={snapshot:{planets:snapshot.planets,pulsarPlanetVisuals:snapshot.pulsarPlanetVisuals,stars:snapshot.stars,motions:snapshot.motions,orbits:snapshot.orbits},
+      planet:{planetId:planet.planetId,radiusEarth:planet.radiusEarth,spin:planet.spin},moon,moons:this.lunarModelsHF11R3(),day:this.localSimulationDay,
+      starId:star?.id??'',moonId:targetMoon?.id??'',planetId409:targetPlanet?.id,secondMoonId409:secondMoon?.id,limitDays409:limit,
+      references:this.colonyReferenceSources403.map(s=>({...plain(s),sourceStarId:s.sourceStarId,weight01:s.weight01,physicallyResolved:s.physicallyResolved})),
+      orientation:basis(root.getWorldQuaternion(new THREE.Quaternion())),bodyBasis:basis(mesh.getWorldQuaternion(new THREE.Quaternion())),
+      observerBody:plain(observer.positionBodyRadii),observerUp:plain(observer.frame.up)};
+    const request:CalendarRequest409={input,queries};
+    this.calendarObserver409=key;this.calendarSnapshot409=snapshot;this.calendarDay409.set(input.day);
+    this.calendarSite409.set(`${observer.frame.latitudeDegrees.toFixed(4)}° / ${observer.frame.longitudeDegrees.toFixed(4)}° · ${observer.heightMeters===null?'altura no resuelta':`${Math.round(observer.heightMeters).toLocaleString('es-ES')} m sobre terreno`}`);
+    this.calendarProgress409.set({completed:0,total:queries.length});this.calendarBusy409.set(true);
+    this.calendarNote409.set('Calculando predicciones geométricas. El reloj no se modifica.');
+    const generation=this.calendarGeneration409;
+    const receive=(response:CalendarResponse409):void=>{
+      if(generation!==this.calendarGeneration409||!this.eventsOpen407())return;
+      if('row' in response){this.calendarRows409.update(rows=>calendarSort409([...rows,response.row]));this.calendarProgress409.update(p=>({...p,completed:p.completed+1}));}
+      else{this.stopCalendar409();this.calendarNote409.set('Búsqueda finalizada. No localizado no significa que el acontecimiento sea imposible.');}
+    };
+    // Worker is created only on request, never during surface opening or rendering.
+    if(typeof Worker!=='undefined'){
+      try{
+        const worker=new Worker(new URL('./sky-calendar-409.worker',import.meta.url),{type:'module'});this.calendarWorker409=worker;
+        worker.onmessage=({data}:MessageEvent<CalendarResponse409>)=>receive(data);
+        worker.onerror=()=>{if(generation===this.calendarGeneration409){this.stopCalendar409();this.calendarNote409.set('No se pudo completar la búsqueda en segundo plano. Los resultados parciales se conservan.');}};
+        worker.postMessage(request);return;
+      }catch{this.calendarWorker409?.terminate();this.calendarWorker409=null;}
+    }
+    // Restricted environments: yield between small bounded searches.
+    this.calendarNote409.set('Búsqueda con presupuesto reducido (sin procesador en segundo plano).');
+    let next=0;
+    const run=():void=>{
+      if(generation!==this.calendarGeneration409||!this.eventsOpen407())return;
+      if(next>=queries.length){receive({done:true});return;}
+      const query=queries[next++];
+      try{receive({row:calculateCalendarRow409({...input,maxSamples409:256},query)});}catch{receive({row:{...query,prediction:{day:null,status:'UNRESOLVED',message:'No resuelto: geometría orbital insuficiente.',examinedDays:0,samples:0,stepDays:null}}});}
+      if(generation===this.calendarGeneration409)this.calendarTimer409=setTimeout(run,0);
+    };
+    this.calendarTimer409=setTimeout(run,0);
+  }
+  jumpCalendar409(day:number|null|undefined):void{
+    const clock=this.visualClock407;
+    if(!clock||this.colonyInspectionIndexCOLVIS2()===null||typeof day!=='number'||!Number.isFinite(day)||this.calendarObserver409===null||this.calendarObserver409!==this.calendarLocationKey409()||this.calendarSnapshot409!==this.colonyPlanetSkyHF14){this.calendarNote409.set('No se puede utilizar esta predicción. Actualiza el calendario.');return;}
+    if(!this.calendarRows409().some(row=>row.prediction.day===day||row.prediction.ingressDay===day||row.prediction.egressDay===day))return;
+    if(!clock.jump(day,performance.now()))return;
+    this.syncVisualClock407();this.applyVisualDay407(day);this.calendarDay409.set(day);
+    this.skyPanelTick401=-Infinity;this.eventFeedback407.set('Acontecimiento seleccionado. Tiempo físico en pausa.');
   }
   jumpToEvent407(event:SkyEvent407):void{
     const clock=this.visualClock407,snapshot=this.colonyPlanetSkyHF14,index=this.colonyInspectionIndexCOLVIS2();
@@ -2006,7 +2143,7 @@ export class ScientificBodyPreview
       this.skyTimeMode401.set('INSPECTION');this.colonySpeedIndexHF12.set(0);
       this.colonyTimeDirectionHF15.set(1);this.colonyAnimationPausedN2.set(false);
     }else this.syncVisualClock407();
-    this.closeSkyPanel401();this.eventsOpen407?.set(false);this.eventFeedback407?.set('');
+    this.closeSkyPanel401();this.eventsOpen407?.set(false);this.eventFeedback407?.set('');this.invalidateCalendar409('');
     this.colonyClockBoundaryHF12=true;
     this.resetColonyStarFocusN2();
     this.colonyOrbitEpochSimulationDayN1=this.localSimulationDay;
@@ -2267,7 +2404,7 @@ export class ScientificBodyPreview
     this.colonySkyElapsedRealSecondsN1=0;
     if(!this.visualClock407){this.skyTimeMode401.set('INSPECTION');this.colonySpeedIndexHF12.set(0);this.colonyTimeDirectionHF15.set(1);this.colonyAnimationPausedN2.set(false);}
     else this.syncVisualClock407();
-    this.closeSkyPanel401();this.eventsOpen407?.set(false);this.eventFeedback407?.set('');
+    this.closeSkyPanel401();this.eventsOpen407?.set(false);this.eventFeedback407?.set('');this.invalidateCalendar409('');
     this.colonyClockBoundaryHF12=false;
     this.colonyInspectionIndexCOLVIS2.set(null);this.setInspectionRate407();
     this.applyArtificialSatelliteVisibility();
@@ -5598,7 +5735,7 @@ export class ScientificBodyPreview
     night.update(camera,this.colonyStellarSourcesN1,moons,
       this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15,this.colonyOrbitalNightFillSourcesHF4(),hostObserverHorizonHF5R3,observerEarth402,this.colonyExtraOccluders403,
       this.skyObserverSample402?.altitudeMeters??this.skyObserverSample402?.heightMeters??null,this.skyObserverOffsetWorld402,this.colonyMegaHF5);
-    this.updateSkyPanel401();
+    this.updateCalendar409();this.updateSkyPanel401();
     this.colonySurfaceContextT7e?.updateOrbitalNightHF4b?.(night.orbitalObserverHF1b?.(),camera);
     const targets=this.colonyProjectedPlanetsHF14.map(p=>({id:p.id,label:p.label,visible:night.planetVisibleHF14?.(p.id)??false}));
     const previous=this.colonyPlanetTargetsHF14();
@@ -5961,7 +6098,7 @@ export class ScientificBodyPreview
     this.colonySkyCadenceN1=null;
     this.colonySkyElapsedRealSecondsN1=0;
     this.skyTimeMode401.set('INSPECTION');
-    this.closeSkyPanel401();
+    this.closeSkyPanel401();this.eventsOpen407?.set(false);this.invalidateCalendar409('');
     this.colonySpeedIndexHF12.set(0);
     this.colonyTimeDirectionHF15.set(1);
     this.colonyClockBoundaryHF12=false;

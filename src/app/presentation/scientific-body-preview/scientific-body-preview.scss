@@ -481,3 +481,20 @@
 .surface-light-summary-hf4__heading span {color:#b4d2e3;font-size:.75rem;}
 .surface-light-summary-hf4__color {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .surface-light-summary-hf4__color i {width:12px;height:12px;border:1px solid #7693a2;border-radius:50%;flex:none;}
+
+/* 40.9: optional local calendar; keep the existing surface sidebar geometry. */
+.scientific-preview__calendar-409 {
+  display:grid;gap:.55rem;min-width:0;padding:.6rem;
+  border:1px solid rgba(119,185,211,.35);border-radius:.5rem;
+  background:rgba(5,16,27,.68);overflow-wrap:anywhere;
+  label {display:grid;gap:.25rem;min-width:0;}
+  select {width:100%;min-width:0;color:inherit;background:#0b1c28;border:1px solid #345367;border-radius:.3rem;padding:.4rem;font:inherit;}
+  button {width:100%;white-space:normal;min-width:0;}
+  progress {width:100%;height:.5rem;accent-color:#69b8d5;}
+  small {line-height:1.45;}
+}
+.scientific-preview__calendar-header-409 {display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+.scientific-preview__calendar-header-409 button {width:auto;flex-shrink:0;}
+.scientific-preview__calendar-409 .scientific-preview__calendar-check-409 {display:flex;align-items:center;gap:.4rem;}
+.scientific-preview__calendar-row-409 {display:grid;gap:.35rem;min-width:0;border-top:1px solid rgba(119,185,211,.25);padding:.6rem 0 0;}
+.scientific-preview__calendar-time-409 {color:#b6dfec;font-variant-numeric:tabular-nums;}

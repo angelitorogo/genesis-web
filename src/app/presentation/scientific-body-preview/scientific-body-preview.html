@@ -346,38 +346,95 @@
           </button>
           @if(sharedClockAvailable407()) {
             <button type="button" class="scientific-preview__action" data-testid="sky-reset-407" (click)="resetVisualTime407()">Restablecer tiempo inicial</button>
-            <button type="button" class="scientific-preview__action" data-testid="sky-events-407" [attr.aria-expanded]="eventsOpen407()" (click)="toggleEvents407()">Ir a un acontecimiento astronómico</button>
+            <button type="button" class="scientific-preview__action" data-testid="sky-events-407" [attr.aria-expanded]="eventsOpen407()" (click)="toggleEvents407()">Calendario astronómico</button>
             @if(eventsOpen407()) {
-              <div class="scientific-preview__colony-playback" aria-label="Acontecimientos astronómicos">
-                <label>Estrella de referencia
-                  <select #star407 [value]="eventStar407()" (change)="eventStar407.set(star407.value)">
-                    @for(star of eventStars407(); track star.id) { <option [value]="star.id">{{star.label}}</option> }
+              <section class="scientific-preview__calendar-409" data-testid="sky-calendar-409" aria-label="Calendario astronómico local">
+                <header class="scientific-preview__calendar-header-409">
+                  <strong>Calendario astronómico local</strong>
+                  <button type="button" class="scientific-preview__action" aria-label="Cerrar calendario" (click)="toggleEvents407()">Cerrar ×</button>
+                </header>
+                @if(calendarSite409()) { <small>{{calendarSite409()}}</small> }
+                <small>Predicciones geométricas desde la ubicación seleccionada. Horizonte de referencia, sin relieve ni refracción local. Los tamaños ópticos ampliados no intervienen.</small>
+                <label>Intervalo de búsqueda
+                  <select #limit409 [value]="calendarLimit409().toString()" (change)="changeCalendarTarget409('limit',limit409.value)">
+                    <option value="0">Automático según el acontecimiento</option>
+                    <option value="-2">Un ciclo de rotación local</option>
+                    <option value="7">7 días físicos</option>
+                    <option value="30">30 días físicos</option>
+                    <option value="365">365 días físicos</option>
+                    <option value="-1">Un período orbital (máx. 3.650 días)</option>
                   </select>
                 </label>
-                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('SUNRISE')">Próximo amanecer</button>
-                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('SUNSET')">Próximo atardecer</button>
-                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('CULMINATION')">Culminación estelar</button>
-                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('ECLIPSE')">Próximo eclipse</button>
-                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('PERIAPSIS')">Periapsis</button>
-                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('APOAPSIS')">Apoapsis</button>
-                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('EQUINOX')">Equinoccio</button>
-                <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('SOLSTICE')">Solsticio</button>
+                @if(eventStars407().length>0) {
+                  <label>Estrella de referencia
+                    <select #star407 [value]="eventStar407()" (change)="changeCalendarTarget409('star',star407.value)">
+                      @for(star of eventStars407(); track star.id) { <option [value]="star.id">{{star.label}}</option> }
+                    </select>
+                  </label>
+                }
                 @if(eventMoons407().length>0) {
                   <label>Luna de referencia
-                    <select #moon407 [value]="eventMoon407()" (change)="eventMoon407.set(moon407.value)">
+                    <select #moon407 [value]="eventMoon407()" (change)="changeCalendarTarget409('moon',moon407.value)">
                       @for(moon of eventMoons407(); track moon.id) { <option [value]="moon.id">{{moon.label}}</option> }
                     </select>
                   </label>
-                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('FULL')">Máximo de fase lunar</button>
-                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('NEW')">Mínimo de fase lunar</button>
-                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('QUARTER')">Cuarto lunar</button>
                 }
-                @if(colonyHostModeHF11()) {
-                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('HOST_RISE')">Salida del anfitrión</button>
-                  <button type="button" class="scientific-preview__action" (click)="jumpToEvent407('HOST_SET')">Ocultación del anfitrión</button>
+                @if(eventMoons407().length>1) {
+                  <label>Segunda luna (alineaciones)
+                    <select #secondMoon409 [value]="eventSecondMoon409()" (change)="changeCalendarTarget409('secondMoon',secondMoon409.value)">
+                      @for(moon of eventMoons407(); track moon.id) { @if(moon.id!==eventMoon407()) { <option [value]="moon.id">{{moon.label}}</option> } }
+                    </select>
+                  </label>
                 }
-                <small>Geometría reconstruida. Si no se localiza el acontecimiento, el reloj no cambia.</small>
-              </div>
+                @if(eventPlanets409().length>0) {
+                  <label>Otro planeta de referencia
+                    <select #planet409 [value]="eventPlanet409()" (change)="changeCalendarTarget409('planet',planet409.value)">
+                      @for(planet of eventPlanets409(); track planet.id) { <option [value]="planet.id">{{planet.label}}</option> }
+                    </select>
+                  </label>
+                }
+                <button type="button" class="scientific-preview__action" data-testid="sky-calendar-search-409" (click)="refreshCalendar409()">Calcular próximos acontecimientos</button>
+                @if(calendarBusy409()) {
+                  <progress [value]="calendarProgress409().completed" [max]="calendarProgress409().total" aria-label="Progreso de búsqueda"></progress>
+                  <small>{{calendarProgress409().completed}} / {{calendarProgress409().total}} búsquedas completadas</small>
+                  <button type="button" class="scientific-preview__action" (click)="cancelCalendar409()">Cancelar búsqueda</button>
+                }
+                <small role="status">{{calendarNote409()}}</small>
+                <label>Mostrar acontecimientos
+                  <select #group409 [value]="calendarGroup409()" (change)="calendarGroup409.set($any(group409.value))">
+                    <option value="ALL">Todos</option><option value="STARS">Estrellas</option><option value="MOONS">Lunas y anfitrión</option>
+                    <option value="CONTACTS">Eclipses, ocultaciones y tránsitos</option><option value="ALIGNMENTS">Alineaciones</option><option value="SEASONS">Estaciones y órbitas</option>
+                  </select>
+                </label>
+                <label class="scientific-preview__calendar-check-409"><input type="checkbox" #show409 [checked]="calendarShowUnresolved409()" (change)="calendarShowUnresolved409.set(show409.checked)"> Mostrar también búsquedas sin resultado</label>
+                @for(row of calendarVisibleRows409(); track row.event) {
+                  <article class="scientific-preview__calendar-row-409">
+                    <strong>{{row.label}}</strong>
+                    @if(row.prediction.day!==null) {
+                      <span class="scientific-preview__calendar-time-409">{{calendarRemaining409(row.prediction.day)}} · {{row.prediction.estimated?'Estimado':'Resuelto en el modelo'}}</span>
+                      @if(row.prediction.phaseAtStart01!==undefined&&row.prediction.phaseAtEvent01!==undefined) { <small>Fracción iluminada al calcular: {{(100*row.prediction.phaseAtStart01).toFixed(1)}} % · en el acontecimiento: {{(100*row.prediction.phaseAtEvent01).toFixed(1)}} % (estrella de referencia).</small> }
+                      @if(row.prediction.separationDegrees!==undefined) { <small>Separación angular: {{row.prediction.separationDegrees.toFixed(3)}}°</small> }
+                      @if(row.prediction.obscuration01!==undefined) { <small>Cobertura geométrica del disco: {{(100*row.prediction.obscuration01).toFixed(1)}} % · {{row.prediction.contactKind==='TOTAL'?'Total':row.prediction.contactKind==='ANNULAR'&&row.event==='ECLIPSE'?'Anular':'Parcial'}}</small> }
+                      <button type="button" class="scientific-preview__action" data-testid="sky-calendar-jump-409" (click)="jumpCalendar409(row.prediction.day)">{{row.prediction.ingressDay!==undefined?'Ir al interior estimado':'Ir al acontecimiento'}}</button>
+                      @if(row.prediction.ingressDay!==undefined) {
+                        <button type="button" class="scientific-preview__action" (click)="jumpCalendar409(row.prediction.ingressDay)">Ir al inicio · {{calendarRemaining409(row.prediction.ingressDay)}}</button>
+                      }
+                      @if(row.prediction.egressDay!==undefined) {
+                        <button type="button" class="scientific-preview__action" (click)="jumpCalendar409(row.prediction.egressDay)">Ir al final · {{calendarRemaining409(row.prediction.egressDay)}}</button>
+                        @if(row.prediction.ingressDay!==undefined) { <small>Duración geométrica: {{calendarDuration409(row.prediction.egressDay-row.prediction.ingressDay)}}</small> }
+                      } @else if(row.prediction.ingressDay!==undefined) { <small>Final no localizado dentro del presupuesto.</small> }
+                    } @else {
+                      <span>{{row.prediction.status==='NOT_FOUND'?'No localizado':'No resuelto'}}</span>
+                    }
+                    <small>{{row.prediction.message}}</small>
+                    @if(row.prediction.numericToleranceDays!==undefined) { <small>Tolerancia numérica objetivo: {{calendarDuration409(row.prediction.numericToleranceDays)}}. Incertidumbre física no cuantificada.</small> }
+                    @if(row.prediction.stepDays!==null) { <small>Paso de búsqueda: {{calendarDuration409(row.prediction.stepDays)}} · intervalo examinado: {{calendarDuration409(row.prediction.examinedDays)}} · {{row.prediction.samples}} muestras. El refinamiento numérico no mide la incertidumbre orbital.</small> }
+                  </article>
+                } @empty {
+                  @if(!calendarBusy409()) { <small>No hay acontecimientos calculados para esta selección.</small> }
+                }
+                <small>El tiempo restante usa días físicos de 86.400 segundos, no horas solares normalizadas. Fases referidas a la estrella elegida; en sistemas múltiples no equivalen a iluminación total. Máximo de 8.192 muestras de barrido por búsqueda, más refinamiento. No se crean acontecimientos sin geometría suficiente.</small>
+              </section>
             }
             @if(eventFeedback407()) { <small role="status">{{eventFeedback407()}}</small> }
           }

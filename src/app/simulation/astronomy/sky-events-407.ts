@@ -2,7 +2,7 @@
  * No event is invented from the inspection clock or a normalized local hour.
  */
 import type {SystemOrbitalMotionDefinition} from '../orbital/system-orbital-motion-engine';
-export type SkyEvent407='SUNRISE'|'SUNSET'|'CULMINATION'|'ECLIPSE'|'PERIAPSIS'|'APOAPSIS'|'EQUINOX'|'SOLSTICE'|'FULL'|'NEW'|'QUARTER'|'HOST_RISE'|'HOST_SET';
+export type SkyEvent407='SUNRISE'|'SUNSET'|'CULMINATION'|'ECLIPSE'|'PERIAPSIS'|'APOAPSIS'|'EQUINOX'|'SOLSTICE'|'FULL'|'NEW'|'QUARTER'|'HOST_RISE'|'HOST_SET'|'MOON_RISE'|'MOON_SET'|'HOST_FULL'|'HOST_NEW'|'HOST_QUARTER'|'MOON_OCCULTATION'|'PLANET_TRANSIT'|'PLANET_CONJUNCTION'|'PLANET_OPPOSITION'|'MOON_CONJUNCTION'|'MOON_OPPOSITION'|'LOWER_CULMINATION'|'MOON_PAIR_CONJUNCTION'|'MOON_PAIR_OPPOSITION';
 export type SkyEventSearch407='UP'|'DOWN'|'MAX'|'MIN'|'CONTACT'|'CROSS';
 export interface SkyEventResult407 {readonly day:number|null;readonly examinedDays:number;readonly samples:number}
 const valid=(v:number|null):v is number=>v!==null&&Number.isFinite(v);
@@ -16,7 +16,7 @@ export function nextApsis407(motion:SystemOrbitalMotionDefinition|null|undefined
 }
 /** Finite interval, explicit null for absent/unresolved events. CONTACT also
  * tests local minima to detect short eclipses between coarse samples. */
-export function nextSkyEvent407(sample:(day:number)=>number|null,start:number,span:number,step:number,kind:SkyEventSearch407,maxSamples=2048):SkyEventResult407{
+export function nextSkyEvent407(sample:(day:number)=>number|null,start:number,span:number,step:number,kind:SkyEventSearch407,maxSamples=2048,accept?:(day:number)=>boolean):SkyEventResult407{
   let samples=0;const empty=(examinedDays=0):SkyEventResult407=>({day:null,examinedDays,samples});
   if(!Number.isFinite(start)||!Number.isFinite(span)||!Number.isFinite(step)||span<=0||step<=0||!Number.isFinite(maxSamples)||maxSamples<1||start+span===start)return empty();
   const count=Math.max(1,Math.min(Math.floor(maxSamples),Math.ceil(span/step)));
@@ -53,7 +53,7 @@ export function nextSkyEvent407(sample:(day:number)=>number|null,start:number,sp
       if((kind==='MAX'&&peak)||(kind==='MIN'&&trough))found=extremum(older,b,kind==='MAX')?.day??null;
       if(kind==='CONTACT'&&trough&&fo>0&&fa>0&&fb>0){const minimum=extremum(older,b,false);if(minimum&&minimum.value<0)found=root(older,minimum.day,false);}
     }
-    if(found!==null&&found>start+eps)return {day:found,examinedDays:found-start,samples};
+    if(found!==null&&found>start+eps&&(!accept||accept(found)))return {day:found,examinedDays:found-start,samples};
     older=a;fo=fa;a=b;fa=fb;
   }
   return empty(examined);
@@ -86,4 +86,17 @@ export function eclipseInterior407(sample:(day:number)=>number|null,ingress:numb
     if(fp>fq)a=p;else b=q;
   }
   return bestValue< -1e-10?best:null;
+}
+
+/** Geometric overlap of the two apparent discs at a sampled instant. This
+ * is not a photometric flux estimate and does not sum multiple occluders. */
+export function skyContactDetails409(target:number,blocker:number,separation:number):{separationDegrees:number;obscuration01:number;contactKind:'PARTIAL'|'TOTAL'|'ANNULAR'} {
+  const r=target,b=blocker,d=separation;
+  const contactKind=b>=r&&d<=b-r?'TOTAL':r>b&&d<=r-b?'ANNULAR':'PARTIAL';
+  let area=0;
+  if(r>0&&b>0&&d>=0&&d<r+b){
+    if(d<=Math.abs(r-b))area=Math.PI*Math.min(r,b)**2;
+    else{const clamp=(v:number)=>Math.max(-1,Math.min(1,v));area=r*r*Math.acos(clamp((d*d+r*r-b*b)/(2*d*r)))+b*b*Math.acos(clamp((d*d+b*b-r*r)/(2*d*b)))-.5*Math.sqrt(Math.max(0,(-d+r+b)*(d+r-b)*(d-r+b)*(d+r+b)));}
+  }
+  return {separationDegrees:d*180/Math.PI,obscuration01:r>0?Math.max(0,Math.min(1,area/(Math.PI*r*r))):0,contactKind};
 }
