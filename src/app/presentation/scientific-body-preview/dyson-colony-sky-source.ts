@@ -23,7 +23,7 @@ export function injectDysonColonySky(model:()=>ArchiveDiscoveryDetailModel|null,
     return {snapshot:s,request:{universeSeed:m.universeSeed,generatorVersionCode:m.generatorVersionCode,
       galaxyIndex:m.galaxyIndex,sectorKey:m.sectorKey,galacticObjectIndex:m.galacticObjectIndex,confirmed:true}};
   });
-  const loaded=signal<{context:NonNullable<ReturnType<typeof context>>;sky:ColsurfDysonSky}|null>(null);
+  const loaded=signal<{context:NonNullable<ReturnType<typeof context>>;sky:ColsurfDysonSky;snapshot: SystemSceneSnapshot|null}|null>(null);
   effect(onCleanup=>{
     const current=context();if(!current)return;
     let obsolete=false;onCleanup(()=>{obsolete=true;});
@@ -31,12 +31,15 @@ export function injectDysonColonySky(model:()=>ArchiveDiscoveryDetailModel|null,
       if(obsolete)return;
       const disclosed=decorateSystemSceneSnapshotWithCivilizationTiers(current.snapshot,records);
       // Match the system page's visual envelope (not the colonial geometry).
-      const sky=disclosed.visualDysonPlans?.length?colsurfDysonSky(expandSystemSceneOrbitalSpacingORBVIS1(disclosed)):EMPTY_COLSURF_DYSON_SKY;
-      loaded.set({context:current,sky});
+      const snapshot=disclosed.visualDysonPlans?.length?expandSystemSceneOrbitalSpacingORBVIS1(disclosed):null;
+      const sky=snapshot?colsurfDysonSky(snapshot):EMPTY_COLSURF_DYSON_SKY;
+      loaded.set({context:current,sky,snapshot});
     }).catch(error=>{if(!obsolete){
       console.warn('[GENESIS DYSON.6-HF5] Inventario colonial no disponible',error);
-      loaded.set({context:current,sky:EMPTY_COLSURF_DYSON_SKY});
+      loaded.set({context:current,sky:EMPTY_COLSURF_DYSON_SKY,snapshot:null});
     }});
   });
-  return computed(()=>{const value=loaded();return value&&value.context===context()?value.sky:EMPTY_COLSURF_DYSON_SKY;});
+  const sky=computed(()=>{const value=loaded();return value&&value.context===context()?value.sky:EMPTY_COLSURF_DYSON_SKY;});
+  const snapshotHF5=computed(()=>{const value=loaded();return value&&value.context===context()?value.snapshot:null;});
+  return Object.assign(sky,{snapshotHF5});
 }

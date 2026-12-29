@@ -24,12 +24,6 @@
     aria-hidden="true"
   >
     <span>ESCENA CIENTÍFICA 3D</span>
-    <span>REPRESENTACIÓN 3D ADAPTATIVA · WEBGL2</span>
-    @if (gameplaySceneControls) {
-      @if (snapshot.visualDysonPlans?.length; as dysonCount) {
-        <span data-testid="system-scene-dyson-count">DYSON · {{ dysonCount }}</span>
-      }
-    }
   </div>
 
 
@@ -38,6 +32,7 @@
     class="system-scene__controls"
     data-testid="system-scene-controls"
     [class.system-scene__controls--navigator-open]="gameplaySceneControls && planetNavigatorOpenORBVIS1R6()"
+    [class.system-scene__controls--clock-open]="gameplaySceneControls && clockPanelORBVIS2()"
   >
     <span>
       IZQ: ORBITAR
@@ -215,7 +210,7 @@
       }
       <button type="button" data-testid="system-scene-clock-toggle"
         [attr.aria-expanded]="clockPanelORBVIS2()" [class.system-scene__layer-button--active]="clockPanelORBVIS2()"
-        (click)="toggleClockPanelORBVIS2()">RELOJ ASTRONÓMICO · {{clockPanelORBVIS2()?'ON':'OFF'}}</button>
+        (click)="toggleClockPanelORBVIS2()">RELOJ ASTRONÓMICO ▾</button>
       <button type="button" data-testid="system-scene-labels-toggle"
         [attr.aria-pressed]="labelsORBVIS2()" [class.system-scene__layer-button--active]="labelsORBVIS2()"
         (click)="toggleLabelsORBVIS2()">ETIQUETAS · {{labelsORBVIS2()?'ON':'OFF'}}</button>
@@ -230,23 +225,28 @@
         [class.system-scene__layer-button--active]="planetNavigatorOpenORBVIS1R6()"
         (click)="togglePlanetNavigatorORBVIS1R6()">IR A OBJETO ▾</button>
       @if (clockPanelORBVIS2()) {
-        <section class="system-scene__clock-orbvis2" aria-label="Reloj astronómico" data-testid="system-scene-clock-panel">
-          <strong>CONTROL TEMPORAL ASTRONÓMICO</strong>
-          <div class="system-scene__clock-actions-orbvis2">
-            <button type="button" [attr.aria-pressed]="clockMode407()==='PHYSICAL'" (click)="setClockMode407('PHYSICAL')">Tiempo físico</button>
-            <button type="button" [attr.aria-pressed]="clockMode407()==='INSPECTION'" (click)="setClockMode407('INSPECTION')">Ciclo visual</button>
+        <section class="system-scene__clock-orbvis2" aria-label="Reloj astronómico" data-testid="system-scene-clock-panel" (keydown.escape)="toggleClockPanelORBVIS2()">
+          <header class="system-scene__clock-header-407">
+            <strong>CONTROL TEMPORAL ASTRONÓMICO</strong>
+            <button type="button" aria-label="Cerrar reloj astronómico" data-testid="system-scene-clock-close" (click)="toggleClockPanelORBVIS2()">✕</button>
+          </header>
+          <div class="system-scene__clock-actions-orbvis2" role="group" aria-label="Modo del reloj astronómico">
+            <button type="button" data-testid="system-scene-clock-inspection-407" [attr.aria-pressed]="clockMode407()==='INSPECTION'" [class.system-scene__layer-button--active]="clockMode407()==='INSPECTION'" (click)="setClockMode407('INSPECTION')">Ritmo de exploración</button>
+            <button type="button" data-testid="system-scene-clock-physical-407" [attr.aria-pressed]="clockMode407()==='PHYSICAL'" [class.system-scene__layer-button--active]="clockMode407()==='PHYSICAL'" (click)="setClockMode407('PHYSICAL')">Tiempo físico</button>
           </div>
+          <small>{{clockMode407()==='PHYSICAL'?'A ×1, un segundo real equivale a un segundo astronómico.':'Adapta la velocidad orbital al sistema para facilitar su exploración.'}}</small>
+          <small>El tráfico mantiene su ritmo visual en ambos modos, respeta la pausa y el sentido y se limita a ×10.</small>
           <div class="system-scene__clock-rate-orbvis2">
             <button type="button" aria-label="Reducir velocidad" [disabled]="clockSpeedIndexORBVIS2()===0" (click)="changeClockSpeedORBVIS2(-1)">−</button>
-            <output>{{clockDirectionORBVIS2()===1?'+':'−'}}×{{clockSpeedORBVIS2().toLocaleString('es-ES')}} <small>{{clockPausedORBVIS2()?'Pausado':clockSpeedORBVIS2()===1?'Normal':clockSpeedORBVIS2()<1?'Lenta':'Acelerada'}}</small></output>
+            <output data-testid="system-scene-clock-speed-407" [attr.aria-label]="clockPausedORBVIS2()?'Velocidad en pausa':'Velocidad de reproducción'">{{clockDirectionORBVIS2()===-1?'−':''}}×{{clockSpeedORBVIS2().toLocaleString('es-ES')}}</output>
             <button type="button" aria-label="Aumentar velocidad" [disabled]="clockSpeedIndexORBVIS2()===clockSpeedsORBVIS2.length-1" (click)="changeClockSpeedORBVIS2(1)">+</button>
           </div>
-          <div class="system-scene__clock-actions-orbvis2">
-            <button type="button" [attr.aria-pressed]="clockDirectionORBVIS2()===-1" [class.system-scene__layer-button--active]="clockDirectionORBVIS2()===-1" (click)="changeClockDirectionORBVIS2(-1)">« RETROCEDER</button>
-            <button type="button" [attr.aria-pressed]="clockDirectionORBVIS2()===1" [class.system-scene__layer-button--active]="clockDirectionORBVIS2()===1" (click)="changeClockDirectionORBVIS2(1)">AVANZAR »</button>
-            <button type="button" [attr.aria-pressed]="clockPausedORBVIS2()" (click)="toggleClockPauseORBVIS2()">{{clockPausedORBVIS2()?'REANUDAR':'PAUSAR'}}</button>
-            <button type="button" (click)="resetClockRateORBVIS2()">NORMAL ×1</button>
-            <button type="button" (click)="resetClockInstant407()">Restablecer tiempo inicial</button>
+          <div class="system-scene__clock-actions-orbvis2" role="group" aria-label="Sentido y reproducción del tiempo">
+            <button type="button" data-testid="system-scene-clock-reverse-407" [attr.aria-pressed]="clockDirectionORBVIS2()===-1" [class.system-scene__layer-button--active]="clockDirectionORBVIS2()===-1" (click)="changeClockDirectionORBVIS2(-1)">« RETROCEDER</button>
+            <button type="button" data-testid="system-scene-clock-forward-407" [attr.aria-pressed]="clockDirectionORBVIS2()===1" [class.system-scene__layer-button--active]="clockDirectionORBVIS2()===1" (click)="changeClockDirectionORBVIS2(1)">AVANZAR »</button>
+            <button type="button" data-testid="system-scene-clock-pause-407" [attr.aria-pressed]="clockPausedORBVIS2()" [class.system-scene__layer-button--active]="clockPausedORBVIS2()" (click)="toggleClockPauseORBVIS2()">{{clockPausedORBVIS2()?'REANUDAR':'PAUSAR'}}</button>
+            <button type="button" data-testid="system-scene-clock-rate-reset-407" aria-label="Restablecer velocidad a ×1 y sentido de avance" (click)="resetClockRateORBVIS2()">VELOCIDAD ×1</button>
+            <button type="button" class="system-scene__clock-reset-407" (click)="resetClockInstant407()">Restablecer tiempo inicial</button>
           </div>
         </section>
       }

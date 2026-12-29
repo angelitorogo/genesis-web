@@ -1,0 +1,22 @@
+# GENESIS 40.7-HF4 — Cadencia astronómica y tráfico visual de la escena científica
+
+Base: 40.7-HF3. No se modifican las fichas, la exploración superficial ni el reloj compartido de astronomía. La escena usa la misma efeméride para estrellas, planetas, lunas, guías, iluminación y eclipses. Los controles y el modo inicial se mantienen.
+
+## Diagnóstico
+
+40.7 sustituyó los factores de cadencia individuales de los cuerpos mayores por una unidad para preservar la sincronización. El ritmo base de inspección seguía calibrado con una órbita mínima de 18 s (y podía heredarse de otra vista); ese ritmo ya no es adecuado para una efeméride común. Además, el tráfico Dyson, satélites y rotores ilustrativos recibían directamente el día físico, aunque su velocidad se calibró con la antigua cadencia visual. A ×1 físico podían parecer inmóviles.
+
+## Cambios
+
+- El ciclo visual de la escena calcula una única tasa de días por segundo, acotada por la velocidad angular máxima de las órbitas mayores en periapsis. A ×1 se limita la velocidad angular instantánea a la equivalente a una revolución por 200 s (planeta), 120 s (estrella) o 30 s (luna). Se toma el límite más restrictivo, sin cambiar períodos, posiciones iniciales, geometría, proporciones ni fases independientes. Los cuerpos exteriores pueden moverse mucho más lentamente que los interiores; no se promete una duración igual para cada órbita. Los cuerpos menores conservan su contrato de proyección anterior.
+- La tasa se aplica al entrar en la escena incluso si el reloj compartido ya está en ciclo visual. Se restaura la tasa previa al salir, sin reiniciar el día compartido y sin sobrescribir una tasa distinta instalada por otra vista.
+- El tiempo físico permanece exactamente a 1 segundo físico por segundo de reproducción a ×1. Las naves, satélites artificiales, estaciones, tráfico de anillos y rotores Dyson usan una cadencia ilustrativa local basada en el ritmo original de la escena; también se usa para la animación óptica de objetos compactos. La geometría astronómica y la iluminación natural siguen usando el día común. La flota sigue recibiendo las posiciones vivas de los cuerpos y los corredores de seguridad existentes. Acoplamientos y esperas de corredor siguen siendo posibles.
+- La animación ilustrativa obedece pausa, dirección y velocidades, con aceleración máxima ×10 para evitar velocidades visuales extremas. No se integra dos veces para un mismo timestamp. Se descartan huecos superiores a 2 s; el tiempo activo excluye pestañas ocultas. Un cambio de modo no reinicia las fases de las animaciones. Se conserva la fase en reconstrucciones del mismo sistema dentro del runtime; no se persiste ni se promete reproducir la trayectoria de una nave fuera de la escena. El botón de restablecimiento reinicia ambos relojes de la escena.
+- Ayuda de texto en español en el panel para distinguir ritmos. No se introducen nuevos temporizadores, controles, dependencias, scripts de package.json ni escrituras persistentes.
+
+## Validación efectuada
+
+- `audit-system-scene-clock-407-hf4.cjs`: 47.970 comprobaciones CPU, incluyendo consumidores de producción con dobles de renderizado, cadencias excéntricas, pausas, sentido, velocidades, reloj compartido, restauración y enrutamiento del tiempo visual.
+- `audit-sky-407.cjs`: 32.636; `audit-fiche-zoom-407-hf2.cjs`: 26.514; `audit-sibling-orbit-hf6.cjs`: 96.120; `audit-sky-406.cjs`: 116.600; `audit-sky-405.cjs`: 62.018; `audit-sky-403.cjs`: 3.546; `auditar-genesis-orbvis2-hf2.spec.cjs`: 479; `auditar-genesis-visciv6n-starvis-r1.spec.cjs`: 14; arquitectura: 1.528 TS de producción. Transpilación sintáctica de los TS modificados sin diagnósticos.
+- Cuatro auditorías antiguas adicionales fallaron igualmente al repetirlas con los tres archivos originales de 40.7 (HF3 no modificó la escena): ORBVIS.2 y HF19 esperan escala lunar 0,5 en vez de 0,125; ORBVIS.2-HF3 usa un doble de ficha sin `sharedClockFactor407`; ORBVIS.1R7 usa un doble sin `eclipseArtificialBindingsR8`. No se cambian sus expectativas ni los dobles en este incremental.
+- Pendientes: Angular, Vitest, Playwright, tipado integral y validación gráfica real por ausencia de dependencias instaladas. No se ha certificado el resultado visual de la partida Xephus ni medido FPS. Se recomienda probar ambos modos a ×1, pausas, reversión, velocidad elevada, cambio a ficha y vuelta, seguimiento de naves y restablecimiento.

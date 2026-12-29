@@ -3,7 +3,13 @@ import type {HF9Light} from './colsurf-n2-hf9-lunar-light';
 
 /** Aislado por luna: los focos, ambiente y balizas de la colonia no intervienen.
  * Mantiene mapas de albedo, normales, bump y emisión intrínseca. */
-export function hf9BindLunarMaterial(root:THREE.Object3D){
+/** Preserve only the already evaluated city-light term, never upstream natural light.
+ * Host-only: other moons keep their exact original HF9 shader. */
+export function hf9HostUrbanEmissionHF4(fragment:string,host:boolean):string{
+  const term='genesisUrbanEmission * genesisUrbanVisibility * 2.30';
+  return host&&fragment.includes('outgoingLight += '+term+';')?'+'+term:'';
+}
+export function hf9BindLunarMaterial(root:THREE.Object3D,hostUrbanHF4=false,deduplicateHF5=false){
   const directions={value:Array.from({length:3},()=>new THREE.Vector3())};
   const colors={value:Array.from({length:3},()=>new THREE.Color(0,0,0))};
   const veil={value:0}, sky={value:new THREE.Color(0,0,0)};
@@ -26,9 +32,12 @@ vec3 hf9Contrast(vec3 value,vec3 illumination){
 }
 `;
   const uniforms={hf9Directions:directions,hf9Colors:colors,hf9Veil:veil,hf9Sky:sky};
+  const seenHF5=new Set<THREE.Material>();
   root.traverse(obj=>{
     if(!(obj instanceof THREE.Mesh))return;
     for(const material of (Array.isArray(obj.material)?obj.material:[obj.material])){
+      if(deduplicateHF5&&seenHF5.has(material))continue;
+      if(deduplicateHF5)seenHF5.add(material);
       if(material instanceof THREE.MeshStandardMaterial){
         // Artificial ring hulls have their own per-star PBR eclipse binding.
         // HF9's globe colour approximation must not replace their reflected light.
@@ -40,12 +49,13 @@ vec3 hf9Contrast(vec3 value,vec3 illumination){
           previous.call(this,shader,renderer);
           Object.assign(shader.uniforms,uniforms);
           shader.fragmentShader=declarations+shader.fragmentShader;
+          const urbanHF4=hf9HostUrbanEmissionHF4(shader.fragmentShader,hostUrbanHF4);
           shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
             vec3 hf9Light=hf9Incident(normal);
-            outgoingLight=hf9Contrast(diffuseColor.rgb*hf9Light+totalEmissiveRadiance,hf9Light);
+            outgoingLight=hf9Contrast(diffuseColor.rgb*hf9Light+totalEmissiveRadiance${urbanHF4},hf9Light);
             #include <opaque_fragment>`);
         };
-        material.customProgramCacheKey=()=> `${previousKey}|COLSURF.N2.HF9.localMoon.v1`;
+        material.customProgramCacheKey=()=> `${previousKey}|COLSURF.N2.HF9.localMoon.v1${hostUrbanHF4?"|hostUrbanHF4":""}`;
         material.needsUpdate=true;
       }else if(material instanceof THREE.ShaderMaterial&&material.name==='GENESIS moon atmosphere graded D3d'){
         Object.assign(material.uniforms,uniforms);

@@ -137,6 +137,7 @@ export function projectCompactHostScene(
       label:`${planet.ordinal}`, title:`${card.title} ${planet.ordinal}`,
       colorHex:planet.bulkKind==='SUPER_EARTH'?'#9C8D83':'#9D8F7C',
       radiusScene:0.105*Math.max(0.75,Math.min(1.5,planet.radiusEarth**0.4)),
+      physicalRadiusEarthCOLVIS1:planet.radiusEarth,
       position:CENTER, orbitId,
       motionContributions:Object.freeze([Object.freeze({motionId,scale:1,
         linearScenePerAu:presentationLinearScale})]),

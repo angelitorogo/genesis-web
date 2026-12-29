@@ -19,6 +19,7 @@ describe('DYSON.2 — cargo vessel scene integration',()=>{
     expect(createSystemSceneDysonTrafficVisual(snapshot,[],parent,new Map())).toBeNull();
     const fleet=createSystemSceneDysonTrafficVisual(snapshot,[visual],parent,new Map([['B',host],['natal',source]]))!;
     const hull=fleet.root.children[0] as THREE.InstancedMesh;
+    const readRootMatrix=(mesh:THREE.InstancedMesh,out:THREE.Matrix4)=>{mesh.getMatrixAt(0,out);return out.premultiply(mesh.matrix);};
     const engines=['engine','engine-plume','engine-halo'].map(name=>fleet.root.getObjectByName(name) as THREE.InstancedMesh);
     const spy=vi.spyOn(hull.geometry,'dispose');
     try{
@@ -52,7 +53,7 @@ describe('DYSON.2 — cargo vessel scene integration',()=>{
         return surface.addScaledVector(outward,.695*.12);
       };
       const verify=()=>{
-        fleet.update(day,camera,900);hull.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix);
+        fleet.update(day,camera,900);readRootMatrix(hull,matrix);position.setFromMatrixPosition(matrix);
         const expected=expectedCenter();
         expect(position.distanceTo(expected)).toBeLessThan(1e-5);
         const nose=new THREE.Vector3(0,.675,0).applyMatrix4(matrix);
@@ -84,7 +85,7 @@ describe('DYSON.2 — cargo vessel scene integration',()=>{
       const exhaustRatio=(fraction:number)=>{
         fleet.update((f*fraction-offset)*10,camera,900);
         const hullMatrix=new THREE.Matrix4(),engineMatrix=new THREE.Matrix4();
-        hull.getMatrixAt(0,hullMatrix);engines[1]!.getMatrixAt(0,engineMatrix);
+        readRootMatrix(hull,hullMatrix);readRootMatrix(engines[1]!,engineMatrix);
         const anchor=new THREE.Vector3(0,DYSON_SHIP_EXHAUST_ANCHOR_Y,0);
         expect(anchor.clone().applyMatrix4(engineMatrix).distanceTo(anchor.clone().applyMatrix4(hullMatrix))).toBeLessThan(1e-5);
         const scale=(m:THREE.Matrix4)=>Math.hypot(m.elements[4]!,m.elements[5]!,m.elements[6]!);
@@ -112,20 +113,60 @@ describe('DYSON.2 — cargo vessel scene integration',()=>{
       fleet.setRemainingRoute(null);expect(routeLine.visible).toBe(false);
       fleet.update((f*.4-offset)*10,camera,900);expect(routeLine.visible).toBe(false);
       verify();inspect();host.position.set(2,1,-1);rotor.rotation.y=.73;verify();inspect();
-      fleet.update((f+3-offset)*10,camera,900);hull.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix);
+      fleet.update((f+3-offset)*10,camera,900);readRootMatrix(hull,matrix);position.setFromMatrixPosition(matrix);
       expect(position.distanceTo(expectedCenter())).toBeGreaterThan(0);
       expect(fleet.readShip(id)?.phase).toBe('RETURNING');
       const originDay=(2*f+3-offset)*10;
-      fleet.update(originDay,camera,900);hull.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix);
+      fleet.update(originDay,camera,900);readRootMatrix(hull,matrix);position.setFromMatrixPosition(matrix);
       expect(fleet.readShip(id)?.phase).toBe('AT_ORIGIN');
       expect(position.distanceTo(source.position)).toBeCloseTo(1.12,5);
       for(const engine of engines){engine.getMatrixAt(0,matrix);expect(matrix.elements[0]).toBe(0);expect(matrix.elements[5]).toBe(0);expect(matrix.elements[10]).toBe(0);}
-      source.position.set(31,2,1);fleet.update(originDay,camera,900);hull.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix);
+      source.position.set(31,2,1);fleet.update(originDay,camera,900);readRootMatrix(hull,matrix);position.setFromMatrixPosition(matrix);
       expect(position.distanceTo(source.position)).toBeCloseTo(1.12,5);
       fleet.update((dysonTrafficCycleSeconds(f)+.5-offset)*10,camera,900);
       expect(fleet.readShip(id)?.phase).toBe('OUTBOUND');
       fleet.dispose();fleet.dispose();expect(fleet.readShip(id)).toBeNull();expect(fleet.readShipPosition(id,position)).toBe(false);expect(spy).toHaveBeenCalledTimes(1);expect(parent.children.includes(fleet.root)).toBe(false);
     }finally{fleet.dispose();spy.mockRestore();}
+  });
+  it('40.7-HF9: commits the same flight pose using the final tracking camera without another flight update',()=>{
+    const plan:SystemSceneDysonPlan={hostStarId:'B',natalPlanetId:'natal',founderSpeciesId:'founder',tier:'VERY_ADVANCED',
+      design:{seed:3,state:'BUILDING',progress:40,structure:'RING',variant:'LATTICE',style:'REPTILIAN',ringCount:3,inclination:60,density:70,rotation:'ALTERNATING'}};
+    const parent=new THREE.Group(),source=new THREE.Group(),host=new THREE.Group(),root=new THREE.Group(),rotor=new THREE.Group();
+    source.position.set(30,0,0);parent.add(source,host);host.add(root);root.add(rotor);
+    const visual:SystemSceneDysonVisual={root,docks:[{plan,rotor,points:[new THREE.Vector3(4,0,0)],envelopeRadius:4.2}],update:()=>{},dispose:()=>{}};
+    const snapshot:DysonTrafficVisualScene={stars:[{id:'B',radiusScene:2,position:{x:0,y:0,z:0},motionContributions:[]}],planets:[{id:'natal',radiusScene:1,position:{x:30,y:0,z:0},motionContributions:[]}],moons:[],motions:[],simulation:{epochSimulationDay:0,playbackDaysPerRealSecond:10}};
+    const fleet=createSystemSceneDysonTrafficVisual(snapshot,[visual],parent,new Map([['B',host],['natal',source]]))!;
+    const id='dyson-ship:'+JSON.stringify(['B','natal','founder','natal','NATIVE']);
+    const flight=dysonFlightSeconds(30,2),offset=dysonTrafficOrigins(snapshot,plan)[0]!.seed/4294967296*dysonTrafficCycleSeconds(flight);
+    const camera=new THREE.PerspectiveCamera(44,1,.001,10000);
+    const hull=fleet.root.getObjectByName('hull') as THREE.InstancedMesh;
+    const matrix=new THREE.Matrix4(),world=new THREE.Vector3(),position=new THREE.Vector3();
+    const scale=()=>{hull.getMatrixAt(0,matrix);return Math.hypot(matrix.elements[0]!,matrix.elements[1]!,matrix.elements[2]!);};
+    const follow=()=>{camera.position.copy(world).add(new THREE.Vector3(0,0,.54));camera.lookAt(world);camera.updateMatrixWorld(true);};
+    const day=(flight*.4-offset)*10;
+    try{
+      camera.position.set(0,0,1000);camera.updateMatrixWorld(true);
+      fleet.update(day,camera,900);
+      const farScale=scale();expect(farScale).toBeGreaterThan(.12);
+      // The flight advances once; the mesh is not committed with the old camera.
+      fleet.update(day+.16,camera,900,undefined,true,true);
+      expect(scale()).toBe(farScale);
+      expect(fleet.readShipPosition(id,world)).toBe(true);
+      const phase=fleet.readShip(id)?.phase;
+      follow();fleet.present(camera,900);
+      expect(scale()).toBeCloseTo(.12,6);
+      hull.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix.premultiply(hull.matrix));
+      expect(position.distanceTo(parent.worldToLocal(world.clone()))).toBeLessThan(1e-7);
+      const marker=new THREE.Vector3();expect(fleet.readShipPosition(id,marker)).toBe(true);expect(marker.distanceTo(world)).toBe(0);
+      const ray=new THREE.Raycaster(camera.position.clone(),world.clone().sub(camera.position).normalize());
+      expect(fleet.pickMesh(ray)?.id).toBe(id);
+      for(let i=0;i<30;i++){
+        camera.position.z=world.z+(i%2===0?.54:1000);camera.lookAt(world);camera.updateMatrixWorld(true);
+        fleet.present(camera,900);
+        expect(fleet.readShipPosition(id,marker)).toBe(true);expect(marker.distanceTo(world)).toBe(0);expect(fleet.readShip(id)?.phase).toBe(phase);
+      }
+      follow();fleet.present(camera,900);expect(scale()).toBeCloseTo(.12,6);
+    }finally{fleet.dispose();}
   });
   it('maps local instance indices to the correct ship across shared and different morphologies',()=>{
     const parent=new THREE.Group(),source=new THREE.Group(),host=new THREE.Group(),root=new THREE.Group(),rotor=new THREE.Group();

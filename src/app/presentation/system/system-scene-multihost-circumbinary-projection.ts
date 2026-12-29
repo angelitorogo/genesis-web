@@ -9,6 +9,7 @@ import {
 import { projectSystemSceneMotionContributions } from './system-scene-motion-projection';
 import { adaptiveSystemPlanetRadiusScene, buildLinearFitSystemScale } from './system-scene-scale-projection';
 import { buildSystemScenePlanetSpecialPresentationV1 } from './system-scene-planet-special-presentation';
+import {lunarvisSolidHostRadius,lunarvisOverviewRadius} from './viscorb-local-orbit-projection';
 import { buildSystemSceneMoonPresentationV1 } from './system-scene-moon-presentation';
 import { limitSystemSceneMoonPresentationToHostV1 } from './system-scene-moon-host-size-limit';
 import { type SystemSceneSnapshot, type SystemSceneOrbitalMotionSnapshot,
@@ -109,6 +110,7 @@ export function appendSystemSceneMultihostCircumbinary(
         .filter(star => star.label === 'A' || star.label === 'B')
         .map(star => star.id)),
       colorHex: COLORS[type], radiusScene: adaptiveSystemPlanetRadiusScene(planet.radiusEarth),
+      ...(surface==='gaseous'?{}:{physicalRadiusEarthCOLVIS1:planet.radiusEarth}),
       position: position(parts), orbitId, motionContributions: parts,
       surfaceStyle: surface, lightIntensity: 0, sourceLuminositySolar: null,
       spin: Object.freeze({ source: 'PLANET_19_3' as const,
@@ -126,7 +128,7 @@ export function appendSystemSceneMultihostCircumbinary(
     for (const [moonIndex, moon] of [...moonSystem.relevantMoons]
       .sort((left, right) => left.orbit.semiMajorAxisKilometers - right.orbit.semiMajorAxisKilometers)
       .entries()) {
-      const visual = limitSystemSceneMoonPresentationToHostV1(buildSystemSceneMoonPresentationV1({
+      const legacyVisual = limitSystemSceneMoonPresentationToHostV1(buildSystemSceneMoonPresentationV1({
         moonIdentity: moon.identity.seed.normalizedValue,
         hostPlanetType: String(type), radiusEarth: moon.physicalProperties.radiusEarth,
         massEarth: moon.physicalProperties.massEarth,
@@ -161,8 +163,11 @@ export function appendSystemSceneMultihostCircumbinary(
       const moonMotionId = `${moonId}-motion`;
       const moonOrbitId = `mh-p-orbit-moon-${ordinal}-${moon.moonOrdinal}`;
       const semiMajorAxisAu = moon.orbit.semiMajorAxisKilometers / AU_KILOMETERS;
-      const targetScene = planetBody.radiusScene + 0.070 + visual.presentationRadiusScene + moonIndex * 0.075;
+      const targetScene = planetBody.radiusScene + 0.070 + legacyVisual.presentationRadiusScene + moonIndex * 0.075;
       const moonScenePerAu = targetScene / semiMajorAxisAu;
+      const solidRadius=lunarvisSolidHostRadius(planetBody.surfaceStyle,planetBody.giantAtmosphere,planetBody.physicalRadiusEarthCOLVIS1);
+      const visual=solidRadius===undefined?legacyVisual:Object.freeze({...legacyVisual,
+        presentationRadiusScene:lunarvisOverviewRadius(legacyVisual.presentationRadiusScene,moon.physicalProperties.radiusEarth,moonScenePerAu)});
       const moonMotion: SystemSceneOrbitalMotionSnapshot = Object.freeze({
         id: moonMotionId, semiMajorAxisAu, eccentricity: moon.orbit.eccentricity,
         periodDays: moon.orbit.orbitalPeriodDays, rotationDegrees: (moon.moonOrdinal * 29) % 360,

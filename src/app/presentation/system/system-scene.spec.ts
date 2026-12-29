@@ -453,12 +453,29 @@ describe(
         expect(root.querySelector('[data-testid="system-scene-labels-toggle"]')?.textContent).toContain('OFF');
         click('system-scene-clock-toggle');
         expect(root.querySelector('[data-testid="system-scene-clock-panel"]')).not.toBeNull();
+        const clockSpeed=()=>root.querySelector('[data-testid="system-scene-clock-speed-407"]')?.textContent?.trim();
+        expect(clockSpeed()).toBe('×1');
+        expect(root.querySelector('[data-testid="system-scene-dyson-count"]')).toBeNull();
+        expect(root.querySelector('.system-scene__hud')?.textContent?.trim()).toBe('ESCENA CIENTÍFICA 3D');
+        const exploration=root.querySelector<HTMLButtonElement>('[data-testid="system-scene-clock-inspection-407"]')!;
+        expect(exploration.textContent).toContain('Ritmo de exploración');
+        click('system-scene-clock-physical-407');expect(component.clockMode407()).toBe('PHYSICAL');
+        click('system-scene-clock-inspection-407');expect(component.clockMode407()).toBe('INSPECTION');
+        expect(exploration.getAttribute('aria-pressed')).toBe('true');
+        click('system-scene-clock-close');expect(root.querySelector('[data-testid="system-scene-clock-panel"]')).toBeNull();
+        click('system-scene-clock-toggle');
         component.changeClockSpeedORBVIS2(-1);component.changeClockDirectionORBVIS2(-1);
         expect(rate).toHaveBeenLastCalledWith(-.5);
-        component.toggleClockPauseORBVIS2();expect(rate).toHaveBeenLastCalledWith(0);
+        fixture.detectChanges();expect(clockSpeed()).toBe('−×0,5');
+        click('system-scene-clock-pause-407');expect(rate).toHaveBeenLastCalledWith(0);
+        expect(clockSpeed()).toBe('−×0,5');
+        expect(root.querySelector('[data-testid="system-scene-clock-pause-407"]')?.textContent).toContain('REANUDAR');
+        expect(root.querySelector('[data-testid="system-scene-clock-pause-407"]')?.getAttribute('aria-pressed')).toBe('true');
         const calls=rate.mock.calls.length;click('system-scene-clock-toggle');click('system-scene-clock-toggle');
         expect(rate.mock.calls.length).toBe(calls);expect(component.clockPausedORBVIS2()).toBe(true);
         component.toggleClockPauseORBVIS2();expect(rate).toHaveBeenLastCalledWith(-.5);
+        click('system-scene-clock-rate-reset-407');expect(clockSpeed()).toBe('×1');
+        expect(component.clockDirectionORBVIS2()).toBe(1);expect(rate).toHaveBeenLastCalledWith(1);
         click('system-scene-labels-toggle');expect(labels).toHaveBeenLastCalledWith(true);
         click('system-scene-labels-toggle');expect(labels).toHaveBeenLastCalledWith(false);
         click('system-scene-planet-navigator-toggle');
@@ -563,6 +580,10 @@ describe(
         plan:{id:'terminal',natalPlanetId:'home',founderSpeciesId:'species',lineage:'INSECTOID',structure:'RING',orbitRadiusPlanetRadii:40,
           inclinationRadians:.1,ascendingNodeRadians:0,phaseRadians:0,angularSpeedRadiansPerDay:.02,stationScaleScene:.024,hullColorHex:'#b7c8d6',lineColorHex:'#a3ddff',lineOpacity01:.4}}:null;
       runtime.deselectBody=()=>select(null);
+      runtime.holdTrackingFramingORBVIS1R9HF2=vi.fn();
+      runtime.setManualFreeWheelORBVIS1R6=vi.fn();
+      runtime.artificialDestinationsORBVIS2=()=>[{id:'terminal',kind:'artificial',title:'Jotheria b · Megaestación',label:'Terminal',category:'Megaestaciones orbitales',host:'Jotheria b',colorHex:'#a3ddff'}];
+      runtime.navigateToObjectORBVIS2=vi.fn(id=>{select({bodyId:id,kind:'artificial',title:'Jotheria b · Megaestación',label:'Terminal'});return true;});
       try{
         select({bodyId:'terminal',kind:'artificial',title:'Jotheria b · Megaestación',label:'Terminal'});fixture.detectChanges();
         const root=fixture.nativeElement as HTMLElement;
@@ -572,6 +593,22 @@ describe(
         expect(fiche?.querySelector('app-dyson-ship-preview')).not.toBeNull();
         fiche!.querySelector<HTMLButtonElement>('header button')!.click();fixture.detectChanges();
         expect(root.querySelector('[data-testid="system-scene-colonial-hub-fiche"]')).toBeNull();
+        // A navigation to the modal must finish its approach on return.
+        const component=fixture.componentInstance;
+        component.navigatorEntriesORBVIS2.set(runtime.artificialDestinationsORBVIS2!());
+        component.navigateToObjectORBVIS2('terminal');fixture.detectChanges();
+        expect(component.trackingSelection()?.bodyId).toBe('terminal');
+        expect(component.manualFreeWheelORBVIS1R6()).toBe(false);
+        vi.mocked(runtime.holdTrackingFramingORBVIS1R9HF2!).mockClear();
+        root.querySelector<HTMLButtonElement>('[data-testid="system-scene-colonial-hub-fiche"] header button')!.click();fixture.detectChanges();
+        expect(runtime.holdTrackingFramingORBVIS1R9HF2).not.toHaveBeenCalled();
+        // The direct follow button has the same modal-close lifecycle.
+        select({bodyId:'terminal',kind:'artificial',title:'Jotheria b · Megaestación',label:'Terminal'});fixture.detectChanges();
+        const modal=root.querySelector('[data-testid="system-scene-colonial-hub-fiche"]')!;
+        Array.from(modal.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent?.includes('CENTRAR Y VOLVER'))!.click();fixture.detectChanges();
+        expect(followBody).toHaveBeenCalledWith('terminal');
+        expect(runtime.holdTrackingFramingORBVIS1R9HF2).not.toHaveBeenCalled();
+        expect(component.trackingSelection()?.bodyId).toBe('terminal');
       }finally{fixture.destroy();}
     });
 

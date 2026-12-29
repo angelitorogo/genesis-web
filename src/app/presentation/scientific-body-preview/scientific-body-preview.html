@@ -52,6 +52,9 @@
         </button>
       }
 
+      @if (ficheMegaAvailableHF5()) {
+        <button type="button" class="scientific-preview__action" data-testid="fiche-mega-frame-hf5" (click)="frameFicheMegaHF5()">ENCUADRAR MEGAESTACIÓN</button>
+      }
       @if (ficheNightAvailableHF4hR4()) {
         <button type="button" class="scientific-preview__action"
           data-testid="scientific-body-preview-night-toggle"
@@ -134,7 +137,7 @@
         <button type="button" class="scientific-preview__action" data-testid="surface-open-39" [disabled]="!surfaceRegionSelected39()" (click)="openSurface39()">ABRIR PAISAJE LOCAL 3D</button>
       </div>
       @if (surfaceColonies39().length > 0) {
-        <div class="scientific-preview__surface-coordinate39" aria-label="Coordenadas exactas de colonias confirmadas">
+        <div class="scientific-preview__surface-coordinate39 scientific-preview__surface-colonies39" aria-label="Coordenadas exactas de colonias confirmadas">
           @for (site of surfaceColonies39(); track site.index) {
             <button type="button" class="scientific-preview__action" data-testid="surface-colony-coordinate-39" (click)="selectColonyRegion39(site.index)">
               CENTRO COLONIA {{site.index + 1}} · {{site.region.latitude.toFixed(4)}}° / {{site.region.longitude.toFixed(4)}}°
@@ -301,20 +304,19 @@
         <div class="scientific-preview__colony-playback" aria-label="Reloj astronómico">
           <span class="scientific-preview__clock-label">Modo del reloj astronómico</span>
           <div class="scientific-preview__clock-direction" role="group" aria-label="Modo temporal">
-            <button type="button" class="scientific-preview__action" data-testid="sky-clock-inspection-401" [attr.aria-pressed]="skyTimeMode401()==='INSPECTION'" (click)="setSkyTimeMode401('INSPECTION')">Ciclo visual</button>
+            <button type="button" class="scientific-preview__action" data-testid="sky-clock-inspection-401" [attr.aria-pressed]="skyTimeMode401()==='INSPECTION'" (click)="setSkyTimeMode401('INSPECTION')">Ritmo de exploración</button>
             <button type="button" class="scientific-preview__action" data-testid="sky-clock-physical-401" [attr.aria-pressed]="skyTimeMode401()==='PHYSICAL'" (click)="setSkyTimeMode401('PHYSICAL')">Tiempo físico</button>
           </div>
           <p class="scientific-preview__clock-help" data-testid="sky-clock-mode-help-401">
-            {{skyTimeMode401()==='PHYSICAL' ? 'Respeta los períodos físicos del cuerpo. A ×1, un segundo real equivale a un segundo astronómico.' : 'Facilita la exploración del cielo con una cadencia de rotación visual de referencia, independiente del período físico del cuerpo.'}}
+            {{skyTimeMode401()==='PHYSICAL' ? 'Respeta los períodos físicos del cuerpo. A ×1, un segundo real equivale a un segundo astronómico.' : 'Adapta la cadencia visual para facilitar la exploración del cielo; no representa necesariamente la duración física del día.'}}
           </p>
           <span class="scientific-preview__clock-label">Velocidad de reproducción</span>
           <div class="scientific-preview__clock-controls">
             <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-slower"
               aria-label="Disminuir velocidad astronómica" [disabled]="clockMinimum407()"
               (click)="changeColonySpeedHF12(-1)">−</button>
-            <div class="scientific-preview__clock-value" aria-live="polite" data-testid="colsurf-n2-hf12-speed">
+            <div class="scientific-preview__clock-value" aria-live="polite" [attr.aria-label]="colonyAnimationPausedN2()?'Velocidad en pausa':'Velocidad de reproducción'" data-testid="colsurf-n2-hf12-speed">
               <strong>{{ colonyTimeDirectionHF15()===-1 ? '−' : '' }}×{{ colonySpeedHF12().factor }}</strong>
-              <span>{{ colonyAnimationPausedN2() ? 'En pausa' : colonyTimeDirectionHF15()===-1 ? 'Retroceso' : 'Avance' }}</span>
             </div>
             <button type="button" class="scientific-preview__action" data-testid="colsurf-n2-hf12-faster"
               aria-label="Aumentar velocidad astronómica" [disabled]="clockMaximum407()"
@@ -428,7 +430,11 @@
                 }
               }
             }
-            @if (!colonyHostModeHF11() || colonyHasSiblingTargetsHF11R2()) {
+            @if (colonyMegaTargetHF5(); as mega) {
+              <button type="button" class="scientific-preview__action" data-testid="colsurf-mega-centre-hf5"
+                [attr.title]="mega.label" [attr.aria-pressed]="colonyMoonSelectedIdN2()===mega.id" (click)="centreColonyMoonN2(mega.id)">CENTRAR EN MEGAESTACIÓN</button>
+            }
+            @if (colonyHasSiblingTargetsHF11R2()) {
             <button type="button" class="scientific-preview__action"
               data-testid="colsurf-n2-hf8-moon-menu"
               [attr.aria-expanded]="colonyMoonMenuOpenN2()"
@@ -438,7 +444,7 @@
               @if (colonyHasSiblingTargetsHF11R2()) {
               <div class="scientific-preview__star-list" aria-label="Lunas reales del cuerpo anfitrión">
                 @for (moon of colonyMoonTargetsN2(); track moon.id) {
-                  @if (moon.id !== 'host-planet') {
+                  @if (moon.id !== 'host-planet' && !moon.id.startsWith('mega:')) {
                   <button type="button" class="scientific-preview__action"
                     [attr.aria-pressed]="colonyMoonSelectedIdN2()===moon.id"
                     (click)="centreColonyMoonN2(moon.id)">{{ moon.label }}</button>
@@ -451,7 +457,7 @@
                   data-testid="colsurf-n2-hf8-moon-follow"
                   [attr.aria-pressed]="colonyMoonFollowingN2()"
                   (click)="toggleColonyMoonFollowN2()">
-                  {{ colonyMoonFollowingN2() ? 'DETENER SEGUIMIENTO' : (colonyMoonSelectedIdN2() === 'host-planet' ? 'SEGUIR PLANETA' : 'SEGUIR LUNA') }}
+                  {{ colonyMoonFollowingN2() ? 'DETENER SEGUIMIENTO' : colonyMoonFollowLabelHF5() }}
                 </button>
               }
               @if (colonyMoonFeedbackN2()) {

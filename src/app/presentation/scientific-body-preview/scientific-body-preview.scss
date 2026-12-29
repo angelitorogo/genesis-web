@@ -420,6 +420,8 @@
 .scientific-preview__surface-coordinate39 label{display:grid;gap:4px;font-size:.69rem;color:#9bc6d9}
 .scientific-preview__surface-coordinate39 input{box-sizing:border-box;width:112px;min-height:34px;padding:6px;border:1px solid #31586a;border-radius:6px;background:#081521;color:#dcebf5;font: .8rem monospace}
 .scientific-preview__surface-coordinate39 button:disabled{opacity:.42;cursor:default}
+.scientific-preview__surface-colonies39{align-self:flex-end;justify-content:center;min-width:0;max-width:100%}
+.scientific-preview__surface-colonies39 .scientific-preview__action{max-width:100%;text-align:center;white-space:normal;overflow-wrap:anywhere}
 
 /* 39.6 · optional separate map preserves the original 3D material and camera. */
 .environment-map396{padding:12px 16px;display:grid;gap:8px;min-width:0;background:rgba(9,24,36,.88);border-bottom:1px solid rgba(106,207,242,.24);color:inherit}

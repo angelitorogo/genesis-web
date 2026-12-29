@@ -1,3 +1,4 @@
+import {lunarvisSolidHostRadius,lunarvisOverviewRadius} from './viscorb-local-orbit-projection';
 import { MinorBodyKind } from '../../domain/planetary/minor-body-kind';
 import { systemSceneMoonPresentationTimeScaleV3 } from './system-scene-secondary-motion';
 import {starvisMoonSemiMajorSTARVIS2R3} from './system-scene-starvis2r3-contract';
@@ -92,7 +93,7 @@ export function projectCompactHostSecondaries(system: CompactHostPlanetarySystem
     const moonId=`compact-moon-${moon.parentPlanetOrdinal}-${ordinal}`;
     const motionId=`${moonId}-motion`;
     const orbitId=`${moonId}-orbit`;
-    const visual=limitSystemSceneMoonPresentationToHostV1(buildSystemSceneMoonPresentationV1({
+    const legacyVisual=limitSystemSceneMoonPresentationToHostV1(buildSystemSceneMoonPresentationV1({
       moonIdentity:moonId+'|'+system.host.systemLocator.sectorKey.toString(),
       hostPlanetType:system.planets[moon.parentPlanetOrdinal-1]?.bulkKind??'ROCKY',
       radiusEarth:moon.radiusEarth,massEarth:moon.massEarth,
@@ -117,14 +118,17 @@ export function projectCompactHostSecondaries(system: CompactHostPlanetarySystem
     // period remain unchanged; small moons are visually separated for picking.
     const previous=moonLastApo.get(moon.parentPlanetOrdinal);
     const localDistance=starvisMoonSemiMajorSTARVIS2R3({
-      desiredScene:planet.radiusScene+visual.presentationRadiusScene+0.12+(ordinal-1)*0.18,
+      desiredScene:planet.radiusScene+legacyVisual.presentationRadiusScene+0.12+(ordinal-1)*0.18,
       eccentricity:moon.eccentricity,hostRadiusScene:planet.radiusScene,
-      moonRadiusScene:visual.presentationRadiusScene,
+      moonRadiusScene:legacyVisual.presentationRadiusScene,
       previousSemiMajorScene:previous?.apo,previousMoonRadiusScene:previous?.radius,
     });
     moonLastApo.set(moon.parentPlanetOrdinal,{apo:localDistance,
-      radius:visual.presentationRadiusScene});
+      radius:legacyVisual.presentationRadiusScene});
     const localScale=localDistance/moon.semiMajorAxisAu;
+    const solidRadius=lunarvisSolidHostRadius(planet.surfaceStyle,planet.giantAtmosphere,planet.physicalRadiusEarthCOLVIS1);
+    const visual=solidRadius===undefined?legacyVisual:Object.freeze({...legacyVisual,
+      presentationRadiusScene:lunarvisOverviewRadius(legacyVisual.presentationRadiusScene,moon.radiusEarth,localScale)});
     const parent=planet.motionContributions;
     const child:SystemSceneMotionContributionSnapshot = Object.freeze({motionId,scale:1,linearScenePerAu:localScale,
       presentationTimeScale:systemSceneMoonPresentationTimeScaleV3(

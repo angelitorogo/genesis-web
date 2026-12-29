@@ -33,7 +33,9 @@ export interface DysonShipInspection {
 export interface SystemSceneDysonTrafficVisual {
   readonly root: THREE.Group;
   readonly routeCount: number;
-  update(day: number, camera: THREE.PerspectiveCamera, viewportHeight: number, onlyId?:string, continuous?:boolean): void;
+  update(day: number, camera: THREE.PerspectiveCamera, viewportHeight: number, onlyId?:string, continuous?:boolean, deferPresentation?:boolean): void;
+  /** Commit cached route poses against the camera that will actually render. */
+  present(camera: THREE.PerspectiveCamera, viewportHeight:number):void;
   drawMarkers(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, selectedId?:string|null, all?:boolean): void;
   readShip(id:string): DysonShipInspection|null;
   readShipPosition(id:string,out:THREE.Vector3): boolean;
@@ -197,6 +199,45 @@ export function createSystemSceneDysonTrafficVisual(snapshot: DysonTrafficVisual
   const cursors=routes.map(()=>createDysonFlightCursor());
   const waiting=routes.map(()=>false);
   const recoveryFrames=routes.map(()=>0);
+  // HF9 (40.7): flight/camera/render must consume one consistent pose.
+  // Keep the double-precision route position for camera, markers and picking.
+  // Only the GPU instance matrices are expressed relative to a nearby origin.
+  const poses=routes.map(()=>({position:new THREE.Vector3(),orientation:new THREE.Quaternion(),
+    originRadius:0,originDistance:0,originSize:0,dockDistance:0,thrust:0}));
+  const presentationOrigin=new THREE.Vector3();
+  const present=(camera:THREE.PerspectiveCamera,height:number,onlyIndex?:number):void=>{
+    if(disposed)return;
+    camera.getWorldPosition(cameraLocal);parent.worldToLocal(cameraLocal);
+    // A partial diagnostic update must not translate unmodified instances.
+    if(onlyIndex===undefined){
+      presentationOrigin.copy(cameraLocal);
+      for(const mesh of renderMeshes){mesh.position.copy(presentationOrigin);mesh.updateMatrix();}
+    }
+    for(const [i,route] of routes.entries()){
+      if(onlyIndex!==undefined&&i!==onlyIndex)continue;
+      if(!markers[i]!.visible){for(const {mesh,index} of routeBatches[i]!)mesh.setMatrixAt(index,hidden);continue;}
+      const pose=poses[i]!;
+      // Camera distance is evaluated AFTER tracking, not against yesterday's
+      // camera. Keep the existing size and docking clearance policies.
+      const distance=pose.position.distanceTo(cameraLocal);
+      const pixelSize=height>0?distance*7/(height*Math.max(.01,camera.projectionMatrix.elements[5]!)):route.size;
+      let size=Math.max(route.size*.6,Math.min(route.size*(route.mission==='PASSENGER'?1.5:4),Math.max(route.size,pixelSize)));
+      if(pose.originDistance<pose.originRadius*4 && distance<pose.originRadius*35)size=Math.min(size,pose.originRadius*.24);
+      const originBlend=Math.max(0,Math.min(1,(pose.originDistance/pose.originRadius-1.3)/1.2));
+      size=pose.originSize+(size-pose.originSize)*originBlend;
+      const blend=Math.max(0,Math.min(1,(pose.dockDistance-route.size*6)/(route.size*6)));
+      size=route.size+(size-route.size)*blend;
+      sizes[i]=size;
+      // Three stores instanceMatrix in Float32. Subtract the origin on the
+      // CPU before rounding, so close-ups retain the small local translation.
+      dummy.position.copy(pose.position).sub(presentationOrigin);
+      dummy.quaternion.copy(pose.orientation);dummy.scale.setScalar(size);dummy.updateMatrix();
+      if(pose.thrust>0)exhaustMatrix.multiplyMatrices(dummy.matrix,dysonShipExhaustTransform(pose.thrust,exhaustLocal));
+      for(const {mesh,index,propulsion} of routeBatches[i]!)mesh.setMatrixAt(index,propulsion?(pose.thrust>0?exhaustMatrix:hidden):dummy.matrix);
+    }
+    for(const mesh of renderMeshes)mesh.instanceMatrix.needsUpdate=true;
+  };
+
   let routeIndex:number|undefined;
   let routeLine:THREE.Line<THREE.BufferGeometry,THREE.LineBasicMaterial>|null=null;
   const clearRouteLine=()=>{if(routeLine)routeLine.visible=false;};
@@ -219,10 +260,9 @@ export function createSystemSceneDysonTrafficVisual(snapshot: DysonTrafficVisual
     positions.needsUpdate=true;routeLine.geometry.setDrawRange(0,points.length);routeLine.visible=true;
   };
 
-  return {root,routeCount:routes.length,update(day,camera,height,onlyId,continuous=false) {
+  return {root,routeCount:routes.length,update(day,camera,height,onlyId,continuous=false,deferPresentation=false) {
     if(disposed||!Number.isFinite(day))return;
     const seconds=(day-epoch)/playback;
-    camera.getWorldPosition(cameraLocal);parent.worldToLocal(cameraLocal);
     const live = new Map<string,DysonTrafficObstacle>();
     for (const body of solids) {
       const object=bodies.get(body.id);
@@ -236,7 +276,6 @@ export function createSystemSceneDysonTrafficVisual(snapshot: DysonTrafficVisual
     for (const [i,route] of routes.entries()) {
       if(onlyIndex!==undefined&&i!==onlyIndex)continue;
       const origin=live.get(route.originId), host=live.get(route.destinationHostId);
-      let visible=false;
       const marker=markers[i]!;
       marker.visible=false;
       if(origin&&host&&route.pointAnchor.parent) {
@@ -288,39 +327,20 @@ export function createSystemSceneDysonTrafficVisual(snapshot: DysonTrafficVisual
             dockOrientation.setFromUnitVectors(up,dockHeading);
             dummy.quaternion.slerp(dockOrientation,1-Math.max(0,Math.min(1,(dockDistance-route.size*1.5)/(route.size*2.5))));
           }
-          // Inspection-only size: keep ships legible at distance, without making
-          // them as large as a moon when zooming into the origin or dock.
-          const distance=dummy.position.distanceTo(cameraLocal);
-          const pixelSize=height>0?distance*7/(height*Math.max(.01,camera.projectionMatrix.elements[5]!)):route.size;
-          let size=Math.max(route.size*.6,Math.min(route.size*(route.mission==='PASSENGER'?1.5:4),Math.max(route.size,pixelSize)));
-          const originDistance=Math.hypot(dummy.position.x-origin.center.x,dummy.position.y-origin.center.y,dummy.position.z-origin.center.z);
-          if(originDistance<origin.radius*4 && distance<origin.radius*35) size=Math.min(size,origin.radius*.24);
-          // At the origin, the craft fits in the orbital rendezvous clearance
-          // independently of camera distance. Blend away as it departs.
-          const originBlend=Math.max(0,Math.min(1,(originDistance/origin.radius-1.3)/1.2));
-          size=originSize+(size-originSize)*originBlend;
-          // Do not oversize ships during final approach to the construction site.
-          // Exact same scale while approaching, attached and backing away.
-          // Blend out of the close-up size instead of popping at a threshold.
-          const blend=Math.max(0,Math.min(1,(dockDistance-route.size*6)/(route.size*6)));
-          size=route.size+(size-route.size)*blend;
-          sizes[i]=size;
-          dummy.scale.setScalar(size);
-          dummy.updateMatrix();
-          const thrust=stopped||frame.waiting?0:dysonTrafficPropulsionLevel(frame.seconds,route.flight,route.offset);
-          if(thrust>0)exhaustMatrix.multiplyMatrices(dummy.matrix,dysonShipExhaustTransform(thrust,exhaustLocal));
-          for(const {mesh,index,propulsion} of routeBatches[i]!)mesh.setMatrixAt(index,propulsion?(thrust>0?exhaustMatrix:hidden):dummy.matrix);
-          visible=true;
-          marker.x=dummy.position.x;marker.y=dummy.position.y;marker.z=dummy.position.z;
+          const pose=poses[i]!;
+          pose.position.copy(dummy.position);pose.orientation.copy(dummy.quaternion);
+          pose.originRadius=origin.radius;pose.originSize=originSize;pose.dockDistance=dockDistance;
+          pose.originDistance=Math.hypot(dummy.position.x-origin.center.x,dummy.position.y-origin.center.y,dummy.position.z-origin.center.z);
+          pose.thrust=stopped||frame.waiting?0:dysonTrafficPropulsionLevel(frame.seconds,route.flight,route.offset);
+          marker.x=pose.position.x;marker.y=pose.position.y;marker.z=pose.position.z;
           marker.docked=stopped;marker.visible=true;
           if(i===routeIndex&&frame.remaining.length>=2&&recoveryFrames[i]===0){drawRemainingRoute(frame.remaining);selectedRouteDrawn=true;}
         }
       }
-      if(!visible){for(const {mesh,index} of routeBatches[i]!)mesh.setMatrixAt(index,hidden);}
     }
     if((onlyIndex===undefined||onlyIndex===routeIndex)&&!selectedRouteDrawn)clearRouteLine();
-    for(const mesh of renderMeshes)mesh.instanceMatrix.needsUpdate=true;
-  },drawMarkers(canvas,camera,selectedId=null,all=true){
+    if(!deferPresentation)present(camera,height,onlyIndex);
+  },present(camera,height){present(camera,height);},drawMarkers(canvas,camera,selectedId=null,all=true){
     if(disposed||!root.visible){overlay?.clear();overlay=null;return;}
     overlay??=new DysonShipMarkerOverlay(canvas);
     overlay.draw(markers,root,camera,selectedId===null?-1:indices.get(selectedId)??-1,all);

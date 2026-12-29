@@ -43,7 +43,7 @@ for (const moons of variants) {
 const plan = viscorbLocalOrbitLayoutV1(variants[0]);
 ok(viscorbPresentedMoonRadiusV1(plan,.25)>viscorbPresentedMoonRadiusV1(plan,.12),'moon radius ordering');
 ok(Math.abs(viscorbPresentedMoonRadiusV1(plan, .0001) - .0187)<1e-12, 'visibility floor lowered further in 1b');
-ok(systemRuntime.includes('sizeScale: Math.max(0.102, Math.min(5.1,'),'minimum visual scale permits reduced moon size');
+ok(systemRuntime.includes('Math.max(0.102, Math.min(5.1,'),'minimum visual scale permits reduced moon size');
 ok(sourceSpec.includes("label:'Luna B-I'") && sourceSpec.includes('hostPlanetOrdinal:2') && sourceSpec.includes('spin:{source:'),'mock provides moon metadata and spin contract');
 ok(sourceSpec.includes('hostPlanetId:') && sourceSpec.includes('buildSystemSceneMoonPresentationV1({'),'mock uses real canonical visual presentation builder');
 ok(sourceSpec.includes('const moon: SystemSceneMoonSnapshot =') && !sourceSpec.includes('as unknown as SystemSceneMoonSnapshot'),'mock is fully typed without coercion');

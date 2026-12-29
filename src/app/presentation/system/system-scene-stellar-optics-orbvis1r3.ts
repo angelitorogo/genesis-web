@@ -67,15 +67,22 @@ export function bindStellarOpticalLayerORBVIS1R3(sprite: StellarOpticalSpriteORB
 /** Same existing additive sprites: no duplicate point, new material, light,
  * texture, depth bypass or per-frame allocation. Near optics are exact. */
 export function applyStellarOpticalLayerORBVIS1R3(layer: StellarOpticalLayerORBVIS1R3,
-  unitsPerPixel: number, pointWeight: number, energy: number, transmission: number): void {
+  unitsPerPixel: number, pointWeight: number, energy: number, transmission: number,
+  presentationScale = 1, pointFloorScale = 1, referencePointWeight = pointWeight): void {
+  const baseDiameter = layer.baseDiameter*presentationScale;
   const weight = unitsPerPixel > 0 && Number.isFinite(unitsPerPixel) ? clamp01(pointWeight) : 0;
   if (weight === 0) {
-    layer.sprite.scale.set(layer.baseDiameter,layer.baseDiameter,1);
+    layer.sprite.scale.set(baseDiameter,baseDiameter,1);
     layer.sprite.material.opacity = layer.baseOpacity*clamp01(transmission);
     return;
   }
-  const minimum = stellarPointTexturePixelsORBVIS1R3(layer.role,energy)*unitsPerPixel;
-  const diameter = layer.baseDiameter + Math.max(0,minimum-layer.baseDiameter)*weight;
+  const minimum = stellarPointTexturePixelsORBVIS1R3(layer.role,energy)*unitsPerPixel*pointFloorScale;
+  const candidate = baseDiameter + Math.max(0,minimum-baseDiameter)*weight;
+  // Shrinking a resolved disc can enter point mode. Its new floor must never
+  // make the halo larger than the unmodified overview at the same camera.
+  const legacyMinimum=stellarPointTexturePixelsORBVIS1R3(layer.role,energy)*unitsPerPixel;
+  const legacyDiameter=layer.baseDiameter+Math.max(0,legacyMinimum-layer.baseDiameter)*clamp01(referencePointWeight);
+  const diameter = Math.min(candidate,legacyDiameter);
   const floor = layer.role === 'core' ? .92*energy+.08 :
     layer.role === 'inner' ? .42*energy : layer.role === 'outer' ? .35*energy : .65*energy;
   const pointOpacity = Math.max(layer.baseOpacity*clamp01(energy),floor);

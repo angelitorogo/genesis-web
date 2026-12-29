@@ -10,7 +10,7 @@ describe('GENESIS 40.1 · adaptación de datos del cielo',()=>{
   it('uses confirmed orbital motion, physical durations, and explicit reconstruction',()=>{
     const p=skyPanel401(options);expect(p.rows.find(r=>r.label==='Duración del día solar')?.value).toContain('media estimada');
     expect(p.lightPercent).toBeCloseTo(50,9);expect(p.progressPercent).toBeNull();expect(p.stars[0]!.label).toBe('Estrella confirmada');
-    expect(p.visualState).toBe('Día');expect(p.rows.find(r=>r.label==='Modo temporal')?.value).toContain('Ciclo visual');
+    expect(p.visualState).toBe('Día');expect(p.rows.find(r=>r.label==='Modo temporal')?.value).toContain('Ritmo de exploración');
     expect(JSON.stringify(p)).not.toMatch(/\b\d{1,2}:\d{2}\b/);expect(skyDuration401(31.4)).toBe('31 h 24 min');
   });
   it('does not expose technical ids or promote a fill light to a real star',()=>{
@@ -62,9 +62,9 @@ describe('GENESIS 40.1-HF2 · semántica y legibilidad',()=>{
     expect(horizon.stars[0]!.elevationPercent).toBe(50);
   });
   it('uses explicit direction, preserves pause and never formats a clock face',()=>{
-    expect(row(skyPanel401(options),'Modo temporal')).toBe('Ciclo visual · ×1 (avance)');
+    expect(row(skyPanel401(options),'Modo temporal')).toBe('Ritmo de exploración · ×1 (avance)');
     expect(row(skyPanel401({...options,direction:-1,mode:'PHYSICAL'}),'Modo temporal')).toBe('Tiempo físico · ×1 (retroceso)');
-    expect(row(skyPanel401({...options,paused:true}),'Modo temporal')).toBe('Ciclo visual · En pausa');
+    expect(row(skyPanel401({...options,paused:true}),'Modo temporal')).toBe('Ritmo de exploración · En pausa');
     expect(JSON.stringify(skyPanel401(options))).not.toMatch(/\b\d{1,2}:\d{2}\b/);
   });
 });

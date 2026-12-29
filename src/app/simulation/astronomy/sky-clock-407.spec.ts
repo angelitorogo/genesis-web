@@ -4,11 +4,20 @@ import {nextApsis407,nextSkyEvent407} from './sky-events-407';
 import type {SystemOrbitalMotionDefinition} from '../orbital/system-orbital-motion-engine';
 
 describe('GENESIS 40.7 — reloj astronómico visual',()=>{
+  it('starts and resets at exploration pace, without overriding an explicit choice',()=>{
+    const clock=new SkyClock407(0,.1);
+    expect(clock.state).toEqual({mode:'INSPECTION',factor:1,direction:1,paused:false});
+    expect(clock.read(0)).toBe(0);expect(clock.read(1000)).toBeCloseTo(.1,12);
+    clock.configure({mode:'PHYSICAL',factor:5,direction:-1,paused:true},1000);
+    expect(clock.read(2000)).toBeCloseTo(.1,12);
+    clock.reset(2000);expect(clock.state).toEqual(SKY_CLOCK_DEFAULT407);
+    expect(clock.state.mode).toBe('INSPECTION');expect(clock.read(2000)).toBe(0);
+  });
   it('uses physical seconds and never advances twice for the same timestamp',()=>{
     const clock=new SkyClock407(0,.1);expect(clock.state).toEqual(SKY_CLOCK_DEFAULT407);
-    expect(clock.read(0)).toBe(0);expect(clock.read(1000)).toBeCloseTo(1/86400,12);
+    clock.configure({mode:'PHYSICAL'},0);expect(clock.read(0)).toBe(0);expect(clock.read(1000)).toBeCloseTo(1/86400,12);
     expect(clock.read(1000)).toBe(clock.read(999));
-    for(const factor of SKY_SPEEDS407){const c=new SkyClock407(0,.1);c.configure({factor},0);expect(c.read(1000)).toBeCloseTo(factor/86400,12);}
+    for(const factor of SKY_SPEEDS407){const c=new SkyClock407(0,.1);c.configure({factor,mode:'PHYSICAL'},0);expect(c.read(1000)).toBeCloseTo(factor/86400,12);}
   });
   it('retains the instant through pause, reverse, mode change and jumps',()=>{
     const clock=new SkyClock407(10,.2);clock.read(0);clock.configure({mode:'INSPECTION',factor:12},0);

@@ -529,6 +529,7 @@ export class SystemSceneCameraController {
   ): void {
 
     this.restoreShipNearHF11();
+    this.controls.zoomToCursor = true;
     this.subsystemFreeWheel = false;
     this.controls.minPolarAngle = MIN_POLAR_ANGLE;
     this.controls.maxPolarAngle = MAX_POLAR_ANGLE;
@@ -618,6 +619,15 @@ export class SystemSceneCameraController {
     this.trackedNativeMinDistanceORBVIS1R6=floor;
     this.controls.minDistance=floor;
     this.trackingDesiredDistance=Math.min(this.controls.maxDistance,radius*4.5);
+  }
+
+  /** HF10 — compact terminal framing at its own world-space center.
+   * Native wheel zoom is centered on that pivot; explicit pan/free-wheel
+   * navigation remain available through the existing controls. */
+  beginOrbitalStationTracking(worldPosition:THREE.Vector3,radiusScene:number):void{
+    this.setManualFreeWheelORBVIS1R6(false);
+    this.beginDysonShipTracking(worldPosition,radiusScene);
+    this.controls.zoomToCursor=false;
   }
 
   /** A host overview is a framing extent, not the solid radius of a body. */
@@ -846,6 +856,7 @@ export class SystemSceneCameraController {
     void {
 
     this.restoreShipNearHF11();
+    this.controls.zoomToCursor = true;
     this.subsystemFreeWheel = false;
     this.bodyTrackingActive =
       false;

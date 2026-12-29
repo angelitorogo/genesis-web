@@ -5,6 +5,7 @@ import type {
 } from './system-scene-snapshot';
 import { viscorbLocalOrbitLayoutV1, viscorbPresentedMoonRadiusV1,
   viscorbMoonOrbitPresentationScaleV1, viscorbBlendOrbitTransformV1,
+  lunarvisSolidHostRadius, lunarvisNativeOrbit,
 } from './viscorb-local-orbit-projection';
 
 interface ViscorbMoonBindingV1 {
@@ -13,6 +14,7 @@ interface ViscorbMoonBindingV1 {
   readonly orbit: SystemSceneOrbitSnapshot;
   readonly line: THREE.LineLoop;
   readonly sizeScale: number;
+  readonly orbitScale: number;
   readonly originalOpacity: number;
   readonly physicalPosition: THREE.Vector3;
   readonly physicalAnchor: THREE.Vector3;
@@ -22,8 +24,8 @@ interface ViscorbHostBindingV1 {
   readonly host: SystemSceneBodySnapshot;
   readonly object: THREE.Group;
   readonly moonBindings: readonly ViscorbMoonBindingV1[];
-  readonly orbitScale: number;
   readonly outerRadiusScene: number;
+  readonly calibrated: boolean;
   readonly scale: SystemSceneScaleSnapshot;
 }
 
@@ -66,7 +68,14 @@ export class ViscorbSystemLocalPresentationV1 {
     if (!entries.length) return null;
 
     const hostRadius = Math.max(planet.radiusScene, 1e-6);
-    const layout = viscorbLocalOrbitLayoutV1(entries.map(({moon, radii}) => ({
+    const solidRadius = lunarvisSolidHostRadius(planet.surfaceStyle, planet.giantAtmosphere, planet.physicalRadiusEarthCOLVIS1);
+    const native = solidRadius === undefined ? [] : entries.map(({moon, orbit}) => lunarvisNativeOrbit(
+      orbit.semiMajorScene, orbit.focusOffsetScene, orbit.linearScenePerAu, solidRadius, moon.visualPresentation.sourceRadiusEarth));
+    const physicalLayout = solidRadius !== undefined && native.every(v => v !== null)
+      ? viscorbLocalOrbitLayoutV1(native.filter((v): v is NonNullable<typeof v> => v !== null),
+          planet.specialPresentation?.rings?.outerRadiusPlanetRadii ?? 1, solidRadius) : null;
+    const calibrated = physicalLayout?.solidHostRadiusEarthLunarvis1 !== undefined;
+    const layout = calibrated ? physicalLayout : viscorbLocalOrbitLayoutV1(entries.map(({moon, radii}) => ({
       periapsisPlanetRadii: radii.periapsis / hostRadius,
       apoapsisPlanetRadii: radii.apoapsis / hostRadius,
       radiusEarth: moon.visualPresentation.sourceRadiusEarth,
@@ -74,22 +83,28 @@ export class ViscorbSystemLocalPresentationV1 {
     if (!layout) return null;
 
     const orbitScale = Math.max(0.12, Math.min(6, viscorbMoonOrbitPresentationScaleV1(layout)));
-    const moonBindings = entries.map(({moon, object, orbit, line}) => {
+    const moonBindings = entries.map(({moon, object, orbit, line}, index) => {
+      const nativeOrbit = native[index];
+      const localOrbitScale = calibrated && nativeOrbit
+        ? hostRadius / layout.planetRadius * layout.scenePerPlanetRadius *
+          (nativeOrbit.periapsisPlanetRadii + nativeOrbit.apoapsisPlanetRadii) / (2 * orbit.semiMajorScene)
+        : orbitScale;
       const moonRadius = hostRadius * viscorbPresentedMoonRadiusV1(
         layout, moon.visualPresentation.sourceRadiusEarth,
       ) / layout.planetRadius;
       return {
-        moon, object, orbit, line,
+        moon, object, orbit, line, orbitScale:localOrbitScale,
         // VISCORB.1b: scale the VISCORB.1a presentation clamps by 0.85 too,
         // preserving the requested reduction for very small or huge moons.
         // This changes only the presentation group, not the moon snapshot.
-        sizeScale: Math.max(0.102, Math.min(5.1, moonRadius / Math.max(moon.radiusScene / (moon.visualScaleORBVIS2 ?? 1), 1e-6))),
+        sizeScale: calibrated ? moonRadius / moon.radiusScene :
+          Math.max(0.102, Math.min(5.1, moonRadius / Math.max(moon.radiusScene / (moon.visualScaleORBVIS2 ?? 1), 1e-6))),
         originalOpacity: line.material instanceof THREE.LineBasicMaterial ? line.material.opacity : 1,
         physicalPosition: new THREE.Vector3(),
         physicalAnchor: new THREE.Vector3(),
       };
     });
-    this.active = {host:planet, object:host, moonBindings, orbitScale,
+    this.active = {host:planet, object:host, moonBindings, calibrated,
       outerRadiusScene: hostRadius * layout.outermostRadiusScene / layout.planetRadius,
       scale};
     this.alpha = 0;
@@ -133,6 +148,14 @@ export class ViscorbSystemLocalPresentationV1 {
 
   get hostId(): string | null { return this.active?.host.id ?? null; }
 
+  /** For the local picking proxy use the final disc, then the existing pick
+   * floor. Multiplying the overview floor would produce huge invisible targets. */
+  calibratedMoonRadiusLunarvis1(moonId: string): number | undefined {
+    if (!this.active?.calibrated) return undefined;
+    const binding = this.active.moonBindings.find(item => item.moon.id === moonId);
+    return binding ? binding.moon.radiusScene * binding.object.scale.x : undefined;
+  }
+
   /** Unmodified scientific location for lighting/occlusion despite visual magnification. */
   physicalMoonPosition(moonId: string): THREE.Vector3 | null {
     return this.active?.moonBindings.find(binding => binding.moon.id === moonId)?.physicalPosition ?? null;
@@ -148,9 +171,13 @@ export class ViscorbSystemLocalPresentationV1 {
     if (!state) return;
     const elapsed = this.lastTimeMs === null ? 0 : Math.min(80, Math.max(0, timeMs - this.lastTimeMs));
     this.lastTimeMs = timeMs;
-    this.alpha = this.desiredAlpha > this.alpha
-      ? Math.min(1, this.alpha + elapsed / 520)
-      : Math.max(0, this.alpha - elapsed / 520);
+    // 40.7-HF6: equality is a stable endpoint, not a release request.
+    // Move monotonically toward the target and never overshoot it.
+    if (this.alpha < this.desiredAlpha) {
+      this.alpha = Math.min(this.desiredAlpha, this.alpha + elapsed / 520);
+    } else if (this.alpha > this.desiredAlpha) {
+      this.alpha = Math.max(this.desiredAlpha, this.alpha - elapsed / 520);
+    }
     const hostPosition = state.object.position;
     // Projection engine is evaluated only when simulation time changes.
     // Camera pan/zoom does not regenerate orbital geometry or body ephemerides.
@@ -166,8 +193,8 @@ export class ViscorbSystemLocalPresentationV1 {
       }
       this.lastComputedDay = simulationDay;
     }
-    const orbitScale = viscorbBlendOrbitTransformV1(1, state.orbitScale, this.alpha);
     for (const binding of state.moonBindings) {
+      const orbitScale = viscorbBlendOrbitTransformV1(1, binding.orbitScale, this.alpha);
       binding.object.position.copy(binding.physicalPosition)
         .sub(hostPosition).multiplyScalar(orbitScale).add(hostPosition);
       binding.object.scale.setScalar(viscorbBlendOrbitTransformV1(1,binding.sizeScale,this.alpha));

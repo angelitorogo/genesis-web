@@ -77,6 +77,7 @@ export interface Vida38InfrastructureVisual386 {
     cameraMatrixWorldInverse: THREE.Matrix4,
     camera?:THREE.PerspectiveCamera,viewportHeightPixels?:number,
     localWeightsAtViewPoint?:(point:THREE.Vector3)=>THREE.Vector3,
+    presentationScaleHF4?:number,
   ): void;
 }
 
@@ -207,7 +208,12 @@ export function createVida38InfrastructureSurfaceVisual386(
     cameraMatrixWorldInverse: THREE.Matrix4,
     camera?:THREE.PerspectiveCamera,viewportHeightPixels?:number,
     localWeightsAtViewPoint?:(point:THREE.Vector3)=>THREE.Vector3,
+    presentationScaleHF4?:number,
   ):void => {
+    // Only a projected sky replica supplies a scale. Existing orbital/ficha
+    // callers keep their original optical behaviour, including zoom.
+    const scaleHF4=presentationScaleHF4!==undefined&&Number.isFinite(presentationScaleHF4)&&presentationScaleHF4>0?presentationScaleHF4:1;
+    const zoomHF4=presentationScaleHF4!==undefined&&camera&&Number.isFinite(camera.zoom)&&camera.zoom>0?camera.zoom:1;
     // Site geometry is instanced inside a rotated, moving body. Its own mesh
     // origin is the settlement, NOT the lunar centre; use the parent group.
     group.getWorldPosition(colonialBodyCenterWorld386c4);
@@ -247,7 +253,7 @@ export function createVida38InfrastructureSurfaceVisual386(
       if(!camera||heightPixelsT7r<=0){
         material.opacity=0;sprite.visible=false;continue;
       }
-      const bodyPixels=bodyRadiusScene*heightPixelsT7r/
+      const bodyPixels=bodyRadiusScene*scaleHF4*zoomHF4*heightPixelsT7r/
         Math.max(distance,1e-8)/Math.tan(camera.fov*Math.PI/360);
       const visibility=colonialNightVisibilityT7r(exposure,facing,bodyPixels);
       const opacity=orbitalActiveHF4hR3()?visibility.opacity*Math.max(0,Math.min(1,(1-exposure)*20)):visibility.opacity;
@@ -256,7 +262,7 @@ export function createVida38InfrastructureSurfaceVisual386(
       if(sprite.visible){
         const size=colonialNightGlowSceneSizeT7r(
           visibility.diameterPixels,distance,camera.fov,heightPixelsT7r);
-        sprite.scale.set(size,size,1);
+        sprite.scale.set(size/(scaleHF4*zoomHF4),size/(scaleHF4*zoomHF4),1);
       }
     }
 

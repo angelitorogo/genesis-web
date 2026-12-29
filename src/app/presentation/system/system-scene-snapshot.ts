@@ -1,3 +1,4 @@
+import {lunarvisSolidHostRadius,lunarvisOverviewRadius} from './viscorb-local-orbit-projection';
 import {scenePlanetSnowFactsHF4,sceneMoonSnowFactsHF4} from '../environment/environment-facts-396';
 import type {EnvironmentFacts396} from '../environment/regional-environment-396';
 import type { SystemSceneDysonPlan } from './system-scene-dyson';
@@ -4770,14 +4771,14 @@ function projectMoonLayer(
             moon.giantMoonState.isOceanBearingCandidate,
         });
 
-      const visualPresentation =
+      const legacyPresentation =
         limitSystemSceneMoonPresentationToHostV1(
           sourceVisualPresentation,
           hostPlanet.radiusScene,
         );
 
       const moonRadiusScene =
-        visualPresentation.presentationRadiusScene;
+        legacyPresentation.presentationRadiusScene;
 
       const targetSemiMajorScene = starvisMoonSemiMajorSTARVIS2R3({
         desiredScene:hostPlanet.radiusScene+0.070+moonRadiusScene+index*0.075,
@@ -4797,6 +4798,10 @@ function projectMoonLayer(
         targetSemiMajorScene /
         semiMajorAxisAu;
 
+      const solidRadius = lunarvisSolidHostRadius(hostPlanet.surfaceStyle,hostPlanet.giantAtmosphere,hostPlanet.physicalRadiusEarthCOLVIS1);
+      const visualPresentation = solidRadius === undefined ? legacyPresentation : Object.freeze({
+        ...legacyPresentation, presentationRadiusScene:lunarvisOverviewRadius(moonRadiusScene,moon.physicalProperties.radiusEarth,linearScenePerAu),
+      });
       const motion =
         Object.freeze({
           id:
@@ -4902,7 +4907,7 @@ function projectMoonLayer(
           colorHex:
             visualPresentation.presentationBaseColorHex,
           radiusScene:
-            moonRadiusScene,
+            visualPresentation.presentationRadiusScene,
           position:
             orbitalContributionPositionScene(
               motionContributions,

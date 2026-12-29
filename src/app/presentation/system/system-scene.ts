@@ -1,6 +1,7 @@
+import {buildColonialHubPlanHF5} from './system-scene-colonial-hub-plan-hf5';
 import {SKY_SPEEDS407,visualSkyClock407,visualSkySpin407,type SkyClock407} from '../../simulation/astronomy/sky-clock-407';
 import type {SkyTimeMode401} from '../../simulation/astronomy/sky-model-401';
-import {systemScenePhysicalTime407} from './system-scene-time-407';
+import {systemScenePhysicalTime407,systemSceneInspectionRate407,SystemSceneDecorativeClock407,SystemSceneInspectionScope407} from './system-scene-time-407';
 import {bindStellarExteriorOpticsSURF2HF1} from './system-scene-stellar-exterior-optics-surf2-hf1';
 import {bindVolsurfOrbitalHF3} from '../infrastructure/surface-volcanism-orbital-material-hf3';
 import {buildVolsurfOrbitalAtlasHF3,VOLSURF_ORBITAL_RADIANCE_SCALE_HF3} from '../infrastructure/surface-volcanism-orbital-volsurf1-hf3';
@@ -18,6 +19,8 @@ import { freeDollyAnchor, preferFreeDollyAnchor, type FreeDollyAnchor, type Free
 import { stellarCanonicalOpticsSURF2 } from './system-scene-stellar-visual-surf2';
 import { stellarPhotosphereMaterial, stellarSpriteMaterial, stellarDiffractionColor, createRadialGlowTexture, createStellarGlareTexture } from './system-scene-stellar-artwork-surf2';
 export { stellarPhotosphereMaterial, createRadialGlowTexture, createStellarGlareTexture } from './system-scene-stellar-artwork-surf2';
+import { lunarvisSolidHostRadius } from './viscorb-local-orbit-projection';
+import { lunarvisLocalStellarWeightHF2, lunarvisStellarScaleHF2 } from './system-scene-local-stellar-optics-lunarvis1-hf2';
 import { ViscorbSystemLocalPresentationV1, viscorbOrbitGeometryRadiiV1 } from './viscorb-system-local-presentation';
 import { viscorbStellarViewDirectionV1 } from './viscorb-stellar-frame';
 import { AtmosphereGas } from '../../domain/planetary/atmosphere-gas';
@@ -478,6 +481,7 @@ export interface SystemSceneRuntime {
   navigateToObjectORBVIS2?(bodyId:string):boolean;
   setOrbvis2Context?(enabled:boolean):void;
   setClockRateORBVIS2?(rate:number):void;
+  resetDecorativeClock407?():void;
   setLabelsORBVIS2?(visible:boolean):void;
   setDysonShipMarkersVisible?(visible:boolean):void;
   readDysonShip?(id:string):DysonShipInspection|null;
@@ -877,7 +881,7 @@ export class SystemScene
     return new Intl.NumberFormat('es-ES',{maximumFractionDigits,minimumFractionDigits:0}).format(value);
   }
   readonly clockSpeedsORBVIS2=SKY_SPEEDS407;
-  readonly clockMode407=signal<SkyTimeMode401>('PHYSICAL');
+  readonly clockMode407=signal<SkyTimeMode401>('INSPECTION');
   private syncClock407():void{
     if(!this.gameplaySceneControls||!this.snapshot)return;
     const state=visualSkyClock407(this.snapshot).state;
@@ -885,7 +889,7 @@ export class SystemScene
     this.clockDirectionORBVIS2.set(state.direction);this.clockPausedORBVIS2.set(state.paused);this.clockMode407.set(state.mode);
   }
   setClockMode407(mode:SkyTimeMode401):void{this.syncClock407();this.clockMode407.set(mode);this.applyClockORBVIS2();}
-  resetClockInstant407():void{if(!this.gameplaySceneControls||!this.snapshot)return;visualSkyClock407(this.snapshot).reset(currentHighResolutionTimestampMilliseconds());this.syncClock407();this.applyClockORBVIS2();}
+  resetClockInstant407():void{if(!this.gameplaySceneControls||!this.snapshot)return;visualSkyClock407(this.snapshot).reset(currentHighResolutionTimestampMilliseconds());this.runtime?.resetDecorativeClock407?.();this.syncClock407();this.applyClockORBVIS2();}
   readonly clockSpeedIndexORBVIS2=signal(3);
   readonly clockDirectionORBVIS2=signal<1|-1>(1);
   readonly clockPausedORBVIS2=signal(false);
@@ -908,7 +912,7 @@ export class SystemScene
   resetClockRateORBVIS2():void{this.clockSpeedIndexORBVIS2.set(3);this.clockDirectionORBVIS2.set(1);this.applyClockORBVIS2();}
   private applyClockORBVIS2():void{
     if(this.gameplaySceneControls&&this.snapshot){const clock=visualSkyClock407(this.snapshot),now=currentHighResolutionTimestampMilliseconds();
-      if(clock.state.mode==='PHYSICAL'&&this.clockMode407()==='INSPECTION')clock.setInspectionRate(this.snapshot.simulation.playbackDaysPerRealSecond,now);
+      if(clock.state.mode!==this.clockMode407()&&this.clockMode407()==='INSPECTION')clock.setInspectionRate(systemSceneInspectionRate407(this.snapshot),now);
       clock.configure({mode:this.clockMode407(),factor:this.clockSpeedORBVIS2(),direction:this.clockDirectionORBVIS2(),paused:this.clockPausedORBVIS2()},now);}
     this.runtime?.setClockRateORBVIS2?.(this.clockPausedORBVIS2()?0:this.clockSpeedORBVIS2()*this.clockDirectionORBVIS2());
   }
@@ -932,6 +936,10 @@ export class SystemScene
     if(this.runtime.navigateToObjectORBVIS2?.(id)){
       this.focusedLaboratoryStarSignal.set(null);
       this.trackingSelectionSignal.set({bodyId:id,kind:entry.kind,label:entry.label,title:entry.title});
+      if(entry.kind==='artificial' && entry.category==='Megaestaciones orbitales'){
+        this.manualFreeWheelSignalORBVIS1R6.set(false);
+        this.runtime?.setManualFreeWheelORBVIS1R6?.(false);
+      }
       this.planetNavigatorOpenSignalORBVIS1R6.set(false);
     }
   }
@@ -1589,7 +1597,13 @@ export class SystemScene
         this.manualFreeWheelSignalORBVIS1R6.set(false);
         this.runtime?.setManualFreeWheelORBVIS1R6?.(false);
       }
-      this.runtime?.holdTrackingFramingORBVIS1R9HF2?.();
+      // HF10: a mega-station fiche is modal. Returning to the scene after
+      // explicitly following the station must let its approach finish, not
+      // freeze the old target before the first animation frame.
+      const centeringHub = previous.kind==='artificial' &&
+        this.trackingSelectionSignal()?.bodyId===previous.bodyId &&
+        !!this.runtime?.readColonialHubVISCIV7?.(previous.bodyId);
+      if(!centeringHub)this.runtime?.holdTrackingFramingORBVIS1R9HF2?.();
     }
     this.startCameraDistanceORBVIS1R4();
     this.bodySelectionChange.emit(selection);
@@ -1637,7 +1651,8 @@ export class SystemScene
       this.trackingSelectionSignal.set(
         selection,
       );
-      if(selection.kind==='ship'){
+      if(selection.kind==='ship' || (selection.kind==='artificial' &&
+        !!this.runtime?.readColonialHubVISCIV7?.(selection.bodyId))){
         this.manualFreeWheelSignalORBVIS1R6.set(false);
         this.runtime?.setManualFreeWheelORBVIS1R6?.(false);
       }
@@ -2478,6 +2493,7 @@ class ThreeSystemSceneRuntime
     readonly star: SystemSceneBodySnapshot;
     readonly group: THREE.Group;
     readonly layers: readonly StellarOpticalLayerORBVIS1R3[];
+    readonly photosphere?: THREE.Mesh;
     readonly tier: number;
   }> = [];
   private readonly stellarOpticsCameraORBVIS1R3 = new THREE.Vector3();
@@ -2485,6 +2501,8 @@ class ThreeSystemSceneRuntime
   private readonly stellarOpticsViewORBVIS1R3 = new THREE.Vector3();
   private readonly stellarOpticsOccultorORBVIS1R3 = new THREE.Vector3();
   private readonly stellarOpticsScaleORBVIS1R3 = new THREE.Vector3();
+  private readonly lunarvisMoonPositionHF2 = new THREE.Vector3();
+  private readonly lunarvisHostPositionHF2 = new THREE.Vector3();
 
   private readonly bodyLodBindings =
     new Map<string, SystemSceneBodyLodBindingV1>();
@@ -2943,6 +2961,16 @@ class ThreeSystemSceneRuntime
     true;
   private orbvis2Context=false;
   private visualClock407:SkyClock407|null=null;
+  private readonly inspectionScope407=new SystemSceneInspectionScope407();
+  private decorativeClock407:SystemSceneDecorativeClock407|null=null;
+  private decorativeDay407=0;
+  private trafficDay407():number{return this.decorativeClock407?this.decorativeDay407:this.lightingSimulationDay;}
+  resetDecorativeClock407():void{
+    const clock=this.decorativeClock407;if(!clock)return;
+    const now=this.activeTime.project(currentHighResolutionTimestampMilliseconds());
+    clock.reset(now);this.decorativeDay407=clock.read(now);
+    if(this.visualClock407){this.applySimulationDay(this.visualClock407.read(currentHighResolutionTimestampMilliseconds()));this.renderFrame();}
+  }
   setOrbvis2Context(enabled:boolean):void{this.orbvis2Context=enabled;}
   private labelsEnabledORBVIS2=false;
   private dysonShipMarkersEnabled=false;
@@ -2970,7 +2998,9 @@ class ThreeSystemSceneRuntime
   private readonly labelViewORBVIS2=new THREE.Vector3();
   private readonly artificialObjectsORBVIS2=new Map<string,{entry:Orbvis2Destination;group:THREE.Group;radius:number}>();
   setClockRateORBVIS2(rate:number):void {
-    this.simulationClock?.setRate(rate,this.activeTime.project(currentHighResolutionTimestampMilliseconds()));
+    const now=this.activeTime.project(currentHighResolutionTimestampMilliseconds());
+    this.simulationClock?.setRate(rate,now);
+    if(this.decorativeClock407){this.decorativeClock407.setRate(rate,now);this.decorativeDay407=this.decorativeClock407.read(now);}
   }
   setLabelsORBVIS2(visible:boolean):void {
     if(this.labelsEnabledORBVIS2===visible)return;
@@ -3034,25 +3064,29 @@ class ThreeSystemSceneRuntime
         ? {simulationDay:this.visualClock407.read(realTimestampMilliseconds)}
         : this.simulationClock.read(activeTimestampMilliseconds);
 
-      this.applySimulationDay(
-        simulationState.simulationDay,
-      );
+      if(this.decorativeClock407)this.decorativeDay407=this.decorativeClock407.read(activeTimestampMilliseconds);
+      // 40.7-HF5: publish one complete pose per animation frame, even in
+      // systems WITHOUT a Dyson fleet. OrbitControls emits change synchronously
+      // while tracking; an intermediate render must not publish that pose.
+      this.trafficFrameInProgressHF9=true;
+      try {
+        this.applySimulationDay(simulationState.simulationDay);
+        this.prepareLocalFrameHF5();
+        const followingShip=!!(this.trackedBodyId&&this.dysonTraffic?.readShip(this.trackedBodyId));
+        // A followed ship needs its new route position before the camera moves.
+        // Otherwise preserve fleet LOD evaluation against the updated camera.
+        if(followingShip)this.prepareTrafficFrameHF9(true,true,true);
+        this.updateTrackedBodyCamera(activeTimestampMilliseconds);
+        if(followingShip)this.dysonTraffic?.present(this.camera,this.canvas.clientHeight);
+        else this.prepareTrafficFrameHF9(true,true);
+        this.renderFrame(true,true);
+      } finally {this.trafficFrameInProgressHF9=false;}
 
       if (this.onSimulationDay &&
           realTimestampMilliseconds - this.lastTelemetryTimestamp >= 250) {
         this.lastTelemetryTimestamp = realTimestampMilliseconds;
         this.onSimulationDay(simulationState.simulationDay);
       }
-
-      // HF9: prepare the local orbital layout and fleet exactly once before
-      // tracking. The camera, line and markers must consume the same pose.
-      const followingShip=!!(this.trackedBodyId&&this.dysonTraffic?.readShip(this.trackedBodyId));
-      this.trafficFrameInProgressHF9=!!this.dysonTraffic;
-      try {
-        if(followingShip)this.prepareTrafficFrameHF9(true);
-        this.updateTrackedBodyCamera(activeTimestampMilliseconds);
-      } finally {this.trafficFrameInProgressHF9=false;}
-      this.renderFrame(followingShip,true);
     };
 
   private disposed =
@@ -3203,7 +3237,7 @@ class ThreeSystemSceneRuntime
         canvas,
         () => {
           // OrbitControls emits change synchronously during tracking. Do not
-          // re-enter orbital layout/flight calculation mid-frame.
+          // re-enter orbital layout/flight calculation mid-frame, fleet or not.
           if(!this.trafficFrameInProgressHF9)this.renderFrame();
         },
         (clientX, clientY) => {
@@ -3309,8 +3343,19 @@ class ThreeSystemSceneRuntime
 
     this.assertAlive();
     if(this.orbvis2Context)snapshot=orbvis2ScaleSceneMoons(snapshot);
+    const previousClock407=this.visualClock407;
     this.visualClock407=this.orbvis2Context?visualSkyClock407(snapshot):null;
-    if(this.visualClock407?.state.mode==='PHYSICAL'){this.visualClock407.setInspectionRate(snapshot.simulation.playbackDaysPerRealSecond,currentHighResolutionTimestampMilliseconds());}
+    if(this.visualClock407){
+      const now=currentHighResolutionTimestampMilliseconds();
+      // On entry the shared clock can still carry the surface inspection rate.
+      // Rebase its slope, not its instant, in BOTH modes.
+      this.inspectionScope407.bind(this.visualClock407,systemSceneInspectionRate407(snapshot),now);
+      if(!this.decorativeClock407||previousClock407!==this.visualClock407)
+        this.decorativeClock407=new SystemSceneDecorativeClock407(snapshot.simulation.epochSimulationDay,snapshot.simulation.playbackDaysPerRealSecond);
+      const activeNow=this.activeTime.project(now),state=this.visualClock407.state;
+      this.decorativeClock407.setRate(state.paused?0:state.direction*state.factor,activeNow);
+      this.decorativeDay407=this.decorativeClock407.read(activeNow);
+    }else{this.inspectionScope407.release(currentHighResolutionTimestampMilliseconds());this.decorativeClock407=null;}
 
     assertSystemSceneProjectionSnapshot(
       snapshot,
@@ -3952,7 +3997,7 @@ class ThreeSystemSceneRuntime
       null;
     this.simulationClock =
       null;
-    this.motionById.clear();this.moonMotion407.clear();
+    this.motionById.clear();this.moonMotion407.clear();this.inspectionScope407.release(currentHighResolutionTimestampMilliseconds());this.decorativeClock407=null;this.visualClock407=null;
 
     this.clearFrameObjects();
     this.giantAtmosphereFineSphereVISCATM1c?.dispose();
@@ -3996,7 +4041,7 @@ class ThreeSystemSceneRuntime
       if(!this.layerVisibility.artificialSatellites)return false;
       const fleet=this.dysonTraffic!;
       if(!fleet.readShipPosition(bodyId,this.trackedWorldPosition))return false;
-      if(this.viscorbLocalPresentation.hostId!==null){this.viscorbLocalPresentation.endImmediately();this.applySimulationDay(this.lightingSimulationDay);fleet.update(this.lightingSimulationDay,this.camera,this.canvas.clientHeight);}
+      if(this.viscorbLocalPresentation.hostId!==null){this.viscorbLocalPresentation.endImmediately();this.applySimulationDay(this.lightingSimulationDay);fleet.update(this.trafficDay407(),this.camera,this.canvas.clientHeight);}
       if(!fleet.readShipPosition(bodyId,this.trackedWorldPosition))return false;
       this.trackedBodyId=bodyId;
       this.cameraController.setManualFreeWheelORBVIS1R6(false);
@@ -4008,7 +4053,10 @@ class ThreeSystemSceneRuntime
       if(!objectHierarchyVisible(artificial.group))return false;
       if(this.viscorbLocalPresentation.hostId!==null){this.viscorbLocalPresentation.endImmediately();this.applySimulationDay(this.lightingSimulationDay);}
       this.scene.updateMatrixWorld(true);artificial.group.getWorldPosition(this.trackedWorldPosition);
-      this.trackedBodyId=bodyId;this.cameraController.beginBodyTracking(this.trackedWorldPosition,artificial.radius,artificial.radius,null);
+      this.trackedBodyId=bodyId;
+      if(artificial.entry.category==='Megaestaciones orbitales'){
+        this.cameraController.beginOrbitalStationTracking(this.trackedWorldPosition,artificial.radius);
+      }else this.cameraController.beginBodyTracking(this.trackedWorldPosition,artificial.radius,artificial.radius,null);
       this.updateAnimationLoop();this.renderFrame();return true;
     }
 
@@ -5519,7 +5567,7 @@ class ThreeSystemSceneRuntime
       light,
     );
 
-    this.stellarOpticsORBVIS1R3.push({star, group, tier:1,
+    this.stellarOpticsORBVIS1R3.push({star, group, photosphere, tier:1,
       layers:[bindStellarOpticalLayerORBVIS1R3(bloom,'core'),
         bindStellarOpticalLayerORBVIS1R3(aureole,'inner'),
         bindStellarOpticalLayerORBVIS1R3(corona,'outer'),
@@ -6148,51 +6196,7 @@ class ThreeSystemSceneRuntime
     seed: number,
     manifest: ReturnType<typeof buildSystemSceneOrbitalInfrastructureManifestVISCIV6e>,
   ): SystemSceneColonialHubPlanVISCIV7 | null {
-    const dysonPlan = this.currentSnapshot?.visualDysonPlans?.find(
-      plan => plan.natalPlanetId === planet.id && plan.tier === 'VERY_ADVANCED',
-    ) ?? null;
-    if (dysonPlan === null) {
-      return null;
-    }
-    const moons = this.currentSnapshot?.moons.filter(moon => moon.hostPlanetId === planet.id) ?? [];
-    const maxMoonOrbitScene = moons.reduce((maxOrbit, moon) => {
-      const orbit = this.currentSnapshot?.orbits.find(entry => entry.id === moon.orbitId);
-      return Math.max(maxOrbit, orbit?.semiMajorScene ?? 0);
-    }, 0);
-    const maxInfraOrbitPlanetRadii = Math.max(
-      0,
-      ...manifest.satellites.map(plan => plan.orbitRadiusPlanetRadii),
-      ...manifest.stations.map(plan => plan.orbitRadiusPlanetRadii),
-      ...manifest.rings.map(plan => plan.orbitRadiusPlanetRadii),
-    );
-    const orbitRadiusPlanetRadii = maxMoonOrbitScene > 0
-      ? Math.max(8, (maxMoonOrbitScene / Math.max(planet.radiusScene, 1e-6)) * 2)
-      : Math.max(10, maxInfraOrbitPlanetRadii * 3);
-    const s1 = ((Math.imul((seed ^ 0x51f15e1d) >>> 0, 0x7feb352d) >>> 0) / 4294967295);
-    const s2 = ((Math.imul((seed ^ 0x12d4a391) >>> 0, 0x846ca68b) >>> 0) / 4294967295);
-    const s3 = ((Math.imul((seed ^ 0x7a91d25b) >>> 0, 0x27d4eb2d) >>> 0) / 4294967295);
-    const speed = ((s1 < 0.5 ? -1 : 1) * (0.035 + 0.02 * s2)) / Math.max(6, orbitRadiusPlanetRadii * 0.75);
-    const palette = dysonPlan.design.style === 'HUMANOID'
-      ? { hull: '#d3e2ec', line: '#8ec8ff' }
-      : dysonPlan.design.style === 'REPTILIAN'
-        ? { hull: '#c8b192', line: '#ffbb79' }
-        : { hull: '#bad3be', line: '#b6ffbe' };
-    return Object.freeze({
-      id: `${planet.id}:colonial-hub`,
-      natalPlanetId: planet.id,
-      founderSpeciesId: dysonPlan.founderSpeciesId,
-      lineage: dysonPlan.design.style,
-      structure: dysonPlan.design.structure,
-      orbitRadiusPlanetRadii,
-      inclinationRadians: (s2 - 0.5) * 0.48,
-      ascendingNodeRadians: s3 * Math.PI * 2,
-      phaseRadians: s1 * Math.PI * 2,
-      angularSpeedRadiansPerDay: speed,
-      stationScaleScene: planet.radiusScene * .24,
-      hullColorHex: palette.hull,
-      lineColorHex: palette.line,
-      lineOpacity01: 0.40,
-    });
+    return buildColonialHubPlanHF5(this.currentSnapshot,planet,seed,manifest);
   }
 
   private addMoon(
@@ -6846,9 +6850,14 @@ class ThreeSystemSceneRuntime
         objectHierarchyVisible(
           group,
         );
+      const calibratedRadius = visible && group.scale.x !== 1
+        ? this.viscorbLocalPresentation.calibratedMoonRadiusLunarvis1(this.selectionProxyBodyIds[index]!)
+        : undefined;
       const radius =
         visible
-          ? this.selectionProxyRadii[index]! * group.scale.x
+          ? calibratedRadius === undefined
+            ? this.selectionProxyRadii[index]! * group.scale.x
+            : systemScenePickingRadiusScene('moon',calibratedRadius)
           : 1e-6;
 
       if (visible) {
@@ -7197,7 +7206,8 @@ class ThreeSystemSceneRuntime
     const sceneScale =
       snapshot.scale;
     this.lightingSimulationDay = simulationDay;
-    for (const visual of this.dysonVisuals) visual.update(simulationDay);
+    const decorativeDay=this.trafficDay407();
+    for (const visual of this.dysonVisuals) visual.update(decorativeDay);
 
     for (
       const body
@@ -7275,11 +7285,11 @@ class ThreeSystemSceneRuntime
       binding.orbitPivot.rotation.y =
         binding.basePhaseRadians +
         binding.angularSpeedRadiansPerDay *
-          (simulationDay - snapshot.simulation.epochSimulationDay);
+          (decorativeDay - snapshot.simulation.epochSimulationDay);
       if (binding.ringVisualVISCIV6g) {
         updateOrbitalRingTrafficVISCIV6k(
           binding.ringVisualVISCIV6g,
-          simulationDay - snapshot.simulation.epochSimulationDay,
+          decorativeDay - snapshot.simulation.epochSimulationDay,
         );
       }
     }
@@ -7385,9 +7395,9 @@ class ThreeSystemSceneRuntime
       // R5: the R4 neutron-only tier returns zero for black holes. Their
       // canonical accretion shaders therefore became completely static.
       visual.update(kind === ExtremeType.STELLAR_MASS_BLACK_HOLE
-        ? compactBlackHoleDiskTimeSTARVIS2R5(simulationDay, playbackDaysPerRealSecond)
+        ? compactBlackHoleDiskTimeSTARVIS2R5(decorativeDay, playbackDaysPerRealSecond)
         : compactVisualTimeSTARVIS2R4(
-          kind as Parameters<typeof compactVisualTimeSTARVIS2R4>[0], simulationDay,
+          kind as Parameters<typeof compactVisualTimeSTARVIS2R4>[0], decorativeDay,
           playbackDaysPerRealSecond,
           Number(visual.root.userData['genesisLaboratoryRotationSeconds'] ?? 10)));
     }
@@ -9379,12 +9389,41 @@ class ThreeSystemSceneRuntime
     scale: SystemSceneScaleSnapshot,
   ): THREE.Vector3 => this.positionFromContributions(contributions, day, scale);
 
-  /** Camera-dependent presentation of existing STARVIS sprites. Does not
-   * inspect orbit visibility, alter the camera, or write body/light state. */
+  /** Local scientific scene only: a tracked natural moon of a solid host.
+   * Do not substitute render distances for unresolved physical ephemerides. */
+  private lunarvisStellarScopeHF2(): {weight:number;moonAu:readonly [number,number,number];
+    lunarDistanceAu:number;cameraMoonDistance:number}|null {
+    const snapshot=this.currentSnapshot;
+    if(!this.orbvis2Context||!snapshot||!this.trackedBodyId)return null;
+    const moon=this.bodySnapshotById.get(this.trackedBodyId);
+    if(moon?.kind!=='moon'||!this.isBodySnapshotVisible(moon))return null;
+    const host=this.bodySnapshotById.get(moon.hostPlanetId);
+    if(host?.kind!=='planet'||lunarvisSolidHostRadius(host.surfaceStyle,host.giantAtmosphere,
+      host.physicalRadiusEarthCOLVIS1)===undefined)return null;
+    const moonObject=this.animatedBodies.get(moon.id),hostObject=this.animatedBodies.get(host.id);
+    if(!moonObject||!hostObject)return null;
+    moonObject.getWorldPosition(this.lunarvisMoonPositionHF2);
+    hostObject.getWorldPosition(this.lunarvisHostPositionHF2);
+    const cameraMoonDistance=this.lunarvisMoonPositionHF2.distanceTo(this.stellarOpticsCameraORBVIS1R3);
+    const weight=lunarvisLocalStellarWeightHF2(cameraMoonDistance,
+      this.lunarvisMoonPositionHF2.distanceTo(this.lunarvisHostPositionHF2));
+    if(weight<=0||!moon.motionContributions.length||
+      !moon.motionContributions.every(part=>this.motionById.has(part.motionId))||
+      !host.motionContributions.every(part=>this.motionById.has(part.motionId)))return null;
+    const moonAu=v2PhysicalPositionAu(moon.motionContributions,snapshot.motions,this.lightingSimulationDay);
+    const hostAu=v2PhysicalPositionAu(host.motionContributions,snapshot.motions,this.lightingSimulationDay);
+    const lunarDistanceAu=Math.hypot(moonAu[0]-hostAu[0],moonAu[1]-hostAu[1],moonAu[2]-hostAu[2]);
+    return lunarDistanceAu>0&&Number.isFinite(lunarDistanceAu)?{weight,moonAu,lunarDistanceAu,cameraMoonDistance}:null;
+  }
+
+  /** Camera-dependent presentation of existing STARVIS sprites and the
+   * ordinary-star photosphere only. Never scale the parent group (light,
+   * Dyson geometry, picking and eclipse radius use the original group). */
   private updateStellarOpticsORBVIS1R3(): void {
     if (!this.stellarOpticsEnabledORBVIS1R3 || this.stellarOpticsORBVIS1R3.length === 0) return;
     this.camera.updateMatrixWorld(true);
     this.camera.getWorldPosition(this.stellarOpticsCameraORBVIS1R3);
+    const localScopeHF2=this.lunarvisStellarScopeHF2();
     for (const binding of this.stellarOpticsORBVIS1R3) {
       binding.group.getWorldPosition(this.stellarOpticsDirectionORBVIS1R3);
       this.stellarOpticsViewORBVIS1R3.copy(this.stellarOpticsDirectionORBVIS1R3)
@@ -9393,17 +9432,33 @@ class ThreeSystemSceneRuntime
       const distance = this.stellarOpticsDirectionORBVIS1R3.length();
       const depth = -this.stellarOpticsViewORBVIS1R3.z;
       const radius = binding.star.radiusScene;
+      let discScaleHF2=1,pointFloorScaleHF2=1;
+      const snapshot=this.currentSnapshot;
+      if(localScopeHF2&&snapshot&&binding.photosphere&&binding.star.sourceRadiusSolar!==undefined&&
+        binding.star.motionContributions.every(part=>this.motionById.has(part.motionId))){
+        const native=v2PhysicalPositionAu(binding.star.motionContributions,snapshot.motions,this.lightingSimulationDay);
+        const moon=localScopeHF2.moonAu;
+        const scale=lunarvisStellarScaleHF2(localScopeHF2.weight,
+          Math.hypot(native[0]-moon[0],native[1]-moon[1],native[2]-moon[2]),
+          localScopeHF2.lunarDistanceAu,binding.star.sourceRadiusSolar,distance,radius,localScopeHF2.cameraMoonDistance);
+        discScaleHF2=scale.discScale;pointFloorScaleHF2=scale.pointFloorScale;
+      }
+      // Always start from the immutable snapshot radius, including on exit.
+      // No previous-frame multiplication: paused frames cannot oscillate.
+      binding.photosphere?.scale.setScalar(radius*discScaleHF2);
+      const visualRadiusHF2=radius*discScaleHF2;
       const units = depth > this.camera.near && depth < this.camera.far
         ? stellarSceneUnitsPerPixelORBVIS1R3(depth,this.camera.projectionMatrix.elements[5]!,this.viewportHeightPixels)
         : 0;
-      const weight = units > 0 ? stellarPointWeightORBVIS1R3(2*radius/units) : 0;
+      const referenceWeightHF2=units>0?stellarPointWeightORBVIS1R3(2*radius/units):0;
+      const weight = units > 0 ? stellarPointWeightORBVIS1R3(2*visualRadiusHF2/units) : 0;
       const energy = stellarPointEnergyORBVIS1R3(binding.star.sourceLuminositySolar,
         distance,binding.star.starvisFamily,binding.tier);
       let transmission = 1;
       // A conservative screen bound includes all four texture extents (40px
       // maximum point-mode floor). Offscreen stars do not need a body scan.
       let opticalDiameter = 40*units;
-      for (const layer of binding.layers) opticalDiameter = Math.max(opticalDiameter,layer.baseDiameter);
+      for (const layer of binding.layers) opticalDiameter = Math.max(opticalDiameter,layer.baseDiameter*discScaleHF2);
       const halfExtent = opticalDiameter*.5;
       const mayReachViewport = units > 0 &&
         Math.abs(this.stellarOpticsViewORBVIS1R3.x) <= depth/this.camera.projectionMatrix.elements[0]!+halfExtent &&
@@ -9430,18 +9485,24 @@ class ThreeSystemSceneRuntime
         }
       }
       for (const layer of binding.layers) {
-        applyStellarOpticalLayerORBVIS1R3(layer,units,weight,energy,transmission);
+        applyStellarOpticalLayerORBVIS1R3(layer,units,weight,energy,transmission,discScaleHF2,pointFloorScaleHF2,referenceWeightHF2);
       }
     }
   }
 
-  private prepareTrafficFrameHF9(continuous:boolean):void {
+  private prepareLocalFrameHF5():void {
     this.viscorbLocalPresentation.update(
       this.lightingSimulationDay,
       typeof performance === 'undefined' ? 0 : performance.now(),
       this.projectLocalMotion389,
     );
-    this.dysonTraffic?.update(this.lightingSimulationDay,this.camera,this.canvas.clientHeight,undefined,continuous);
+  }
+
+  private prepareTrafficFrameHF9(continuous:boolean,localPrepared=false,deferPresentation=false):void {
+    // Input/resize/worker renders still prepare their own local pose. Animated
+    // frames already did so before tracking, and must not blend it a second time.
+    if(!localPrepared)this.prepareLocalFrameHF5();
+    this.dysonTraffic?.update(this.trafficDay407(),this.camera,this.canvas.clientHeight,undefined,continuous,deferPresentation);
   }
 
   private renderFrame(trafficPrepared=false,continuousTraffic=false):

@@ -44,7 +44,7 @@ for (const moons of scenarios) {
 }
 check(Math.abs(.102-.12*.85)<1e-12,'mínimo SystemScene escalado');
 check(Math.abs(5.1-6*.85)<1e-12,'máximo SystemScene escalado');
-check(system.includes('sizeScale: Math.max(0.102, Math.min(5.1,'),'escala local de SystemScene comparte reducción');
+check(system.includes('Math.max(0.102, Math.min(5.1,'),'escala local de SystemScene comparte reducción');
 check(specs[1].includes('previousMoonRadius1a'),'regresión VISCORB.1a explícita');
 check(source.includes('LOCAL_MOON_READABILITY_FLOOR_VISCORB1B'),'mínimo del helper actualizado');
 check(!source.includes('LOCAL_MOON_READABILITY_FLOOR_VISCORB1A'),'sin constantes anteriores activas');

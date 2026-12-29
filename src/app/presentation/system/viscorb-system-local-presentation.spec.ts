@@ -67,6 +67,32 @@ describe('GENESIS VISCORB.1 · escena local sin duplicación de cuerpos',()=>{
     expect(d.line.scale.x).toBe(1);
     expect((d.line.material as THREE.LineBasicMaterial).opacity).toBeCloseTo(0.3);
   });
+  it('40.7-HF6: mantiene la escala, posición y opacidad estables tras finalizar la transición',()=>{
+    const d=scenario();const controller=new ViscorbSystemLocalPresentationV1();
+    const objects=new Map([[d.planet.id,d.planetGroup],[d.moon.id,d.moonGroup]]);
+    const lines=new Map([[d.orbit.id,d.line]]);
+    controller.begin(d.planet,[d.planet],[d.moon],[d.orbit],{} as SystemSceneScaleSnapshot,objects,lines);
+    const projector=()=>new THREE.Vector3(1.2,0,0);
+    const read=()=>[...d.moonGroup.position.toArray(),...d.moonGroup.scale.toArray(),
+      ...d.line.position.toArray(),...d.line.scale.toArray(),(d.line.material as THREE.LineBasicMaterial).opacity];
+    let ms=0;
+    for(;ms<=1200;ms+=16)controller.update(0,ms,projector);
+    const settled=read();
+    for(const delta of [0,8,16,33,66,80,150,16,0,8,16,33]){
+      ms+=delta;controller.update(0,ms,projector);expect(read()).toEqual(settled);
+    }
+    controller.release();controller.update(0,ms,projector);ms+=80;controller.update(0,ms,projector);
+    expect(read()).not.toEqual(settled);
+    expect(controller.resume(d.planet.id)).toBe(true);
+    for(let i=0;i<80;i++){ms+=16;controller.update(0,ms,projector);}
+    expect(read()).toEqual(settled);
+    for(let i=0;i<60;i++){ms+=16;controller.update(0,ms,projector);expect(read()).toEqual(settled);}
+    controller.release();for(let i=0;i<80;i++){ms+=16;controller.update(0,ms,projector);}
+    expect(controller.hostId).toBeNull();
+    expect(d.moonGroup.scale.toArray()).toEqual([1,1,1]);
+    expect(d.line.scale.toArray()).toEqual([1,1,1]);
+    expect((d.line.material as THREE.LineBasicMaterial).opacity).toBeCloseTo(0.3);
+  });
   it('no fabrica lunas para un planeta sin satélites conocidos',()=>{
     const d=scenario(); const controller=new ViscorbSystemLocalPresentationV1();
     expect(controller.begin(d.planet,[d.planet],[],[],{} as SystemSceneScaleSnapshot,

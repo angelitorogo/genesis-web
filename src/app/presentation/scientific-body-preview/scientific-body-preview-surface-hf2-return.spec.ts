@@ -2,8 +2,15 @@ import {describe,expect,it,vi} from 'vitest';
 import * as THREE from 'three';
 import {ScientificBodyPreview} from './scientific-body-preview';
 import {surfaceRegion39} from '../surface-scene/surface-coordinates-39';
+import {SkyClock407} from '../../simulation/astronomy/sky-clock-407';
 
-function signalDouble<T>(value:T){return Object.assign(()=>value,{set:(v:T)=>{value=v;}});}
+// Mirror the WritableSignal operations used by the production component.
+function signalDouble<T>(value:T){
+  return Object.assign(()=>value,{
+    set:(v:T)=>{value=v;},
+    update:(updater:(current:T)=>T)=>{value=updater(value);},
+  });
+}
 
 /** Production capture and close paths, without allocating a WebGL context. */
 function fixture(autoRotate=false){
@@ -93,6 +100,22 @@ describe('GENESIS 39.2-HF2 — retorno a la ficha orbital',()=>{
       f.component.exitColonyInspectionCOLVIS2();
       expect(orbitalRoot.visible).toBe(visible);expect(guide.visible).toBe(true);
       expect(f.camera.position.toArray()).toEqual(f.initialCamera.position.toArray());
+    }finally{f.dispose();}
+  });
+  it.each([false,true])('el reloj superficial compartido no sustituye la fase ni la pausa de la ficha: %s',autoRotate=>{
+    const f=fixture(autoRotate),c=f.component;
+    try{
+      const clock=new SkyClock407(100,.3);
+      clock.configure({mode:'PHYSICAL',factor:720,direction:-1,paused:true},0);
+      Object.assign(c,{visualClock407:clock,sharedClockFactor407:signalDouble<number|null>(720)});
+      f.enter();c.exitColonyInspectionCOLVIS2();
+      expect(c['localSimulationDay']).toBe(34);expect(c['localSpinSimulationDay']).toBe(12);
+      expect(c.autoRotate()).toBe(autoRotate);
+      expect(f.camera.position.toArray()).toEqual(f.initialCamera.position.toArray());
+      expect(clock.state).toEqual({mode:'PHYSICAL',factor:720,direction:-1,paused:true});
+      c.toggleAutoRotate();expect(c.autoRotate()).toBe(!autoRotate);
+      expect(clock.state.paused).toBe(true);
+      c['applyVisualDay407'](999);expect(c['localSimulationDay']).toBe(34);
     }finally{f.dispose();}
   });
   it('no traslada la cámara guardada a una nueva escena',()=>{

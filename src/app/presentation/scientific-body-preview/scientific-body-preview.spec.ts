@@ -541,12 +541,16 @@ describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
       const faster=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf12-faster"]')!;
       const speed=root.querySelector('[data-testid="colsurf-n2-hf12-speed"]')!;
       expect(slower.disabled).toBe(true);expect(speed.textContent).toContain('×1');
-      expect(speed.textContent).not.toContain('+×');expect(speed.textContent).toContain('Avance');
+      expect(speed.textContent?.trim()).toBe('×1');
       const rate=root.querySelector('[data-testid="sky-clock-rate-401"]')!;
       expect(rate.textContent).toContain('24 horas de reproducción');
-      expect(root.querySelector('[data-testid="sky-clock-mode-help-401"]')?.textContent).toContain('independiente del período físico');
+      const modeHelp=root.querySelector('[data-testid="sky-clock-mode-help-401"]')?.textContent;
+      expect(modeHelp).toContain('facilitar la exploración del cielo');
+      expect(modeHelp).toContain('no representa necesariamente la duración física del día');
       root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-animation-pause"]')!.click();fixture.detectChanges();
-      expect(component.colonyAnimationPausedN2()).toBe(true);expect(speed.textContent).toContain('En pausa');
+      expect(component.colonyAnimationPausedN2()).toBe(true);expect(speed.textContent?.trim()).toBe('×1');
+      expect(speed.getAttribute('aria-label')).toBe('Velocidad en pausa');
+      expect(root.querySelector('[data-testid="colsurf-n2-animation-pause"]')?.textContent).toContain('Reanudar reloj');
       for(const value of [12,60,240,720,2880]){faster.click();fixture.detectChanges();expect(component.colonySpeedHF12().factor).toBe(value);expect(component.colonyAnimationPausedN2()).toBe(true);}
       const reverse=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf15-reverse"]')!;
       const forward=root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-hf15-forward"]')!;
@@ -559,9 +563,10 @@ describe('GENESIS COLSURF.N2-HF12 · controles coloniales',()=>{
       expect(slower.disabled).toBe(true);
       root.querySelector<HTMLButtonElement>('[data-testid="colsurf-n2-animation-pause"]')!.click();fixture.detectChanges();
       expect(component.colonyAnimationPausedN2()).toBe(false);expect(component.colonySpeedHF12().factor).toBe(1);
-      expect(component.colonyTimeDirectionHF15()).toBe(-1);expect(speed.textContent).toContain('Retroceso');
+      expect(component.colonyTimeDirectionHF15()).toBe(-1);expect(speed.textContent?.trim()).toBe('−×1');
       forward.click();fixture.detectChanges();expect(component.colonyTimeDirectionHF15()).toBe(1);
       expect(forward.getAttribute('aria-pressed')).toBe('true');
+      expect(speed.textContent?.trim()).toBe('×1');
       fixture.destroy();
     }finally{getContext.mockRestore();}
   });

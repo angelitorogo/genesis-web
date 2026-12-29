@@ -1,0 +1,9 @@
+# GENESIS 40.7-LUNARVIS.1-HF6 — Órbita exterior coherente de megaestaciones
+
+Base: LUNARVIS.1-HF5, con HF11R1 y correcciones anteriores. La órbita VISCIV.7 se calculaba sobre el semieje comprimido de la escena. El seguimiento del planeta amplía las órbitas lunares mediante VISCORB sin ampliar la trayectoria de la terminal. La ficha además limitaba su radio a 4,85 unidades; el cielo interpretaba los radios de escena como radios nativos.
+
+La autoridad compartida del plan conserva como mínimo el radio anterior y lo sitúa por fuera de las envolventes de las órbitas lunares de la escena general, inspección local y ficha (factor mínimo 1,5 sobre el mayor apocentro con margen para el disco). Conserva la fase, inclinación, nodo, velocidad angular y el modelo original. La ficha elimina su compresión y amplía el encuadre cuando se solicita explícitamente. En el cielo el mismo criterio se convierte al radio nativo del sistema lunar, con protección frente a modelos parciales; no es una efeméride física medida de la infraestructura. El punto de observación se mantiene sin alterar, de modo que la perspectiva puede alinear u ocultar la estación tras el planeta.
+
+No cambia la proyección de lunas, las capas ópticas, la física, luces ni eclipses. Sin datos nativos completos se mantiene la protección de los datos disponibles. La distancia visual puede aumentar respecto al original si este no queda fuera de las órbitas locales. No se modifica persistencia, no requiere reindexación.
+
+Validación ejecutada: auditoría HF6 8652 comprobaciones; HF5 2905; HF10 1664; HF4 2635; LUNARVIS.1 18764; HF3R1 6781; HF11 4331; estabilidad 62996; encuadre 26514; reloj 32636 más 64. Son pruebas CPU/contratos con transpilation aislada, no un build Angular ni pruebas WebGL. Se añaden casos Vitest de fase/radio, pendientes de ejecución con dependencias. La geometría concreta de Xephus y el resultado gráfico se deben comprobar en la instalación del usuario.

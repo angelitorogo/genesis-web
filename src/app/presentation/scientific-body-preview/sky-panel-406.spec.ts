@@ -24,7 +24,7 @@ describe('GENESIS 40.6 · panel estacional',()=>{
     const seasonal=skyPanel406(input,[{id:'internal-star',title:'Estrella confirmada'}],'INSPECTION');
     const old=skyPanel401(options),current=skyPanel401({...options,season406:seasonal});
     expect(current.rows).toEqual(old.rows);expect(current.stars).toEqual(old.stars);expect(current.season406).toEqual(seasonal);
-    expect(seasonal.rows.find(r=>r.label==='Referencia temporal')?.value).toContain('ciclo visual');
+    expect(seasonal.rows.find(r=>r.label==='Referencia temporal')?.value).toContain('ritmo de exploración');
   });
   it('labels unknown emission without inventing daylight or combining hours in a complex system',()=>{
     const panel=skyPanel406({...input,simple:false,expectedIds:['internal-star','missing'],sources:[{...input.sources[0]!,luminositySolar:null}]},[{id:'internal-star',title:'Estrella A'},{id:'missing',title:'Estrella B'}],'PHYSICAL');

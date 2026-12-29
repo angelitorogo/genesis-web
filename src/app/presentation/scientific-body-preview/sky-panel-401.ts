@@ -47,7 +47,7 @@ export function skyDuration401(hours:number|null):string {
   return [h?`${number(h,0)} h`:'',m?`${m} min`:''].filter(Boolean).join(' ')||`${number(hours*3600,3)} s`;
 }
 export function skyClockSummary401(mode:SkyTimeMode401,factor:number,direction:-1|1,paused:boolean):string {
-  return `${mode==='PHYSICAL'?'Tiempo físico':'Ciclo visual'} · ${paused?'En pausa':`×${factor} (${direction===-1?'retroceso':'avance'})`}`;
+  return `${mode==='PHYSICAL'?'Tiempo físico':'Ritmo de exploración'} · ${paused?'En pausa':`×${factor} (${direction===-1?'retroceso':'avance'})`}`;
 }
 const visualLabels:Record<ColsurfN1DayState,string>={DAY:'Día',SUNRISE:'Amanecer',SUNSET:'Atardecer',CIVIL_TWILIGHT:'Crepúsculo',ASTRONOMICAL_TWILIGHT:'Crepúsculo',NIGHT:'Noche'};
 

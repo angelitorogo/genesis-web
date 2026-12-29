@@ -9,6 +9,9 @@ export interface SystemSceneColonialHubPlanVISCIV7 {
   readonly lineage: Vida7CivilizableLineage;
   readonly structure: 'SPHERE'|'RING';
   readonly orbitRadiusPlanetRadii: number;
+  /** Same exterior orbit in the native sky ruler; presentation only. */
+  readonly surfaceOrbitRadiusPlanetRadiiHF6?: number;
+  readonly exteriorMoonRatioHF6?: number;
   readonly inclinationRadians: number;
   readonly ascendingNodeRadians: number;
   readonly phaseRadians: number;

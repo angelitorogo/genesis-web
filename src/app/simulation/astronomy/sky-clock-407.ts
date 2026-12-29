@@ -8,7 +8,7 @@ import type {SkySpin401} from './sky-model-401';
 import type {SystemOrbitalMotionDefinition} from '../orbital/system-orbital-motion-engine';
 export const SKY_SPEEDS407=[.1,.25,.5,1,2,5,10,12,30,60,240,720,2880] as const;
 export interface SkyClockState407 {readonly mode:SkyTimeMode401;readonly factor:number;readonly direction:1|-1;readonly paused:boolean}
-export const SKY_CLOCK_DEFAULT407:SkyClockState407=Object.freeze({mode:'PHYSICAL',factor:1,direction:1,paused:false});
+export const SKY_CLOCK_DEFAULT407:SkyClockState407=Object.freeze({mode:'INSPECTION',factor:1,direction:1,paused:false});
 export class SkyClock407 {
   private day:number;
   private lastMs:number|null=null;

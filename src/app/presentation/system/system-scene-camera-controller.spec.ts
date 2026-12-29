@@ -196,3 +196,37 @@ describe('HF11 — tiny vessel framing',()=>{
     }finally{controller.dispose();}
   });
 });
+
+
+describe('GENESIS 40.7-HF10 · megaestación orbital',()=>{
+  it('centers a compact station, keeps native zoom on its center and restores the normal projection',()=>{
+    const camera=new THREE.PerspectiveCamera(44,1,.01,1e6);
+    const controller=new SystemSceneCameraController(camera,document.createElement('canvas'),()=>{},()=>{});
+    const controls=controller['controls'];
+    try{
+      controller.frameSystem(100,false,100,true);
+      controller.setManualFreeWheelORBVIS1R6(true);
+      const station=new THREE.Vector3(12,-4,8);
+      for(const radius of [1e-5,.001,.02,.1]){
+        controller.beginOrbitalStationTracking(station,radius);
+        controller.updateBodyTracking(station,0);controller.updateBodyTracking(station,500);
+        expect(controls.target.distanceTo(station)).toBeLessThan(1e-10);
+        expect(camera.position.distanceTo(station)/radius).toBeCloseTo(4.5,6);
+        expect(controls.zoomToCursor).toBe(false);
+        expect(controls.minDistance/radius).toBeCloseTo(1.6,6);
+        expect(camera.near).toBeLessThanOrEqual(radius*.2);
+        // Re-orient the view around the station, then translate its orbit.
+        camera.position.copy(station).add(new THREE.Vector3(radius*4.5,0,0));controls.update();
+        const offset=camera.position.clone().sub(station);
+        const moved=station.clone().add(new THREE.Vector3(.2,.3,-.4));
+        controller.updateBodyTracking(moved,600);
+        expect(controls.target.distanceTo(moved)).toBeLessThan(1e-10);
+        expect(camera.position.clone().sub(moved).distanceTo(offset)).toBeLessThan(1e-10);
+      }
+      controller.beginBodyTracking(station,.3);
+      expect(camera.near).toBe(.01);expect(controls.zoomToCursor).toBe(true);
+      controller.beginOrbitalStationTracking(station,.001);controller.stopBodyTracking();
+      expect(camera.near).toBe(.01);expect(controls.zoomToCursor).toBe(true);
+    }finally{controller.dispose();}
+  });
+});
