@@ -28,19 +28,20 @@ export function localSnowFieldHF5(world:Pick<EnvironmentWorld396,'sample'>,radiu
 import {snowClimateHF6,snowSurfaceOpacityHF6,snowReliefOpacityHF6,type SnowClimateHF6,type SnowLocalReliefHF6} from './environment-snow-morphology-hf6-396';
 import {lapseRate396} from './regional-environment-396';
 import {SNOW_WIDTH_HF4,SNOW_HEIGHT_HF4} from './environment-snow-raster-hf4-396';
+import type {SnowCoverHF4} from './environment-snow-hf4-396';
 type SnowWorldHF6=Pick<EnvironmentWorld396,'sample'>&Partial<Pick<EnvironmentWorld396,'facts'>>;
 type SnowNodeHF6={opacity:number;climate:SnowClimateHF6|null};
 const worldCellsHF6=new WeakMap<SnowWorldHF6,Map<number,SnowNodeHF6>>();
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
-export function snowMorphologyAtUVHF6(world:SnowWorldHF6){
+export function snowMorphologyAtUVHF6(world:SnowWorldHF6,project:(s:SnowCoverHF4)=>number=snowSurfaceOpacityHF6){
  const w=SNOW_WIDTH_HF4,h=SNOW_HEIGHT_HF4;
- let cells=worldCellsHF6.get(world);if(!cells){cells=new Map();worldCellsHF6.set(world,cells);}
+ let cells=project===snowSurfaceOpacityHF6?worldCellsHF6.get(world):undefined;if(!cells){cells=new Map();if(project===snowSurfaceOpacityHF6)worldCellsHF6.set(world,cells);}
  const cache=cells,facts=world.facts,lapse=facts?lapseRate396(facts):null;
  const at=(i:number,j:number):SnowNodeHF6=>{
   const x=((i%w)+w)%w,y=Math.max(0,Math.min(h-1,j)),id=y*w+x;
   const previous=cache.get(id);if(previous)return previous;
   const s=world.sample(-90+(y+.5)*180/h,(x+.5)*360/w);
-  const node={opacity:s?snowSurfaceOpacityHF6({snow01:s.snow01??null,frost01:s.frost01??null}):0,climate:snowClimateHF6(s)};
+  const node={opacity:s?project({snow01:s.snow01??null,frost01:s.frost01??null,existingIce01:s.existingIce01??null}):0,climate:snowClimateHF6(s)};
   cache.set(id,node);return node;
  };
  let southMean:number|undefined,northMean:number|undefined;
@@ -65,7 +66,7 @@ export function snowMorphologyAtUVHF6(world:SnowWorldHF6){
   };
   const elevationMeters=bilinear(ca.elevationMeters,cb.elevationMeters,cc.elevationMeters,cd.elevationMeters);
   const temperatureK=bilinear(ca.temperatureK,cb.temperatureK,cc.temperatureK,cd.temperatureK);
-  const refined=snowReliefOpacityHF6(facts,{elevationMeters,reference:ca.reference,temperatureK,maximumK:blend('maximumK'),humidity01:blend('humidity01'),irradiationEarth:blend('irradiationEarth')},relief,lapse);
+  const refined=snowReliefOpacityHF6(facts,{elevationMeters,reference:ca.reference,temperatureK,maximumK:blend('maximumK'),humidity01:blend('humidity01'),irradiationEarth:blend('irradiationEarth')},relief,lapse,project);
   return refined===null?fallback:lerp(fallback,refined,polar*clamp(detailWeight));
  };
 }

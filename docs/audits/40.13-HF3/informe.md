@@ -1,0 +1,25 @@
+# GENESIS 40.13-HF3 — Reconstrucción auroral magnetosférica
+
+Base: 40.13-HF2, sin 40.14. Incremental de cuatro módulos de producción, dos archivos spec, la auditoría existente ampliada y este informe.
+
+## Autoridades y estimaciones
+
+- La identidad del universo/sistema/planeta determina de forma estable la reconstrucción del eje magnético, su meridiano, pliegues, filamentos, ramas y cadencia. El eje está expresado en el marco del cuerpo, no en la cámara. No se persiste ni se presenta como un campo medido.
+- Se conserva el requisito de atmósfera molecular, presión y temperatura válidas, soporte magnético y actividad estelar; se mantiene la compatibilidad O/N de HF2. El hidrógeno añade un canal potencial cuando existe soporte O/N, no habilita por sí solo atmósferas no resueltas. Las lunas sin datos magnéticos/gaseosos permanecen no resueltas.
+- Canales de emisión óptica independientes para O (verde/rojo), N (azul/violeta/rosa) e H (rojo/violeta). Los pesos de emisión son calibraciones de presentación basadas en composición molecular; no son un cálculo de intensidades de líneas, disociación, ionización ni termodinámica de la alta atmósfera.
+- El campo magnético y el índice de actividad condicionan la extensión del óvalo; el viento es el proxy existente de GENESIS (basado en insolación de referencia), no una medida independiente del viento de partículas. Su compresión logarítmica permite distinguir valores superiores a uno. La irradiancia no se interpreta como energía de precipitación. Se combinan los perfiles ordinarios disponibles por distancia relativa cuando todas sus distancias están resueltas; si no, se usa media simple de los perfiles conocidos. No se inventan los perfiles ausentes de componentes estelares o compactos. La cobertura se indica en el diagnóstico.
+- Las alturas ópticas se estiman con energía, temperatura, presión, gravedad y radio; son límites de presentación, no alturas observadas. Si falta gravedad, se usa una escala visual neutra. La latitud magnética se deriva del eje reconstruido y del observador. El radio de referencia y la altura del observador proceden de 40.2; el relieve no modifica el radio científico. La emisión superior no se anula solo por tener menos columna molecular por encima del ojo.
+- El shader muestrea ocho capas en coordenadas de radios planetarios. Los arcos, pliegues y filamentos dependen de la longitud magnética y se mantienen continuos al cruzar el meridiano. Se corrigen la interpolación invertida y las potencias GLSL de base negativa en las auroras. No se crea ninguna luz, textura intermedia, objeto adicional ni pasada de renderizado. El fondo galáctico, halo, refracción, airglow, eclipses, presupuesto luminoso, terrenos, materiales científicos y estados persistidos no se modifican. El coste por píxel de la aurora es mayor que HF2, por lo que queda pendiente medir FPS.
+- El panel existente indica latitud magnética estimada, canales de emisión potenciales, morfología, alturas reconstruidas y perfiles estelares disponibles. El modo activo no garantiza que el arco esté en el campo de visión.
+
+## Validación efectivamente realizada
+
+- Auditoría `audit-sky-phenomena-4013.cjs`: 72.434 comprobaciones CPU y de sintaxis superadas; incluye invariancia del perfil, 64 identidades, separación espectral, compatibilidad, límites de altura, campo, viento, gravedad, composición, actividad, latitud y reversibilidad. Conserva todas las comprobaciones anteriores de galaxia, halos y refracción.
+- `tsc --strict --noEmit --target es2022 --skipLibCheck` sobre el núcleo matemático: superado.
+- `node scripts/verify-architecture.mjs`: superada (1.544 archivos de producción).
+- Prueba gráfica aislada mediante EGL/OpenGL 4.5 Compatibility, Mesa llvmpipe 25.0.7, usando el fragment shader real en GLSL 1.20 y direcciones de cámara sintéticas: compilación y enlace correctos. Comparación de 90.000 píxeles de la banda galáctica HF2/HF3 con aurora desactivada: coincidencia exacta. Tres perfiles sintéticos con emisión O, N y mixta dieron respectivamente 46.102, 18.565 y 63.328 píxeles por encima de 8/255 en su encuadre más visible de cuatro orientaciones; no son medidas físicas ni capturas de la aplicación. Esta prueba no certifica el contexto WebGL de Angular/Three.js.
+- No se ha ejecutado Vitest ni la compilación Angular completa: no están instaladas las dependencias del proyecto en este entorno. El intento de Chromium con WebGL excedió el límite de ejecución. Pendiente comprobar las superficies reales, el horizonte/oclusiones de la escena y la fluidez en el equipo del usuario.
+
+## Validación del usuario
+
+Ejecutar la auditoría y los cuatro archivos spec concretos relacionados. Comparar los mismos tres planetas de HF2; desplegar «Fenómenos atmosféricos y cielo», verificar los canales y el perfil magnético, mirar alrededor (el óvalo no ocupa todo el cielo), cambiar de latitud, avanzar y retroceder el reloj y desactivar/activar las auroras sin modificar el fondo ni el terreno nocturno. No reindexar el Archivo GENESIS. No instalar el ZIP anterior de 40.14.

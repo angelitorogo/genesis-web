@@ -1,3 +1,9 @@
+import {rotateFiche4013HF5,ficheWheelFactor4013HF5,FICHE_ROTATION_PER_PIXEL4013HF5,FICHE_ZOOM_STEP4013HF5} from './fiche-controls-4013-hf5';
+import {auroraActivity4013,DEFAULT_PHENOMENA4013,type Options4013,type Phenomenon4013} from '../../simulation/astronomy/sky-phenomena-4013';
+import {attachSeasonalMaterial4012,type SeasonalMaterial4012} from '../environment/seasonal-material-4012';
+import {bodySeason4012,seasonAmplitude4012,seasonalExtrema4012,type SeasonState4012} from '../environment/seasonal-climate-4012';
+import {seasonalSample4012,seasonalRows4012} from '../environment/seasonal-presentation-4012';
+import type {EnvironmentFacts396} from '../environment/regional-environment-396';
 import {nightMoonAlbedo4011,type NightContext4011} from '../infrastructure/natural-night-lighting-4011';
 import {RouterLink} from '@angular/router';
 import {systemScenePlanetFicheRoute,systemSceneMoonFicheRoute} from '../system/system-scene-scientific-route';
@@ -594,6 +600,115 @@ export class ScientificBodyPreview
   private environmentTone396:((x:number,y:number,z:number)=>number)|null|undefined;
   private environmentLocalAt396=0;
   private environmentLocalKey396='';
+  readonly seasonEnabled4012=signal(true);
+  readonly seasonPanelOpen4012=signal(false);
+  readonly seasonRows4012=signal<ReturnType<typeof seasonalRows4012>>([]);
+  readonly seasonStatus4012=signal('Sin evaluación estacional');
+  readonly seasonMaterialStatus4012=signal('Sin material estacional');
+  readonly seasonGroundStatus4012=signal('Sin evaluación del terreno local');
+  private readonly seasonBindings4012=new Set<{id:string;facts:EnvironmentFacts396;binding:SeasonalMaterial4012}>();
+  private seasonTick4012=0;
+  private seasonLastDay4012=NaN;
+  private seasonLastEnabled4012:boolean|null=null;
+  private seasonLastSnapshot4012:SystemSceneSnapshot|null=null;
+  private seasonCurrent4012:SeasonState4012|null=null;
+  private seasonLocalTick4012=0;
+  readonly seasonMapMode4012=signal(false);
+  readonly seasonMapLayer4012=signal<'temperature'|'snow'|'ice'|'vegetation'>('temperature');
+  readonly seasonMapEpoch4012=signal('');
+  private seasonMapState4012:SeasonState4012|null=null;
+  private seasonMapGrid4012:{grid:EnvironmentGrid396;ice:(number|null)[];vegetation:(number|null)[]}|null=null;
+  seasonAvailable4012():boolean{
+    const host=this.surfaceHost39?.planet;
+    return !!host?.environmentFacts396&&seasonAmplitude4012(host.environmentFacts396)!==null&&!!this.colonyPlanetSkyHF14;
+  }
+  private seasonDay4012(timestamp=performance.now()):number{
+    // The basic fiche animation remains independent (HF11). Only the derived
+    // climate reads the shared epoch, just as the surface and system do.
+    return this.colonyInspectionIndexCOLVIS2()!==null?this.localSimulationDay:(this.visualClock407?.read(timestamp)??this.localSimulationDay);
+  }
+  private primarySeason4012(day:number):SeasonState4012|null{
+    const p=this.surfaceHost39?.planet,f=p?.environmentFacts396;
+    return p&&f?bodySeason4012(f,this.colonyPlanetSkyHF14,p.planetId,day):null;
+  }
+  toggleSeason4012():void{
+    this.seasonEnabled4012.update(v=>!v);this.seasonTick4012=0;this.seasonLocalTick4012=0;
+    this.updateSeasonal4012(performance.now());
+  }
+  private updateSeasonal4012(timestamp:number):void{
+    if(!this.seasonBindings4012||!this.seasonEnabled4012)return;
+    if(!this.seasonBindings4012.size&&!this.seasonPanelOpen4012())return;
+    const enabled=this.seasonEnabled4012(),snapshot=this.colonyPlanetSkyHF14,day=this.seasonDay4012(timestamp);
+    if(this.seasonLastEnabled4012===enabled&&this.seasonLastSnapshot4012===snapshot&&this.seasonLastDay4012===day){if(this.seasonPanelOpen4012())this.updateSeasonMaterialStatus4012();return;}
+    if(this.seasonTick4012!==0&&timestamp-this.seasonTick4012<100)return;
+    this.seasonTick4012=timestamp;this.seasonLastDay4012=day;this.seasonLastEnabled4012=enabled;this.seasonLastSnapshot4012=snapshot;
+    for(const entry of this.seasonBindings4012)entry.binding.update(enabled?bodySeason4012(entry.facts,snapshot,entry.id,day):null);
+    this.seasonCurrent4012=enabled?this.primarySeason4012(day):null;
+    if(this.seasonPanelOpen4012()){this.seasonStatus4012.set(!enabled?'Climatología de referencia':this.seasonCurrent4012?'Reconstrucción estacional estimada':'Forzamiento estacional no resuelto');this.updateSeasonMaterialStatus4012();}
+  }
+  private updateSeasonMaterialStatus4012():void{
+    const id=this.surfaceHost39?.planet?.planetId;const entry=[...this.seasonBindings4012].find(e=>e.id===id);
+    const status=entry?.binding.status();
+    const label=!this.seasonEnabled4012()?'Representación desactivada':!this.seasonCurrent4012?'Forzamiento no resuelto':status==='ready'?'Máscara global preparada':status==='pending'?'Preparando máscara global':status==='unavailable'?'Máscara global no disponible':entry?'Máscara global pendiente':'Sin material estacional asociado';
+    if(this.seasonMaterialStatus4012()!==label)this.seasonMaterialStatus4012.set(label);
+    const ground=this.colonySurfaceContextT7e?.seasonalLocalSnow4012?'Detalle nival local preparado':'Detalle nival local no disponible';
+    if(this.seasonGroundStatus4012()!==ground)this.seasonGroundStatus4012.set(ground);
+  }
+  readonly seasonJumpNote4012=signal('');
+  jumpSeason4012(kind:'cold'|'warm'):void{
+    const clock=this.visualClock407,index=this.colonyInspectionIndexCOLVIS2(),p=this.surfaceHost39?.planet;
+    if(!clock||index===null||!p?.environmentFacts396)return;
+    const latitude=this.skyObserverSample402?.frame.latitudeDegrees??this.activeSurfaceRegion39()?.latitude??this.colonyCoordinates39(index)?.latitude;
+    const extrema=latitude===undefined?null:seasonalExtrema4012(p.environmentFacts396,this.colonyPlanetSkyHF14,p.planetId,this.localSimulationDay,latitude);
+    if(!extrema){this.seasonJumpNote4012.set('No se han resuelto extremos térmicos diferenciados para esta región.');return;}
+    const target=extrema[kind],now=performance.now();if(!clock.jump(target.day,now))return;
+    this.syncVisualClock407();this.applyVisualDay407(target.day);this.skyPanelTick401=-Infinity;
+    this.seasonTick4012=0;this.seasonLocalTick4012=0;this.environmentLocalAt396=0;this.seasonLastDay4012=NaN;
+    this.updateSeasonal4012(now);this.updateEnvironmentLocal396();
+    if(this.eventsOpen407?.())this.invalidateCalendar409('Instante estacional seleccionado. Actualiza el calendario.');
+    this.seasonJumpNote4012.set('Extremo térmico estimado seleccionado. Tiempo físico en pausa. Utiliza la culminación estelar si necesitas luz diurna.');
+  }
+  setSeasonPanel4012(open:boolean):void{
+    this.seasonPanelOpen4012.set(open);if(!open)this.seasonJumpNote4012.set('');this.seasonTick4012=0;this.seasonLocalTick4012=0;this.seasonLastDay4012=NaN;
+    if(open){this.updateSeasonal4012(performance.now());this.updateEnvironmentLocal396();}
+  }
+  toggleSeasonMap4012():void{
+    if(this.seasonMapMode4012()){this.cancelEnvironmentMap396();this.seasonMapMode4012.set(false);this.seasonMapState4012=null;this.seasonMapGrid4012=null;this.environmentImage396.set(null);this.environmentLegend396.set(null);this.environmentPointRows396.set([]);this.renderEnvironmentMap396();return;}
+    this.seasonMapMode4012.set(true);this.refreshSeasonMap4012();
+  }
+  chooseSeasonMap4012(value:string):void{
+    if(value!=='temperature'&&value!=='snow'&&value!=='ice'&&value!=='vegetation')return;
+    this.seasonMapLayer4012.set(value);this.renderEnvironmentMap396();
+  }
+  refreshSeasonMap4012():void{
+    this.cancelEnvironmentMap396();this.seasonMapGrid4012=null;this.environmentImage396.set(null);this.environmentLegend396.set(null);this.environmentPointRows396.set([]);
+    this.seasonMapState4012=this.primarySeason4012(this.seasonDay4012());
+    const state=this.seasonMapState4012;
+    this.seasonMapEpoch4012.set(state?`Instante de simulación: ${state.day.toLocaleString('es-ES',{maximumFractionDigits:4})} días de 24 h · avance orbital ${(state.progress01*100).toLocaleString('es-ES',{maximumFractionDigits:1})} %`:'No resuelto: órbita, irradiación o amplitud térmica insuficientes.');
+    this.renderEnvironmentMap396();
+  }
+  private async buildSeasonMap4012(world:EnvironmentWorld396,state:SeasonState4012):Promise<void>{
+    const request=++this.environmentMapRequest396;
+    const cancelled=()=>request!==this.environmentMapRequest396||!this.environmentMapOpen396()||!this.seasonMapMode4012()||this.environmentWorld396!==world||this.seasonMapState4012!==state;
+    this.environmentMapLoading396.set(true);this.environmentMapError396.set(false);
+    const ice:(number|null)[]=[],vegetation:(number|null)[]=[];
+    try{
+      const grid=await mapGridAsync396({sample:(latitude,longitude)=>{
+        const view=seasonalSample4012(world,latitude,longitude,state);ice.push(view?.ice??null);vegetation.push(view?.vegetation??null);return view?.sample??null;
+      }},cancelled);
+      if(!grid||cancelled())return;this.seasonMapGrid4012={grid,ice,vegetation};this.renderEnvironmentMap396();
+    }catch{if(!cancelled())this.environmentMapError396.set(true);}
+    finally{if(!cancelled())this.environmentMapLoading396.set(false);}
+  }
+  private seasonMapPixels4012(world:EnvironmentWorld396):ReturnType<typeof mapPixels396>|null{
+    const state=this.seasonMapState4012,grid=this.seasonMapGrid4012;if(!state)return null;
+    if(!grid){if(!this.environmentMapLoading396())void this.buildSeasonMap4012(world,state);return null;}
+    const layer=this.seasonMapLayer4012();
+    if(layer==='temperature'||layer==='snow'){const result=mapPixels396(grid.grid,layer,world.facts.biology!==null);return layer==='snow'?{...result,available:grid.grid.samples.some(s=>s?.snow01!=null)}:result;}
+    const values=layer==='ice'?grid.ice:grid.vegetation;
+    // Independent derived layers, never inserted into ENVIRONMENT_MAPS_396 or the persistent raster cache.
+    const result=mapPixels396({...grid.grid,samples:grid.grid.samples.map((s,i)=>s?{...s,snow01:values[i]??null}:null)},'snow');return {...result,available:values.some(v=>v!==null)};
+  }
   environmentAvailable396():boolean{
     return !!this.surfaceWorldKey39&&!!this.surfaceHost39&&(this.model.kind==='PLANET'||this.model.kind==='MOON')&&!!this.model.primary.environmentFacts396;
   }
@@ -610,14 +725,22 @@ export class ScientificBodyPreview
   private attachPreviewSnowHF4(material:THREE.MeshStandardMaterial,planet?:ScientificPlanetPreviewVisual,moon?:ScientificMoonPreviewVisual,primary=false):{dispose():void}|null{
     const visual=planet??moon,facts=visual?.environmentFacts396??visual?.snowEnvironmentHF4,map=material.map;
     if(!facts||!map)return null;
-    return attachSnowMaterialHF4(material,facts,()=>{
-      if(primary){const current=this.resolveEnvironment396();if(current)return current;}
+    let world4012:EnvironmentWorld396|null|undefined;
+    const factory4012=()=>{
+      if(world4012!==undefined)return world4012;
+      if(primary){const current=this.resolveEnvironment396();if(current)return world4012=current;}
       const profile=canonicalSurfaceGeology396(planet,moon,map);
-      return profile?createEnvironmentWorld396(facts,profile,map):null;
-    },primary);
+      return world4012=profile?createEnvironmentWorld396(facts,profile,map):null;
+    };
+    const snow=attachSnowMaterialHF4(material,facts,factory4012,primary);
+    const seasonal=planet?attachSeasonalMaterial4012(material,facts,factory4012,(planet.vegetationProfile?.floraSpeciesCount??0)>0):null;
+    const entry=seasonal&&planet?{id:planet.planetId,facts,binding:seasonal}:null;
+    if(entry){this.seasonBindings4012.add(entry);this.seasonLastDay4012=NaN;this.seasonTick4012=0;}
+    if(!snow&&!seasonal)return null;
+    return {dispose:()=>{snow?.dispose();seasonal?.dispose();if(entry)this.seasonBindings4012.delete(entry);}};
   }
   toggleEnvironmentMap396():void{
-    if(this.environmentMapOpen396()){this.environmentMapOpen396.set(false);this.cancelEnvironmentMap396();return;}
+    if(this.environmentMapOpen396()){this.environmentMapOpen396.set(false);this.cancelEnvironmentMap396();this.seasonMapMode4012.set(false);this.seasonMapState4012=null;this.seasonMapGrid4012=null;return;}
     if(!this.surfaceAvailable39()||!this.environmentAvailable396())return;
     this.environmentMapOpen396.set(true);this.renderEnvironmentMap396();
   }
@@ -627,11 +750,11 @@ export class ScientificBodyPreview
   }
   private renderEnvironmentMap396():void{
     const world=this.resolveEnvironment396();if(!world||!this.environmentMapOpen396())return;
-    if(!this.environmentGrid396&&!this.environmentRasters398){
+    if(!this.seasonMapMode4012()&&!this.environmentGrid396&&!this.environmentRasters398){
       if(!this.environmentMapLoading396())void this.buildEnvironmentMap396(world);
       return;
     }
-    const result=this.environmentRasters398?.[this.environmentLayer396()]??(this.environmentGrid396?mapPixels396(this.environmentGrid396,this.environmentLayer396(),world.facts.biology!==null):null);
+    const result=this.seasonMapMode4012()?this.seasonMapPixels4012(world):this.environmentRasters398?.[this.environmentLayer396()]??(this.environmentGrid396?mapPixels396(this.environmentGrid396,this.environmentLayer396(),world.facts.biology!==null):null);
     if(!result)return;
     const canvas=this.canvasRef.nativeElement.ownerDocument.createElement('canvas');canvas.width=result.width;canvas.height=result.height;
     const ctx=canvas.getContext('2d');if(!ctx){this.environmentImage396.set(null);this.environmentLegend396.set(null);return;}
@@ -665,7 +788,11 @@ export class ScientificBodyPreview
   }
   private environmentPoint396(lat:number,lon:number):void{
     if(!this.environmentMapOpen396())return;
-    const sample=this.resolveEnvironment396()?.sample(lat,lon);this.environmentPointRows396.set(sample?environmentRows396(sample):[]);
+    const world=this.resolveEnvironment396();
+    if(this.seasonMapMode4012()){
+      this.environmentPointRows396.set(world&&this.seasonMapState4012?seasonalRows4012(seasonalSample4012(world,lat,lon,this.seasonMapState4012)):[]);return;
+    }
+    const sample=world?.sample(lat,lon);this.environmentPointRows396.set(sample?environmentRows396(sample):[]);
   }
   pickEnvironmentMap396(event:MouseEvent):void{
     const image=event.currentTarget;if(!(image instanceof HTMLImageElement))return;
@@ -683,10 +810,10 @@ export class ScientificBodyPreview
     this.environmentLocalOpen396.set(true);this.environmentLocalAt396=0;this.environmentLocalKey396='';this.updateEnvironmentLocal396();
   }
   private updateEnvironmentLocal396():void{
-    if(!this.environmentLocalOpen396())return;
+    if(!this.environmentLocalOpen396()&&!this.seasonPanelOpen4012?.())return;
     const now=performance.now();if(now-this.environmentLocalAt396<300&&this.environmentLocalAt396!==0)return;
     this.environmentLocalAt396=now;
-    const index=this.colonyInspectionIndexCOLVIS2();if(index===null||!this.environmentLocalAvailable396()){this.environmentLocalOpen396.set(false);this.environmentLocalRows396.set([]);return;}
+    const index=this.colonyInspectionIndexCOLVIS2();if(index===null||!this.environmentLocalAvailable396()){this.environmentLocalOpen396.set(false);this.environmentLocalRows396.set([]);this.seasonRows4012?.set([]);return;}
     const entry=this.activeSurfaceSite39(index),mesh=this.activeSurfaceMesh39(index);if(!entry||!mesh)return;
     const anchor=this.surfaceNavAnchor39??this.surfaceObserverLocal39??new THREE.Vector3();
     // Body-fixed position, never look direction or flight altitude.
@@ -696,8 +823,16 @@ export class ScientificBodyPreview
     const directionPoint=anchor.clone();if(contact?.referenceY!=null)directionPoint.y=contact.referenceY;
     const local=mesh.worldToLocal(entry.site.localToWorld(directionPoint));
     const c=(!this.surfaceNavAnchor39?(this.activeSurfaceRegion39()??this.colonyCoordinates39(index)):null)??surfaceCoordinateFromDirection39(local.x,local.y,local.z);if(!c)return;
-    const key=`${c.latitude}/${c.longitude}/${contact?.kind??''}/${contact?.shore??''}/${contact?.hydrology?.kind??''}`;if(key===this.environmentLocalKey396)return;
-    this.environmentLocalKey396=key;const sample=this.resolveEnvironment396()?.sample(c.latitude,c.longitude,contact);
+    const key=`${c.latitude}/${c.longitude}/${contact?.kind??''}/${contact?.shore??''}/${contact?.hydrology?.kind??''}`;
+    const world=this.resolveEnvironment396();
+    if(this.seasonPanelOpen4012?.()&&(this.seasonLocalTick4012===0||now-this.seasonLocalTick4012>=500)){
+      this.seasonLocalTick4012=now;
+      const state=this.seasonCurrent4012;
+      if(!this.seasonEnabled4012())this.seasonRows4012.set([{label:'Estado estacional',value:'Representación desactivada'}]);
+      else this.seasonRows4012.set(world&&state?seasonalRows4012(seasonalSample4012(world,c.latitude,c.longitude,state,contact)):seasonalRows4012(null));
+    }
+    if(!this.environmentLocalOpen396()||key===this.environmentLocalKey396)return;
+    this.environmentLocalKey396=key;const sample=world?.sample(c.latitude,c.longitude,contact);
     this.environmentLocalRows396.set(sample?environmentRows396(sample):[]);
   }
   private surfaceHost39:SurfaceHostBinding39|null=null;
@@ -1587,6 +1722,15 @@ export class ScientificBodyPreview
   /** N1: solo contexto nocturno efímero. No modifica la cámara ni el terreno. */
   private colonyLightingHF10:ColsurfN2HF10Binding|null=null;
   private colonyNightN1:ColsurfN1NightBinding|null=null;
+  readonly phenomenaOptions4013=signal<Options4013>(DEFAULT_PHENOMENA4013);
+  readonly phenomenaControls4013:readonly {key:Phenomenon4013;label:string}[]=[{key:'aurora',label:'Auroras'},{key:'halo',label:'Halos y parhelios'},{key:'refraction',label:'Refracción estelar'},{key:'airglow',label:'Resplandor atmosférico nocturno'},{key:'galaxy',label:'Fondo galáctico'}];
+  readonly phenomenaRows4013=signal<readonly {label:string;value:string}[]>([]);
+  private phenomenaTick4013=-Infinity;
+  private phenomenaPanel4013=false;
+  setPhenomenaPanel4013(open:boolean):void{this.phenomenaPanel4013=open;this.phenomenaTick4013=-Infinity;}
+  togglePhenomenon4013(key:Phenomenon4013):void{this.phenomenaOptions4013.update(v=>({...v,[key]:!v[key]}));this.phenomenaTick4013=-Infinity;}
+  setAllPhenomena4013(enabled:boolean):void{this.phenomenaOptions4013.set({aurora:enabled,halo:enabled,refraction:enabled,airglow:enabled,galaxy:enabled});this.phenomenaTick4013=-Infinity;}
+
   private colonyNightSiteN1:THREE.Object3D|null=null;
   private colonyMoonOrbitsN1:readonly {moon:ScientificMoonPreviewVisual;motion:SystemOrbitalMotionDefinition}[]=[];
   /** N1R1: mismas direcciones estelares que la iluminación del planeta. */
@@ -1890,6 +2034,7 @@ export class ScientificBodyPreview
     this.colonyLightingHF10=null;
     this.colonyNightN1?.dispose();
     this.colonyNightN1=null;
+    this.phenomenaRows4013?.set([]);this.phenomenaPanel4013=false;this.phenomenaTick4013=-Infinity;
     this.colonyNightSiteN1=null;
     this.colonyHostGeometryHF11R3=null;
     this.hostRingFicheLayout405HF2=null;
@@ -2524,7 +2669,7 @@ export class ScientificBodyPreview
     this.colonyClockBoundaryHF12=true;
   }
   exitColonyInspectionCOLVIS2():void{
-    this.environmentLocalOpen396.set(false);this.environmentLocalRows396.set([]);this.environmentLocalKey396='';
+    this.environmentLocalOpen396.set(false);this.environmentLocalRows396.set([]);this.environmentLocalKey396='';this.seasonPanelOpen4012?.set(false);this.seasonRows4012?.set([]);
     this.surfaceOpenPERF1=null;
     this.saveSurfaceTemporal39();
     // Al volver a la ficha, su cadencia orbital se recupera sin provocar
@@ -3131,10 +3276,9 @@ export class ScientificBodyPreview
   private clearSurfaceNavigation39():void{
     this.surfaceNavKeys39?.clear();this.surfaceNavShift39=false;
     const canvas=this.canvasRef?.nativeElement;
-    if(this.surfaceNavPan39||this.colonySurfaceContextT7e?.navigationExtent39){
-      const pointer=this.pointerId;this.pointerId=null;
-      if(pointer!=null&&canvas?.hasPointerCapture?.(pointer))canvas.releasePointerCapture(pointer);
-    }
+    // Also release the orbital drag on blur, visibility change and teardown.
+    const pointer=this.pointerId;this.pointerId=null;
+    if(pointer!=null&&canvas?.hasPointerCapture?.(pointer))canvas.releasePointerCapture(pointer);
     this.surfaceNavPan39=false;
     for(const id of this.surfaceNavTouches39?.keys()??[]){
       if(canvas?.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
@@ -3261,6 +3405,11 @@ export class ScientificBodyPreview
       this.surfaceNavPan39=event.ctrlKey&&event.button===0;
       this.canvasRef.nativeElement.focus({preventScroll:true});
     }
+    if(this.colonyInspectionIndexCOLVIS2()===null&&this.isPlanetaryFiche4013HF5()){
+      // A second finger/button must not steal an active orbital drag.
+      if(this.pointerId!=null||event.button!==0)return;
+      this.canvasRef.nativeElement.focus({preventScroll:true});
+    }
     this.pointerId =
       event.pointerId;
     this.pointerX =
@@ -3315,18 +3464,23 @@ export class ScientificBodyPreview
       return;
     }
 
-    this.root.rotation.y +=
-      deltaX *
-      0.008;
+    if(this.isPlanetaryFiche4013HF5()){
+      this.rotatePlanetaryFiche4013HF5(deltaX*FICHE_ROTATION_PER_PIXEL4013HF5,deltaY*FICHE_ROTATION_PER_PIXEL4013HF5);
+      return;
+    }
+    // Minor-body framing and rotation retain their historical contract.
+    this.root.rotation.y+=deltaX*.008;
+    this.root.rotation.x=clamp(this.root.rotation.x+deltaY*.006,-1.15,1.15);
+  }
 
-    this.root.rotation.x =
-      clamp(
-        this.root.rotation.x +
-          deltaY *
-            0.006,
-        -1.15,
-        1.15,
-      );
+  private isPlanetaryFiche4013HF5():boolean{
+    return this.model.kind===ScientificBodyPreviewKind.PLANET||this.model.kind===ScientificBodyPreviewKind.MOON;
+  }
+
+  private rotatePlanetaryFiche4013HF5(dx:number,dy:number):void{
+    if(!this.root||!this.camera)return;
+    const q=rotateFiche4013HF5(this.root.quaternion,this.camera.quaternion,dx,dy);
+    this.root.quaternion.set(q.x,q.y,q.z,q.w);
   }
 
   onPointerUp(
@@ -3439,12 +3593,12 @@ export class ScientificBodyPreview
       this.updateColonyInspectionCameraCOLVIS2();return;
     }
 
-    const direction =
-      Math.sign(
-        event.deltaY,
-      );
-
-    this.zoomOrbitalCamera407HF2(direction > 0 ? 1.10 : 0.91);
+    if(!Number.isFinite(event.deltaY)||event.deltaY===0)return;
+    if(this.isPlanetaryFiche4013HF5()){
+      this.zoomOrbitalCamera407HF2(ficheWheelFactor4013HF5(event.deltaY,event.deltaMode));
+      return;
+    }
+    this.zoomOrbitalCamera407HF2(event.deltaY>0?1.10:0.91);
   }
 
   /** Zoom orbital de planetas y lunas, con o sin selector geográfico:
@@ -3513,6 +3667,16 @@ export class ScientificBodyPreview
       event.preventDefault();return;
     }
 
+    if(this.isPlanetaryFiche4013HF5()){
+      const step=.10;
+      switch(event.key){
+        case 'ArrowLeft':this.rotatePlanetaryFiche4013HF5(-step,0);event.preventDefault();return;
+        case 'ArrowRight':this.rotatePlanetaryFiche4013HF5(step,0);event.preventDefault();return;
+        case 'ArrowUp':this.rotatePlanetaryFiche4013HF5(0,-step);event.preventDefault();return;
+        case 'ArrowDown':this.rotatePlanetaryFiche4013HF5(0,step);event.preventDefault();return;
+      }
+    }
+
     switch (
       event.key
     ) {
@@ -3556,7 +3720,7 @@ export class ScientificBodyPreview
           this.colonyInspectionZoomCOLVIS2=aerialZoom39(this.colonyInspectionZoomCOLVIS2/1.18);
           this.updateColonyInspectionCameraCOLVIS2();break;
         }
-        this.zoomOrbitalCamera407HF2(0.91);
+        this.zoomOrbitalCamera407HF2(this.isPlanetaryFiche4013HF5()?1/FICHE_ZOOM_STEP4013HF5:0.91);
         break;
 
       case '-':
@@ -3569,7 +3733,7 @@ export class ScientificBodyPreview
           this.colonyInspectionZoomCOLVIS2=aerialZoom39(this.colonyInspectionZoomCOLVIS2*1.18);
           this.updateColonyInspectionCameraCOLVIS2();break;
         }
-        this.zoomOrbitalCamera407HF2(1.10);
+        this.zoomOrbitalCamera407HF2(this.isPlanetaryFiche4013HF5()?FICHE_ZOOM_STEP4013HF5:1.10);
         break;
 
       case 'Home':
@@ -5248,6 +5412,7 @@ export class ScientificBodyPreview
         this.updateInfrastructureLod386();
         // 40.2: move the observer before sampling the sky, including while paused.
         this.tickSurfaceNavigation39(elapsedRealSeconds);
+        this.updateSeasonal4012(timestampMs);
         this.updateEnvironmentLocal396();
         if(this.colonyCameraModeN2()==='ORBIT')this.updateColonyInspectionCameraCOLVIS2();
         this.updateColonyMoonProjectionN2();
@@ -5914,9 +6079,24 @@ export class ScientificBodyPreview
     const identify4010=this.labelsOpen4010?.()===true;
     night.enableSkyCentres4010?.(identify4010,identify4010&&hostEyeHF5R3?
       (observerHorizonHF15??hostObserverHorizonHF5R3??this.colonySurfaceContextT7e?.horizonHF16(hostEyeHF5R3))??null:undefined);
+    if(night.configurePhenomena4013){
+      const snapshot=this.colonyPlanetSkyHF14,planet=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
+      const moon=this.colonyInspectedMoonHF11R1;
+      const body=moon?undefined:snapshot?.planets.find(p=>p.id===planet?.planetId);
+      const gases=moon?undefined:planet?.surface?.retainedGasComposition;
+      const gas=(name:string)=>gases?.find(g=>g.gas===name)?.moleFraction01??0;
+      const activitySources=(snapshot?.stars??[]).filter(s=>!s.compactHostKind).map(s=>({activity:s.skyActivity4013,distanceAu:this.colonyStellarSourcesN1.find(source=>source.sourceStarId===s.id&&source.physicallyResolved!==false)?.distanceAuHF14}));
+      const knownActivity=activitySources.filter(s=>typeof s.activity==='number'&&Number.isFinite(s.activity)&&s.activity>=0&&s.activity<=1).length;
+      const surfaceIndex=this.colonyInspectionIndexCOLVIS2();
+      const surfaceMesh=surfaceIndex===null?null:this.activeSurfaceMesh39(surfaceIndex);
+      night.configurePhenomena4013({galaxy:snapshot?.galaxySky4013??null,magnetic:body?.skyMagnetic4013??null,activity:auroraActivity4013(activitySources),oxygen:gas('OXYGEN'),nitrogen:gas('NITROGEN'),water:gas('WATER_VAPOR'),irradiance:moon?null:planet?.opticalReferenceInsolationEarth??null,latitude:this.skyObserverSample402?.frame.latitudeDegrees??null,day:this.localSimulationDay,orientation:this.root?.getWorldQuaternion(new THREE.Quaternion())??null,options:this.phenomenaOptions4013?.()??DEFAULT_PHENOMENA4013,
+        auroraBody:!moon&&planet&&snapshot?{identity:`${snapshot.universeSeed}|${snapshot.proceduralIdentity}|${planet.planetId}`,radiusKm:planet.radiusEarth*SKY_EARTH_RADIUS_KM_402,gravity:planet.opticalSurfaceGravityMetersPerSecondSquared??null,hydrogen:gas('HYDROGEN')}:null,
+        auroraBodyOrientation:surfaceMesh?.getWorldQuaternion(new THREE.Quaternion())??null,activityCoverage:`${knownActivity}/${activitySources.length} fuentes con perfil disponible`});
+    }
     night.update(camera,this.colonyStellarSourcesN1,moons,
       this.canvasRef.nativeElement.clientHeight,this.dysonColonySky,this.colonyProjectedPlanetsHF14,observerHorizonHF15,this.colonyOrbitalNightFillSourcesHF4(),hostObserverHorizonHF5R3,observerEarth402,this.colonyExtraOccluders403,
       this.skyObserverSample402?.altitudeMeters??this.skyObserverSample402?.heightMeters??null,this.skyObserverOffsetWorld402,this.colonyMegaHF5,this.naturalNightContext4011());
+    if(this.phenomenaPanel4013&&performance.now()-this.phenomenaTick4013>=300){this.phenomenaTick4013=performance.now();this.phenomenaRows4013?.set(night.phenomenaRows4013?.()??[]);}
     this.updateCalendar409();this.updateSkyPanel401();
     this.colonySurfaceContextT7e?.updateOrbitalNightHF4b?.(night.orbitalObserverHF1b?.(),camera);
     const targets=this.colonyProjectedPlanetsHF14.map(p=>({id:p.id,label:p.label,visible:night.planetVisibleHF14?.(p.id)??false}));
@@ -6241,7 +6421,7 @@ export class ScientificBodyPreview
     this.disposeFicheMegaHF5();this.ficheMegaAnchorHF5=null;
     this.clearSurfaceNavigation39();this.surfaceNavAnchor39=null;
     this.clearSurfaceSelection39();this.surfaceOpenPERF1=null;
-    this.cancelEnvironmentMap396();this.environmentWorld396=null;this.environmentGrid396=null;this.environmentRasters398=null;this.environmentTone396=undefined;this.environmentMapOpen396.set(false);this.environmentLocalOpen396.set(false);
+    this.cancelEnvironmentMap396();this.seasonMapMode4012?.set(false);this.seasonMapState4012=null;this.seasonMapGrid4012=null;this.seasonMapEpoch4012?.set('');this.seasonPanelOpen4012?.set(false);this.seasonRows4012?.set([]);this.seasonCurrent4012=null;this.seasonLastDay4012=NaN;this.seasonTick4012=0;this.environmentWorld396=null;this.environmentGrid396=null;this.environmentRasters398=null;this.environmentTone396=undefined;this.environmentMapOpen396.set(false);this.environmentLocalOpen396.set(false);
     this.environmentImage396.set(null);this.environmentLegend396.set(null);this.environmentPointRows396.set([]);this.environmentLocalRows396.set([]);this.environmentLocalKey396='';
     this.surfaceMesh39=null;this.surfaceHost39=null;this.surfaceTemporal39=null;this.surfaceAnchorPERF403=null;
     this.surfaceOrbitalReturn39=null;this.surfaceOrbitalPlaceholderHeight39.set(0);

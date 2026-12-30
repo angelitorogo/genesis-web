@@ -109,7 +109,13 @@ export function createEnvironmentWorld396(facts:EnvironmentFacts396,profile:Surf
  const sample=(latitude:number,longitude:number,contact?:LocalWaterContact396):RegionalSample396|null=>{
   const c=surfaceCoordinate39(latitude,longitude);return c?sampleEnvironment396(facts,c,geography(c,true,contact),meanElevation):null;
  };
- const world={facts,profile,sample,meanElevation};worldSources398.set(world,map);return world;
+ // Derived views only. One geography query can support multiple temperatures.
+ const sampleSeasonal4012=(latitude:number,longitude:number,offsets:readonly number[],contact?:LocalWaterContact396):readonly (RegionalSample396|null)[]=>{
+  const c=surfaceCoordinate39(latitude,longitude);if(!c)return offsets.map(()=>null);
+  const g=geography(c,true,contact);
+  return offsets.map(delta=>sampleEnvironment396(facts,c,g,meanElevation,delta));
+ };
+ const world={facts,profile,sample,meanElevation,sampleSeasonal4012};worldSources398.set(world,map);return world;
 }
 export type EnvironmentWorld396=ReturnType<typeof createEnvironmentWorld396>;
 

@@ -26,6 +26,9 @@
         </button>
       }
       @if (surfaceAvailable39() && environmentAvailable396()) {
+        @if (seasonAvailable4012()) {
+          <button type="button" class="scientific-preview__action" data-testid="season-fiche-toggle-4012" [attr.aria-pressed]="seasonEnabled4012()" (click)="toggleSeason4012()">{{seasonEnabled4012()?'ESTACIONES DINÁMICAS':'ESTACIONES: REFERENCIA'}}</button>
+        }
         <button type="button" class="scientific-preview__action" data-testid="environment-map-toggle-396" [attr.aria-expanded]="environmentMapOpen396()" (click)="toggleEnvironmentMap396()">{{environmentMapOpen396()?'OCULTAR MAPAS AMBIENTALES':'MAPAS AMBIENTALES'}}</button>
       }
       @if (contextAvailable()) {
@@ -99,28 +102,42 @@
 
   @if (environmentMapOpen396() && colonyInspectionIndexCOLVIS2() === null && environmentAvailable396()) {
     <section class="environment-map396" data-testid="environment-map-396" aria-label="Cartografía ambiental regional">
-      <header><strong>Cartografía ambiental</strong>
-        <label>Capa <select #environmentSelector396 [value]="environmentLayer396()" (change)="chooseEnvironmentLayer396(environmentSelector396.value)">
-          @for (layer of environmentMaps396; track layer.id) {<option [value]="layer.id">{{layer.label}}</option>}
-        </select></label>
+      <header><strong>{{seasonMapMode4012()?'Cartografía estacional estimada':'Cartografía ambiental de referencia'}}</strong>
+        @if (seasonMapMode4012()) {
+          <label>Capa <select #seasonSelector4012 [value]="seasonMapLayer4012()" (change)="chooseSeasonMap4012(seasonSelector4012.value)">
+            <option value="temperature">Temperatura estacional (°C)</option>
+            <option value="snow">Nieve temporal potencial (%)</option>
+            <option value="ice">Hielo de agua temporal adicional (%)</option>
+            <option value="vegetation">Actividad vegetal visual relativa (%)</option>
+          </select></label>
+        } @else {
+          <label>Capa <select #environmentSelector396 [value]="environmentLayer396()" (change)="chooseEnvironmentLayer396(environmentSelector396.value)">
+            @for (layer of environmentMaps396; track layer.id) {<option [value]="layer.id">{{layer.label}}</option>}
+          </select></label>
+        }
       </header>
+      <div class="season-map-controls-4012">
+        <button type="button" class="scientific-preview__action" data-testid="season-map-toggle-4012" [attr.aria-pressed]="seasonMapMode4012()" (click)="toggleSeasonMap4012()">{{seasonMapMode4012()?'VOLVER A LA CLIMATOLOGÍA DE REFERENCIA':'MOSTRAR ESTADO ESTACIONAL'}}</button>
+        @if (seasonMapMode4012()) {<button type="button" class="scientific-preview__action" data-testid="season-map-refresh-4012" (click)="refreshSeasonMap4012()">ACTUALIZAR AL INSTANTE ACTUAL</button>}
+      </div>
+      @if (seasonMapMode4012()) {<p data-testid="season-map-epoch-4012">{{seasonMapEpoch4012()}}. Captura temporal estimada, sin alterar los mapas científicos. Actualiza manualmente al cambiar el reloj.</p>}
       <p>Reconstrucción regional, no meteorología ni observación. Muestreo {{environmentMapWidth396}} × {{environmentMapHeight396}}; proyección geográfica norte arriba, longitud −180° a +180°. Selecciona un punto para marcarlo en el globo o usa las coordenadas del visor.</p>
       @if (environmentMapLoading396()) {<p role="status">Generando cartografía de alta resolución…</p>}
       @if (environmentMapError396()) {<p role="status">No se ha podido generar el mapa. Cierra y vuelve a abrir la cartografía para reintentar.</p>}
       @if (environmentImage396(); as image) {
         <img [src]="image" class="environment-raster396" alt="Mapa ambiental equirectangular del cuerpo" (click)="pickEnvironmentMap396($event)" />
       }
-      @if (environmentLayer396()==='elevation') {<p>Elevación estimada: 0 m en la superficie del mar; referencia propia del relieve en cuerpos secos. Los lagos, ríos y fondos sin cota física resuelta no tienen una altura inventada. Gris oscuro: sin datos.</p>}
-      @if (environmentLayer396()==='snow') {<p>Acumulación nival potencial según el clima medio, no espesor ni nevada observada. El hielo preexistente y la escarcha se indican por separado en la consulta local.</p>}
-      @if (environmentLayer396()==='volcanism') {<p>Provincia volcánica según la máscara del globo. Naranja: máxima pertenencia a la provincia; no indica porcentaje de lava líquida. Consulta el potencial de incandescencia al seleccionar un punto.</p>}
+      @if (!seasonMapMode4012() && environmentLayer396()==='elevation') {<p>Elevación estimada: 0 m en la superficie del mar; referencia propia del relieve en cuerpos secos. Los lagos, ríos y fondos sin cota física resuelta no tienen una altura inventada. Gris oscuro: sin datos.</p>}
+      @if (!seasonMapMode4012() && environmentLayer396()==='snow') {<p>Acumulación nival potencial según el clima medio, no espesor ni nevada observada. El hielo preexistente y la escarcha se indican por separado en la consulta local.</p>}
+      @if (!seasonMapMode4012() && environmentLayer396()==='volcanism') {<p>Provincia volcánica según la máscara del globo. Naranja: máxima pertenencia a la provincia; no indica porcentaje de lava líquida. Consulta el potencial de incandescencia al seleccionar un punto.</p>}
       @if (environmentLegend396(); as legend) {
         @if (!legend.available) {<p>Esta capa no está resuelta para este cuerpo.</p>}
-        @else if (environmentLayer396()==='biomes') {
+        @else if (!seasonMapMode4012() && environmentLayer396()==='biomes') {
           <div class="environment-legend396">@for (item of legend.legend; track item.label) {
             <span><i [style.background]="item.color"></i>{{item.label}} @if(item.coverage!==null){ · {{(item.coverage*100).toFixed(1)}} % estimado}</span>
           }</div>
-        } @else if (environmentLayer396()==='intertidal') {<p>Turquesa: región potencial; gris medio: no indicada; gris oscuro: sin resolver. No es mapa de inundación.</p>}
-        @else {<div class="environment-gradient396" [class.environment-snow-gradient-hf4]="environmentLayer396()==='snow'" [class.environment-volsurf-gradient]="environmentLayer396()==='volcanism'"></div><p>{{legend.minLabel}} — {{legend.maxLabel}} · gris oscuro: sin datos</p>}
+        } @else if (!seasonMapMode4012() && environmentLayer396()==='intertidal') {<p>Turquesa: región potencial; gris medio: no indicada; gris oscuro: sin resolver. No es mapa de inundación.</p>}
+        @else {<div class="environment-gradient396" [class.environment-snow-gradient-hf4]="seasonMapMode4012() ? seasonMapLayer4012()!=='temperature' : environmentLayer396()==='snow'" [class.environment-volsurf-gradient]="!seasonMapMode4012() && environmentLayer396()==='volcanism'"></div><p>{{legend.minLabel}} — {{legend.maxLabel}} · gris oscuro: sin datos</p>}
       }
       @if(environmentPointRows396().length){
         <dl class="environment-rows396">@for (item of environmentPointRows396(); track item.label) {<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
@@ -535,6 +552,20 @@
         </div>
           </div>
         </details>
+        <details class="surface-section-4010-hf1" data-testid="surface-section-phenomena-4013" (toggle)="setPhenomenaPanel4013($any($event.target).open)">
+          <summary><span>Fenómenos atmosféricos y cielo</span></summary>
+          <div class="surface-section-content-4010-hf1">
+            @for(control of phenomenaControls4013; track control.key){
+              <button type="button" class="scientific-preview__action" [attr.aria-pressed]="phenomenaOptions4013()[control.key]" (click)="togglePhenomenon4013(control.key)">{{phenomenaOptions4013()[control.key]?'Desactivar':'Activar'}} {{control.label}}</button>
+            }
+            <button type="button" class="scientific-preview__action" (click)="setAllPhenomena4013(true)">Activar todos los efectos disponibles</button>
+            <button type="button" class="scientific-preview__action" (click)="setAllPhenomena4013(false)">Desactivar todos los efectos</button>
+            <section class="environment-local396" data-testid="phenomena-status-4013">
+              <dl>@for(item of phenomenaRows4013(); track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+              <small>Reconstrucción óptica estimada, no meteorología observada. El fondo estadístico no contiene objetos científicos confirmados. La refracción no modifica el calendario ni los eclipses físicos.</small>
+            </section>
+          </div>
+        </details>
         @if (environmentLocalAvailable396() || surfaceSettlementCount39()>0 || surfaceOrbitalAvailable39()) {
         <details class="surface-section-4010-hf1" data-testid="surface-section-environment-4010-hf1">
           <summary><span>Entorno e infraestructura</span></summary>
@@ -557,6 +588,26 @@
         }
           </div>
         </details>
+        }
+        @if (environmentLocalAvailable396()) {
+          <details class="surface-section-4010-hf1" data-testid="surface-section-season-4012" (toggle)="setSeasonPanel4012($any($event.target).open)">
+            <summary><span>Estaciones y clima</span></summary>
+            <div class="surface-section-content-4010-hf1">
+              <button type="button" class="scientific-preview__action" data-testid="season-toggle-4012" [attr.aria-pressed]="seasonEnabled4012()" (click)="toggleSeason4012()">{{seasonEnabled4012()?'DESACTIVAR ESTACIONES DINÁMICAS':'ACTIVAR ESTACIONES DINÁMICAS'}}</button>
+              @if(seasonEnabled4012() && seasonAvailable4012() && sharedClockAvailable407()) {
+                <button type="button" class="scientific-preview__action" data-testid="season-cold-4012" (click)="jumpSeason4012('cold')">Ir a fase fría estimada</button>
+                <button type="button" class="scientific-preview__action" data-testid="season-warm-4012" (click)="jumpSeason4012('warm')">Ir a fase cálida estimada</button>
+                @if(seasonJumpNote4012()) { <small role="status">{{seasonJumpNote4012()}}</small> }
+              }
+              <section class="environment-local396" data-testid="season-local-4012">
+                <small>{{seasonStatus4012()}} · no meteorología observada</small>
+                <small data-testid="season-material-status-4012">{{seasonMaterialStatus4012()}}</small>
+                <small data-testid="season-ground-status-4012">{{seasonGroundStatus4012()}}</small>
+                <dl>@for (item of seasonRows4012(); track item.label) {<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+                <small>Estado reversible de presentación. El relieve, el hielo permanente, las especies y la climatología científica no cambian. El hielo temporal es una estimación óptica; no modifica el contacto con el agua.</small>
+              </section>
+            </div>
+          </details>
         }
         <details class="surface-section-4010-hf1" data-testid="surface-section-information-4010-hf1">
           <summary><span>Información y diagnósticos</span></summary>

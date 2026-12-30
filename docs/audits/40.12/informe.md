@@ -1,0 +1,23 @@
+# GENESIS 40.12 — Estacionalidad ambiental dinámica
+
+Base: 40.11-HF1 suministrada por el usuario + incremental UI.1. El estado derivado nunca se escribe en IndexedDB, ni en las semillas, climatologías, máscaras de origen, especies, civilizaciones o relieve.
+
+## Autoridad temporal
+
+Se utiliza la solución orbital y axial de 40.6, el día de simulación compartido y la amplitud térmica del modelo regional. Se combinan una componente axial proporcional al seno de la latitud y una componente de irradiación orbital relativa, ponderadas por inclinación y excentricidad. Se introduce un desfase térmico estimado y acotado a partir de la presión modelada (no una inercia medida). La anomalía no excede la amplitud proporcionada por el modelo. Se mantienen los casos sin resolver: amplitud, inclinación, órbita, estrella luminosa o rotación insuficientemente determinadas. La aproximación no resuelve los ciclos de irradiación estacional complejos de sistemas múltiples, la circulación de mundos sincronizados ni los ciclos ecuatoriales de segundo orden en oblicuidades extremas. En las lunas sin amplitud regional resuelta no se inventa una estación.
+
+## Representación
+
+- Climatología regional original: `sampleEnvironment396` con desplazamiento térmico cero por defecto. La consulta derivada reutiliza la misma geografía para las temperaturas de referencia, cálida y fría.
+- Nieve y escarcha: interpolación de las diferencias entre referencia y potencial cálido/frío, sobre la óptica HF6. Se conservan las exclusiones de hielo permanente, agua, lava y ríos del atlas original; en la superficie detallada se añaden las exclusiones locales de carreteras, construcción y lechos sumergidos. No se altera la forma de los chunks ni se añade una geometría nival.
+- Hielo temporal: estimación conservadora de piel óptica de agua persistente clasificada, con presión modelada suficiente y temperatura resuelta; banda suavizada 258–268 K. No equivale a congelación hidrodinámica, no cambia profundidad, colisión ni nivel del agua. No se congela deliberadamente el canal fluvial. No se derrite el hielo científico de referencia.
+- Vegetación: modulación de color, saturación y vigor visual sobre la clase vegetal ya existente, cuando la biología o el perfil visual de flora lo justifican. No simula caída de hojas, densidad geométrica de árboles, mortalidad, cambios de especies ni crecimiento de ecosistemas. La capa de actividad vegetal es relativa a la representación de referencia, no un porcentaje de biomasa.
+- Ficha y escena científica: mismas fórmulas físicas y parámetros de material. La rotación visual original de la ficha permanece independiente. El panel superficial incluye un interruptor reversible, activado por defecto; los mapas estacionales son capturas temporales manualmente actualizables, separadas de las capas originales. La escena científica mantiene su evaluación dinámica propia a partir de la época de su reloj; el interruptor de la ficha/superficie no es una preferencia global persistida.
+- Una textura RGBA 512×256 derivada por material apto (512 KiB de datos de máscara, sin contar copias del driver), generada desde 128×64 muestras. Se prepara mediante el pool ambiental de Workers 39.8 con alternativa por lotes cancelables; la cartografía estacional bajo demanda se calcula por lotes en el hilo principal. La época cambia uniformes, no la máscara ni el terreno. No se han medido tiempos de GPU/FPS.
+- No se modifica la autoridad de luz directa, indirecta y artificial de 40.11/40.8, el reloj, las órbitas ni los controles de cámara. Se conservan las reglas de maquetación y scrollbar existentes.
+
+## Validación efectuada
+
+`node scripts/audit-seasonal-climate-4012.cjs` con TypeScript disponible: **6615 comprobaciones CPU y de transpilación sintáctica superadas**. Incluye periodicidad y reversibilidad, límites de anomalía, hemisferios, datos insuficientes, protección de agua y hielo, vegetación, máscara cancelable, y consultas sobre una geografía reconstruida real. El programa de TypeScript no informó errores en los módulos matemáticos/ambientales nuevos independientes de las librerías externas; la compilación global no finaliza correctamente sin las dependencias Angular/Three.js/Dexie de la instalación. No se han ejecutado Vitest, Angular ni shaders reales WebGL aquí. Se incluyen dos especificaciones nuevas de cálculo y materiales y una extensión de la integración ambiental; no se han relajado aserciones anteriores.
+
+La coherencia a escala de mapa y superficie es una reconstrucción aproximada; las máscaras interpoladas tienen resolución limitada y no son un modelo atmosférico o biológico evolutivo. La validación visual y de rendimiento real queda pendiente de la instalación del usuario.

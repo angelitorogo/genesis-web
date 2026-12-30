@@ -18,6 +18,10 @@ describe('GENESIS 39.6 · actual atlas/terrain/map consumer contract',()=>{
    else if(point.elevationMeters!==null)expect(point.elevationMeters).toBeLessThanOrEqual(before!.elevationMeters);
    expect(environmentRows396(point).length).toBeGreaterThan(10);
   }
+  const original=world.sample(11,10),[reference,cold,warm]=world.sampleSeasonal4012(11,10,[0,-6,6]);
+  expect(reference).toEqual(original);expect(world.sample(11,10)).toEqual(original);
+  expect(cold?.elevationMeters).toBe(original?.elevationMeters);expect(warm?.waterKind).toBe(original?.waterKind);
+  expect(cold?.globalReferenceK).toBe(original?.globalReferenceK);
   const tone=regionalTone396(world);expect(tone).not.toBeNull();
   const d=surfaceDirection39({latitude:11,longitude:10}),before=sampleSurfaceGeology39(profile,...d,minerals(...d));
   expect(tone!(...d)).toBeGreaterThan(.96);expect(tone!(...d)).toBeLessThan(1.04);

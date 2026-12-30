@@ -796,3 +796,7 @@
   letter-spacing: .06em;
 }
 .scientific-preview__colony-panel .surface-clock-summary-4010-hf1 { color: var(--surface-accent); }
+
+/* GENESIS 40.12: the extra map controls follow the existing preview system. */
+.season-map-controls-4012{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-block:8px}
+.season-map-controls-4012 .scientific-preview__action{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;flex:1 1 12rem}

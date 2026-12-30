@@ -1,3 +1,8 @@
+import {galaxyStars4013,GALAXY_STAR_COUNT4013} from '../../simulation/astronomy/sky-phenomena-4013';
+import {createPhenomenaShell4013} from '../infrastructure/sky-phenomena-render-4013';
+import {attachSeasonalMaterial4012,type SeasonalMaterial4012} from '../environment/seasonal-material-4012';
+import {bodySeason4012} from '../environment/seasonal-climate-4012';
+import type {EnvironmentFacts396} from '../environment/regional-environment-396';
 import {buildColonialHubPlanHF5} from './system-scene-colonial-hub-plan-hf5';
 import {SKY_SPEEDS407,visualSkyClock407,visualSkySpin407,type SkyClock407} from '../../simulation/astronomy/sky-clock-407';
 import type {SkyTimeMode401} from '../../simulation/astronomy/sky-model-401';
@@ -2442,6 +2447,9 @@ class ThreeSystemSceneRuntime
 
   private readonly backdropRoot =
     new THREE.Group();
+  private backdropPoints4013:THREE.Points<THREE.BufferGeometry,THREE.PointsMaterial>|null=null;
+  private backdropOriginal4013:Float32Array|null=null;
+  private galaxyShell4013:ReturnType<typeof createPhenomenaShell4013>|null=null;
 
   private readonly presentationRoot =
     new THREE.Group();
@@ -2460,6 +2468,14 @@ class ThreeSystemSceneRuntime
 
   private readonly frameDisposables:
     Array<{ dispose(): void }> = [];
+  private readonly seasonal4012=new Map<string,{facts:EnvironmentFacts396;binding:SeasonalMaterial4012}>();
+  private seasonDay4012=NaN;private seasonTick4012=0;
+  private updateSeasonal4012(snapshot:SystemSceneSnapshot,day:number):void{
+    if(!this.seasonal4012?.size||this.seasonDay4012===day)return;
+    const now=performance.now();if(this.seasonTick4012!==0&&now-this.seasonTick4012<100)return;
+    this.seasonTick4012=now;this.seasonDay4012=day;
+    for(const [id,entry] of this.seasonal4012)entry.binding.update(bodySeason4012(entry.facts,snapshot,id,day));
+  }
 
   /** Point-25.11 shared bounded geometry/texture resources. */
   private readonly sphereGeometryPool =
@@ -3226,6 +3242,9 @@ class ThreeSystemSceneRuntime
       this.backdropRoot,
       this.persistentDisposables,
     );
+    this.backdropPoints4013=backdropStarsSTARVIS2R5m;
+    this.backdropOriginal4013=new Float32Array(backdropStarsSTARVIS2R5m.geometry.getAttribute('position').array);
+    this.galaxyShell4013=createPhenomenaShell4013();this.scene.add(this.galaxyShell4013.mesh);this.persistentDisposables.push(this.galaxyShell4013);
     // Alteramos los puntos existentes, NO duplicamos estrellas ni render targets.
     this.backdropLensingSTARVIS2R5m = installBlackHoleBackdropLensingSTARVIS2R5m(
       backdropStarsSTARVIS2R5m.material,
@@ -3382,6 +3401,13 @@ class ThreeSystemSceneRuntime
     this.lastTelemetryTimestamp = Number.NEGATIVE_INFINITY;
     this.currentSnapshot =
       snapshot;
+    if(this.backdropPoints4013&&this.backdropOriginal4013){
+      const g=snapshot.galaxySky4013,points=this.backdropPoints4013,position=points.geometry.getAttribute('position');
+      if(g){const samples=galaxyStars4013(g,position.count),colors=new Float32Array(position.count*3);samples.forEach((star,i)=>{position.setXYZ(i,star.direction[0]*110,star.direction[1]*110,star.direction[2]*110);colors.set(star.color,i*3);});points.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));points.material.vertexColors=true;points.material.color.setHex(0xffffff);}
+      else{for(let i=0;i<position.count;i++)position.setXYZ(i,this.backdropOriginal4013[i*3]!,this.backdropOriginal4013[i*3+1]!,this.backdropOriginal4013[i*3+2]!);points.geometry.deleteAttribute('color');points.material.vertexColors=false;points.material.color.setHex(0xaec9dc);}
+      position.needsUpdate=true;points.geometry.computeBoundingSphere();points.material.needsUpdate=true;points.frustumCulled=false;
+      this.galaxyShell4013?.configure(g??null);
+    }
     // 38.9: build identity-only lighting indexes once for this scene, not at
     // 60 FPS. Dynamics (positions, fluxes, weights) remain live and unchanged.
     this.lightingTargets389 = systemSceneLightingTargets(snapshot);
@@ -5852,10 +5878,17 @@ class ThreeSystemSceneRuntime
     const sourceFactsHF4=planet.snowEnvironmentHF4,sourceMapHF4=appearance.material.map;
     if(sourceFactsHF4&&sourceMapHF4&&planet.surfaceEnvironment?.solidSurfaceAvailable&&planet.giantAtmosphere===null&&planet.physicalRadiusEarthCOLVIS1){
       const facts=this.currentSnapshot?sceneSnowStarDirectionHF4(sourceFactsHF4,planet,this.currentSnapshot):sourceFactsHF4;
-      const snow=attachSnowMaterialHF4(appearance.material,facts,()=>{
+      let world4012:ReturnType<typeof createEnvironmentWorld396>|null|undefined;
+      const factory4012=()=>{
+        if(world4012!==undefined)return world4012;
         const profile=canonicalSurfaceGeology396({planetId:planet.id,surfaceVisualVariantUint32:systemScenePlanetSurfaceTextureSeedV1(systemIdentity,planet.id),radiusEarth:planet.physicalRadiusEarthCOLVIS1!,opticalSurfaceGravityMetersPerSecondSquared:planet.opticalSurfaceGravityMetersPerSecondSquared,surface:planet.surfaceEnvironment,giantAtmosphere:planet.giantAtmosphere,surfaceStyle:planet.surfaceStyle==='emissive'?'rocky':planet.surfaceStyle},undefined,sourceMapHF4);
-        return profile?createEnvironmentWorld396(facts,profile,sourceMapHF4):null;
-      });if(snow)this.frameDisposables.push(snow);
+        return world4012=profile?createEnvironmentWorld396(facts,profile,sourceMapHF4):null;
+      };
+      const snow=attachSnowMaterialHF4(appearance.material,facts,factory4012);if(snow)this.frameDisposables.push(snow);
+      const seasonal=attachSeasonalMaterial4012(appearance.material,facts,factory4012,(planet.visualVegetationProfile?.floraSpeciesCount??0)>0);
+      if(seasonal){this.seasonal4012.set(planet.id,{facts,binding:seasonal});this.seasonDay4012=NaN;this.seasonTick4012=0;
+        this.frameDisposables.push({dispose:()=>{seasonal.dispose();if(this.seasonal4012.get(planet.id)?.binding===seasonal)this.seasonal4012.delete(planet.id);}});
+      }
     }
     this.frameDisposables.push(
       appearance.material,
@@ -7206,6 +7239,7 @@ class ThreeSystemSceneRuntime
     const sceneScale =
       snapshot.scale;
     this.lightingSimulationDay = simulationDay;
+    this.updateSeasonal4012(snapshot,simulationDay);
     const decorativeDay=this.trafficDay407();
     for (const visual of this.dysonVisuals) visual.update(decorativeDay);
 
@@ -9541,6 +9575,9 @@ class ThreeSystemSceneRuntime
     }
     // La distorsión se calcula según la cámara ACTUAL y el origen orbital.
     // Solo mueve estrellas de fondo que están detrás del horizonte aislado.
+    if(this.currentSnapshot?.galaxySky4013&&this.backdropPoints4013){this.backdropRoot.updateWorldMatrix(true,false);this.backdropPoints4013.position.copy(this.backdropRoot.worldToLocal(this.camera.getWorldPosition(new THREE.Vector3())));}
+    else this.backdropPoints4013?.position.set(0,0,0);
+    this.galaxyShell4013?.update(this.camera,Math.min(this.camera.far*.85,110*this.backdropRoot.scale.x),1,null);
     this.backdropLensingSTARVIS2R5m?.update(
       this.camera, this.isolatedBlackHoleLensesSTARVIS2R5m,
     );
@@ -11199,13 +11236,13 @@ function createBackdropStarField(
 
   const positions =
     new Float32Array(
-      700 * 3,
+      GALAXY_STAR_COUNT4013 * 3,
     );
 
   for (
     let index = 0;
     index <
-      700;
+      GALAXY_STAR_COUNT4013;
     index += 1
   ) {
     const radius =

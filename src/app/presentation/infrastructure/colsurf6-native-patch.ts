@@ -1,3 +1,5 @@
+import {seasonalLocalSnow4012} from '../environment/seasonal-local-snow-4012-hf1';
+import {seasonBinding4012} from '../environment/seasonal-material-4012';
 import {spatialRocks399} from './surface-spatial-rocks-399';
 import {surfaceTriangleHeight403,type SurfaceRoadReuse403} from './surface-open-perf-403';
 import {surfaceRelativeMatrix403} from './surface-aerial-envelope-three-39';
@@ -89,6 +91,7 @@ export function attachColsurf6NativePatch(
  if(Array.isArray(originalMaterial)||!(originalMaterial instanceof THREE.MeshStandardMaterial))return null;
  const snowWorldHF5=supportOnly39?null:environment.environmentSnowWorldHF5??snowWorldForMaterialHF5(originalMaterial);
  const snowGroundHF4:number[]=[];
+ const seasonal4012=!supportOnly39&&!!seasonBinding4012(originalMaterial),seasonEligibility4012:number[]=[],seasonSnowDelta4012:number[]=[];
  const beachVerticesHF8:number[]=[];
  const proxyMaterial=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
  const proxy=new THREE.Mesh(surface.geometry,proxyMaterial);
@@ -293,6 +296,8 @@ export function attachColsurf6NativePatch(
  const landform=locality.kind;
  const centreGround=baseAt(0,0,true);
  const snowLocalHF5=snowWorldHF5?snowMorphologyAtUVHF6(snowWorldHF5):null;
+ const seasonWorld4012=seasonal4012?snowWorldForMaterialHF5(originalMaterial):null;
+ const localSeasonSnow4012=seasonWorld4012?seasonalLocalSnow4012(seasonWorld4012):null;
  // La ficha sitúa las edificaciones en la esfera analítica; la esfera GPU de
  // 40x28 es facetada. Igualamos la cota del centro y degradamos la explanación
  // sobre la topografía NATIVA, sin desplazar la cámara ni las edificaciones.
@@ -771,7 +776,7 @@ export function attachColsurf6NativePatch(
      const eligible=shore===undefined?0:beachEligibilityHF8({slope:h.slope,ice:materialIce,volcanic:h.volcanicWeight??0,sediment:h.sediment,rock:h.rock,built,river:riverLocal395});
      beachVerticesHF8.push(shore??-5,eligible*(1-smooth(outer*.96,outer*.995,r)));
    }
-   if(snowLocalHF5){
+   if(snowLocalHF5||seasonal4012){
      const dry=(!aqua||(shore!==undefined&&shore<0))&&!riverLocal395;
      const xx=x*footprint,zz=z*footprint;
      const urbanRoad=runsHF7.length?roadGradeHF7(xx,zz)?.weight??0:0;
@@ -781,7 +786,11 @@ export function attachColsurf6NativePatch(
      // A coherent snowline follows the existing hills; exclusions are applied
      // AFTER optical transfer so roads/ice/volcanic ground cannot be whitened.
      const nivalReliefHF6=h.rawElevationMetersHF6===undefined?undefined:{rawElevationMeters:h.rawElevationMetersHF6,shore:shore??null,slope01:h.slope,ice01:materialIce,desert01:materialDesert,volcanic01:h.volcanicWeight??0};
-     snowGroundHF4.push(dry?snowLocalHF5(u,v,nivalReliefHF6,influence)*clamp((1-smooth(.05,.4,built))*(1-smooth(.1,.4,materialIce))*(1-smooth(.15,.55,h.volcanicWeight??0))):0);
+     const eligible=dry?clamp((1-smooth(.05,.4,built))*(1-smooth(.1,.4,materialIce))*(1-smooth(.15,.55,h.volcanicWeight??0))):0;
+     if(snowLocalHF5)snowGroundHF4.push(snowLocalHF5(u,v,nivalReliefHF6,influence)*eligible);
+     if(seasonal4012){seasonEligibility4012.push(eligible);
+       if(localSeasonSnow4012){const delta=eligible>0?localSeasonSnow4012(u,v,nivalReliefHF6,influence):[0,0];seasonSnowDelta4012.push(delta[0]!,delta[1]!);}
+     }
    }
    if(volcanicWorldV1&&!supportOnly39){
      // Coordinates use the canonical body sphere, never the parcel seed.
@@ -851,6 +860,8 @@ export function attachColsurf6NativePatch(
  if(beachVerticesHF8.length){geometry.setAttribute('beachHF8',new THREE.Float32BufferAttribute(beachVerticesHF8,2));bindBeachHF8(material);}
  if(volcanicVerticesV1){geometry.setAttribute('volsurfKm',new THREE.Float32BufferAttribute(volcanicKmV1,3));geometry.setAttribute('volsurfContext',new THREE.Float32BufferAttribute(volcanicContextV1,4));bindVolsurf1(material);}
  if(snowLocalHF5){geometry.setAttribute('snowGroundHF4',new THREE.Float32BufferAttribute(snowGroundHF4,1));bindSnowGroundHF5(material);}
+ if(seasonal4012)geometry.setAttribute('seasonEligibility4012',new THREE.Float32BufferAttribute(seasonEligibility4012,1));
+ if(localSeasonSnow4012)geometry.setAttribute('seasonSnowDelta4012',new THREE.Float32BufferAttribute(seasonSnowDelta4012,2));
  const terrain=new THREE.Mesh(geometry,material);
  terrain.name='GENESIS COLSURF.6G suelo local 3D conforme al atlas orbital';
  if(riverNetwork395)terrain.userData['riverGeometryR4']={wetVertices:riverWetVertices395,refinedVertices:refinement395?.added??0,localReaches:localReach395.size};

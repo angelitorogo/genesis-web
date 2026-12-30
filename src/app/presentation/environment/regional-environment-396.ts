@@ -114,14 +114,14 @@ export function speciesHabitat396(s:HabitatSpecies396):readonly string[]{
   SURFACE_OPEN_TERRAIN:['Terreno abierto emergido'],SURFACE_ROCK_SHELTER:['Refugios minerales potenciales'],SURFACE_AIR:['Medio atmosférico compatible']};
  return [...habitat[s.habitat],...(s.nutrition==='PHOTOSYNTHETIC'?['Requiere energía lumínica; tolerancia específica no resuelta.']:s.nutrition==='CHEMOSYNTHETIC'?['Requiere recursos químicos; disponibilidad local no resuelta.']:[])];
 }
-export function sampleEnvironment396(f:EnvironmentFacts396,c:SurfaceCoordinate39,g:RegionalGeography396,meanElevation:number|null):RegionalSample396|null{
+export function sampleEnvironment396(f:EnvironmentFacts396,c:SurfaceCoordinate39,g:RegionalGeography396,meanElevation:number|null,temperatureOffsetK=0):RegionalSample396|null{
  const coord=surfaceCoordinate39(c.latitude,c.longitude);if(!coord)return null;
  const exposure=exposure396(f,coord),ref=finite396(f.referenceInsolationEarth)&&f.referenceInsolationEarth>=0?f.referenceInsolationEarth:null;
  const irr=ref===null||exposure===null?null:ref*exposure/4;
  const base=pos(f.temperatureK),redistribution=unit(f.redistribution01),elev=finite396(g.elevationMeters)?g.elevationMeters:null;
  const lapse=lapseRate396(f),liquid=unit(g.liquid01),ice=unit(g.ice01),desert=unit(g.desert01),coast=unit(g.coast01),river=unit(g.river01),inland=unit(g.inlandWater01);
  const water=liquid===null&&coast===null&&river===null&&inland===null?null:Math.max(liquid??0,coast??0,river??0,inland??0);
- const temperature=base===null?null:Math.max(1,base+(exposure!==null&&redistribution!==null?base*.16*(1-redistribution)*(exposure-1):0)-(lapse!==null&&meanElevation!==null&&elev!==null?lapse*(elev-meanElevation):0));
+ const temperature=base===null?null:Math.max(1,base+(Number.isFinite(temperatureOffsetK)?temperatureOffsetK:0)+(exposure!==null&&redistribution!==null?base*.16*(1-redistribution)*(exposure-1):0)-(lapse!==null&&meanElevation!==null&&elev!==null?lapse*(elev-meanElevation):0));
  const range=finite396(f.seasonalK)&&finite396(f.diurnalK)?Math.max(0,f.seasonalK+f.diurnalK/2):null;
  const vapour=unit(f.waterVapor01),pressure=pos(f.pressurePa);
  const humidity=pressure===null||vapour===null||water===null||temperature===null?null:clamp((.55*Math.sqrt(vapour)+.45*(f.persistentWater===true?water:0))*(.2+.8*smooth(150,275,temperature))*(1-.45*(desert??0))*pressure/(pressure+1000));

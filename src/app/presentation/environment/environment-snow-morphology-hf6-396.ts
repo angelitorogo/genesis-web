@@ -26,7 +26,7 @@ export function snowClimateHF6(s:RegionalSample396|null):SnowClimateHF6|null{
 /** Same HF3 coastal attenuation and HF4 physical gates, with actual canonical
  * local elevation and slope. No synthetic noise, new geography or height.
  * Unknown or incompatible data never become new snow. */
-export function snowReliefOpacityHF6(f:EnvironmentFacts396,c:SnowClimateHF6,relief:SnowLocalReliefHF6,lapse:number|null):number|null{
+export function snowReliefOpacityHF6(f:EnvironmentFacts396,c:SnowClimateHF6,relief:SnowLocalReliefHF6,lapse:number|null,project:(s:SnowCoverHF4)=>number=snowSurfaceOpacityHF6):number|null{
  if(!Number.isFinite(relief.rawElevationMeters)||!Number.isFinite(relief.slope01)||!Number.isFinite(relief.ice01)||!Number.isFinite(relief.desert01)||!Number.isFinite(relief.volcanic01))return null;
  if(relief.shore!==null&&relief.shore>=0)return 0;
  if(c.reference==='SEA'&&(relief.shore===null||!Number.isFinite(relief.shore)))return null;
@@ -35,5 +35,5 @@ export function snowReliefOpacityHF6(f:EnvironmentFacts396,c:SnowClimateHF6,reli
  const temperature=Math.max(1,c.temperatureK-change),maxK=c.maximumK===null?null:Math.max(1,c.maximumK-change);
  const geo:RegionalGeography396={elevationMeters:elevation,elevationReference:c.reference,waterKind:'LAND',slope01:relief.slope01,ice01:relief.ice01,desert01:relief.desert01,volcanic01:relief.volcanic01,liquid01:0,crater01:null,vegetation01:null,coast01:null,inlandWater01:null,river01:null};
  const geothermal=unit(relief.volcanic01)*(.5+.5*unit(f.tidalHeating01??0));
- return snowSurfaceOpacityHF6(snowCoverHF4(f,geo,temperature,maxK,c.humidity01,c.irradiationEarth,geothermal,true));
+ return project(snowCoverHF4(f,geo,temperature,maxK,c.humidity01,c.irradiationEarth,geothermal,true));
 }

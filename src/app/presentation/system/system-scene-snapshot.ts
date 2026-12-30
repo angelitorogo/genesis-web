@@ -1,3 +1,4 @@
+import type {GalaxySky4013,MagneticSky4013} from '../../simulation/astronomy/sky-phenomena-4013';
 import {lunarvisSolidHostRadius,lunarvisOverviewRadius} from './viscorb-local-orbit-projection';
 import {scenePlanetSnowFactsHF4,sceneMoonSnowFactsHF4} from '../environment/environment-facts-396';
 import type {EnvironmentFacts396} from '../environment/regional-environment-396';
@@ -512,6 +513,8 @@ export interface SystemSceneBodySnapshot {
   /** Real stellar photosphere (never the exaggerated renderer size). V2 activity only. */
   readonly sourceRadiusSolar?: number;
   readonly sourceEffectiveTemperatureKelvin?: number;
+  readonly skyActivity4013?:number|null;
+  readonly skyMagnetic4013?:MagneticSky4013;
 
   readonly spin:
     SystemSceneBodySpinSnapshot;
@@ -833,6 +836,7 @@ export interface SystemSceneSimulationSnapshot {
  * projection.
  */
 export interface SystemSceneSnapshot {
+  readonly galaxySky4013?:GalaxySky4013;
   /** DYSON.1: confirmed native civilization visual reconstruction only. */
   readonly visualDysonPlans?: readonly SystemSceneDysonPlan[];
   /** ORBVIS.1: optional game-page-only visual orbital framing; not a scientific scale. */
@@ -982,6 +986,7 @@ export interface SystemSceneSnapshotSource {
 }
 
 interface MaterializedStellarSceneWorld {
+  readonly primaryActivity4013?:number|null;
   readonly stellarSystem:
     ReturnType<typeof StellarSystemGenerator.generate>;
 
@@ -1229,6 +1234,7 @@ export class SystemSceneSnapshotBuilder {
     const v2ImpactRiskCatalog = v2HostMinorBodyImpactRiskCatalog(host, v2MinorBodyCatalog);
     const world: MaterializedStellarSceneWorld = Object.freeze({
       stellarSystem: host.stellarSystem,
+      primaryActivity4013: StellarGenerator.generateActivityProfile(host.internalGenerationKey,host.stellarSystem.locator,host.physical,host.lifetime).magneticActivityIndex,
       generationKey: host.internalGenerationKey,
       locator: host.stellarSystem.locator,
       title: host.stellarSystem.designation.name,
@@ -1752,6 +1758,7 @@ function snapshotBase(
     source.stellarSystemCard;
 
   return Object.freeze({
+    ...galaxySkyFacts4013(source),
     universeSeed:
       source.universeSeed,
 
@@ -1903,6 +1910,7 @@ function materializeSceneWorld(
   return Object.freeze({
     stellarSystem:
       system,
+    primaryActivity4013: StellarGenerator.generateActivityProfile(generationKey,locator,primaryPhysicalProperties,StellarGenerator.generateLifetimeProfile(generationKey,locator,primaryPhysicalProperties,stellarPopulation,stellarPopulationProfile)).magneticActivityIndex,
     generationKey,
     locator,
     title:
@@ -3577,6 +3585,7 @@ function projectSceneGeometry(
           ...((generatorVersionCode === 2 || generatorVersionCode === 3) ? {
             sourceRadiusSolar: star.radiusSolar,
             sourceEffectiveTemperatureKelvin: star.effectiveTemperatureKelvin,
+            ...(star.label==='A'&&world.primaryActivity4013!==undefined?{skyActivity4013:world.primaryActivity4013}:{}),
           } : {}),
           spin:
             Object.freeze({
@@ -3804,6 +3813,7 @@ function projectSceneGeometry(
             )!,
           physicalRadiusEarthCOLVIS1: planet.radiusEarth,
           snowEnvironmentHF4:scenePlanetSnowFactsHF4(planet,atmosphereByPlanetOrdinal.get(planet.planetOrdinal)),
+          ...skyMagneticFacts4013(atmosphereByPlanetOrdinal.get(planet.planetOrdinal)),
           position:
             orbitalContributionPositionScene(
               motionContributions,
@@ -6345,4 +6355,16 @@ function clamp(
       value,
     ),
   );
+}
+
+/** Optional presentation-only projection. No star catalog or new scientific parameters. */
+function skyMagneticFacts4013(atmosphere:Atmosphere|undefined):{skyMagnetic4013?:MagneticSky4013}{
+  const m=atmosphere?.magnetosphereState;return m?{skyMagnetic4013:Object.freeze({field:m.intrinsicMagneticFieldIndex01,wind:m.stellarWindPressureProxyEarth})}:{};
+}
+function galaxySkyFacts4013(source:SystemSceneSnapshotSource):{galaxySky4013?:GalaxySky4013}{
+  if(source.discoveryState.code<DiscoveryState.CATALOGUED.code)return {};
+  const key=new UniverseGenerationKey(UniverseSeed.parse(source.universeSeed),GeneratorVersion.fromCode(source.generatorVersionCode));
+  const g=GalaxyGenerator.generate(key,source.locator.galaxyIndex),grid=GalaxySectorGridGenerator.generate(g),sector=GalaxySectorKeyCodec.decode(source.locator.sectorKey);
+  const radius=Math.max(1,g.physicalProperties.diameterLightYears/2),structure=g.physicalProperties.structure;
+  return {galaxySky4013:Object.freeze({seed:`${source.universeSeed}|${source.generatorVersionCode}|${source.locator.galaxyIndex}`,morphology:g.type.name,x:sector.x*grid.sectorSizeLightYears/radius,y:sector.y*grid.sectorSizeLightYears/radius,flattening:structure.flattening,concentration:structure.centralConcentration,asymmetry:structure.asymmetry})};
 }

@@ -12,7 +12,7 @@ const jobBytes398=(job:Job398):number=>{
  const raw=job.input.source?.userData;const semantic=raw?.['genesisSolidSurfaceSourceVISSURF1'] as {surfaceClassMask?:Uint8Array;reliefRgba?:Uint8Array}|undefined;
  const detail=raw?.['genesisAqua1ClassAtlas'] as {mask?:Uint8Array}|undefined;
  const restore=raw?.['genesisRiverGroundRestore395'];
- return (semantic?.surfaceClassMask?.byteLength??0)+(semantic?.reliefRgba?.byteLength??0)+(detail?.mask?.byteLength??0)+(restore instanceof Uint32Array?restore.byteLength:0)+(job.input.river?.reaches.length??0)*128+8192;
+ return (semantic?.surfaceClassMask?.byteLength??0)+(semantic?.reliefRgba?.byteLength??0)+(detail?.mask?.byteLength??0)+(restore instanceof Uint32Array?restore.byteLength:0)+(job.input.river?.reaches.length??0)*128+8192+(job.kind==='seasonal'?512*256*4:0);
 };
 const pendingBytes398=()=>queue.reduce((n,t)=>n+t.bytes,0)+slots.reduce((n,s)=>n+(s.task?.bytes??0),0);
 export const environmentWorkerSnapshot398=()=>({...environmentParallelStats398,workers:slots.length,active:slots.filter(s=>s.task).length,queued:queue.length,pendingInputBytes:pendingBytes398()});

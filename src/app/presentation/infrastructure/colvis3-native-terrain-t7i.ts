@@ -1,3 +1,4 @@
+import {bindSeasonalGround4012,bindSeasonalWater4012} from '../environment/seasonal-material-4012';
 /** GENESIS 38.bis-T7l — terreno nativo anclado al frame local COLVIS.2.
  * Nada se escala con la cámara: la misma distancia física que ocupa una
  * estructura ocupa una unidad del mapa procedural del terreno.
@@ -44,6 +45,7 @@ export interface Colvis3NativeTerrainT7i {
   /** One-shot world-space contact against the triangles in the active parcel. */
   sampleContactHF3(origin:THREE.Vector3,up:THREE.Vector3):SurfaceContactHF3|null;
   terrainPerformancePERF1?:unknown;
+  readonly seasonalLocalSnow4012?:boolean;
   roadReuse403?():SurfaceRoadReuse403;
   finishRemoteContactsPERF1?():Readonly<{queries:number;originalTriangles:number;candidateTriangles:number;fallbacks:number}>;
   setZoom(zoom:number):void;
@@ -646,6 +648,8 @@ export function attachColvis3NativeTerrainT7i(
     // Rebind after the final material replacement, before local snow.
     if(planetPatch.terrain.geometry.hasAttribute('beachHF8'))bindBeachHF8(alignedMaterial);
     if(planetPatch.terrain.geometry.hasAttribute('snowGroundHF4'))bindSnowGroundHF5(alignedMaterial);
+    if(planetPatch.terrain.geometry.hasAttribute('seasonEligibility4012'))bindSeasonalGround4012(alignedMaterial,original,planetPatch.terrain.geometry.hasAttribute('seasonSnowDelta4012'));
+    if(aqua)bindSeasonalWater4012(aqua.water.mesh,surface,original);
     if(planetPatch.terrain.geometry.hasAttribute('volsurfContext'))bindVolsurf1(alignedMaterial);
     // Bind after the final clone and the snow/volcano material callbacks.
     // The mask excludes liquid, vegetation and volcanic classes.
@@ -756,6 +760,7 @@ export function attachColvis3NativeTerrainT7i(
     [surface,planetPatch?.terrain,landscape?.terrain,aqua?.water.mesh,planetPatch?.river395?.mesh],nativeCut39,bodyRadiusScene);
   const context:Colvis3NativeTerrainT7i={
     terrainPerformancePERF1:planetPatch?.terrain.userData['riverPerformanceHF1'],
+    seasonalLocalSnow4012:planetPatch?.terrain.geometry.hasAttribute('seasonSnowDelta4012')??false,
     ...(planetPatch?.roadReuse403&&nativeCut39?{roadReuse403:()=>{
       const input=planetPatch.roadReuse403!();
       const meshes=[surface,planetPatch.terrain,aqua?.water.mesh,planetPatch.river395?.mesh];
