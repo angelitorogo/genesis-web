@@ -85,19 +85,20 @@ describe(
             ),
           );
 
-        const locator =
-          content.systemLocators.find(
+        const locators =
+          content.systemLocators.filter(
             candidate =>
-              StellarDesignationGenerator.generate(
+              StellarDesignationGenerator.historicalName(
                 physicalKey,
                 candidate,
-              ).name ===
+              ) ===
               'Kiraum',
           );
 
-        expect(
-          locator,
-        ).toBeDefined();
+        // NAMEGEN changes display names, not the frozen physical fixture.
+        expect(locators).toHaveLength(1);
+        const locator = locators[0];
+        expect(locator).toBeDefined();
 
         const generated =
           StellarMultihostFormation.generateOrNull(

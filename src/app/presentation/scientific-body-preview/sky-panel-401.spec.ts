@@ -68,3 +68,10 @@ describe('GENESIS 40.1-HF2 · semántica y legibilidad',()=>{
     expect(JSON.stringify(skyPanel401(options))).not.toMatch(/\b\d{1,2}:\d{2}\b/);
   });
 });
+
+it('40.14: usa la dirección física y el horizonte deprimido a gran altura',()=>{
+ const setup={...options,observerRadiusMeters402:6000000,sources:[{...options.sources[0]!,physicalDirection:{x:Math.sin(.1),y:0,z:Math.cos(.1)}}]};
+ expect(skyPanel401({...setup,observerHeightMeters402:0}).stars[0]!.aboveHorizon).toBe(false);
+ const elevated=skyPanel401({...setup,observerHeightMeters402:300000,directSources403:[{weight:1,horizon:.5,conditional:.4}]});
+ expect(elevated.stars[0]!.aboveHorizon).toBe(true);expect(elevated.rows.some(r=>r.label.startsWith('Luz estelar directa restante')&&r.value==='20 %')).toBe(true);
+});

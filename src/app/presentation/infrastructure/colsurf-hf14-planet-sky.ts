@@ -3,7 +3,7 @@
 import {skyFlux403,type SkyStellarGeometry403} from '../../simulation/astronomy/sky-stellar-403';
 import {physicalLuminosityORBVIS1R7} from '../system/system-scene-multistellar-light-orbvis1r7';
 import {skyRelative402} from '../../simulation/astronomy/sky-geometry-402';
-import {SystemOrbitalMotionEngine} from '../../simulation/orbital/system-orbital-motion-engine';
+import {skyMotionFrame4014,skyComposePosition4014,skyLambertPhase4014} from '../../simulation/astronomy/sky-ephemeris-4014';
 import type {SystemSceneSnapshot,SystemSceneBodySnapshot} from '../system/system-scene-snapshot';
 
 export interface PlanetSkyVector {readonly x:number;readonly y:number;readonly z:number}
@@ -36,9 +36,7 @@ const ZERO={x:0,y:0,z:0};
 
 /** A Lambertian phase law. Full=1, quarter=.318..., new=0. */
 export function planetSkyPhaseHF14(cosine:number):number {
-  if(!Number.isFinite(cosine)||cosine<=-1+1e-12)return 0;
-  const a=Math.acos(clamp(cosine,-1,1));
-  return clamp((Math.sin(a)+(Math.PI-a)*Math.cos(a))/Math.PI,0,1);
+  return skyLambertPhase4014(cosine);
 }
 /** Flux relative to the Sun seen from 1 AU. Geometric albedo is estimated,
  * never promoted into the scientific catalogue. */
@@ -69,14 +67,7 @@ export function planetSkyOpacityHF14(magnitude:number,contrast:number,elongation
 }
 
 function position(body:Pick<SystemSceneBodySnapshot,'motionContributions'>,samples:ReadonlyMap<string,PlanetSkyVector|null>):PlanetSkyVector|null {
-  if(!Array.isArray(body.motionContributions))return null;
-  let result:PlanetSkyVector=ZERO;
-  for(const part of body.motionContributions){
-    const p=samples.get(part.motionId);
-    if(!p||!Number.isFinite(part.scale))return null;
-    result=add(result,mul(p,part.scale));
-  }
-  return Number.isFinite(length(result))?result:null;
+  return skyComposePosition4014(body.motionContributions,id=>samples.get(id));
 }
 function albedo(style:SystemSceneBodySnapshot['surfaceStyle']):number {
   switch(style){case 'icy':return .55;case 'gaseous':return .42;case 'oceanic':return .30;case 'volcanic':return .12;default:return .20;}
@@ -115,15 +106,7 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
   const planets=[...snapshot.planets,...(snapshot.pulsarPlanetVisuals??[])];
   // The host's barycentric motions are shared by all orbiting bodies.
   const needed=new Set([...planets,...snapshot.stars].flatMap(b=>(b.motionContributions??[]).map(m=>m.motionId)));
-  const samples=new Map<string,PlanetSkyVector|null>();
-  for(const motion of snapshot.motions){
-    if(!needed.has(motion.id))continue;
-    try{
-      // Actual days/physical AU, NOT linearScenePerAu or presentationTimeScale.
-      const p=SystemOrbitalMotionEngine.positionAtSimulationDay(motion,day);
-      samples.set(motion.id,{x:p.xAu,y:p.yAu,z:p.zAu});
-    }catch{samples.set(motion.id,null);}
-  }
+  const samples=skyMotionFrame4014(snapshot.motions,day,needed);
   const host=planets.find(p=>p.id===hostId),hostPosition=host&&position(host,samples);
   if(!host||!hostPosition)return [];
   const stars=snapshot.stars.flatMap(body=>{
@@ -153,14 +136,8 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
     if(previous&&previous.referenceDay===frameOptions403.referenceDay&&previous.anchorId===anchor.body.id){
       sourceBasis=previous.sourceBasis;worldBasis=previous.worldBasis;
     }else{
-      const referenceSamples=new Map<string,PlanetSkyVector|null>();
       const required=new Set([...host.motionContributions,...anchor.body.motionContributions].map(part=>part.motionId));
-      for(const motion of snapshot.motions){
-        if(!required.has(motion.id))continue;
-        if(day===frameOptions403.referenceDay){referenceSamples.set(motion.id,samples.get(motion.id)??null);continue;}
-        try{const p=SystemOrbitalMotionEngine.positionAtSimulationDay(motion,frameOptions403.referenceDay);
-          referenceSamples.set(motion.id,{x:p.xAu,y:p.yAu,z:p.zAu});}catch{referenceSamples.set(motion.id,null);}
-      }
+      const referenceSamples=day===frameOptions403.referenceDay?samples:skyMotionFrame4014(snapshot.motions,frameOptions403.referenceDay,required);
       const h=position(host,referenceSamples),a=position(anchor.body,referenceSamples);
       const reference=h&&a?unit(sub(a,h)):null;
       if(reference){sourceBasis=basis(reference);worldBasis=basis(to);

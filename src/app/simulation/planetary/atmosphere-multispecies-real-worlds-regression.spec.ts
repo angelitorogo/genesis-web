@@ -21,10 +21,12 @@ function locatorAt(x: number, y: number, systemName: string) {
     physicalGalaxy,
     new GalaxySectorCoordinates(x, y),
   );
-  const locator = content.systemLocators.find(candidate =>
-    StellarDesignationGenerator.generate(physicalKey, candidate).name === systemName,
+  // Historical name is a fixture alias, never a public identity. Require a unique match.
+  const locators = content.systemLocators.filter(candidate =>
+    StellarDesignationGenerator.historicalName(physicalKey, candidate) === systemName,
   );
-  if (locator === undefined) throw new Error(`Expected ${systemName} in (${x}, ${y}).`);
+  const locator = locators[0];
+  if (locators.length !== 1 || locator === undefined) throw new Error(`Expected one historical ${systemName} in (${x}, ${y}).`);
   return locator;
 }
 
@@ -46,7 +48,8 @@ describe('real generated worlds multispecies condensation regression', () => {
       GENERATION_KEY,
       locatorAt(15, 9, 'Pulaer'),
     )!;
-    const index = single.planets.findIndex(planet => planet.designation.name === 'Pulaer c');
+    const index = single.planets.findIndex(planet => planet.planetOrdinal === 2); // histórico: Pulaer c
+    expect(index).toBeGreaterThanOrEqual(0);
     const atmosphere = single.atmospheres[index];
 
     expect(atmosphere.retentionState.retainedSurfacePressurePascal).toBeLessThan(1);
@@ -62,7 +65,8 @@ describe('real generated worlds multispecies condensation regression', () => {
       GENERATION_KEY,
       locatorAt(3, 25, 'Vathum'),
     )!;
-    const index = single.planets.findIndex(planet => planet.designation.name === 'Vathum d');
+    const index = single.planets.findIndex(planet => planet.planetOrdinal === 3); // histórico: Vathum d
+    expect(index).toBeGreaterThanOrEqual(0);
     const atmosphere = single.atmospheres[index];
     const equilibrium = phase(atmosphere);
 
@@ -96,7 +100,8 @@ describe('real generated worlds multispecies condensation regression', () => {
       GENERATION_KEY,
       locatorAt(2, 17, 'Heriia'),
     )!;
-    const index = single.planets.findIndex(planet => planet.designation.name === 'Heriia c');
+    const index = single.planets.findIndex(planet => planet.planetOrdinal === 2); // histórico: Heriia c
+    expect(index).toBeGreaterThanOrEqual(0);
     const atmosphere = single.atmospheres[index];
     const equilibrium = phase(atmosphere);
 

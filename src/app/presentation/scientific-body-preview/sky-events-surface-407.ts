@@ -1,3 +1,4 @@
+import {skyRelativeCoefficients4014,skyObserverHorizon4014,skyPhaseCosine4014,skyPhaseFraction4014} from '../../simulation/astronomy/sky-ephemeris-4014';
 /** Read-only event navigation using the same physical ephemerides as the local sky. */
 import {skyContactDetails409,eclipseInterior407,nextApsis407,nextSkyEvent407,type SkyEvent407,type SkyEventSearch407} from '../../simulation/astronomy/sky-events-407';
 import {skyRotation405} from '../../simulation/astronomy/sky-host-405';
@@ -7,7 +8,7 @@ import {SystemOrbitalMotionEngine,type SystemOrbitalMotionDefinition} from '../.
 import {projectColsurfPlanetsHF14,EARTH_RADIUS_AU_HF14,type PlanetSkyReference,type StellarSkyPoint402} from '../infrastructure/colsurf-hf14-planet-sky';
 import type {SystemSceneSnapshot} from '../system/system-scene-snapshot';
 import type {ScientificPlanetPreviewVisual,ScientificMoonPreviewVisual} from '../scientific/scientific-body-preview';
-import {skyReference401} from './sky-panel-401';
+import {skyReference401} from '../../simulation/astronomy/sky-model-4014';
 export type {SkyEvent407};
 type EventMoon407=Pick<ScientificMoonPreviewVisual,'moonOrdinal'|'radiusEarth'|'orbit'|'spin'>;
 export interface EventInput407 {
@@ -73,7 +74,7 @@ export function surfaceSkyEvent407(input:EventInput407):SkyPrediction409{
   if(seasonEvent&&!moon&&hostMotion&&star&&ref.simple&&ref.referenceId===star.id){
     const axis=skySeasonAxis406(skyOrbit406(hostMotion,day),spin.axialTiltDegrees);
     if(axis&&Math.abs(Math.sin(axis.tiltDegrees*Math.PI/180))<1e-8)return unresolved('inclinación sin estaciones diferenciadas');
-    const coefficient=(host.motionContributions.filter(p=>p.motionId===hostMotion.id).reduce((s,p)=>s+p.scale,0)-star.motionContributions.filter(p=>p.motionId===hostMotion.id).reduce((s,p)=>s+p.scale,0));
+    const coefficient=ref.relativeScale??0;
     if(axis&&Number.isFinite(coefficient)&&Math.abs(coefficient)>1e-10){
       stepDays=hostMotion.periodDays/128;const result=nextSkyEvent407(t=>{const o=skyOrbit406(hostMotion,t);const phase=o&&skySeasonPhase406(axis,skyScale402(o.radialDirection,-Math.sign(coefficient)));if(!phase)return null;const a=phase.longitudeDegrees*Math.PI/180;return event==='EQUINOX'?Math.sin(a):Math.cos(a);},day,Math.min(limit,hostMotion.periodDays*1.01),stepDays,'CROSS');
       examinedDays=result.examinedDays;samples=result.samples;return result.day===null?unresolved('frontera estacional no localizada','NOT_FOUND'):success(result.day,estimated);
@@ -84,8 +85,7 @@ export function surfaceSkyEvent407(input:EventInput407):SkyPrediction409{
   // or using the planet's year as the period of each star.
   const relativeIds=new Set<string>();
   const relativeParts=(source:typeof host)=>{
-    const coefficients=new Map<string,number>();
-    for(const part of [...host.motionContributions,...source.motionContributions.map(p=>({...p,scale:-p.scale}))])coefficients.set(part.motionId,(coefficients.get(part.motionId)??0)+part.scale);
+    const coefficients=skyRelativeCoefficients4014(host.motionContributions,source.motionContributions);
     for(const [id,coefficient] of coefficients)if(Math.abs(coefficient)>1e-10)relativeIds.add(id);
   };
   if(event==='ECLIPSE')snapshot.stars.forEach(relativeParts);else if(!hostEvent&&!moonHorizon&&!occultation&&!pairAlignment&&star)relativeParts(star);
@@ -117,6 +117,8 @@ export function surfaceSkyEvent407(input:EventInput407):SkyPrediction409{
     if(!contactGeometry||gap<contactGeometry.separation-contactGeometry.target-contactGeometry.blocker)contactGeometry={target,blocker,separation};
     return gap;
   };
+  const horizon=skyObserverHorizon4014(input.observerBody);
+  if(horizon===null)return unresolved('posición del observador no resuelta');
   const evaluate=(t:number):number|null=>{
     contactGeometry=null;
     if(++evaluations>sampleBudget+4096)return null;
@@ -125,15 +127,15 @@ export function surfaceSkyEvent407(input:EventInput407):SkyPrediction409{
     const observer=seasonEvent||phaseEvent||alignment?centre:skyAdd402(centre,skyScale402(input.bodyToWorld(turn(input.observerBody,a)),moon?moon.radiusEarth/planet.radiusEarth:1));
     const relative=(c:SkyVector402,r:number)=>skyRelative402(c,observer,r);
     const hostGeometry=moon?relative(origin,1):null;
-    if(hostEvent)return hostGeometry&&hostGeometry.angularRadiusRadians!==null?radians(skyDot402(hostGeometry.direction,up))+hostGeometry.angularRadiusRadians:null;
+    if(hostEvent)return hostGeometry&&hostGeometry.angularRadiusRadians!==null?radians(skyDot402(hostGeometry.direction,up))+hostGeometry.angularRadiusRadians-horizon:null;
     const lunarGeometry=selected&&(moonHorizon||occultation||moonAlignment||pairAlignment)?relative(atMoon(selected,t),selected.radiusEarth/planet.radiusEarth):null;
-    if(moonHorizon)return lunarGeometry&&lunarGeometry.angularRadiusRadians!==null?radians(skyDot402(lunarGeometry.direction,up))+lunarGeometry.angularRadiusRadians:null;
+    if(moonHorizon)return lunarGeometry&&lunarGeometry.angularRadiusRadians!==null?radians(skyDot402(lunarGeometry.direction,up))+lunarGeometry.angularRadiusRadians-horizon:null;
     const separation=(a:SkyVector402,b:SkyVector402)=>Math.acos(Math.max(-1,Math.min(1,skyDot402(a,b))));
     if(occultation){
       if(!lunarGeometry||lunarGeometry.angularRadiusRadians===null)return null;
       const blockers=[...(hostGeometry?[hostGeometry]:[]),...moons.filter(m=>m!==selected).map(m=>relative(atMoon(m,t),m.radiusEarth/planet.radiusEarth)).filter(b=>b!==null)];
       const contacts=blockers.flatMap(b=>b.angularRadiusRadians!==null&&b.distance<lunarGeometry.distance?[discContact(lunarGeometry.angularRadiusRadians!,b.angularRadiusRadians,separation(b.direction,lunarGeometry.direction))]:[]);
-      return contacts.length?Math.max(-radians(skyDot402(lunarGeometry.direction,up))-lunarGeometry.angularRadiusRadians,Math.min(...contacts)):Math.PI;
+      return contacts.length?Math.max(horizon-radians(skyDot402(lunarGeometry.direction,up))-lunarGeometry.angularRadiusRadians,Math.min(...contacts)):Math.PI;
     }
     if(pairAlignment&&secondMoon&&lunarGeometry){const second=relative(atMoon(secondMoon,t),secondMoon.radiusEarth/planet.radiusEarth);return second?skyDot402(lunarGeometry.direction,second.direction):null;}
     let stars:readonly StellarSkyPoint402[]=[];
@@ -142,25 +144,26 @@ export function surfaceSkyEvent407(input:EventInput407):SkyPrediction409{
     if(!source||source.luminositySolar===null||source.luminositySolar<=0)return null;
     if(seasonEvent){if(!pole)return null;const raw=skyDot402(source.direction,pole),declination=Math.abs(raw)<1e-11?0:raw;return event==='SOLSTICE'?Math.abs(declination):declination;}
     const elevation=radians(skyDot402(source.direction,up));
-    if(event==='SUNRISE'||event==='SUNSET'||event==='CULMINATION'||event==='LOWER_CULMINATION')return elevation;
+    if(event==='SUNRISE'||event==='SUNSET')return elevation-horizon;
+    if(event==='CULMINATION'||event==='LOWER_CULMINATION')return elevation;
     if(planetEvent){
       const target=projectedPlanets.find(p=>p.id===targetPlanet?.id);if(!target)return null;
       if(alignment)return skyDot402(target.direction,source.direction);
       if(source.angularRadius===null)return null;
       if(target.distanceAu>=source.distanceAu)return Math.PI;
-      return Math.max(-elevation-source.angularRadius,discContact(source.angularRadius,target.angularRadius,separation(target.direction,source.direction)));
+      return Math.max(horizon-elevation-source.angularRadius,discContact(source.angularRadius,target.angularRadius,separation(target.direction,source.direction)));
     }
     if(moonAlignment)return lunarGeometry?skyDot402(lunarGeometry.direction,source.direction):null;
     if(phaseEvent&&(hostPhase||selected)){
       const target=hostPhase?origin:atMoon(selected!,t),view=skyUnit402(skySub402(observer,target));
       const starCentre=skyAdd402(observer,skyScale402(source.direction,source.distanceAu/(planet.radiusEarth*EARTH_RADIUS_AU_HF14)));
-      const illumination=skyUnit402(skySub402(starCentre,target));return view&&illumination?skyDot402(view,illumination):null;
+      const illumination=skyUnit402(skySub402(starCentre,target));return view&&illumination?skyPhaseCosine4014(view,illumination):null;
     }
     if(event!=='ECLIPSE'||source.angularRadius===null)return null;
     const blockers=[...(hostGeometry?[hostGeometry]:[]),...moons.map(m=>relative(atMoon(m,t),m.radiusEarth/planet.radiusEarth)).filter(b=>b!==null)];
     const contacts=blockers.flatMap(b=>b.angularRadiusRadians!==null&&b.distance*planet.radiusEarth*EARTH_RADIUS_AU_HF14<source.distanceAu?[discContact(source.angularRadius!,b.angularRadiusRadians,separation(b.direction,source.direction))]:[]);
     for(const s of stars)if(s.id!==source.id&&s.angularRadius!==null&&s.distanceAu<source.distanceAu)contacts.push(discContact(source.angularRadius,s.angularRadius,separation(s.direction,source.direction)));
-    return contacts.length?Math.max(-elevation-source.angularRadius,Math.min(...contacts)):Math.PI;
+    return contacts.length?Math.max(horizon-elevation-source.angularRadius,Math.min(...contacts)):Math.PI;
   };
   const sample=(t:number):number|null=>{const value=evaluate(t);if(value===null||!Number.isFinite(value))invalidSample=true;return value;};
   const acceptAlignment=(t:number):boolean=>{const value=sample(t),threshold=Math.cos(5*Math.PI/180);return value!==null&&(event.endsWith('CONJUNCTION')?value>=threshold:value<=-threshold);};
@@ -172,7 +175,7 @@ export function surfaceSkyEvent407(input:EventInput407):SkyPrediction409{
     examinedDays=result.examinedDays;samples=evaluations;
     if(result.day===null)return unresolved(`no se ha localizado el acontecimiento en el intervalo examinado (${result.examinedDays.toLocaleString('es-ES',{maximumFractionDigits:3})} días físicos)`,invalidSample||result.examinedDays===0?'UNRESOLVED':'NOT_FOUND');
     details={numericToleranceDays:Math.max(1e-10,step*1e-7,Math.abs(day)*Number.EPSILON*8)};
-    if(phaseEvent){const value=sample(result.day);samples=evaluations;if(value!==null)details={...details,phaseAtEvent01:(1+Math.max(-1,Math.min(1,value)))/2,...(initialPhase!==null?{phaseAtStart01:(1+Math.max(-1,Math.min(1,initialPhase)))/2}:{})};}
+    if(phaseEvent){const value=sample(result.day);samples=evaluations;if(value!==null)details={...details,phaseAtEvent01:skyPhaseFraction4014(value)!,...(initialPhase!==null?{phaseAtStart01:skyPhaseFraction4014(initialPhase)!}:{})};}
     if(alignment){const value=sample(result.day);samples=evaluations;if(value!==null)details={...details,separationDegrees:Math.acos(Math.max(-1,Math.min(1,value)))*180/Math.PI};}
     if(contact){
       const end=day+Math.min(span,sampleBudget*step);
@@ -181,7 +184,7 @@ export function surfaceSkyEvent407(input:EventInput407):SkyPrediction409{
       const exit=nextSkyEvent407(sample,interior,end-interior,step,'UP',sampleBudget);
       sample(interior);
       const geometry=contactGeometry as {target:number;blocker:number;separation:number}|null;
-      details={...details,ingressDay:result.day,...(exit.day!==null?{egressDay:exit.day}:{}),...(geometry?skyContactDetails409(geometry.target,geometry.blocker,geometry.separation):{})};
+      details={...details,ingressDay:result.day,...(exit.day!==null?{egressDay:exit.day}:{}),...(geometry?skyContactDetails409(geometry.target,geometry.blocker,geometry.separation)??{}:{})};
       examinedDays=Math.max(examinedDays,interior-day+exit.examinedDays);samples=evaluations;
       return success(interior,estimated);
     }

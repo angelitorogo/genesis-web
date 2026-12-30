@@ -22,11 +22,13 @@ function systemLocatorAt(x: number, y: number, systemName: string) {
     physicalGalaxy,
     new GalaxySectorCoordinates(x, y),
   );
-  const locator = content.systemLocators.find(candidate =>
-    StellarDesignationGenerator.generate(physicalKey, candidate).name === systemName,
+  // Historical name is a fixture alias, never a public identity. Require a unique match.
+  const locators = content.systemLocators.filter(candidate =>
+    StellarDesignationGenerator.historicalName(physicalKey, candidate) === systemName,
   );
-  if (locator === undefined) {
-    throw new Error(`Expected ${systemName} in sector (${x}, ${y}).`);
+  const locator = locators[0];
+  if (locators.length !== 1 || locator === undefined) {
+    throw new Error(`Expected one historical ${systemName} in sector (${x}, ${y}).`);
   }
   return locator;
 }
@@ -69,7 +71,8 @@ describe('real generated worlds thermodynamic H2O regression', () => {
   it('keeps Tromia e warm/oceanic while condensing its multi-bar supersaturated H2O inventory', () => {
     const locator = systemLocatorAt(8, -32, 'Tromia');
     const single = StellarMultihostFormation.generateV2SingleOrNull(GENERATION_KEY, locator)!;
-    const index = single.planets.findIndex(planet => planet.designation.name === 'Tromia e');
+    const index = single.planets.findIndex(planet => planet.planetOrdinal === 4); // histórico: Tromia e
+    expect(index).toBeGreaterThanOrEqual(0);
     const atmosphere = single.atmospheres[index];
 
     assertThermodynamicWaterClosure(atmosphere);
@@ -95,7 +98,8 @@ describe('real generated worlds thermodynamic H2O regression', () => {
   it('reduces supersaturated H2O on Phoseria d while retaining liquid-water surface conditions', () => {
     const locator = systemLocatorAt(40, 13, 'Phoseria');
     const single = StellarMultihostFormation.generateV2SingleOrNull(GENERATION_KEY, locator)!;
-    const index = single.planets.findIndex(planet => planet.designation.name === 'Phoseria d');
+    const index = single.planets.findIndex(planet => planet.planetOrdinal === 3); // histórico: Phoseria d
+    expect(index).toBeGreaterThanOrEqual(0);
     const atmosphere = single.atmospheres[index];
 
     assertThermodynamicWaterClosure(atmosphere);
@@ -106,7 +110,8 @@ describe('real generated worlds thermodynamic H2O regression', () => {
   it('does not invent solid-surface H2O closure for the current deep-envelope Stinaion e', () => {
     const locator = systemLocatorAt(0, 16, 'Stinaion');
     const single = StellarMultihostFormation.generateV2SingleOrNull(GENERATION_KEY, locator)!;
-    const index = single.planets.findIndex(planet => planet.designation.name === 'Stinaion e');
+    const index = single.planets.findIndex(planet => planet.planetOrdinal === 4); // histórico: Stinaion e
+    expect(index).toBeGreaterThanOrEqual(0);
     const atmosphere = single.atmospheres[index];
 
     expect(atmosphere.retentionState.retentionRegime)

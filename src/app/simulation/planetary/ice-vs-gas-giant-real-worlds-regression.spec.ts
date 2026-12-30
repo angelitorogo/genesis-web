@@ -32,15 +32,17 @@ function locatorAt(
     new GalaxySectorCoordinates(x, y),
   );
 
-  const locator = content.systemLocators.find(candidate =>
-    StellarDesignationGenerator.generate(
+  // Historical name is a fixture alias, never a public identity. Require a unique match.
+  const locators = content.systemLocators.filter(candidate =>
+    StellarDesignationGenerator.historicalName(
       physicalKey,
       candidate,
-    ).name === systemName,
+    ) === systemName,
   );
 
-  if (locator === undefined) {
-    throw new Error(`Expected ${systemName} in (${x}, ${y}).`);
+  const locator = locators[0];
+  if (locators.length !== 1 || locator === undefined) {
+    throw new Error(`Expected one historical ${systemName} in (${x}, ${y}).`);
   }
 
   return locator;
@@ -75,9 +77,13 @@ function planetNamed(
   planets: readonly Planet[],
   name: string,
 ): Planet {
-  const planet = planets.find(candidate => candidate.designation.name === name);
+  // Private A/B/C/P physical roots are distinct even when their visible root is shared.
+  const matches = planets.filter(candidate =>
+    `${StellarDesignationGenerator.historicalName(candidate.generationKey, candidate.systemLocator)} ${candidate.designation.catalogSuffix}` === name,
+  );
+  const planet = matches[0];
 
-  if (planet === undefined) {
+  if (matches.length !== 1 || planet === undefined) {
     throw new Error(`Expected real-world regression planet ${name}.`);
   }
 

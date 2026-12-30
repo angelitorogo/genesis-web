@@ -12,14 +12,13 @@ import {buildColonialHubPlanHF5} from '../system/system-scene-colonial-hub-plan-
 import {createSystemSceneColonialHubVisualVISCIV7,type SystemSceneColonialHubPlanVISCIV7} from '../system/system-scene-colonial-hub-visciv7';
 import {systemScenePlanetSurfaceTextureSeedV1} from '../system/system-scene-planet-surface-texture';
 import {megaOrbitHF5,megaSurfaceOrbitRadiusHF6,type ColsurfMegaTargetHF5} from '../infrastructure/colsurf-megastation-hf5';
-import {SKY_SPEEDS407,visualSkyClock407,visualSkySpin407,type SkyClock407} from '../../simulation/astronomy/sky-clock-407';
+import {SKY_SPEEDS407,bindVisualSkyClock407,releaseVisualSkyClock407,visualSkySpin407,type SkyClock407} from '../../simulation/astronomy/sky-clock-407';
 import {surfaceSkyEvent407,type SkyEvent407} from './sky-events-surface-407';
 import {calculateCalendarRow409,calendarQueries409,calendarSort409,calendarDuration409,calendarObserverKey409,type CalendarInput409,type CalendarRequest409,type CalendarResponse409,type CalendarRow409,type CalendarGroup409} from './sky-calendar-409';
 import type {SkySeasonSource406} from '../../simulation/astronomy/sky-season-406';
-import {skyPanel406} from './sky-panel-406';
 import {skyRotation405,skyMeanSpin405,skyReconcileSpin405,skyOpticalLibration405,skySigned405,type SkySpinAnchor405} from '../../simulation/astronomy/sky-host-405';
 import {colsurfAtmosphere404} from '../infrastructure/colsurf-atmosphere-404';
-import {skyDynamicSources403,skyHostSources403,skyDirectBudget403} from '../../simulation/astronomy/sky-stellar-403';
+import {skyDynamicSources403,skyHostSources403} from '../../simulation/astronomy/sky-stellar-403';
 import type {HF14BodyGeometry} from '../infrastructure/colsurf-n2-hf14-eclipses';
 import {surfacePressureLabelHF4,surfaceLightSummaryHF4,surfaceHostRowsHF4,type SurfaceLightSummaryHF4} from './surface-readable-hf4';
 import {skyPanel401 as buildSkyPanel401,skyReference401,skyClockSummary401,type SkyPanel401} from './sky-panel-401';
@@ -533,8 +532,11 @@ const NATURAL_SURFACE_INDEX_39=-2;
   templateUrl:
     './scientific-body-preview.html',
 
-  styleUrl:
+  styleUrls: [
     './scientific-body-preview.scss',
+    './scientific-body-preview-sky.scss',
+    './scientific-body-preview-surface-controls.scss',
+  ],
 
   changeDetection:
     ChangeDetectionStrategy.OnPush,
@@ -1500,17 +1502,20 @@ export class ScientificBodyPreview
       ??surfaceCoordinateFromDirection39(local.x,local.y,local.z));
     if(!coord){this.skyPanelData401.set(null);return;}
     const inverse=mesh.getWorldQuaternion(new THREE.Quaternion()).invert();
-    const sources=night.localSourcesHF11R4().map(source=>({source,
-      direction:new THREE.Vector3(source.x,source.y,source.z).applyQuaternion(inverse)}));
+    const sources=night.localSourcesHF11R4().map(source=>{
+      const physical=this.colonyProjectedStars402.find(s=>s.id===source.sourceStarId);
+      return {source,direction:new THREE.Vector3(source.x,source.y,source.z).applyQuaternion(inverse),
+        physicalDirection:physical?new THREE.Vector3(physical.direction.x,physical.direction.y,physical.direction.z).applyQuaternion(inverse):undefined};
+    });
     const reference=skyReference401(this.colonyPlanetSkyHF14,planet?.planetId??null);
     const freeEye=this.colonyCameraModeN2()==='FREE'?this.colonyFreeEyeLocalN2:null;
     const height=sample?formatAerialAltitudeHF4i(sample.heightMeters):freeEye?formatAerialAltitudeHF4i(aerialAltitudeMetersHF4i(freeEye.y,
       this.colonySurfaceContextT7e?.sampleGroundAt(freeEye.x,freeEye.z)??null,site.bodyRadiusScene,moon?.radiusEarth??planet?.radiusEarth??0))
       :this.colonyCameraModeN2()==='ORBIT'?this.aerialAltitudeLabelHF4i():null;
     const up403=new THREE.Vector3(0,1,0).applyQuaternion(site.site.getWorldQuaternion(new THREE.Quaternion()));
-    const directBudget403=skyDirectBudget403(night.localSourcesHF11R4().filter(s=>s.physicallyResolved!==false).map(s=>({weight:s.weight01,
+    const directSources403=night.localSourcesHF11R4().filter(s=>s.physicallyResolved!==false).map(s=>({weight:s.weight01,
       horizon:colsurfN2DirectStarTransmission(up403,s),
-      conditional:(s.directTransmissionHF14??s.transmission01??1)*(s.atmosphereDirect404??1)})));
+      conditional:(s.directTransmissionHF14??s.transmission01??1)*(s.atmosphereDirect404??1)}));
     // 40.6: consume HF14's unrotated host-relative sample. Do not anchor the
     // orbital seasons to a single fixed presentation sun or to optical rings.
     // This diagnostic is evaluated only on the existing open-panel cadence.
@@ -1529,12 +1534,11 @@ export class ScientificBodyPreview
       const dark=star.compactHostKind==='STELLAR_MASS_BLACK_HOLE'?star.compactHostAccretionLuminositySolar===0:star.sourceLuminositySolar===0;
       if(dark)seasonalSources406.push({id:star.id,luminositySolar:0,distanceAu:null,hostDistanceAu:null,hostOrbitalDirection:null,bodyDirection:null});
     }
-    const season406=skyPanel406({kind:moon?'moon':'planet',spin,day:this.localSimulationDay,orbit:motion406,
+    const seasonInput406:import('../../simulation/astronomy/sky-season-406').SkySeasonInput406={kind:moon?'moon':'planet',spin,day:this.localSimulationDay,orbit:motion406,
       lunarOrbit:moon&&planet?localScientificMoonMotion(moon,planet.radiusEarth*EARTH_RADIUS_AU_HF14):null,
       lunarDay:moon?this.lunarDayHF11R3(moon):undefined,latitude:coord.latitude,longitude:coord.longitude,
-      referenceId:reference.referenceId,simple:reference.simple,expectedIds:reference.stars.map(s=>s.id),sources:seasonalSources406},
-      reference.stars,this.skyTimeMode401(),(moon??planet)?.environmentFacts396);
-    this.skyPanelData401.set(buildSkyPanel401({season406,atmosphere404:night.atmosphereFrame404?.(),inspectionAtmosphere404HF1:night.inspectionAtmosphereFrame404HF1?.(),directBudget403:directBudget403.fraction,spin,kind:moon?'moon':'planet',orbitalHours:moon?moon.orbit.orbitalPeriodDays*24:reference.period,
+      referenceId:reference.referenceId,simple:reference.simple,expectedIds:reference.stars.map(s=>s.id),sources:seasonalSources406};
+    this.skyPanelData401.set(buildSkyPanel401({seasonInput406,seasonFacts396:(moon??planet)?.environmentFacts396,atmosphere404:night.atmosphereFrame404?.(),inspectionAtmosphere404HF1:night.inspectionAtmosphereFrame404HF1?.(),directSources403,spin,kind:moon?'moon':'planet',orbitalHours:moon?moon.orbit.orbitalPeriodDays*24:reference.period,
       reference,sources,latitude:coord.latitude,longitude:coord.longitude,altitudeLabel:height,instantDays:this.localSimulationDay,
       mode:this.skyTimeMode401(),factor:this.colonySpeedHF12().factor,direction:this.colonyTimeDirectionHF15(),paused:this.colonyAnimationPausedN2(),
       visualState:night.dayState401?.()?.state??null,
@@ -3075,7 +3079,7 @@ export class ScientificBodyPreview
       this.rebuildScene();
     }else if(changes['colonyPlanetSkyHF14']!==undefined&&this.renderer!==null&&this.root&&
       (this.model.kind===ScientificBodyPreviewKind.PLANET||this.model.kind===ScientificBodyPreviewKind.MOON)){
-      this.visualClock407=this.colonyPlanetSkyHF14?visualSkyClock407(this.colonyPlanetSkyHF14):null;
+      this.visualClock407=bindVisualSkyClock407(this.visualClock407,this.colonyPlanetSkyHF14??null);
       this.sharedClockFactor407.set(null);this.ficheSky407=null;
       if(this.visualClock407&&this.colonyInspectionIndexCOLVIS2()!==null){this.syncVisualClock407();this.setInspectionRate407();this.applyVisualDay407(this.visualClock407.read(performance.now()));}
     }
@@ -3667,7 +3671,7 @@ export class ScientificBodyPreview
       event.preventDefault();return;
     }
 
-    if(this.isPlanetaryFiche4013HF5()){
+    if(this.colonyInspectionIndexCOLVIS2()===null&&this.isPlanetaryFiche4013HF5()){
       const step=.10;
       switch(event.key){
         case 'ArrowLeft':this.rotatePlanetaryFiche4013HF5(-step,0);event.preventDefault();return;
@@ -3892,8 +3896,8 @@ export class ScientificBodyPreview
 
     this.localOrbitEpochSimulationDay =
       this.localSimulationDay;
-    this.visualClock407=this.colonyPlanetSkyHF14&&(this.model.kind===ScientificBodyPreviewKind.PLANET||this.model.kind===ScientificBodyPreviewKind.MOON)
-      ?visualSkyClock407(this.colonyPlanetSkyHF14):null;
+    this.visualClock407=bindVisualSkyClock407(this.visualClock407,this.colonyPlanetSkyHF14&&(this.model.kind===ScientificBodyPreviewKind.PLANET||this.model.kind===ScientificBodyPreviewKind.MOON)
+      ?this.colonyPlanetSkyHF14:null);
     this.sharedClockFactor407.set(null);
 
     this.localSpinSimulationDay =
@@ -6455,7 +6459,7 @@ export class ScientificBodyPreview
       [];
     this.localDaysPerRealSecond =
       0;
-    this.visualClock407=null;this.sharedClockFactor407?.set(null);this.ficheSky407=null;
+    releaseVisualSkyClock407(this.visualClock407);this.visualClock407=null;this.sharedClockFactor407?.set(null);this.ficheSky407=null;
     this.colonySpinAnchors405.clear();
     this.colonySkyCadenceN1=null;
     this.colonySkyElapsedRealSecondsN1=0;

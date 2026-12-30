@@ -62,6 +62,11 @@ export class SystemOrbitalMotionEngine {
 
   private constructor() {}
 
+  // One exact instant per immutable motion object. Weak keys permit collection
+  // when its snapshot is released. No interpolation or mutable input caching.
+  private static readonly lastSamples4014 = new WeakMap<SystemOrbitalMotionDefinition,
+    {readonly day:number;readonly position:SystemOrbitalPositionAu}>();
+
   static positionAtSimulationDay(
     motion:
       SystemOrbitalMotionDefinition,
@@ -83,6 +88,10 @@ export class SystemOrbitalMotionEngine {
         `simulationDay must be finite: ${simulationDay}.`,
       );
     }
+
+    const cacheable=Object.isFrozen(motion);
+    const cached=cacheable?this.lastSamples4014.get(motion):undefined;
+    if(cached&&cached.day===simulationDay)return cached.position;
 
     const epochMeanAnomalyRadians =
       degreesToRadians(
@@ -131,27 +140,11 @@ export class SystemOrbitalMotionEngine {
         eccentricAnomalyRadians,
       );
 
-    if (
-      motion.longitudeAscendingNodeDegrees !==
-        undefined &&
-      motion.argumentOfPeriapsisDegrees !==
-        undefined
-    ) {
-      return rotateOrbitVectorWithNodeAndPeriapsis(
-        localXAu,
-        localZAu,
-        motion.longitudeAscendingNodeDegrees,
-        motion.inclinationDegrees,
-        motion.argumentOfPeriapsisDegrees,
-      );
-    }
-
-    return rotateOrbitVector(
-      localXAu,
-      localZAu,
-      motion.rotationDegrees,
-      motion.inclinationDegrees,
-    );
+    const position=motion.longitudeAscendingNodeDegrees!==undefined&&motion.argumentOfPeriapsisDegrees!==undefined
+      ?rotateOrbitVectorWithNodeAndPeriapsis(localXAu,localZAu,motion.longitudeAscendingNodeDegrees,motion.inclinationDegrees,motion.argumentOfPeriapsisDegrees)
+      :rotateOrbitVector(localXAu,localZAu,motion.rotationDegrees,motion.inclinationDegrees);
+    if(cacheable)this.lastSamples4014.set(motion,{day:simulationDay,position});
+    return position;
   }
 
   static sampleClosedOrbitPath(

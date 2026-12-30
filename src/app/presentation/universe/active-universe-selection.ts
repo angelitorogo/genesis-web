@@ -29,10 +29,19 @@ export function resolveSavedUniverse(
   return matching(inMemory) ?? (universes.length === 1 ? universes[0] : null);
 }
 
+/** Minimal browser-storage capability; workers have no localStorage in their lib or runtime. */
+interface UniverseRefStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+function browserStorage(): UniverseRefStorage | undefined {
+  return (globalThis as typeof globalThis & { readonly localStorage?: UniverseRefStorage }).localStorage;
+}
+
 /** Storage may be blocked; game data must still be accessible via explicit selection. */
 export function readSavedUniverseRef(): string | null {
   try {
-    return globalThis.localStorage?.getItem(ACTIVE_UNIVERSE_SELECTION_STORAGE_KEY) ?? null;
+    return browserStorage()?.getItem(ACTIVE_UNIVERSE_SELECTION_STORAGE_KEY) ?? null;
   } catch {
     return null;
   }
@@ -40,7 +49,7 @@ export function readSavedUniverseRef(): string | null {
 
 export function saveUniverseRef(key: UniverseGenerationKey): void {
   try {
-    globalThis.localStorage?.setItem(ACTIVE_UNIVERSE_SELECTION_STORAGE_KEY, activeUniverseRef(key));
+    browserStorage()?.setItem(ACTIVE_UNIVERSE_SELECTION_STORAGE_KEY, activeUniverseRef(key));
   } catch {
     // The active key remains valid for the current session, never falsify persistence.
   }

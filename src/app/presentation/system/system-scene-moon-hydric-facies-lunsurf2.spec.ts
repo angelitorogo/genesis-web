@@ -77,10 +77,19 @@ describe('LUNSURF.2 — hipótesis hídrica lunar sin agua observada ficticia', 
     const before = JSON.stringify(moon);
     const first = buildSystemSceneMoonTextureV1(moon,{width:512,height:256});
     const second = buildSystemSceneMoonTextureV1(moon,{width:512,height:256});
-    expect(first.albedoRgba).toEqual(second.albedoRgba);
-    expect(first.reliefRgba).toEqual(second.reliefRgba);
-    expect(first.normalRgba).toEqual(second.normalRgba);
-    expect(first.roughnessRgba).toEqual(second.roughnessRgba);
+    // Compare every byte, without constructing a huge generic deep-equality diff.
+    // Keep the original 512×256 resolution and 15 s timeout.
+    for (const [left, right] of [
+      [first.albedoRgba, second.albedoRgba],
+      [first.reliefRgba, second.reliefRgba],
+      [first.normalRgba, second.normalRgba],
+      [first.roughnessRgba, second.roughnessRgba],
+    ] as const) {
+      expect(left).not.toBeNull();
+      expect(right).not.toBeNull();
+      expect(left!.length).toBe(right!.length);
+      expect(left!.findIndex((value, i) => value !== right![i])).toBe(-1);
+    }
     expect(JSON.stringify(moon)).toBe(before);
     expect(first.normalRgba).not.toBeNull();
     expect(first.roughnessRgba).not.toBeNull();

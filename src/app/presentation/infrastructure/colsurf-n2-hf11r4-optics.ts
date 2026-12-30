@@ -1,3 +1,4 @@
+import {skyLambertPhase4014} from '../../simulation/astronomy/sky-ephemeris-4014';
 /** COLSURF.N2-HF11R4: physical observer geometry and bounded visual optics.
  * No Three.js or persistence dependency; angular magnification is never an
  * input to reflected irradiance. All RGB values here are linear. */
@@ -56,10 +57,7 @@ export function hf11r4HorizonCutoff(elevation:number,physical:number,visual:numb
   return Math.max(0,elevation-visual*clamp(elevation/physical,-1,1));
 }
 export function hf11r4LambertPhase(cosPhase:number):number{
-  if(!Number.isFinite(cosPhase)||cosPhase<=-1+1e-12)return 0;
-  if(cosPhase>=1-1e-12)return 1;
-  const angle=Math.acos(clamp(cosPhase,-1,1));
-  return clamp((Math.sin(angle)+(Math.PI-angle)*Math.cos(angle))/Math.PI);
+  return skyLambertPhase4014(cosPhase,true);
 }
 /** VISSURF weights are normalized sqrt(flux). Undo that compression for
  * reflected power; apply eclipses afterwards so no light is renormalized. */

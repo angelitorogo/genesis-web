@@ -77,12 +77,14 @@ function locatorAt(
     new GalaxySectorCoordinates(x, y),
   );
 
-  const locator = content.systemLocators.find(candidate =>
-    StellarDesignationGenerator.generate(physicalKey, candidate).name === systemName,
+  // Historical name is a fixture alias, never a public identity. Require a unique match.
+  const locators = content.systemLocators.filter(candidate =>
+    StellarDesignationGenerator.historicalName(physicalKey, candidate) === systemName,
   );
 
-  if (locator === undefined) {
-    throw new Error(`Expected ${systemName} in (${x}, ${y}).`);
+  const locator = locators[0];
+  if (locators.length !== 1 || locator === undefined) {
+    throw new Error(`Expected one historical ${systemName} in (${x}, ${y}).`);
   }
 
   return locator;

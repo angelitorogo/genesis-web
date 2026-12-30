@@ -1,4 +1,5 @@
-import {auroraProfile4013,auroraMagneticLatitude4013,auroraDisplay4013,auroraPhase4013,type AuroraBody4013,type AtmospherePhenomena4013,atmosphericPhenomena4013,galaxyStars4013,refraction4013,unresolvedOptics4013,DEFAULT_PHENOMENA4013,type GalaxySky4013,type MagneticSky4013,type Options4013} from '../../simulation/astronomy/sky-phenomena-4013';
+import {skyOpticalChannels4014} from '../../simulation/astronomy/sky-model-4014';
+import {auroraMagneticLatitude4013,auroraDisplay4013,auroraPhase4013,type AuroraBody4013,type AtmospherePhenomena4013,galaxyStars4013,refraction4013,unresolvedOptics4013,DEFAULT_PHENOMENA4013,type GalaxySky4013,type MagneticSky4013,type Options4013} from '../../simulation/astronomy/sky-phenomena-4013';
 import {createPhenomenaShell4013} from './sky-phenomena-render-4013';
 import {moonReflection4011,ringReflection4011,nightDiscVisibility4011,nightBudget4011,nightShadowEligible4011,type NightContext4011,type NightSolid4011,type NightStar4011,type NightContribution4011} from './natural-night-lighting-4011';
 import {createSystemSceneColonialHubVisualVISCIV7} from '../system/system-scene-colonial-hub-visciv7';
@@ -1308,11 +1309,7 @@ export function attachColsurfN1LocalNight(
       const src=localSources[best];const sun=src?new THREE.Vector3(src.x,src.y,src.z).normalize():atmosphericUp404;
       const elevation=src?Math.asin(clamp(atmosphericUp404.dot(sun),-1,1)):0;
       const input4013:AtmospherePhenomena4013={pressure,temperature:environment.temperatureKelvin,molecular:optical404.column.status==='MOLECULAR',column:physicalAtmosphereFrame404HF1.molecularFraction??(optical404.column.status==='MOLECULAR'?1:0),oxygen:ctx4013.oxygen,nitrogen:ctx4013.nitrogen,water:ctx4013.water,cloud:cloudCover,magnetic:ctx4013.magnetic,activity:ctx4013.activity,latitude:ctx4013.latitude,day:ctx4013.day,night:darkness,stellarElevation:elevation,stellarTransmission:src?(src.directTransmissionHF14??src.transmission01??1)*(src.atmosphereRay404?.opticalTransmission01??1):0,irradiance:ctx4013.irradiance};
-      const state4013=atmosphericPhenomena4013(input4013);
-      // The emitting layers belong to the atmosphere above the surface; the
-      // remaining molecular column at the eye is not their particle inventory.
-      const auroraInput4013={...input4013,column:cloudReference404.molecularFraction??input4013.column};
-      const profile4013=ctx4013.options.aurora?auroraProfile4013(auroraInput4013,ctx4013.auroraBody):null;
+      const {state:state4013,auroraInput:auroraInput4013,profile:profile4013}=skyOpticalChannels4014(input4013,cloudReference404.molecularFraction,ctx4013.auroraBody,ctx4013.options.aurora);
       let magneticLatitude4013:number|null=null;
       u4013.aurora.value=0;
       if(profile4013&&ctx4013.auroraBody&&ctx4013.auroraBodyOrientation){

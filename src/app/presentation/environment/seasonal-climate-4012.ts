@@ -3,7 +3,7 @@
 import {skyOrbit406,skySeasonAxis406,skyDeclination406} from '../../simulation/astronomy/sky-season-406';
 import type {SystemOrbitalMotionDefinition} from '../../simulation/orbital/system-orbital-motion-engine';
 import type {SystemSceneSnapshot} from '../system/system-scene-snapshot';
-import {skyReference401} from '../scientific-body-preview/sky-panel-401';
+import {skyReference401} from '../../simulation/astronomy/sky-model-4014';
 import type {EnvironmentFacts396,RegionalSample396} from './regional-environment-396';
 export const clamp4012=(n:number,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n);
@@ -38,8 +38,7 @@ export function bodySeason4012(f:EnvironmentFacts396,snapshot:SystemSceneSnapsho
  const body=[...snapshot.planets,...(snapshot.pulsarPlanetVisuals??[])].find(p=>p.id===planetId);
  const orbit=snapshot.orbits.find(o=>o.id===body?.orbitId&&o.kind==='planetary');
  const motion=snapshot.motions.find(m=>m.id===orbit?.motionId);if(!motion||!body)return null;
- const scale=(body.motionContributions??[]).filter(p=>p.motionId===motion.id).reduce((a,p)=>a+p.scale,0)-(star.motionContributions??[]).filter(p=>p.motionId===motion.id).reduce((a,p)=>a+p.scale,0);
- return seasonState4012(f,motion,day,scale);
+ return ref.relativeScale===null?null:seasonState4012(f,motion,day,ref.relativeScale);
 }
 export function seasonFactor4012(s:SeasonState4012|null,latitude:number):number{
  return s&&finite(latitude)&&Math.abs(latitude)<=90?clamp4012(s.orbital+s.axial*Math.sin(latitude*Math.PI/180),-1,1):0;

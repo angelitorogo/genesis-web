@@ -76,6 +76,6 @@ const harness=ts.transpileModule(`let physicalAtmosphereFrame404HF1=skyAtmospher
 const update=new Function('skyAtmosphereFrame404','colsurfAtmosphereFrames404HF1','optical404','sky','footprint','bodyRadiusScene404HF1','freeEyeScene404HF1',harness)(S.skyAtmosphereFrame404,A.colsurfAtmosphereFrames404HF1,optics,{opticalDensity01:1},footprint,1,freeEye);
 const u=update(height(defaultPose.eye.y));equal(u,aerial,'consumidor usa las dos columnas');check(update(height(defaultPose.eye.y)).inspection===u.inspection,'misma pose no recalcula');equal(update(height(freeEye)),free,'alternancia de altura');equal(update(height(defaultPose.eye.y)),aerial,'reentrada determinista');
 const preview=fs.readFileSync(path.join(root,'src/app/presentation/scientific-body-preview/scientific-body-preview.ts'),'utf8');check(preview.includes('this.colonySurfaceContextT7e?.horizonHF16(),optical404,site.bodyRadiusScene);'),'visor suministra radio de escena');
-check(preview.includes('this.skyObserverSample402?.altitudeMeters??this.skyObserverSample402?.heightMeters??null,this.skyObserverOffsetWorld402)'),'altura original y paralaje conservados');
+check(/this\.skyObserverSample402\?\.altitudeMeters\?\?this\.skyObserverSample402\?\.heightMeters\?\?null,this\.skyObserverOffsetWorld402(?:,|\))/.test(preview),'altura original y paralaje conservados, incluso con canales adicionales');
 check(G.colsurf4SkyProfile(env).hasAtmosphere,'atmósfera original conservada');
 console.log(`GENESIS 40.4-HF1: ${n} comprobaciones CPU superadas; no certificación WebGL.`);

@@ -53,11 +53,32 @@ export class SkyClock407 {
 interface SkyClockIdentity407 {readonly universeSeed:string;readonly proceduralIdentity:string;readonly generatorVersionCode:number;readonly simulation:{readonly epochSimulationDay:number;readonly playbackDaysPerRealSecond:number}}
 // Session-local, bounded. No browser storage and no generation of undiscovered systems.
 const clocks=new Map<string,SkyClock407>();
+const activeClocks=new Map<SkyClock407,number>();
+function trimClocks407():void{
+ let idle=clocks.size-activeClocks.size;
+ if(idle<=64)return;
+ for(const [key,clock] of clocks){if(!activeClocks.has(clock)){clocks.delete(key);if(--idle<=64)break;}}
+}
+/** Explicit view ownership. A live clock cannot be evicted by visiting unrelated systems. */
+export function bindVisualSkyClock407(previous:SkyClock407|null,snapshot:SkyClockIdentity407|null):SkyClock407|null{
+ const next=snapshot?visualSkyClock407(snapshot):null;
+ if(next===previous)return next;
+ if(next)activeClocks.set(next,(activeClocks.get(next)??0)+1);
+ releaseVisualSkyClock407(previous);
+ return next;
+}
+export function releaseVisualSkyClock407(clock:SkyClock407|null):void{
+ if(clock){const n=activeClocks.get(clock)??0;if(n>1)activeClocks.set(clock,n-1);else activeClocks.delete(clock);}
+ trimClocks407();
+}
+/** Diagnostic counts only, never expose identities or mutable cache objects. */
+export function visualSkyClockStats4014(){return {active:activeClocks.size,idle:clocks.size-activeClocks.size,owners:[...activeClocks.values()].reduce((a,b)=>a+b,0)};}
+
 export function visualSkyClock407(snapshot:SkyClockIdentity407):SkyClock407{
   const key=JSON.stringify([snapshot.universeSeed,snapshot.generatorVersionCode,snapshot.proceduralIdentity,snapshot.simulation.epochSimulationDay]);
   let clock=clocks.get(key);if(!clock){clock=new SkyClock407(snapshot.simulation.epochSimulationDay,snapshot.simulation.playbackDaysPerRealSecond);}
   clocks.delete(key);clocks.set(key,clock);
-  if(clocks.size>64){const oldest=clocks.keys().next().value;if(oldest!==undefined)clocks.delete(oldest);}
+  trimClocks407();
   return clock;
 }
 /** Common reconstructed prime meridian; physical rotation, not catalogue mutation. */

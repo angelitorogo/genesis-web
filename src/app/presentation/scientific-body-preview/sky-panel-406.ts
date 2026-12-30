@@ -1,8 +1,8 @@
 /** Read-only seasonal diagnostic. Reuse 39.6 climatology without treating its
  * thermal amplitude as an instantaneous temperature or changing any maps. */
-import {skySeason406,type SkySeasonInput406,type SkySeasonRegime406,type SkySeasonEvent406} from '../../simulation/astronomy/sky-season-406';
+import {skySeason406,type SkySeason406,type SkySeasonInput406,type SkySeasonRegime406,type SkySeasonEvent406} from '../../simulation/astronomy/sky-season-406';
 import {exposure396,type EnvironmentFacts396} from '../environment/regional-environment-396';
-import {skyDuration401} from './sky-panel-401';
+import {skyDuration401} from './sky-format-4014';
 import type {SkyTimeMode401} from '../../simulation/astronomy/sky-model-401';
 
 interface Row406{readonly label:string;readonly value:string}
@@ -21,8 +21,8 @@ const flux=(n:number|null)=>valid(n)?`${number(n*100,3)} %`:unresolved;
 const regimes:Record<SkySeasonRegime406,string>={UNRESOLVED:unresolved,NO_EMISSION:'Sin emisión estelar modelada',REDUCED:'Estacionalidad astronómica reducida',AXIAL:'Predominio axial',ORBITAL:'Predominio de la distancia orbital',MIXED:'Forzamiento axial y orbital',EXTREME:'Forzamiento astronómico extremo',SYNCHRONIZED:'Iluminación condicionada por sincronización',MULTIPLE:'Ciclos multiestelares complejos'};
 const events:Record<SkySeasonEvent406,string>={NORTH_EQUINOX:'Equinoccio ascendente (norte)',NORTH_SOLSTICE:'Solsticio norte',SOUTH_EQUINOX:'Equinoccio descendente (norte)',SOUTH_SOLSTICE:'Solsticio sur'};
 const following:Record<SkySeasonEvent406,SkySeasonEvent406>={NORTH_EQUINOX:'NORTH_SOLSTICE',NORTH_SOLSTICE:'SOUTH_EQUINOX',SOUTH_EQUINOX:'SOUTH_SOLSTICE',SOUTH_SOLSTICE:'NORTH_EQUINOX'};
-export function skyPanel406(input:SkySeasonInput406,names:readonly {id:string;title:string}[],mode:SkyTimeMode401,facts?:EnvironmentFacts396|null):SkyPanel406{
-  const season=skySeason406(input),orbit=season.orbit,lunar=season.lunarOrbit;
+export function skyPanel406(input:SkySeasonInput406,names:readonly {id:string;title:string}[],mode:SkyTimeMode401,facts?:EnvironmentFacts396|null,derived?:SkySeason406):SkyPanel406{
+  const season=derived??skySeason406(input),orbit=season.orbit,lunar=season.lunarOrbit;
   const climatology=facts&&season.hemisphere?exposure396(facts,{latitude:input.latitude,longitude:input.longitude}):null;
   const rows:Row406[]=[
     {label:'Hemisferio',value:season.hemisphere==='NORTH'?'Norte':season.hemisphere==='SOUTH'?'Sur':season.hemisphere==='EQUATOR'?'Ecuador':unresolved},

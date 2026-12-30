@@ -1,3 +1,4 @@
+import {skyRelativeCoefficients4014,skyObserverHorizon4014,skyPhaseCosine4014,skyPhaseFraction4014} from '../../simulation/astronomy/sky-ephemeris-4014';
 /** Read-only orientation and bounded apparent ephemerides. No scene or clock mutation. */
 import {skyAngles402,skyUnit402,skyDot402,skyScale402,skyAdd402,skySub402,skyRelative402,skyFrameFromDirection402,type SkyFrame402,type SkyVector402} from '../../simulation/astronomy/sky-geometry-402';
 import {skyRotation405} from '../../simulation/astronomy/sky-host-405';
@@ -32,7 +33,8 @@ export function layoutLabels4010(items:readonly SkyLabel4010[],width:number,heig
 export function phase4010(target:SkyVector402,distance:number,star:SkyVector402,starDistance:number):number|null{
   const u=skyUnit402(target),s=skyUnit402(star);if(!u||!s||!Number.isFinite(distance)||distance<=0||!Number.isFinite(starDistance)||starDistance<=0)return null;
   const light=skyUnit402(skySub402(skyScale402(s,starDistance),skyScale402(u,distance)));
-  return light?(1+Math.max(-1,Math.min(1,-skyDot402(u,light))))/2:null;
+  const cosine=light?skyPhaseCosine4014(skyScale402(u,-1),light):null;
+  return cosine===null?null:skyPhaseFraction4014(cosine);
 }
 const transform=(v:SkyVector402,b:CalendarBasis409):SkyVector402=>({x:v.x*b.x.x+v.y*b.y.x+v.z*b.z.x,y:v.x*b.x.y+v.y*b.y.y+v.z*b.z.y,z:v.x*b.x.z+v.y*b.y.z+v.z*b.z.z});
 const inverse=(v:SkyVector402,b:CalendarBasis409):SkyVector402=>({x:skyDot402(v,b.x),y:skyDot402(v,b.y),z:skyDot402(v,b.z)});
@@ -60,8 +62,7 @@ export function apparentTrack4010(input:CalendarInput409,target:Pick<SkyTarget40
   if(target.kind==='star'||target.kind==='planet'){
     const body=target.kind==='star'?snapshot.stars.find(s=>s.id===target.id):targetPlanet;
     if(!body)return null;
-    const coefficients=new Map<string,number>();
-    for(const part of [...body.motionContributions,...host.motionContributions.map(p=>({...p,scale:-p.scale}))])coefficients.set(part.motionId,(coefficients.get(part.motionId)??0)+part.scale);
+    const coefficients=skyRelativeCoefficients4014(body.motionContributions,host.motionContributions);
     for(const [id,coefficient] of coefficients)if(Math.abs(coefficient)>1e-10){const m=snapshot.motions.find(v=>v.id===id);if(!m||!validMotion(m))return null;relevant.push(m);}
   }
   const fastPeriods=relevant.map(m=>m.periodDays*Math.pow(1-m.eccentricity,1.5)/Math.sqrt(1+m.eccentricity));
@@ -70,7 +71,8 @@ export function apparentTrack4010(input:CalendarInput409,target:Pick<SkyTarget40
   const start=visualSkySpin407(spin,moon?'moon':'planet',day,motion);
   const restricted={...snapshot,planets:targetPlanet&&target.kind==='planet'?[host,targetPlanet]:[host],pulsarPlanetVisuals:[]};
   const samples:(SkyVector402|null)[]=[],frame=skyFrameFromDirection402(input.observerUp);
-  if(!frame)return null;
+  const horizon=skyObserverHorizon4014(input.observerBody);
+  if(!frame||horizon===null)return null;
   for(let i=0;i<=96;i++){
     const t=day+span*i/96,a=visualSkySpin407(spin,moon?'moon':'planet',t,motion)-start;
     const centre=motion?atMoon(motion,t):zero;
@@ -86,7 +88,7 @@ export function apparentTrack4010(input:CalendarInput409,target:Pick<SkyTarget40
     }
     const fixed=direction?skyUnit402(turn(inverse(direction,bodyBasis),-a)):null;
     // Geometric horizon; this is a physical reference, not a terrain forecast.
-    samples.push(fixed&&skyDot402(fixed,frame.up)>=0?fixed:null);
+    samples.push(fixed&&skyDot402(fixed,frame.up)>=Math.sin(horizon)?fixed:null);
   }
   return samples.some(Boolean)?{days:span,samples}:null;
 }

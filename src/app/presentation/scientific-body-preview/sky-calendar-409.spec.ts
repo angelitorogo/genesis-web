@@ -42,8 +42,16 @@ describe('GENESIS 40.9 · calendario astronómico local',()=>{
     expect(calendarObserverKey409({latitudeDegrees:1,longitudeDegrees:2},10)).not.toBe(calendarObserverKey409({latitudeDegrees:1.1,longitudeDegrees:2},10));
   });
   it('distingue cobertura parcial, total y anular sin asumir flujo fotométrico',()=>{
-    expect(skyContactDetails409(1,2,0)).toMatchObject({contactKind:'TOTAL',obscuration01:1});
-    expect(skyContactDetails409(2,1,0)).toMatchObject({contactKind:'ANNULAR',obscuration01:.25});
-    expect(skyContactDetails409(1,1,1).contactKind).toBe('PARTIAL');
+    expect(skyContactDetails409(.01,.02,0)).toMatchObject({contactKind:'TOTAL',obscuration01:1});
+    expect(skyContactDetails409(.02,.01,0)?.contactKind).toBe('ANNULAR');
+    expect(skyContactDetails409(.02,.01,0)?.obscuration01).toBeCloseTo((Math.sin(.01)/Math.sin(.02))**2,10);
+    expect(skyContactDetails409(2,1,0)).toBeNull();
+    expect(skyContactDetails409(.01,.01,.01)?.contactKind).toBe('PARTIAL');
   });
+});
+
+it('40.14: la altura adelanta la salida y retrasa la puesta del mismo ciclo',()=>{
+ const low={...fixture,day:.1,observerBody:{x:1,y:0,z:0}};const high={...low,observerBody:{x:1.05,y:0,z:0}};
+ for(const event of ['SUNRISE','SUNSET'] as const){const a=run(event,low),b=run(event,high);expect(a.status).toBe('FOUND');expect(b.status).toBe('FOUND');
+  const delta=b.day!-a.day!;expect(event==='SUNRISE'?delta<0:delta>0).toBe(true);expect(Math.abs(delta)).toBeLessThan(.25);}
 });

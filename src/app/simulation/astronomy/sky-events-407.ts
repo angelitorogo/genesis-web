@@ -1,6 +1,7 @@
 /** Bounded, read-only search on the existing astronomical projector.
  * No event is invented from the inspection clock or a normalized local hour.
  */
+import {hf14Eclipse} from './sky-eclipse-4014';
 import type {SystemOrbitalMotionDefinition} from '../orbital/system-orbital-motion-engine';
 export type SkyEvent407='SUNRISE'|'SUNSET'|'CULMINATION'|'ECLIPSE'|'PERIAPSIS'|'APOAPSIS'|'EQUINOX'|'SOLSTICE'|'FULL'|'NEW'|'QUARTER'|'HOST_RISE'|'HOST_SET'|'MOON_RISE'|'MOON_SET'|'HOST_FULL'|'HOST_NEW'|'HOST_QUARTER'|'MOON_OCCULTATION'|'PLANET_TRANSIT'|'PLANET_CONJUNCTION'|'PLANET_OPPOSITION'|'MOON_CONJUNCTION'|'MOON_OPPOSITION'|'LOWER_CULMINATION'|'MOON_PAIR_CONJUNCTION'|'MOON_PAIR_OPPOSITION';
 export type SkyEventSearch407='UP'|'DOWN'|'MAX'|'MIN'|'CONTACT'|'CROSS';
@@ -90,13 +91,9 @@ export function eclipseInterior407(sample:(day:number)=>number|null,ingress:numb
 
 /** Geometric overlap of the two apparent discs at a sampled instant. This
  * is not a photometric flux estimate and does not sum multiple occluders. */
-export function skyContactDetails409(target:number,blocker:number,separation:number):{separationDegrees:number;obscuration01:number;contactKind:'PARTIAL'|'TOTAL'|'ANNULAR'} {
+export function skyContactDetails409(target:number,blocker:number,separation:number):{separationDegrees:number;obscuration01:number;contactKind:'PARTIAL'|'TOTAL'|'ANNULAR'}|null {
   const r=target,b=blocker,d=separation;
-  const contactKind=b>=r&&d<=b-r?'TOTAL':r>b&&d<=r-b?'ANNULAR':'PARTIAL';
-  let area=0;
-  if(r>0&&b>0&&d>=0&&d<r+b){
-    if(d<=Math.abs(r-b))area=Math.PI*Math.min(r,b)**2;
-    else{const clamp=(v:number)=>Math.max(-1,Math.min(1,v));area=r*r*Math.acos(clamp((d*d+r*r-b*b)/(2*d*r)))+b*b*Math.acos(clamp((d*d+b*b-r*r)/(2*d*b)))-.5*Math.sqrt(Math.max(0,(-d+r+b)*(d+r-b)*(d-r+b)*(d+r+b)));}
-  }
-  return {separationDegrees:d*180/Math.PI,obscuration01:r>0?Math.max(0,Math.min(1,area/(Math.PI*r*r))):0,contactKind};
+  if(![r,b,d].every(Number.isFinite)||r<=0||b<=0||r>=Math.PI/2||b>=Math.PI/2||d<0||d>Math.PI)return null;
+  const eclipse=hf14Eclipse({id:'target',direction:{x:0,y:0,z:1},angularRadius:r,distance:2},[{id:'blocker',direction:{x:Math.sin(d),y:0,z:Math.cos(d)},angularRadius:b,distance:1}]);
+  return {separationDegrees:d*180/Math.PI,obscuration01:1-eclipse.transmission,contactKind:eclipse.kind==='TOTAL'?'TOTAL':eclipse.kind==='ANNULAR'?'ANNULAR':'PARTIAL'};
 }

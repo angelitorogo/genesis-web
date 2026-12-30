@@ -80,7 +80,7 @@ check(cUI.lightPercent===null&&cUI.daylightNote.includes('varias estrellas'),'gl
 check(cUI.stars.every(s=>s.solarDay===null),'omit repeated unresolved cycles');check(row(panel({...complex,spin:spin(null)}),'Ciclo solar')==='No resuelto','missing rotation distinct');
 check(panel({...options,spin:spin(8760,false,0,true)}).daylightNote.includes('Sin un ciclo solar simple'),'no stationary claim for reconstructed synchronous spin');
 check(ui.daylightNote===null&&row(ui,'Iluminación estimada')&&row(ui,'Oscuridad estimada'),'valid durations retained');
-check(row(ui,'Modo temporal')==='Ciclo visual · ×1 (avance)','advance label');check(row(panel({...options,mode:'PHYSICAL',direction:-1}),'Modo temporal')==='Tiempo físico · ×1 (retroceso)','reverse label');check(row(panel({...options,paused:true}),'Modo temporal')==='Ciclo visual · En pausa','pause label');
+check(row(ui,'Modo temporal')==='Ritmo de exploración · ×1 (avance)','advance label');check(row(panel({...options,mode:'PHYSICAL',direction:-1}),'Modo temporal')==='Tiempo físico · ×1 (retroceso)','reverse label');check(row(panel({...options,paused:true}),'Modo temporal')==='Ritmo de exploración · En pausa','pause label');
 for(const elevation of [-90,-70,-35.6,0,53.9,70,90]){
   const angle=elevation*Math.PI/180;
   const p=panel({...options,sources:[{...options.sources[0],direction:{x:-Math.sin(angle),y:0,z:Math.cos(angle)}}]});
@@ -90,11 +90,11 @@ const template=fs.readFileSync(path.resolve(root,'src/app/presentation/scientifi
 check(template.includes('data-testid="sky-panel-details-401"')&&template.includes('[style.left.%]="star.elevationPercent"'),'foldable technical note and geometric elevation marker');
 // HF3: both modes share the same summary and preserve the signed playback contract.
 for(const mode of ['INSPECTION','PHYSICAL'])for(const {factor} of speeds)for(const direction of [-1,1])for(const paused of [false,true]){
-  const expected=(mode==='PHYSICAL'?'Tiempo físico':'Ciclo visual')+' · '+(paused?'En pausa':`×${factor} (${direction===-1?'retroceso':'avance'})`);
+  const expected=(mode==='PHYSICAL'?'Tiempo físico':'Ritmo de exploración')+' · '+(paused?'En pausa':`×${factor} (${direction===-1?'retroceso':'avance'})`);
   check(clockSummary(mode,factor,direction,paused)===expected,'clock summary');
   check(row(panel({...options,mode,factor,direction,paused}),'Modo temporal')===expected,'panel clock summary parity');
 }
-check(template.includes('>Ciclo visual</button>')&&template.includes('>Tiempo físico</button>'),'explicit modes');
-check(template.includes("colonyTimeDirectionHF15()===-1 ? '−' : ''")&&template.includes("colonyAnimationPausedN2() ? 'En pausa' : colonyTimeDirectionHF15()===-1 ? 'Retroceso' : 'Avance'"),'direction and pause display');
+check(template.includes('>Ritmo de exploración</button>')&&template.includes('>Tiempo físico</button>'),'explicit modes');
+check(template.includes("colonyTimeDirectionHF15()===-1 ? '−' : ''")&&template.includes("colonyAnimationPausedN2()?'Velocidad en pausa':'Velocidad de reproducción'")&&template.includes('[attr.aria-pressed]="colonyTimeDirectionHF15()===-1"'),'direction and pause display');
 check(template.includes('data-testid="sky-clock-mode-help-401"')&&template.includes('data-testid="sky-clock-rate-401"'),'mode explanation and selected rate');
 console.log(`GENESIS 40.1: ${count} comprobaciones numéricas y de contratos superadas. No incluye validación WebGL/Angular.`);

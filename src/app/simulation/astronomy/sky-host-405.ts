@@ -2,6 +2,7 @@
  * artificial epoch, forced libration or inferred resonance lock. */
 import {SystemOrbitalMotionEngine,type SystemOrbitalMotionDefinition} from '../orbital/system-orbital-motion-engine';
 import {skyUnit402,skyDot402,type SkyVector402} from './sky-geometry-402';
+import {skyPhaseCosine4014,skyPhaseFraction4014} from './sky-ephemeris-4014';
 import type {SkySpin401,SkyTimeMode401} from './sky-model-401';
 const TAU=2*Math.PI;
 const positive=(n:number|null):n is number=>n!==null&&Number.isFinite(n)&&n>0;
@@ -69,8 +70,7 @@ export interface SkyHostPhase405 {readonly angleRadians:number;readonly fraction
  * stars; each terminator has its own direction. Gain/transmission are exactly
  * those consumed by the existing host lighting, not a second light budget. */
 export function skyHostPhase405(observer:SkyVector402,light:Readonly<{direction:SkyVector402;gain:number;transmission:number}>):SkyHostPhase405|null{
-  const o=skyUnit402(observer),s=skyUnit402(light.direction);
-  if(!o||!s||!Number.isFinite(light.gain)||light.gain<0||!Number.isFinite(light.transmission)||light.transmission<0||light.transmission>1)return null;
-  const cosine=Math.max(-1,Math.min(1,skyDot402(o,s)));
-  return {angleRadians:Math.acos(cosine),fraction01:(1+cosine)/2,transmission01:light.transmission,gain:light.gain};
+  const cosine=skyPhaseCosine4014(observer,light.direction);
+  if(cosine===null||!Number.isFinite(light.gain)||light.gain<0||!Number.isFinite(light.transmission)||light.transmission<0||light.transmission>1)return null;
+  return {angleRadians:Math.acos(cosine),fraction01:skyPhaseFraction4014(cosine)!,transmission01:light.transmission,gain:light.gain};
 }

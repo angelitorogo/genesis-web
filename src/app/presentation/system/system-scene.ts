@@ -4,7 +4,7 @@ import {attachSeasonalMaterial4012,type SeasonalMaterial4012} from '../environme
 import {bodySeason4012} from '../environment/seasonal-climate-4012';
 import type {EnvironmentFacts396} from '../environment/regional-environment-396';
 import {buildColonialHubPlanHF5} from './system-scene-colonial-hub-plan-hf5';
-import {SKY_SPEEDS407,visualSkyClock407,visualSkySpin407,type SkyClock407} from '../../simulation/astronomy/sky-clock-407';
+import {SKY_SPEEDS407,visualSkyClock407,bindVisualSkyClock407,releaseVisualSkyClock407,visualSkySpin407,type SkyClock407} from '../../simulation/astronomy/sky-clock-407';
 import type {SkyTimeMode401} from '../../simulation/astronomy/sky-model-401';
 import {systemScenePhysicalTime407,systemSceneInspectionRate407,SystemSceneDecorativeClock407,SystemSceneInspectionScope407} from './system-scene-time-407';
 import {bindStellarExteriorOpticsSURF2HF1} from './system-scene-stellar-exterior-optics-surf2-hf1';
@@ -3363,7 +3363,7 @@ class ThreeSystemSceneRuntime
     this.assertAlive();
     if(this.orbvis2Context)snapshot=orbvis2ScaleSceneMoons(snapshot);
     const previousClock407=this.visualClock407;
-    this.visualClock407=this.orbvis2Context?visualSkyClock407(snapshot):null;
+    this.visualClock407=bindVisualSkyClock407(this.visualClock407,this.orbvis2Context?snapshot:null);
     if(this.visualClock407){
       const now=currentHighResolutionTimestampMilliseconds();
       // On entry the shared clock can still carry the surface inspection rate.
@@ -4023,7 +4023,7 @@ class ThreeSystemSceneRuntime
       null;
     this.simulationClock =
       null;
-    this.motionById.clear();this.moonMotion407.clear();this.inspectionScope407.release(currentHighResolutionTimestampMilliseconds());this.decorativeClock407=null;this.visualClock407=null;
+    this.motionById.clear();this.moonMotion407.clear();this.inspectionScope407.release(currentHighResolutionTimestampMilliseconds());this.decorativeClock407=null;releaseVisualSkyClock407(this.visualClock407);this.visualClock407=null;
 
     this.clearFrameObjects();
     this.giantAtmosphereFineSphereVISCATM1c?.dispose();
