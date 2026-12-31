@@ -696,7 +696,7 @@ function generalSection(
               labelGiantMoonComposition(
                 general.giantMoonCompositionRegime,
               ),
-              'Clasificación macroscópica basada en la riqueza relativa de hielo.',
+              'Clasificación macroscópica basada en la riqueza relativa de hielo; no equivale a una mineralogía de la superficie ni a su cobertura de hielo.',
             ),
             field(
               'Clase de tamaño',
@@ -837,6 +837,7 @@ function environmentSection(
         DECIMAL_3.format(
           environment.inferredBondAlbedo01,
         ),
+        'Fracción de energía incidente reflejada, inferida por el modelo; no equivale al color visible ni identifica minerales.',
       ),
       field(
         'Temperatura de equilibrio',
@@ -892,6 +893,7 @@ function environmentSection(
         formatIndex(
           environment.inferredIceRichnessIndex01,
         ),
+        'Índice composicional inferido, no fracción de masa de H₂O ni porcentaje de superficie helada. Consultar el inventario y los estados de agua específicos del modelo.',
       ),
       field(
         'Potencial de océano subsuperficial',
@@ -921,8 +923,8 @@ function environmentSection(
           environment.geologyRegime,
         ),
         environment.isGeologicallyActive
-          ? 'Actividad geológica apreciable'
-          : 'Actividad geológica limitada',
+          ? 'Actividad geológica apreciable según el índice global; no identifica zonas activas ni confirma erupciones o criovulcanismo.'
+          : 'Actividad geológica limitada según el índice global; no excluye procesos locales.',
       ),
       field(
         'Retención de calor interno',

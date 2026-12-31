@@ -1,3 +1,4 @@
+import { PLANET_RARITY_V1_METAL_RICH_MIN_FRACTION_OF_SOLIDS01, PLANET_RARITY_V1_VOLATILE_RICH_MIN_ICE_BEARING_FRACTION_OF_SOLIDS01 } from '../../domain/planetary/planet-rarity-assessment';
 import { ATMOSPHERE_V1_DEEP_ENVELOPE_REFERENCE_PRESSURE_PASCAL, ATMOSPHERE_V1_DENSITY_REFERENCE_TEMPERATURE_KELVIN } from '../../domain/planetary/atmosphere-bulk-properties';
 import type { Vida5AtmosphericFeedback } from '../../domain/life/vida5-biogenic-atmosphere';
 import { environmentalContinuityFieldsPRE3309 } from '../scientific/environmental-continuity-fields-pre33-09';
@@ -386,6 +387,7 @@ function generalSection(
         compositionSummary(
           general,
         ),
+        internalCompositionNote414(general),
       ),
       field(
         'Coherencia física',
@@ -522,8 +524,8 @@ function surfaceSection(
           surface.surfaceBaseRegime,
         ),
         surface.hasDefinedSolidSurfaceBase
-          ? 'Superficie sólida definida'
-          : 'Sin superficie sólida definida',
+          ? `Superficie sólida definida. Albedo de Bond de referencia: ${formatPercent(detail.general.referenceBondAlbedo01)}; no equivale al color visible. El régimen macroscópico no identifica minerales expuestos ni yacimientos.`
+          : 'Sin superficie sólida definida. La composición interior no determina una superficie accesible.',
       ),
       field(
         'Índice de rugosidad',
@@ -790,6 +792,7 @@ function geologySection(
 
   const geology =
     detail.geology;
+  const deepEnvelope = hasDeepEnvelopeWithoutSolidSurface413(detail);
 
   return section(
     'geology',
@@ -802,28 +805,28 @@ function geologySection(
         labelGeology(
           geology.geologyRegime,
         ),
-        geology.isGeologicallyActive
+        deepEnvelope ? 'Sin geología de superficie sólida resuelta; no implica ausencia de actividad interna.' : geology.isGeologicallyActive
           ? (
               geology.geologicalActivityIndex01 !== null &&
               geology.geologicalActivityIndex01 < 0.35
-                ? 'Actividad geológica moderada; no necesariamente dominante'
-                : 'Mundo geológicamente activo'
+                ? 'Actividad geológica moderada; no necesariamente dominante. Índice global, no cartografía de procesos locales.'
+                : 'Mundo geológicamente activo según el modelo global; no identifica erupciones ni zonas activas concretas.'
             )
-          : 'Actividad geológica no dominante',
+          : 'Actividad geológica no dominante según el índice global; no excluye procesos locales.',
       ),
       field(
         'Vulcanismo',
-        labelVolcanism(
+        deepEnvelope ? 'No aplicable' : labelVolcanism(
           geology.volcanismRegime,
         ),
-        `Índice ${formatNullableNormalizedIndex(geology.volcanismIndex01)}`,
+        deepEnvelope ? 'Sin superficie sólida expuesta.' : `Índice ${formatNullableNormalizedIndex(geology.volcanismIndex01)}. No determina cobertura de lava ni erupciones activas.`,
       ),
       field(
         'Tectónica',
-        labelTectonics(
+        deepEnvelope ? 'No aplicable' : labelTectonics(
           geology.tectonicRegime,
         ),
-        `Movilidad ${formatNullableNormalizedIndex(geology.tectonicMobilityIndex01)}`,
+        deepEnvelope ? 'Sin corteza superficial resuelta.' : `Movilidad ${formatNullableNormalizedIndex(geology.tectonicMobilityIndex01)}. Régimen global, sin límites de placas cartografiados.`,
       ),
       field(
         'Índice de retención de calor interno',
@@ -1242,6 +1245,23 @@ function fractionTriplet(
   }
 
   return `${formatPercent(ice)} hielo · ${formatPercent(liquid)} líquido · ${formatPercent(vapor)} vapor`;
+}
+
+/** 41.4: mass-budget interpretation only. No mineralogy, new rarity or surface inference. */
+export function internalCompositionNote414(general: PlanetScientificDetailSource['general']): string {
+  const context = 'Fracciones de la masa total, no de la superficie. Mineralogía, carbono elemental y materiales expuestos no resueltos por este inventario.';
+  const fractions = [general.metallicCoreMassFraction01, general.silicateInteriorMassFraction01,
+    general.condensedIceMassFraction01, general.volatileRichInteriorMassFraction01,
+    general.gaseousEnvelopeMassFraction01];
+  const solids = fractions.slice(0, 4).reduce((sum, value) => sum + value, 0);
+  if (!general.isTypePhysicallyCoherent || fractions.some(value => !Number.isFinite(value) || value < 0 || value > 1)
+      || Math.abs(solids + general.gaseousEnvelopeMassFraction01 - 1) > 1e-8 || solids <= 0) {
+    return `${context} Comparación respecto a masa sólida no evaluable con estos datos.`;
+  }
+  const metal = general.metallicCoreMassFraction01 / solids;
+  const iceBearing = (general.condensedIceMassFraction01 + general.volatileRichInteriorMassFraction01) / solids;
+  return `${context} Del interior sólido: núcleo metálico ${formatPercent(metal)}; hielos y material rico en volátiles ${formatPercent(iceBearing)}. ` +
+    `Criterios de rareza existentes: riqueza metálica desde ${formatPercent(PLANET_RARITY_V1_METAL_RICH_MIN_FRACTION_OF_SOLIDS01)} y riqueza en hielos/volátiles desde ${formatPercent(PLANET_RARITY_V1_VOLATILE_RICH_MIN_ICE_BEARING_FRACTION_OF_SOLIDS01)} de la masa sólida. No equivale a hierro puro, hielo superficial ni agua líquida.`;
 }
 
 function compositionSummary(
