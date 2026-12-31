@@ -5860,7 +5860,7 @@ function planetColor(
   }
 }
 
-function projectPlanetSurfaceEnvironment(
+export function projectPlanetSurfaceEnvironment(
   atmosphere:
     Atmosphere | null,
 ): SystemScenePlanetSurfacePresentationSnapshot | null {
@@ -5907,7 +5907,7 @@ function projectPlanetSurfaceEnvironment(
   });
 }
 
-function projectPlanetSpecialPresentation(
+export function projectPlanetSpecialPresentation(
   planet:
     Planet,
 
@@ -5964,7 +5964,7 @@ function projectPlanetSpecialPresentation(
   });
 }
 
-function projectPlanetGiantAtmosphere(
+export function projectPlanetGiantAtmosphere(
   planet:
     Planet,
 
@@ -6358,7 +6358,7 @@ function clamp(
 }
 
 /** Optional presentation-only projection. No star catalog or new scientific parameters. */
-function skyMagneticFacts4013(atmosphere:Atmosphere|undefined):{skyMagnetic4013?:MagneticSky4013}{
+export function skyMagneticFacts4013(atmosphere:Atmosphere|undefined):{skyMagnetic4013?:MagneticSky4013}{
   const m=atmosphere?.magnetosphereState;return m?{skyMagnetic4013:Object.freeze({field:m.intrinsicMagneticFieldIndex01,wind:m.stellarWindPressureProxyEarth})}:{};
 }
 function galaxySkyFacts4013(source:SystemSceneSnapshotSource):{galaxySky4013?:GalaxySky4013}{

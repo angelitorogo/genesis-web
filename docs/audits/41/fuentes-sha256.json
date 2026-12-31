@@ -1,0 +1,28 @@
+{
+  "base": "40.14-HF1",
+  "scope": "Huella de m\u00f3dulos seleccionados, no de todo el proyecto",
+  "files": {
+    "src/app/simulation/stellar/stellar-multihost-formation.ts": "8eca2ab2ffa6335cfd26cbdf207305baeed72c9b52964c8a005bf135bf27e614",
+    "src/app/simulation/stellar/stellar-multihost-scientific-target-resolver.ts": "8aec44ff52d7e004f4408ef8417a039c6e796cb466ae186aebe6769aa2a58e71",
+    "src/app/simulation/planetary/planet-scientific-target-resolver.ts": "25951a255a12308feba07ad1cb72e2f643f350378febb873a41d2417fba3d4d5",
+    "src/app/simulation/planetary/moon-scientific-target-resolver.ts": "94cde04fb3d5ee9381ddc9cef534b895eedb13279d5b0b7cd96ccb4d315e2e90",
+    "src/app/simulation/planetary/compact-host-planetary-system-generator.ts": "c47a9faab5a2f6adaa336d03c3d2c86342fa266ed9a9d23d05f958916a2ba0cf",
+    "src/app/domain/planetary/planet-rarity-assessment.ts": "7ed14e8ec19323cc81364bd79ea9f81c0673afa5e1f4658c0ab1835887711e1f",
+    "src/app/presentation/system/system-scene-planet-special-presentation.ts": "7b5fb6d1762e5aa842e623f94a9fac383a7cffae7df970865ca48695eb6177d6",
+    "src/app/presentation/system/system-scene-multihost-circumbinary-projection.ts": "3f6f8d7d7e65c307ac29d0a7948ff3eeaacd81de349333d31f4584aad6cd84ed",
+    "src/app/presentation/system/system-scene-multihost-composition.ts": "229907e9c0cf0f7daa91fdd2d6a28e155bd427527dd15b4cf26571aed345a3dd",
+    "src/app/presentation/environment/regional-environment-396.ts": "54470229b844ef04d72c7ab61ec55f1609eac2e9d2c864913634334d5fe01012",
+    "src/app/presentation/environment/environment-facts-396.ts": "1356d85a28deb141c7866905945e06c3592b3e0d984849f2f51eb7fc4911299d",
+    "src/app/simulation/life/life-plausibility-physical-adapter-vida2.ts": "92873fca85815b427336811144a0c60c3a753730b5b3cce5c891b63f6b378497",
+    "src/app/simulation/life/procedural-microbial-life-vida3.ts": "61cb129b10eba0af32912003725d115a104a775d2ab43b9c68e9655a9e1ad8f9",
+    "src/app/simulation/life/vida5c-advanced-biospheres.ts": "c2421c3fd80fcd897988033cd031b8b9fe68096b2e19dbfca625f0288039d0a2",
+    "src/app/simulation/life/vida7-intelligence-civilizations.ts": "345738df29019535e3050fe90633b1dfe5a9f18f0cd384c7b9a571a4a9fd63f5",
+    "src/app/simulation/life/vida8-technological-colonization.ts": "e9cd166a221850edcc2e7933c9ca419297014aa385a6dd576cf6c56dce3ee1da",
+    "src/app/simulation/astronomy/sky-model-4014.ts": "8a081e0bfc81534889a12039b1b7be994c27dc9c1d1bd8910f8192c032292ddf",
+    "src/app/simulation/astronomy/sky-phenomena-4013.ts": "fe516d642ca0500bb2caf6b1c0dfe65afbd0c1c156b99a9bc6b0cd5c50a936b8",
+    "scripts/pre33/pre33-audit-core.cjs": "74e01716d14f6ece434cf0e0bcad74e6e4d36c28ce5b378c054db09798c0d4a0",
+    "scripts/audit-exotic-worlds-410.cjs": "58a32edffd0f5f7a82cec254abed9a5ee0474ffb5ac14ff10227552bd9120605",
+    "scripts/phase41/inventory-410.ts": "8abfdfdf45aa133cc7210b04857bbc448ec2dc40ef180ae2ef4605deb3360c22",
+    "scripts/phase41/inventory-410.spec.cjs": "4f4c0711447f2308e5c749116f0404754082a43847edc7850198b28cf17e909c"
+  }
+}

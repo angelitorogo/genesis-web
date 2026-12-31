@@ -1,0 +1,742 @@
+{
+  "contract": "GENESIS/41.0/SNAPSHOT_INVENTORY/v1",
+  "scope": "Muestra determinista estratificada por sectores; no censo, no inferencia de frecuencias universales, no conocimiento persistido.",
+  "generatorVersion": 3,
+  "typescript": "6.0.3",
+  "parameters": {
+    "seeds": [
+      "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0"
+    ],
+    "galaxies": [
+      0,
+      1
+    ],
+    "systems": 8,
+    "compactScan": 500
+  },
+  "batches": [
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxyIndex": 0,
+      "galaxy": "Elixisis",
+      "systems": 8,
+      "sectors": 789,
+      "compactScreened": 258,
+      "compactSelected": 2,
+      "complete": true
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxyIndex": 1,
+      "galaxy": "Elisoune",
+      "systems": 8,
+      "sectors": 1346,
+      "compactScreened": 402,
+      "compactSelected": 2,
+      "complete": true
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxyIndex": 0,
+      "galaxy": "Taemonor",
+      "systems": 8,
+      "sectors": 566,
+      "compactScreened": 176,
+      "compactSelected": 2,
+      "complete": true
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxyIndex": 1,
+      "galaxy": "Florun",
+      "systems": 8,
+      "sectors": 1358,
+      "compactScreened": 365,
+      "compactSelected": 2,
+      "complete": true
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxyIndex": 0,
+      "galaxy": "Naemonum",
+      "systems": 8,
+      "sectors": 1362,
+      "compactScreened": 500,
+      "compactSelected": 0,
+      "complete": true
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxyIndex": 1,
+      "galaxy": "Florun",
+      "systems": 8,
+      "sectors": 664,
+      "compactScreened": 156,
+      "compactSelected": 1,
+      "complete": true
+    }
+  ],
+  "systems": [
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "GENERAL",
+      "id": "0/42949672974/0",
+      "architecture": "TRIPLE",
+      "bodyCount": 376,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "GENERAL",
+      "id": "0/98784247832/0",
+      "architecture": "SINGLE",
+      "bodyCount": 32,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "GENERAL",
+      "id": "0/184683593782/0",
+      "architecture": "SINGLE",
+      "bodyCount": 46,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "GENERAL",
+      "id": "0/-30064771061/0",
+      "architecture": "BINARY",
+      "bodyCount": 1,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "GENERAL",
+      "id": "0/-30064771048/0",
+      "architecture": "BINARY",
+      "bodyCount": 81,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "GENERAL",
+      "id": "0/-60129542098/0",
+      "architecture": "SINGLE",
+      "bodyCount": 86,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "GENERAL",
+      "id": "0/68719476736/1",
+      "architecture": "SINGLE",
+      "bodyCount": 28,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "GENERAL",
+      "id": "0/30064771074/0",
+      "architecture": "SINGLE",
+      "bodyCount": 13,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "COMPACT_TARGETED",
+      "id": "0/-64424509434/0",
+      "architecture": "COMPACT",
+      "bodyCount": 1,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elixisis",
+      "selection": "COMPACT_TARGETED",
+      "id": "0/47244640265/0",
+      "architecture": "COMPACT",
+      "bodyCount": 2,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "GENERAL",
+      "id": "1/60129542150/0",
+      "architecture": "BINARY",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "GENERAL",
+      "id": "1/-30064771062/0",
+      "architecture": "COMPACT",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "GENERAL",
+      "id": "1/-34359738373/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "GENERAL",
+      "id": "1/-111669149724/0",
+      "architecture": "SINGLE",
+      "bodyCount": 54,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "GENERAL",
+      "id": "1/38654705673/0",
+      "architecture": "SINGLE",
+      "bodyCount": 58,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "GENERAL",
+      "id": "1/244813135886/0",
+      "architecture": "SINGLE",
+      "bodyCount": 35,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "GENERAL",
+      "id": "1/-21474836472/2",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "GENERAL",
+      "id": "1/30064771071/0",
+      "architecture": "SINGLE",
+      "bodyCount": 40,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "COMPACT_TARGETED",
+      "id": "1/47244640257/0",
+      "architecture": "COMPACT",
+      "bodyCount": 2,
+      "issues": []
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "galaxy": "Elisoune",
+      "selection": "COMPACT_TARGETED",
+      "id": "1/-68719476764/0",
+      "architecture": "COMPACT",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "GENERAL",
+      "id": "0/1/1",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "GENERAL",
+      "id": "0/4294967293/0",
+      "architecture": "SINGLE",
+      "bodyCount": 17,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "GENERAL",
+      "id": "0/-17179869200/0",
+      "architecture": "SINGLE",
+      "bodyCount": 24,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "GENERAL",
+      "id": "0/30064771070/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "GENERAL",
+      "id": "0/51539607549/0",
+      "architecture": "BINARY",
+      "bodyCount": 15,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "GENERAL",
+      "id": "0/4294967282/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "GENERAL",
+      "id": "0/-17179869183/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "GENERAL",
+      "id": "0/12884901888/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "COMPACT_TARGETED",
+      "id": "0/47244640260/1",
+      "architecture": "COMPACT",
+      "bodyCount": 1,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Taemonor",
+      "selection": "COMPACT_TARGETED",
+      "id": "0/-42949672957/0",
+      "architecture": "COMPACT",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/17179869194/0",
+      "architecture": "BINARY",
+      "bodyCount": 37,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/-124554051596/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/77309411315/0",
+      "architecture": "SINGLE",
+      "bodyCount": 20,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/90194313223/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/-8589934590/0",
+      "architecture": "SINGLE",
+      "bodyCount": 26,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/-12884901871/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/-17179869159/0",
+      "architecture": "BINARY",
+      "bodyCount": 19,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/-55834574862/1",
+      "architecture": "BINARY",
+      "bodyCount": 29,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "COMPACT_TARGETED",
+      "id": "1/81604378611/0",
+      "architecture": "COMPACT",
+      "bodyCount": 1,
+      "issues": []
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "galaxy": "Florun",
+      "selection": "COMPACT_TARGETED",
+      "id": "1/-21474836479/0",
+      "architecture": "COMPACT",
+      "bodyCount": 1,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Naemonum",
+      "selection": "GENERAL",
+      "id": "0/8589934595/1",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Naemonum",
+      "selection": "GENERAL",
+      "id": "0/-21474836473/0",
+      "architecture": "BINARY",
+      "bodyCount": 84,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Naemonum",
+      "selection": "GENERAL",
+      "id": "0/-51539607535/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Naemonum",
+      "selection": "GENERAL",
+      "id": "0/-201863462880/0",
+      "architecture": "SINGLE",
+      "bodyCount": 28,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Naemonum",
+      "selection": "GENERAL",
+      "id": "0/-17179869187/1",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Naemonum",
+      "selection": "GENERAL",
+      "id": "0/38654705661/2",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Naemonum",
+      "selection": "GENERAL",
+      "id": "0/60129542122/0",
+      "architecture": "SINGLE",
+      "bodyCount": 74,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Naemonum",
+      "selection": "GENERAL",
+      "id": "0/103079215078/0",
+      "architecture": "SINGLE",
+      "bodyCount": 30,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/12884901895/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/17179869196/0",
+      "architecture": "SINGLE",
+      "bodyCount": 15,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/-17179869181/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/-10/0",
+      "architecture": "SINGLE",
+      "bodyCount": 9,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/8589934591/1",
+      "architecture": "SINGLE",
+      "bodyCount": 19,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/25769803774/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/12884901893/0",
+      "architecture": "SINGLE",
+      "bodyCount": 0,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "GENERAL",
+      "id": "1/34359738369/1",
+      "architecture": "BINARY",
+      "bodyCount": 36,
+      "issues": []
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "galaxy": "Florun",
+      "selection": "COMPACT_TARGETED",
+      "id": "1/-38654705657/0",
+      "architecture": "COMPACT",
+      "bodyCount": 0,
+      "issues": []
+    }
+  ],
+  "counts": {
+    "generalSystems": 48,
+    "architecture": {
+      "TRIPLE": 1,
+      "SINGLE": 37,
+      "BINARY": 9,
+      "COMPACT": 1
+    },
+    "generalBodies": {
+      "PLANET": 263,
+      "MOON": 504,
+      "MINOR_MOON": 565
+    },
+    "planetTypes": {
+      "ROCKY": 46,
+      "GAS_GIANT": 8,
+      "ICE_GIANT": 10,
+      "MINI_NEPTUNE": 97,
+      "VOLCANIC": 23,
+      "ICE": 59,
+      "DESERT": 19,
+      "SUPER_EARTH": 1
+    },
+    "lifeByKind": {
+      "PLANET:INDETERMINATE": 84,
+      "MOON:INDETERMINATE": 359,
+      "PLANET:NOT_PLAUSIBLE": 174,
+      "MOON:PLAUSIBLE_SIN_VIDA": 62,
+      "MOON:NOT_PLAUSIBLE": 75,
+      "MINOR_MOON:NO_EVALUADO": 565,
+      "MOON:VIDA_PRESENTE": 8,
+      "PLANET:PLAUSIBLE_SIN_VIDA": 4,
+      "PLANET:VIDA_PRESENTE": 1
+    },
+    "civilizations": {},
+    "rarityTraits": {
+      "PUFFY_LOW_DENSITY": 9,
+      "ULTRA_DENSE": 0,
+      "EXTREME_SURFACE_GRAVITY": 0,
+      "RAPID_ROTATOR": 28,
+      "EXTREME_OBLIQUITY": 0,
+      "STRONGLY_RETROGRADE_ROTATION": 1,
+      "HIGH_ORBITAL_ECCENTRICITY": 0,
+      "EXTREME_IRRADIATION": 0,
+      "EXTREME_TIDAL_HEATING": 13,
+      "MASSIVE_SOLID_WORLD": 0,
+      "METAL_RICH_INTERIOR": 30,
+      "VOLATILE_RICH_INTERIOR": 126,
+      "EXTREME_BASE_ALBEDO": 23
+    },
+    "traits": {
+      "PLANET:METAL_RICH_INTERIOR": 30,
+      "PLANET:SYNCHRONIZED": 44,
+      "PLANET:S_TYPE_MULTIPLE": 94,
+      "PLANET:GEO_ACTIVE": 88,
+      "MOON:SYNCHRONIZED": 492,
+      "PLANET:PUFFY_LOW_DENSITY": 9,
+      "PLANET:RAPID_ROTATOR": 28,
+      "PLANET:DEEP_ENVELOPE": 115,
+      "PLANET:RING_VISUAL_PROXY": 17,
+      "PLANET:MINOR_MOONS": 40,
+      "MOON:LARGE_GIANT_MOON": 25,
+      "MOON:TIDALLY_ACTIVE_GIANT_MOON": 31,
+      "MOON:MODELLED_INTERNAL_OCEAN": 21,
+      "PLANET:VOLATILE_RICH_INTERIOR": 126,
+      "PLANET:P_TYPE": 15,
+      "PLANET:EXTREME_TIDAL_HEATING": 13,
+      "PLANET:EXTREME_BASE_ALBEDO": 23,
+      "PLANET:MODELLED_SURFACE_WATER": 5,
+      "PLANET:STRONGLY_RETROGRADE_ROTATION": 1,
+      "PLANET:RETROGRADE": 1,
+      "PLANET:PRESSURE_GE_10_BAR": 4
+    },
+    "compactTargeted": {
+      "COMPACT_PLANET": 7,
+      "COMPACT_MOON": 1
+    },
+    "deterministicRepetitions": 6
+  },
+  "compactTargeted": [
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "id": "0/-64424509434/0",
+      "host": "NEUTRON_STAR",
+      "planets": 1,
+      "moons": 0
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "id": "0/47244640265/0",
+      "host": "PULSAR",
+      "planets": 1,
+      "moons": 1
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "id": "1/47244640257/0",
+      "host": "PULSAR",
+      "planets": 2,
+      "moons": 0
+    },
+    {
+      "seed": "7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5",
+      "id": "1/-68719476764/0",
+      "host": "STELLAR_MASS_BLACK_HOLE",
+      "planets": 0,
+      "moons": 0
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "id": "0/47244640260/1",
+      "host": "NEUTRON_STAR",
+      "planets": 1,
+      "moons": 0
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "id": "0/-42949672957/0",
+      "host": "PULSAR",
+      "planets": 0,
+      "moons": 0
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "id": "1/81604378611/0",
+      "host": "PULSAR",
+      "planets": 1,
+      "moons": 0
+    },
+    {
+      "seed": "1234-5678-90AB-CDEF-0123-4567-89AB-CDEF",
+      "id": "1/-21474836479/0",
+      "host": "STELLAR_MASS_BLACK_HOLE",
+      "planets": 1,
+      "moons": 0
+    },
+    {
+      "seed": "A135-0246-B975-ACE0-1357-2468-9ABC-DEF0",
+      "id": "1/-38654705657/0",
+      "host": "MAGNETAR",
+      "planets": 0,
+      "moons": 0
+    }
+  ],
+  "errors": [],
+  "verdict": "CONTRATOS_MUESTRA_SUPERADOS_NO_CERTIFICACION_INTEGRAL"
+}

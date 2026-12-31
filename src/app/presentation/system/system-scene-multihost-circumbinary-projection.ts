@@ -8,7 +8,9 @@ import {
 } from '../../simulation/stellar/stellar-multihost-public-designation';
 import { projectSystemSceneMotionContributions } from './system-scene-motion-projection';
 import { adaptiveSystemPlanetRadiusScene, buildLinearFitSystemScale } from './system-scene-scale-projection';
-import { buildSystemScenePlanetSpecialPresentationV1 } from './system-scene-planet-special-presentation';
+import { projectPlanetSurfaceEnvironment, projectPlanetGiantAtmosphere, projectPlanetSpecialPresentation, skyMagneticFacts4013 } from './system-scene-snapshot';
+import { scenePlanetSnowFactsHF4, sceneMoonSnowFactsHF4 } from '../environment/environment-facts-396';
+import { starvisMoonSemiMajorSTARVIS2R3 } from './system-scene-starvis2r3-contract';
 import {lunarvisSolidHostRadius,lunarvisOverviewRadius} from './viscorb-local-orbit-projection';
 import { buildSystemSceneMoonPresentationV1 } from './system-scene-moon-presentation';
 import { limitSystemSceneMoonPresentationToHostV1 } from './system-scene-moon-host-size-limit';
@@ -50,8 +52,9 @@ export function appendSystemSceneMultihostCircumbinary(
     .sort((a, b) => a.planet.orbit.semiMajorAxisAu - b.planet.orbit.semiMajorAxisAu)
     .map((entry, index) => [entry.sourcePlanetOrdinal, index + 1]));
   for (const entry of circumbinaryPlanets) {
-    const { planet, moonSystem } = entry;
-    if (!source.planets.includes(planet) || moonSystem.hostPlanet !== planet) {
+    const { planet, atmosphere, moonSystem } = entry;
+    if (!source.planets.includes(planet) || !source.atmospheres.includes(atmosphere) ||
+        atmosphere.planetOrdinal !== planet.planetOrdinal || moonSystem.hostPlanet !== planet) {
       throw new Error('Circumbinary scene planet does not match the generated scientific identity.');
     }
     const ordinal = entry.sourcePlanetOrdinal;
@@ -88,15 +91,9 @@ export function appendSystemSceneMultihostCircumbinary(
     });
     const parts = Object.freeze([...abParent, own]);
     const type = planet.planetType;
-    const special = buildSystemScenePlanetSpecialPresentationV1({
-      planetId: id, planetType: type, radiusEarth: planet.radiusEarth,
-      densityGramsPerCubicCentimeter: planet.densityGramsPerCubicCentimeter,
-      envelopeMassFraction01: planet.internalComposition.gaseousEnvelopeMassFraction01,
-      iceBearingFractionOfSolids01: planet.internalComposition.iceBearingFractionOfSolids01,
-      rotationPeriodHours: planet.rotationPeriodHours, axialTiltDegrees: planet.axialTiltDegrees,
-      referenceBondAlbedo01: planet.referenceBondAlbedo01,
-      rarityTraits: planet.rarityAssessment.traits, giantMoonProfile: null,
-    });
+    // Reuse the ordinary scene's read-only optical and environmental projection.
+    // These are already materialized P-type sources, not newly generated science.
+    const special = projectPlanetSpecialPresentation(planet, moonSystem);
     const surface: SystemSceneBodySnapshot['surfaceStyle'] =
       [PlanetType.GAS_GIANT, PlanetType.ICE_GIANT, PlanetType.MINI_NEPTUNE].includes(type)
         ? 'gaseous' : type === PlanetType.OCEAN ? 'oceanic' :
@@ -110,14 +107,20 @@ export function appendSystemSceneMultihostCircumbinary(
         .filter(star => star.label === 'A' || star.label === 'B')
         .map(star => star.id)),
       colorHex: COLORS[type], radiusScene: adaptiveSystemPlanetRadiusScene(planet.radiusEarth),
-      ...(surface==='gaseous'?{}:{physicalRadiusEarthCOLVIS1:planet.radiusEarth}),
+      physicalRadiusEarthCOLVIS1: planet.radiusEarth,
+      opticalSurfaceGravityMetersPerSecondSquared: planet.surfaceGravityMetersPerSecondSquared,
+      opticalReferenceInsolationEarth: planet.typeClassification.referenceMeanInsolationEarth,
+      snowEnvironmentHF4: scenePlanetSnowFactsHF4(planet, atmosphere),
+      ...skyMagneticFacts4013(atmosphere),
       position: position(parts), orbitId, motionContributions: parts,
       surfaceStyle: surface, lightIntensity: 0, sourceLuminositySolar: null,
       spin: Object.freeze({ source: 'PLANET_19_3' as const,
         rotationPeriodHours: planet.rotationPeriodHours, axialTiltDegrees: planet.axialTiltDegrees,
         isRetrograde: planet.isRetrogradeRotation, isSynchronized: planet.isTidallySynchronized,
         epochPhaseDegrees: (ordinal * 49) % 360 }),
-      surfaceEnvironment: null, giantAtmosphere: null, specialPresentation: special,
+      surfaceEnvironment: projectPlanetSurfaceEnvironment(atmosphere),
+      giantAtmosphere: projectPlanetGiantAtmosphere(planet, atmosphere),
+      specialPresentation: special,
     });
     planets.push(planetBody);
     visualOuterRadius = Math.max(visualOuterRadius, axis * (1 + motion.eccentricity) + 0.5);
@@ -125,6 +128,8 @@ export function appendSystemSceneMultihostCircumbinary(
     const moonAxes = moonSystem.relevantMoons.map(
       moon => moon.orbit.semiMajorAxisKilometers,
     );
+    let previousSemiMajorScene: number | undefined;
+    let previousMoonRadiusScene: number | undefined;
     for (const [moonIndex, moon] of [...moonSystem.relevantMoons]
       .sort((left, right) => left.orbit.semiMajorAxisKilometers - right.orbit.semiMajorAxisKilometers)
       .entries()) {
@@ -163,7 +168,15 @@ export function appendSystemSceneMultihostCircumbinary(
       const moonMotionId = `${moonId}-motion`;
       const moonOrbitId = `mh-p-orbit-moon-${ordinal}-${moon.moonOrdinal}`;
       const semiMajorAxisAu = moon.orbit.semiMajorAxisKilometers / AU_KILOMETERS;
-      const targetScene = planetBody.radiusScene + 0.070 + legacyVisual.presentationRadiusScene + moonIndex * 0.075;
+      const targetScene = starvisMoonSemiMajorSTARVIS2R3({
+        desiredScene: planetBody.radiusScene + 0.070 + legacyVisual.presentationRadiusScene + moonIndex * 0.075,
+        eccentricity: moon.orbit.eccentricity,
+        hostRadiusScene: planetBody.radiusScene,
+        moonRadiusScene: legacyVisual.presentationRadiusScene,
+        previousSemiMajorScene, previousMoonRadiusScene,
+      });
+      previousSemiMajorScene = targetScene;
+      previousMoonRadiusScene = legacyVisual.presentationRadiusScene;
       const moonScenePerAu = targetScene / semiMajorAxisAu;
       const solidRadius=lunarvisSolidHostRadius(planetBody.surfaceStyle,planetBody.giantAtmosphere,planetBody.physicalRadiusEarthCOLVIS1);
       const visual=solidRadius===undefined?legacyVisual:Object.freeze({...legacyVisual,
@@ -208,6 +221,7 @@ export function appendSystemSceneMultihostCircumbinary(
           isRetrograde: null, isSynchronized: moon.isTidallyLocked,
           epochPhaseDegrees: (moon.moonOrdinal * 43) % 360 }),
         visualPresentation: visual,
+        snowEnvironmentHF4: sceneMoonSnowFactsHF4(moon, visual.presentationLiquidCoverage01),
       }));
     }
   }
