@@ -89,6 +89,44 @@ describe('Stage 5 multihost scientific resolution — opt-in, not active in rout
     },
   );
 
+  it.each([
+    [42949672974n, 4n, 'Riakis B-5', 100, 8],
+    [-30064771048n, 14n, 'Baetia B-7', 16, 8],
+  ] as const)('V3: publishes canonical names for every moon in %s/%s',
+    (sector, planetIndex, name, total, detailed) => {
+      const v3 = new UniverseGenerationKey(
+        UniverseSeed.parse('7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5'), GeneratorVersion.V3,
+      );
+      const system = StellarMultihostFormation.generateOrNull(v3, new SystemLocator(0n, sector, 0n))!;
+      const resolver = new StellarMultihostScientificTargetResolver(system);
+      const entry = system.publicPlanets[Number(planetIndex)]!;
+      const sourceNames = entry.moonSystem.moonIdentities.map(m => m.designation.name);
+      const target = resolver.resolveDetailed(v3, entry.publicLocator)!;
+      const moons = target.detail.moons;
+      expect(target.identity.designation).toBe(name);
+      expect(moons.moonCount).toBe(total);
+      expect(moons.relevantMoons).toHaveLength(detailed);
+      expect(moons.minorMoonIdentities).toHaveLength(total - detailed);
+      const systemName = target.identity.hostSystemDesignation;
+      const publicName = (ordinal: number) => stellarMultihostPublicMoonDesignation(
+        systemName, entry.host, entry.sourcePlanetOrdinal, ordinal,
+      );
+      for (const [index, minor] of (moons.minorMoonIdentities ?? []).entries()) {
+        expect(minor.moonOrdinal).toBe(detailed + index + 1);
+        expect(minor.moonIndex).toBe(detailed + index);
+        expect(minor.designation).toBe(publicName(minor.moonOrdinal));
+        expect(Object.keys(minor).sort()).toEqual(['designation', 'moonIndex', 'moonOrdinal']);
+        expect(Object.isFrozen(minor)).toBe(true);
+      }
+      for (const moon of moons.relevantMoons) {
+        expect(moon.designation).toBe(publicName(moon.moonOrdinal));
+      }
+      expect(Object.isFrozen(moons.minorMoonIdentities)).toBe(true);
+      expect(entry.moonSystem.moonIdentities.map(m => m.designation.name)).toEqual(sourceNames);
+      expect(resolver.resolveDetailed(v3, entry.publicLocator)).toEqual(target);
+    },
+  );
+
   it('32.F.6b: a real public B/C/P lunar route retains its private ocean identity in observed habitability', () => {
     // Regression for the actual failure: the previous hotfix added an optional
     // physicalHostPlanetOrdinal field but the multihost adapter never SET it.

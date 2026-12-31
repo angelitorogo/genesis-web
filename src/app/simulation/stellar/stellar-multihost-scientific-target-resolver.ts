@@ -146,6 +146,18 @@ export class StellarMultihostScientificTargetResolver {
         this.parentDesignation, entry.host, entry.sourcePlanetOrdinal, moon.moonOrdinal,
       ),
     })));
+    // Identity-only V3 moons retain their private physical lineage, just like
+    // relevant moons. Publish the same parent-system alias without changing
+    // their ordinal, index, or the absence of detailed physics.
+    const minorMoonIdentities = target.detail.moons.minorMoonIdentities;
+    const publicMinorMoonIdentities = minorMoonIdentities === undefined
+      ? undefined
+      : Object.freeze(minorMoonIdentities.map(moon => Object.freeze({
+          ...moon,
+          designation: stellarMultihostPublicMoonDesignation(
+            this.parentDesignation, entry.host, entry.sourcePlanetOrdinal, moon.moonOrdinal,
+          ),
+        })));
     const publicTarget = Object.freeze({
       ...target,
       detail: Object.freeze({
@@ -153,6 +165,7 @@ export class StellarMultihostScientificTargetResolver {
         moons: Object.freeze({
           ...target.detail.moons,
           relevantMoons,
+          ...(publicMinorMoonIdentities === undefined ? {} : { minorMoonIdentities: publicMinorMoonIdentities }),
         }),
       }),
     });

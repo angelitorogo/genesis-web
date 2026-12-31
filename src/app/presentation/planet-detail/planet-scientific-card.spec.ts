@@ -1,3 +1,5 @@
+import { buildSystemScenePlanetSpecialPresentationV1 } from '../system/system-scene-planet-special-presentation';
+import { ringDiagnosticFields416 } from '../scientific/satellite-architecture-416';
 import {
   vi,
 } from 'vitest';
@@ -45,6 +47,26 @@ import {
 describe(
   'PlanetScientificCardAssembler point 26.4',
   () => {
+
+    it('41.6 reutiliza el perfil de anillos del cuerpo exacto de la escena, una sola vez', () => {
+      const target=detailedTarget();
+      const special=buildSystemScenePlanetSpecialPresentationV1({planetId:'planet-4',planetType:'GAS_GIANT',radiusEarth:9.8,
+        densityGramsPerCubicCentimeter:1.1,envelopeMassFraction01:.72,iceBearingFractionOfSolids01:.31,
+        rotationPeriodHours:8.6,axialTiltDegrees:26,referenceBondAlbedo01:.42,rarityTraits:['RAPID_ROTATOR'],
+        giantMoonProfile:{sourceMoonCount:84,sourceSatelliteCapacityIndex01:.93,richnessIndex01:.81,architectureRegime:'RICH_GIANT_SYSTEM'}});
+      if(!special.rings)throw Error('Perfil de anillos esperado');
+      const scene=previewScene();
+      const build=vi.fn(()=>({...scene,planets:scene.planets.map(p=>({...p,specialPresentation:special}))}));
+      const result=PlanetScientificCardAssembler.build(systemModel(DiscoveryState.CONFIRMED),0n,
+        {resolveDetailed:()=>target},{build});
+      expect(build).toHaveBeenCalledTimes(1);
+      if(result.kind!==PlanetScientificFicheResolutionKind.AVAILABLE||result.card.preview.kind!=='PLANET')throw Error('Ficha ausente');
+      expect(result.card.preview.primary.ring?.innerRadiusPlanetRadii).toBe(special.rings.innerRadiusPlanetRadii);
+      expect(result.card.preview.primary.ring?.visualVariantUint32).toBe(special.rings.presentationSeedUint32);
+      const fields=result.card.sections.sections.find(s=>s.id==='moons')!.fields;
+      expect(fields.filter(f=>ringDiagnosticFields416(special.rings,target.detail.general.radiusEarth,target.detail.general.axialTiltDegrees).some(r=>r.label===f.label)))
+        .toEqual(ringDiagnosticFields416(special.rings,target.detail.general.radiusEarth,target.detail.general.axialTiltDegrees));
+    });
 
     it('PRE-33.10b enumera lunas detalladas y solo identidad plegables, sin física inventada', () => {
       const original = detailedTarget();

@@ -1,3 +1,4 @@
+import { satelliteOrbitFields416, satelliteSizeFields416 } from '../scientific/satellite-architecture-416';
 import { ObservedHabitabilityFiche31Fe } from '../scientific/observed-habitability-fiche-31-f-e';
 import { type CompactHostMoon, type CompactHostMinorBody } from '../../domain/planetary/compact-host-secondary-population';
 import { MinorBodyKind } from '../../domain/planetary/minor-body-kind';
@@ -91,15 +92,18 @@ export function compactMoonFiche(model:ArchiveDiscoveryDetailModel,system:Compac
   const sections=Object.freeze([
     section('general','General','Satélite rocoso/helado simulado; composición y masa de referencia.',[
       field('Masa',`${format(moon.massEarth)} M⊕`),field('Radio',`${format(moon.radiusEarth)} R⊕`),
+      ...satelliteSizeFields416(moon),
       field('Densidad',`${format(moon.densityGramsCm3)} g/cm³`),
       field('Gravedad',`${format(moon.massEarth/moon.radiusEarth**2)} g⊕`)]),
-    section('orbit','Órbita','Screen Roche y fracción estable de Hill, no integración N-body.',[
+    section('orbit','Órbita','Cribado Roche y Hill, sin integración gravitatoria multicuerpo.',[
       field('Semieje mayor',`${format(moon.semiMajorAxisPlanetRadii)} radios planetarios`),
       field('Excentricidad',format(moon.eccentricity)),
       field('Inclinación',`${format(moon.inclinationDegrees)}°`),
-      field('Periodo',`${format(moon.orbitalPeriodDays)} días`),
-      field('Límite Roche',`${format(moon.rocheLimitAu)} UA`),
-      field('Límite 40 % Hill',`${format(moon.hillLimitAu*0.4)} UA`)]),
+      field('Periodo orbital',`${format(moon.orbitalPeriodDays)} días`),
+      field('Límite de Roche',`${format(moon.rocheLimitAu)} UA`),
+      field('Radio de esfera de Hill',`${format(moon.hillLimitAu)} UA`),
+      ...satelliteOrbitFields416({...moon,rocheLimitPlanetRadii:moon.rocheLimitAu/moon.semiMajorAxisAu*moon.semiMajorAxisPlanetRadii,
+        hillSphereRadiusPlanetRadii:moon.hillLimitAu/moon.semiMajorAxisAu*moon.semiMajorAxisPlanetRadii},.4)]),
     section('tides','Mareas','Rotación síncrona de referencia, no historia evolutiva.',[
       field('Acoplamiento','Síncrono (supuesto de presentación)'),
       field('Calentamiento de marea (proxy)',`${format(moon.tidalHeatingIndex01)} / 1`)]),

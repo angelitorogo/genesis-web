@@ -244,11 +244,13 @@ describe('31.4: atomic public compact-host system and planet cutover',()=>{
       const moons = result.card.sections.sections.find(section => section.id === 'moons')!;
       const comparison = result.card.sections.sections.find(section => section.id === 'comparison')!;
       const count = session.system.secondaries.moons.filter(moon => moon.parentPlanetOrdinal === planet.ordinal).length;
-      expect(moons.fields.map(item => item.label)).toEqual(lunarLabels);
+      expect(moons.fields.slice(0,lunarLabels.length).map(item => item.label)).toEqual(lunarLabels);
+      expect(moons.fields.find(item=>item.label==='Anillos naturales')?.value).toBe('Sin reconstrucción visual');
+      if(count>0) expect(moons.fields.find(item=>item.label==='Cribado radial de satélites')?.note).toContain('40 % de Hill');
       expect(moons.fields[0]?.value).toBe(String(count));
       expect(moons.fields[1]?.value).toBe(String(count));
       expect(moons.fields[2]?.value).toBe('0');
-      expect(moons.fields.slice(3).every(item => item.value === 'No evaluadas')).toBe(true);
+      expect(moons.fields.slice(3,lunarLabels.length).every(item => item.value === 'No evaluadas')).toBe(true);
       expect(comparison.fields.map(item => item.label)).toEqual(comparisonLabels);
       expect(comparison.fields.every(item => item.value !== 'No determinado')).toBe(true);
     }
@@ -272,7 +274,8 @@ describe('31.4: atomic public compact-host system and planet cutover',()=>{
         relevantMoons.map(moon => moon.designation),
       );
       expect(allMoons.every(moon => moon.kind === 'DETAILED')).toBe(true);
-      expect(allMoons.every(moon => moon.fields.length === 4)).toBe(true);
+      expect(allMoons.every(moon => moon.fields.length === 7)).toBe(true);
+      expect(allMoons.every(moon => moon.fields.some(field=>field.label==='Masa respecto al planeta'))).toBe(true);
       expect(Object.isFrozen(allMoons)).toBe(true);
       expect(allMoons.every(moon => Object.isFrozen(moon))).toBe(true);
     }

@@ -1,3 +1,4 @@
+import { satelliteOrbitFields416, satelliteSizeFields416 } from '../scientific/satellite-architecture-416';
 import { lunarContinuityFieldsPRE3309 } from '../scientific/environmental-continuity-fields-pre33-09';
 import { geoChemicalFieldsPRE3307 } from '../scientific/geochemistry-fields-pre33-07';
 import { radiationFieldsPRE3308 } from '../scientific/radiation-fields-pre33-08';
@@ -679,6 +680,7 @@ function generalSection(
         'Radio',
         `${formatAdaptive(general.radiusEarth)} R⊕`,
       ),
+      ...satelliteSizeFields416(general),
       field(
         'Densidad media',
         `${DECIMAL_2.format(general.meanDensityGramsPerCubicCentimeter)} g/cm³`,
@@ -727,7 +729,7 @@ function orbitSection(
     'orbit',
     'SECCIÓN 02',
     'Órbita',
-    'Geometría y periodo de la órbita planetocéntrica estable.',
+    'Geometría y periodo de la órbita planetocéntrica modelada.',
     [
       field(
         'Semieje mayor',
@@ -749,14 +751,15 @@ function orbitSection(
       ),
       field(
         'Límite de Roche',
-        `${DECIMAL_3.format(orbit.rocheLimitPlanetRadii)} Rplanet`,
-        'La órbita modelada permanece fuera del límite de disrupción de marea.',
+        `${DECIMAL_3.format(orbit.rocheLimitPlanetRadii)} radios planetarios`,
+        'Límite de referencia dependiente de la densidad; el semieje mayor se criba, no toda la evolución orbital.',
       ),
       field(
         'Radio de esfera de Hill',
-        `${DECIMAL_2.format(orbit.hillSphereRadiusPlanetRadii)} Rplanet`,
+        `${DECIMAL_2.format(orbit.hillSphereRadiusPlanetRadii)} radios planetarios`,
         'Referencia dinámica del dominio gravitatorio del planeta anfitrión.',
       ),
+      ...satelliteOrbitFields416(orbit),
     ],
   );
 }

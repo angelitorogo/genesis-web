@@ -178,7 +178,7 @@
                   data-testid="planet-detail-section-nav"
                 >
                   @for (section of card.sections.sections; track section.id) {
-                    @if (section.id !== 'moons' || (card.sections.totalMoonCount ?? 0) > 0 || card.sections.allMoons.length > 0) {
+                    @if (section.id !== 'moons' || (card.sections.totalMoonCount ?? 0) > 0 || card.sections.allMoons.length > 0 || (card.preview.kind === 'PLANET' && card.preview.primary.ring !== null)) {
                       <a [attr.href]="planetSectionHref(section.id)">
                         {{ section.title }}
                       </a>
@@ -194,7 +194,7 @@
                   data-testid="planet-detail-scientific-sections"
                 >
                   @for (section of card.sections.sections; track section.id) {
-                    @if (section.id !== 'moons' || (card.sections.totalMoonCount ?? 0) > 0 || card.sections.allMoons.length > 0) {
+                    @if (section.id !== 'moons' || (card.sections.totalMoonCount ?? 0) > 0 || card.sections.allMoons.length > 0 || (card.preview.kind === 'PLANET' && card.preview.primary.ring !== null)) {
                     <article
                       class="planet-detail__scientific-section"
                       [id]="'planet-section-' + section.id"

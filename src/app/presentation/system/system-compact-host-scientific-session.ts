@@ -1,3 +1,4 @@
+import { satellitePopulationFields416, satelliteSizeFields416, ringDiagnosticFields416 } from '../scientific/satellite-architecture-416';
 import { ObservedHabitabilityFiche31Fe } from '../scientific/observed-habitability-fiche-31-f-e';
 import { DiscoveryState } from '../../domain/discovery/discovery-state';
 import { GeneratorVersion } from '../../domain/generation/generator-version';
@@ -79,6 +80,7 @@ export class SystemCompactHostScientificSession {
       fields:Object.freeze([
         Object.freeze({label:'Masa',value:`${m.massEarth.toPrecision(4)} M⊕`,note:null}),
         Object.freeze({label:'Radio',value:`${m.radiusEarth.toPrecision(4)} R⊕`,note:null}),
+        ...satelliteSizeFields416(m,planet.massEarth),
         Object.freeze({label:'Órbita',value:`${m.semiMajorAxisPlanetRadii.toFixed(2)} Rplaneta · ${m.orbitalPeriodDays.toFixed(2)} días`,note:null}),
         Object.freeze({label:'Escenario térmico',value:m.temperatureScenarioK===null?'No resuelto':`${m.temperatureScenarioK.toFixed(1)} K`,note:null}),
       ]),badges:Object.freeze(['Roche/Hill cribado'])})));
@@ -104,6 +106,10 @@ export class SystemCompactHostScientificSession {
         Object.freeze({label:'Candidatas potencialmente habitables',value:'No evaluadas',note:'El modelo no resuelve habitabilidad lunar frente al entorno compacto.'}),
         Object.freeze({label:'Candidatas de superficie',value:'No evaluadas',note:'No se ha determinado el agua, atmósfera ni exposición superficial lunar.'}),
         Object.freeze({label:'Candidatas subsuperficiales',value:'No evaluadas',note:'No se ha modelado un océano subsuperficial lunar.'}),
+        ...satellitePopulationFields416(ownMoons.map((m,i)=>({ ...m, designation:relevantMoons[i]!.designation,
+          rocheLimitPlanetRadii:m.rocheLimitAu/m.semiMajorAxisAu*m.semiMajorAxisPlanetRadii,
+          hillSphereRadiusPlanetRadii:m.hillLimitAu/m.semiMajorAxisAu*m.semiMajorAxisPlanetRadii })),planet.massEarth,0,.4),
+        ...ringDiagnosticFields416(null,planet.radiusEarth,null),
       ])}):sec));
     return Object.freeze({kind:PlanetScientificFicheResolutionKind.AVAILABLE,card:Object.freeze({
       title, summary:`Planeta ${planet.bulkKind==='ROCKY'?'rocoso':'supertierra'} del sistema compacto con ${compactHostTypeLabel(this.system.host.type).toLowerCase()}. Composición/geofísica simuladas y clima condicionado por la emisión compacta.`,

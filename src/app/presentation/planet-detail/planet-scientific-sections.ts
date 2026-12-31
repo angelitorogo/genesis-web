@@ -1,3 +1,5 @@
+import { satellitePopulationFields416, ringDiagnosticFields416, satelliteSizeFields416 } from '../scientific/satellite-architecture-416';
+import type { SystemScenePlanetRingPresentationV1 } from '../system/system-scene-planet-special-presentation';
 import { PLANET_RARITY_V1_METAL_RICH_MIN_FRACTION_OF_SOLIDS01, PLANET_RARITY_V1_VOLATILE_RICH_MIN_ICE_BEARING_FRACTION_OF_SOLIDS01 } from '../../domain/planetary/planet-rarity-assessment';
 import { ATMOSPHERE_V1_DEEP_ENVELOPE_REFERENCE_PRESSURE_PASCAL, ATMOSPHERE_V1_DENSITY_REFERENCE_TEMPERATURE_KELVIN } from '../../domain/planetary/atmosphere-bulk-properties';
 import type { Vida5AtmosphericFeedback } from '../../domain/life/vida5-biogenic-atmosphere';
@@ -153,6 +155,7 @@ export class PlanetScientificSectionsAssembler {
     target:
       PlanetScientificResolvedTarget,
     atmosphericFeedbackVIDA5?: Vida5AtmosphericFeedback,
+    ring416?: SystemScenePlanetRingPresentationV1 | null,
   ): PlanetScientificSectionsModel {
 
     const detail =
@@ -197,6 +200,7 @@ export class PlanetScientificSectionsAssembler {
                         'Radio',
                         `${formatAdaptive(moon.radiusEarth)} R⊕`,
                       ),
+                      ...satelliteSizeFields416(moon, detail.general.massEarth),
                       field(
                         'Densidad media',
                         `${DECIMAL_2.format(moon.meanDensityGramsPerCubicCentimeter)} g/cm³`,
@@ -298,7 +302,7 @@ export class PlanetScientificSectionsAssembler {
             detail,
           ),
           moonsSection(
-            detail,
+            detail, ring416,
           ),
           comparisonSection(
             comparison,
@@ -907,6 +911,7 @@ function geologySection(
 function moonsSection(
   detail:
     PlanetScientificDetailSource,
+  ring416?: SystemScenePlanetRingPresentationV1 | null,
 ): PlanetScientificSectionModel {
 
   const moons =
@@ -954,6 +959,8 @@ function moonsSection(
           moons.subsurfaceHabitabilityCandidateCount,
         ),
       ),
+      ...satellitePopulationFields416(moons.relevantMoons, detail.general.massEarth, moons.unmaterializedMinorMoonCount),
+      ...ringDiagnosticFields416(ring416, detail.general.radiusEarth, detail.general.axialTiltDegrees),
     ],
   );
 }

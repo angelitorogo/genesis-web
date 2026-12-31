@@ -12,10 +12,11 @@ interface CompactDefinition {
 const field = (source: string, label?: string, keepNote = false): Selection => ({source, label, keepNote});
 const DEFINITIONS: readonly CompactDefinition[] = [
   { id:'general', title:'General', summary:'Características físicas del satélite.', selections:[
-    field('Masa'),field('Radio'),field('Densidad media'),field('Gravedad superficial'),field('Composición inferida'),field('Familia orbital'),
+    field('Masa'),field('Radio'),field('Radio físico',undefined,true),field('Tamaño respecto a la Luna terrestre'),field('Densidad media'),field('Gravedad superficial'),field('Composición inferida'),field('Familia orbital'),field('Clase de tamaño'),
   ]},
   { id:'orbit', title:'Órbita', summary:'Movimiento de la luna alrededor de su planeta.', selections:[
     field('Semieje mayor'),field('Excentricidad'),field('Inclinación'),field('Periodo orbital'),
+    field('Periapsis / apoapsis',undefined,true),field('Límite de Roche',undefined,true),field('Radio de esfera de Hill',undefined,true),field('Cribado orbital radial',undefined,true),
   ]},
   { id:'tides', title:'Mareas y rotación', summary:'Giro y efectos de las mareas.', selections:[
     field('Periodo de rotación',undefined,true),field('Acoplamiento de marea'),field('Calentamiento de marea'),field('Migración orbital'),

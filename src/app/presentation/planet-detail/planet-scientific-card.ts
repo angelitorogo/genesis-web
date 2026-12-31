@@ -353,6 +353,12 @@ export class PlanetScientificCardAssembler {
       ? Vida5BiogenicAtmosphere.applyToTarget(target, atmosphericFeedbackVIDA5)
       : target;
 
+    // Use the very same scene/planet identity as the preview; never infer rings from type.
+    const scene416 = previewSceneResolver.build(systemModel);
+    const previewBodyId416 = previewSceneResolver.planetBodyId?.(systemModel, bodyIndex);
+    const sourcePlanet416 = scene416.planets.find(p => p.id === (previewBodyId416 ?? `planet-${identity.planetOrdinal}`));
+    const ring416 = sourcePlanet416 ? sourcePlanet416.specialPresentation?.rings ?? null : undefined;
+
     return Object.freeze({
       kind:
         PlanetScientificFicheResolutionKind.AVAILABLE,
@@ -404,13 +410,14 @@ export class PlanetScientificCardAssembler {
               .build(
                 currentTarget,
                 atmosphericFeedbackVIDA5,
+                ring416,
               ),
           preview:
             ScientificBodyPreviewAssembler
               .planet(
                 target,
-                previewSceneResolver.build(systemModel),
-                previewSceneResolver.planetBodyId?.(systemModel, bodyIndex),
+                scene416,
+                previewBodyId416,
                 resolvePlanetVegetationPreviewProfileV1(
                   confirmedBiologyVIDA9,
                   privateEcosystemVIDA6,
