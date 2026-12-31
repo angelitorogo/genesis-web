@@ -18,6 +18,9 @@ export interface EnvironmentFacts396 {
  readonly rotation:'FREE'|'STAR_LOCKED'|'PLANET_LOCKED'|'LOCK_UNRESOLVED';
  /** Fixed reconstructed longitude of one dominant resolved stellar source. */
  readonly fixedStarDirection?:Direction396;readonly sourceCount:number;
+ /** 41.2: unique orbital host at CT-0, only a geometric diagnostic in a
+  * multiple system. Never use this as a total irradiance/climate source. */
+ readonly lockedHostDirection412?:Direction396;
  readonly biology:readonly HabitatSpecies396[]|null;readonly surfaceLife:boolean|null;
  readonly subsurfacePotential:boolean|null;readonly pressureBasis:'MODELED'|'VACUUM'|'UNKNOWN';
 }
@@ -27,9 +30,14 @@ export interface RegionalGeography396 {
  readonly volcanic01:number|null;readonly liquid01:number|null;readonly ice01:number|null;readonly desert01:number|null;
  readonly vegetation01:number|null;readonly coast01:number|null;readonly coastalBoundary?:boolean;readonly inlandWater01:number|null;readonly river01:number|null;
 }
+export interface LockedExposure412 {
+ readonly basis:'SINGLE_RECONSTRUCTION'|'HOST_ONLY'|'UNRESOLVED';
+ readonly elevationDegrees:number|null;
+ readonly zone:'ILLUMINATED'|'TERMINATOR'|'DARK'|'UNRESOLVED';
+}
 export interface RegionalSample396 extends SurfaceCoordinate39 {
  readonly elevationMeters:number|null;readonly elevationReference?:ElevationReference396;readonly waterKind?:WaterKind396;readonly temperatureK:number|null;readonly globalReferenceK:number|null;readonly localTemperatureResolved:boolean;readonly minimumK:number|null;readonly maximumK:number|null;
- readonly irradiationEarth:number|null;readonly exposureRelative:number|null;readonly humidity01:number|null;readonly aridity01:number|null;
+ readonly irradiationEarth:number|null;readonly exposureRelative:number|null;readonly lockedExposure412?:LockedExposure412;readonly humidity01:number|null;readonly aridity01:number|null;
  readonly waterInfluence01:number|null;readonly coast01:number|null;readonly river01:number|null;readonly continentality01:number|null;
  readonly tidalScaleMeters:number|null;readonly tidalPotentialM2S2:number|null;readonly intertidalPotential:boolean|null;
  readonly volcanicProvince01?:number|null;readonly lavaPotential01?:number|null;readonly volcanicTerrain01?:number|null;
@@ -61,9 +69,20 @@ export function annualExposure396(latitude:number,tilt:number,eccentricity=0):nu
  }
  return 4*sum/24;
 }
+/** Geometric incidence in the reconstructed CT-0 body frame, not a
+ * claim of permanent illumination or an atmospheric/terrain horizon. */
+export function lockedExposure412(f:EnvironmentFacts396,c:SurfaceCoordinate39):LockedExposure412|undefined{
+ if(f.rotation!=='STAR_LOCKED'&&f.rotation!=='LOCK_UNRESOLVED')return undefined;
+ const single=f.rotation==='STAR_LOCKED'&&f.sourceCount===1?direction(f.fixedStarDirection):null;
+ const host=single??direction(f.lockedHostDirection412);
+ if(!host)return {basis:'UNRESOLVED',elevationDegrees:null,zone:'UNRESOLVED'};
+ const cosine=clamp(dot(surfaceDirection39(c),host),-1,1);
+ const elevationDegrees=Math.abs(cosine)<=1e-12?0:Math.asin(cosine)*180/Math.PI;
+ return {basis:single?'SINGLE_RECONSTRUCTION':'HOST_ONLY',elevationDegrees,zone:elevationDegrees===0?'TERMINATOR':elevationDegrees>0?'ILLUMINATED':'DARK'};
+}
 export function exposure396(f:EnvironmentFacts396,c:SurfaceCoordinate39):number|null{
- const dir=direction(f.fixedStarDirection);
- if(f.rotation==='STAR_LOCKED'&&dir)return 4*Math.max(0,dot(surfaceDirection39(c),dir));
+ const dir=f.sourceCount===1?direction(f.fixedStarDirection):null;
+ if(f.rotation==='STAR_LOCKED'&&dir){const cosine=dot(surfaceDirection39(c),dir);return cosine<=1e-12?0:4*Math.min(1,cosine);}
  if(f.rotation==='STAR_LOCKED'||f.rotation==='LOCK_UNRESOLVED')return null;
  return finite396(f.tiltDegrees)?annualExposure396(c.latitude,f.tiltDegrees,f.eccentricity??0):null;
 }
@@ -122,12 +141,16 @@ export function sampleEnvironment396(f:EnvironmentFacts396,c:SurfaceCoordinate39
  const lapse=lapseRate396(f),liquid=unit(g.liquid01),ice=unit(g.ice01),desert=unit(g.desert01),coast=unit(g.coast01),river=unit(g.river01),inland=unit(g.inlandWater01);
  const water=liquid===null&&coast===null&&river===null&&inland===null?null:Math.max(liquid??0,coast??0,river??0,inland??0);
  const temperature=base===null?null:Math.max(1,base+(Number.isFinite(temperatureOffsetK)?temperatureOffsetK:0)+(exposure!==null&&redistribution!==null?base*.16*(1-redistribution)*(exposure-1):0)-(lapse!==null&&meanElevation!==null&&elev!==null?lapse*(elev-meanElevation):0));
- const range=finite396(f.seasonalK)&&finite396(f.diurnalK)?Math.max(0,f.seasonalK+f.diurnalK/2):null;
+ const legacyRange=finite396(f.seasonalK)&&finite396(f.diurnalK)?Math.max(0,f.seasonalK+f.diurnalK/2):null;
+ const locked=f.rotation==='STAR_LOCKED'||f.rotation==='LOCK_UNRESOLVED';
+ // The domain's synchronous diurnal value is a contrast proxy, not a
+ // time cycle at one coordinate. No resolved local temporal extrema exist.
+ const range=locked?null:legacyRange;
  const vapour=unit(f.waterVapor01),pressure=pos(f.pressurePa);
  const humidity=pressure===null||vapour===null||water===null||temperature===null?null:clamp((.55*Math.sqrt(vapour)+.45*(f.persistentWater===true?water:0))*(.2+.8*smooth(150,275,temperature))*(1-.45*(desert??0))*pressure/(pressure+1000));
  const heat=unit(g.volcanic01),geothermal=heat===null?null:clamp(heat*(.5+.5*(unit(f.tidalHeating01)??0)));
  const localResolved=base!==null&&(exposure!==null&&redistribution!==null||lapse!==null&&lapse>0&&meanElevation!==null&&elev!==null);
- const snow=snowCoverHF4(f,g,temperature,temperature!==null&&range!==null?temperature+range:null,humidity,irr,geothermal,localResolved);
+ const snow=snowCoverHF4(f,g,temperature,temperature!==null&&legacyRange!==null?temperature+legacyRange:null,humidity,irr,geothermal,localResolved); // preserve existing snow suitability proxy
  const tide=tide396(f,coord),intertidal=f.persistentWater===true&&g.coastalBoundary!==undefined&&tide.scale!==null&&finite396(g.slope01)?g.coastalBoundary&&(inland??0)<.5&&tide.scale>.05&&g.slope01<.5:null;
  let region='Sin cartografía';let weights:readonly {label:string;weight:number}[]=[];
  if(liquid!==null&&liquid>.5){region=g.waterKind==='RIVER'?'Río':g.waterKind==='UNRESOLVED'?'Agua superficial sin clasificar':g.waterKind==='LAKE'||(inland??0)>.5?'Lago o mar interior':'Océano o mar';weights=[{label:region,weight:1}];}
@@ -143,13 +166,14 @@ export function sampleEnvironment396(f:EnvironmentFacts396,c:SurfaceCoordinate39
  let biomes:RegionalSample396['biomes']=[];
  // Only the canonical vegetation class plus confirmed compatible producers can
  // authorize an analogue. Do not equate suitability with observed occupancy.
- if(f.surfaceLife===true&&f.biology?.some(s=>s.group==='PLANTS_TREES'&&s.nutrition==='PHOTOSYNTHETIC'&&(s.habitat==='SURFACE_SOIL'||s.habitat==='SURFACE_CANOPY'||s.habitat==='SURFACE_OPEN_TERRAIN'||s.habitat==='SURFACE_WET_MARGIN'))&&g.vegetation01!==null&&g.vegetation01>.05&&liquid!==null&&liquid<.5&&(ice??0)<.5&&temperature!==null&&humidity!==null){
+ if((!locked||(irr!==null&&irr>0))&&f.surfaceLife===true&&f.biology?.some(s=>s.group==='PLANTS_TREES'&&s.nutrition==='PHOTOSYNTHETIC'&&(s.habitat==='SURFACE_SOIL'||s.habitat==='SURFACE_CANOPY'||s.habitat==='SURFACE_OPEN_TERRAIN'||s.habitat==='SURFACE_WET_MARGIN'))&&g.vegetation01!==null&&g.vegetation01>.05&&liquid!==null&&liquid<.5&&(ice??0)<.5&&temperature!==null&&humidity!==null){
   const warm=smooth(270,305,temperature),cold=1-smooth(245,278,temperature),wet=smooth(.12,.48,humidity),cover=clamp(g.vegetation01);
   biomes=normalized396([{label:'Análogo de bosque cálido húmedo',weight:cover*warm*wet},
    {label:'Análogo de bosque templado',weight:cover*(1-warm)*(1-cold)*wet},{label:'Análogo de bosque frío',weight:cover*cold*wet},
    {label:'Análogo de formación vegetal abierta',weight:cover*(1-wet)*(1-cold)},{label:'Análogo de tundra',weight:cover*cold*(1-wet)}]);
  }
- const result:RegionalSample396={...coord,elevationMeters:elev,...(g.elevationReference?{elevationReference:g.elevationReference}:{}),...(g.waterKind?{waterKind:g.waterKind}:{}),temperatureK:temperature,globalReferenceK:base,localTemperatureResolved:localResolved,minimumK:temperature!==null&&range!==null?Math.max(1,temperature-range):null,maximumK:temperature!==null&&range!==null?temperature+range:null,
+ const lockDiagnostic=lockedExposure412(f,coord);
+ const result:RegionalSample396={...coord,...(lockDiagnostic?{lockedExposure412:lockDiagnostic}:{}),elevationMeters:elev,...(g.elevationReference?{elevationReference:g.elevationReference}:{}),...(g.waterKind?{waterKind:g.waterKind}:{}),temperatureK:temperature,globalReferenceK:base,localTemperatureResolved:localResolved,minimumK:temperature!==null&&range!==null?Math.max(1,temperature-range):null,maximumK:temperature!==null&&range!==null?temperature+range:null,
   irradiationEarth:irr,exposureRelative:exposure,humidity01:humidity,aridity01:humidity===null?null:1-humidity,waterInfluence01:water,coast01:coast,river01:river,
   continentality01:coast===null?null:1-coast,tidalScaleMeters:tide.scale,tidalPotentialM2S2:tide.potential,intertidalPotential:intertidal,geothermal01:geothermal,subsurfacePotential:f.subsurfacePotential,
   ...snow,...(g.volcanicProvince01===undefined?{}:{volcanicProvince01:unit(g.volcanicProvince01),lavaPotential01:unit(g.lavaPotential01)}),...(g.volcanicTerrain01===undefined?{}:{volcanicTerrain01:unit(g.volcanicTerrain01)}),region,weights,biome:biomes[0]?.label??null,biomes,niches:[],reconstruction:ENVIRONMENT_VERSION_396};

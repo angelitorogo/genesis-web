@@ -1,3 +1,4 @@
+import { ATMOSPHERE_V1_DEEP_ENVELOPE_REFERENCE_PRESSURE_PASCAL, ATMOSPHERE_V1_DENSITY_REFERENCE_TEMPERATURE_KELVIN } from '../../domain/planetary/atmosphere-bulk-properties';
 import type { Vida5AtmosphericFeedback } from '../../domain/life/vida5-biogenic-atmosphere';
 import { environmentalContinuityFieldsPRE3309 } from '../scientific/environmental-continuity-fields-pre33-09';
 import { geoChemicalFieldsPRE3307 } from '../scientific/geochemistry-fields-pre33-07';
@@ -350,6 +351,7 @@ function generalSection(
       field(
         'Gravedad superficial',
         `${DECIMAL_2.format(general.surfaceGravityEarth)} g⊕ · ${DECIMAL_2.format(general.surfaceGravityMetersPerSecondSquared)} m/s²`,
+        hasDeepEnvelopeWithoutSolidSurface413(detail) ? 'Gravedad de referencia al radio físico del cuerpo; no presupone suelo sólido.' : null,
       ),
       field(
         'Periodo de rotación',
@@ -468,6 +470,21 @@ function orbitSection(
   );
 }
 
+/** 41.3: read-only presentation distinction; no pressure level or solid surface is inferred. */
+function hasDeepEnvelopeWithoutSolidSurface413(detail: PlanetScientificDetailSource): boolean {
+  return detail.atmosphere.isDeepEnvelope && !detail.surface.hasDefinedSolidSurfaceBase;
+}
+
+/** Operational equilibrium-temperature bins for CT-0 inspection, not spectral/cloud classifications. */
+export function deepEnvelopeThermalNote413(kelvin: number): string {
+  const reference = 'Temperatura de equilibrio radiativo; no equivale a la temperatura de las nubes ni de una superficie sólida. Perfil presión-temperatura y química a esa altura no resueltos.';
+  if (!Number.isFinite(kelvin) || kelvin <= 0) return `Régimen térmico no determinado. ${reference}`;
+  const regime = kelvin >= 2200 ? 'Referencia térmica extrema (≥ 2.200 K)'
+    : kelvin >= 1000 ? 'Referencia térmica elevada (≥ 1.000 K)'
+    : 'Referencia térmica inferior a 1.000 K';
+  return `${regime}. ${reference}`;
+}
+
 function surfaceSection(
   detail:
     PlanetScientificDetailSource,
@@ -476,6 +493,7 @@ function surfaceSection(
   const surface =
     detail.surface;
 
+  const deepEnvelope = hasDeepEnvelopeWithoutSolidSurface413(detail);
   const waterAudit = auditPlanetSurfaceWaterPersistenceV3({
     hasDefinedSolidSurfaceBase: surface.hasDefinedSolidSurfaceBase,
     hasPersistentSurfaceLiquidWater: surface.hasPersistentSurfaceLiquidWater,
@@ -509,7 +527,7 @@ function surfaceSection(
       ),
       field(
         'Índice de rugosidad',
-        formatNullableNormalizedIndex(
+        deepEnvelope ? 'No aplicable' : formatNullableNormalizedIndex(
           surface.baseSolidSurfaceRoughness01,
         ),
       ),
@@ -518,6 +536,7 @@ function surfaceSection(
         formatNormalizedIndex(
           surface.waterInventoryIndex01,
         ),
+        deepEnvelope ? 'Índice de inventario modelado; no acredita un océano ni una capa de hielo expuesta.' : null,
       ),
       field(
         'Fases dominantes del agua',
@@ -527,16 +546,16 @@ function surfaceSection(
       ),
       field(
         'Agua líquida superficial',
-        surface.hasPersistentSurfaceLiquidWater
+        deepEnvelope ? 'No aplicable' : surface.hasPersistentSurfaceLiquidWater
           ? labelSurfaceWater(
               surface.surfaceWaterRegime,
             )
           : 'No persistente',
-        waterPersistenceNote,
+        deepEnvelope ? 'Sin superficie sólida expuesta; las fases y reservorios internos de agua no se deducen de este campo.' : waterPersistenceNote,
       ),
       field(
         'Distribución hielo / líquido / vapor',
-        fractionTriplet(
+        deepEnvelope ? 'No resuelto' : fractionTriplet(
           surface.waterIceFraction01,
           surface.waterLiquidFraction01,
           surface.waterVaporFraction01,
@@ -544,13 +563,13 @@ function surfaceSection(
       ),
       field(
         'Cobertura de hielo',
-        formatNullablePercent(
+        deepEnvelope ? 'No aplicable' : formatNullablePercent(
           surface.surfaceIceCoverageFraction01,
         ),
       ),
       field(
         'Cobertura de agua líquida',
-        formatNullablePercent(
+        deepEnvelope ? 'No aplicable' : formatNullablePercent(
           surface.surfaceLiquidWaterCoverageFraction01,
         ),
       ),
@@ -569,9 +588,10 @@ function surfaceSection(
       ),
       field(
         'Radiación superficial',
-        labelRadiation(
+        deepEnvelope ? 'No aplicable' : labelRadiation(
           surface.surfaceRadiationRegime,
         ),
+        deepEnvelope ? 'No se ha resuelto la exposición a un nivel atmosférico concreto.' : null,
       ),
       field(
         'Protección radiativa',
@@ -599,6 +619,7 @@ function atmosphereSection(
 
   const atmosphere =
     detail.atmosphere;
+  const deepEnvelope = hasDeepEnvelopeWithoutSolidSurface413(detail);
 
   return section(
     'atmosphere',
@@ -622,10 +643,10 @@ function atmosphereSection(
       ),
       field(
         'Presión superficial gaseosa',
-        planetPressurePaBarEarth(
+        deepEnvelope ? 'No aplicable' : planetPressurePaBarEarth(
           atmosphere.retainedSurfacePressurePascal,
         ),
-        null,
+        deepEnvelope ? 'Sin superficie sólida de referencia; no se ha determinado la presión a una altura de nubes.' : null,
       ),
       field(
         'Retención de volátiles',
@@ -639,6 +660,7 @@ function atmosphereSection(
       field(
         'Densidad de referencia',
         `${DECIMAL_3.format(atmosphere.retainedReferenceDensityKilogramsPerCubicMeter)} kg/m³`,
+        deepEnvelope ? `Densidad del gas ideal a ${DECIMAL_2.format(ATMOSPHERE_V1_DEEP_ENVELOPE_REFERENCE_PRESSURE_PASCAL)} Pa y ${DECIMAL_2.format(ATMOSPHERE_V1_DENSITY_REFERENCE_TEMPERATURE_KELVIN)} K; no representa la densidad local de las nubes.` : null,
       ),
       field(
         'Masa molar media',
@@ -652,6 +674,7 @@ function atmosphereSection(
         gasCompositionSummary(
           atmosphere.retainedGasComposition,
         ),
+        deepEnvelope ? 'Mezcla gaseosa de referencia del modelo; no se ha resuelto la composición de una capa de nubes ni la disociación térmica local.' : null,
       ),
       field(
         'Efecto invernadero',
@@ -692,6 +715,7 @@ function climateSection(
 
   const climate =
     detail.climate;
+  const deepEnvelope = hasDeepEnvelopeWithoutSolidSurface413(detail);
 
   return section(
     'climate',
@@ -704,12 +728,14 @@ function climateSection(
         formatTemperature(
           climate.equilibriumTemperatureKelvin,
         ),
+        deepEnvelope ? deepEnvelopeThermalNote413(climate.equilibriumTemperatureKelvin) : null,
       ),
       field(
         'Temperatura superficial media',
-        formatNullableTemperature(
+        deepEnvelope ? 'No aplicable' : formatNullableTemperature(
           climate.meanSurfaceTemperatureKelvin,
         ),
+        deepEnvelope ? 'Sin superficie sólida; no se sustituye por la temperatura de equilibrio.' : null,
       ),
       field(
         'Calentamiento invernadero',
@@ -744,7 +770,7 @@ function climateSection(
       ),
       field(
         'Extremos superficiales',
-        `${formatNullableTemperature(climate.minimumSurfaceTemperatureKelvin)} → ${formatNullableTemperature(climate.maximumSurfaceTemperatureKelvin)}`,
+        deepEnvelope ? 'No aplicable' : `${formatNullableTemperature(climate.minimumSurfaceTemperatureKelvin)} → ${formatNullableTemperature(climate.maximumSurfaceTemperatureKelvin)}`,
       ),
       field(
         'Índice de redistribución de calor',

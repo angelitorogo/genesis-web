@@ -2,8 +2,9 @@ import type {PlanetScientificResolvedTarget} from '../../simulation/planetary/pl
 import type {MoonScientificResolvedTarget} from '../../simulation/planetary/moon-scientific-target-resolver';
 import type {Vida9BiologyRecord} from '../../domain/life/vida9-biology-exploration';
 import type {ScientificPlanetPreviewVisual,ScientificMoonPreviewVisual} from '../scientific/scientific-body-preview';
-import {systemSceneBodyAxialTiltRadians,systemSceneBodyDisplaySpinRadians} from '../system/system-scene-body-render-state';
+import {systemSceneBodyAxialTiltRadians,systemSceneBodyDisplaySpinRadians,type SystemSceneBodySpinSnapshot} from '../system/system-scene-body-render-state';
 import {finite396,type Direction396,type EnvironmentFacts396} from './regional-environment-396';
+import {resolveOrbitalHomeStarIdsVISCIV6d} from '../system/system-scene-civilization-host-light-visciv6d';
 const number=(v:unknown)=>finite396(v)?v:null;
 // Approximate ideal-gas cp at moderate temperatures, J kg^-1 K^-1.
 // Mixture uses mass fractions derived from mole fractions. Unknown species
@@ -20,17 +21,29 @@ function biology(b:Vida9BiologyRecord|null){
 function realSources(v:ScientificPlanetPreviewVisual|ScientificMoonPreviewVisual){
  const seen=new Set<string>();return (v.stellarLightSources??[]).filter(s=>{if(s.physicallyResolved!==true||s.presentationOnlyORBVIS3||!s.sourceStarId||!finite396(s.sourceLuminositySolar)||s.sourceLuminositySolar<=0||seen.has(s.sourceStarId))return false;seen.add(s.sourceStarId);return true;});
 }
+/** Same epoch transform for the fiche and the scene. The host direction is
+ * reconstructed; no inspection weight is interpreted as physical flux. */
+function lockedDirection412(dir:Direction396,spinState:SystemSceneBodySpinSnapshot,epoch:number,cadence:number):Direction396|undefined{
+ const length=Math.hypot(...dir);if(!Number.isFinite(length)||length<=0||!Number.isFinite(epoch)||!Number.isFinite(cadence)||cadence<=0)return undefined;
+ const [dx,dy,dz]=dir,tilt=systemSceneBodyAxialTiltRadians(spinState),spin=systemSceneBodyDisplaySpinRadians(spinState,epoch,{epochSimulationDay:epoch,playbackDaysPerRealSecond:cadence});
+ const x=(dx*Math.cos(tilt)+dy*Math.sin(tilt))/length,y=(-dx*Math.sin(tilt)+dy*Math.cos(tilt))/length,z=dz/length;
+ return [x*Math.cos(spin)-z*Math.sin(spin),y,x*Math.sin(spin)+z*Math.cos(spin)];
+}
 export function planetEnvironmentFacts396(target:PlanetScientificResolvedTarget,v:ScientificPlanetPreviewVisual,b:Vida9BiologyRecord|null,epoch:number,cadence:number):EnvironmentFacts396|undefined{
  const d=target.detail;
  if(!d?.general||!d.orbit||!d.atmosphere||!d.climate||!d.geology||!d.surface||!d.moons||!v.surface?.solidSurfaceAvailable||v.giantAtmosphere!==null)return undefined;
- const stars=realSources(v);let fixedStarDirection:Direction396|undefined;
- // A single resolved source and the actual presentation epoch can establish
- // a reconstructed longitude; multi-source locked climate is left unresolved.
- if(d.general.isTidallySynchronized&&stars.length===1&&stars[0]!.isOrbitalHost){
-  const s=stars[0]!,tilt=systemSceneBodyAxialTiltRadians(v.spin),spin=systemSceneBodyDisplaySpinRadians(v.spin,epoch,{epochSimulationDay:epoch,playbackDaysPerRealSecond:cadence});
-  const x=s.x*Math.cos(tilt)+s.y*Math.sin(tilt),y=-s.x*Math.sin(tilt)+s.y*Math.cos(tilt);
-  fixedStarDirection=[x*Math.cos(spin)-s.z*Math.sin(spin),y,x*Math.sin(spin)+s.z*Math.cos(spin)];
- }
+ const stars=realSources(v),hosts=stars.filter(s=>s.isOrbitalHost);
+ const hostSource=hosts.length===1?hosts[0]:undefined;
+ // Real previews already carry the scene's epoch reconstruction, which
+ // knows the complete host identities (including non-luminous companions).
+ const sceneFacts=v.snowEnvironmentHF4;
+ const sceneLocked=sceneFacts?.rotation==='STAR_LOCKED'||sceneFacts?.rotation==='LOCK_UNRESOLVED';
+ const hostDirection=d.general.isTidallySynchronized?(sceneLocked?
+  sceneFacts.fixedStarDirection??sceneFacts.lockedHostDirection412:
+  hostSource&&!hostSource.sourceCompactKind?lockedDirection412([hostSource.x,hostSource.y,hostSource.z],v.spin,epoch,cadence):undefined):undefined;
+ // A unique host in a multiple system gives only the host's geometric
+ // terminator. The mean flux of the companions is not resolved here.
+ const fixedStarDirection=stars.length===1&&(!sceneLocked||sceneFacts.rotation==='STAR_LOCKED')?hostDirection:undefined;
  const p=d.atmosphere.isVacuum?0:number(v.surface.retainedSurfacePressurePascal??d.atmosphere.retainedSurfacePressurePascal);
  const tides=(d.moons.relevantMoons??[]).map(m=>({id:`moon-${m.moonOrdinal}`,massEarth:m.massEarth,distanceKm:m.semiMajorAxisKilometers,eccentricity:m.eccentricity}));
  // Kepler two-body central mass is available from the physical orbit for a
@@ -44,7 +57,7 @@ export function planetEnvironmentFacts396(target:PlanetScientificResolvedTarget,
   redistribution01:number(d.climate.heatRedistributionEfficiency01),eccentricity:number(d.orbit.eccentricity),spinHours:number(d.general.rotationPeriodHours),seasonalK:number(d.climate.seasonalTemperatureAmplitudeKelvin),diurnalK:number(d.climate.diurnalTemperatureRangeKelvin),
   heatCapacity:heatCapacity(v.surface?.retainedGasComposition??d.atmosphere.retainedGasComposition??[]),waterVapor01:number(v.surface?.retainedAtmosphericWaterVaporMoleFraction01),persistentWater:d.surface.hasPersistentSurfaceLiquidWater,liquidCoverage01:number(d.surface.surfaceLiquidWaterCoverageFraction01),
   tidalHeating01:number(d.geology.tidalHeatingIndex01),tides:Object.freeze([...tides,...(stellarTide?[stellarTide]:[])]),
-  rotation:d.general.isTidallySynchronized?(fixedStarDirection?'STAR_LOCKED':'LOCK_UNRESOLVED'):'FREE',...(fixedStarDirection?{fixedStarDirection}:{}),sourceCount:stars.length,...biology(b),subsurfacePotential:null});
+  rotation:d.general.isTidallySynchronized?(fixedStarDirection?'STAR_LOCKED':'LOCK_UNRESOLVED'):'FREE',...(fixedStarDirection?{fixedStarDirection}:hostDirection?{lockedHostDirection412:hostDirection}:{}),sourceCount:stars.length,...biology(b),subsurfacePotential:null});
 }
 export function moonEnvironmentFacts396(target:MoonScientificResolvedTarget,host:PlanetScientificResolvedTarget|null,v:ScientificMoonPreviewVisual,b:Vida9BiologyRecord|null,hostDirection?:Direction396):EnvironmentFacts396|undefined{
  const d=target.detail;if(!d?.general||!d.orbit||!d.tides||!d.environment)return undefined;
@@ -87,14 +100,15 @@ export function sceneMoonSnowFactsHF4(moon:import('../../domain/planetary/releva
   waterVapor01:gas.length?gas.find(s=>s.gas==='WATER_VAPOR')?.moleFraction01??0:null,persistentWater:null,liquidCoverage01:number(liquidCoverage01),tidalHeating01:number(moon.tidalState.tidalHeatingIndex01),tides:[],rotation:moon.isTidallyLocked?'PLANET_LOCKED':'FREE',sourceCount:0,biology:null,surfaceLife:null,subsurfacePotential:null});
 }
 /** Use the same body-fixed epoch transform as planetEnvironmentFacts396.
- * For unresolved/multiple/compact stellar sources leave locking unresolved. */
+ * Multiple systems may disclose host geometry only; never total climate. */
 export function sceneSnowStarDirectionHF4(f:EnvironmentFacts396,body:import('../system/system-scene-snapshot').SystemSceneBodySnapshot,scene:import('../system/system-scene-snapshot').SystemSceneSnapshot):EnvironmentFacts396{
  if(f.rotation!=='LOCK_UNRESOLVED')return f;
  const stars=scene.stars.filter(s=>finite396(s.sourceLuminositySolar)&&s.sourceLuminositySolar>0);
- const s=stars[0];if(stars.length!==1||!s||s.compactHostKind||!(body.orbitalHomeStarIds?.includes(s.id)??false))return f;
- const dx=s.position.x-body.position.x,dy=s.position.y-body.position.y,dz=s.position.z-body.position.z;
- const norm=Math.hypot(dx,dy,dz);if(!Number.isFinite(norm)||norm<=0)return f;
- const tilt=systemSceneBodyAxialTiltRadians(body.spin),epoch=scene.simulation.epochSimulationDay,spin=systemSceneBodyDisplaySpinRadians(body.spin,epoch,{epochSimulationDay:epoch,playbackDaysPerRealSecond:scene.simulation.playbackDaysPerRealSecond});
- const x=(dx*Math.cos(tilt)+dy*Math.sin(tilt))/norm,y=(-dx*Math.sin(tilt)+dy*Math.cos(tilt))/norm,z=dz/norm;
- return {...f,rotation:'STAR_LOCKED',fixedStarDirection:[x*Math.cos(spin)-z*Math.sin(spin),y,x*Math.sin(spin)+z*Math.cos(spin)]};
+ const hostIds=resolveOrbitalHomeStarIdsVISCIV6d(body,scene.stars);
+ const s=hostIds.length===1?stars.find(star=>star.id===hostIds[0]):undefined;
+ if(!s||s.compactHostKind)return f;
+ const dir=lockedDirection412([s.position.x-body.position.x,s.position.y-body.position.y,s.position.z-body.position.z],body.spin,scene.simulation.epochSimulationDay,scene.simulation.playbackDaysPerRealSecond);
+ if(!dir)return f;
+ const single=scene.stars.length===1&&(scene.componentCount??1)===1&&stars.length===1;
+ return single?{...f,rotation:'STAR_LOCKED',sourceCount:1,fixedStarDirection:dir}:{...f,sourceCount:stars.length,lockedHostDirection412:dir};
 }
