@@ -1,3 +1,5 @@
+import type { MoonSimulatedOceanState32F2c } from '../../domain/planetary/moon-ocean-reality-32-f-2c';
+
 /** GENESIS 39.3 — read-only hydrology of the canonical visual atlas.
  * Components are geographic reconstruction, not measurements or new water.
  * The duplicate seam column is never counted; area is spherical, not pixels.
@@ -53,6 +55,10 @@ export function surfaceHydrologyAt39(a:SurfaceHydrologyAtlas39,u:number,v:number
 export interface SurfaceHydrologyModel39 {
  readonly liquidCoverage01?:number|null;readonly iceCoverage01?:number|null;
  readonly persistent?:boolean|null;readonly subsurfaceRegime?:string|null;readonly subsurfacePotential01?:number|null;
+ /** 41.5: only an authorized physical projection may provide this state. */
+ readonly subsurfaceOceanState415?:MoonSimulatedOceanState32F2c|null;
+ readonly visualCoverageOnly415?:boolean;
+ readonly waterDiagnostic415?:import('../planet-detail/planet-surface-water-persistence-audit-v3').PlanetWaterPersistenceAuditStatus|'PHASE_UNRESOLVED';
 }
 const fraction=(v:number|null|undefined):number|null=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1?v:null;
 export function surfaceHydrologySummary39(input:SurfaceHydrologyModel39){
@@ -60,11 +66,22 @@ export function surfaceHydrologySummary39(input:SurfaceHydrologyModel39){
  const regime=input.subsurfaceRegime;
  // Explicit modeled regime is distinct from a mere potential index. Never
  // turn an inventory, ice fraction or potential into exposed liquid water.
- const internal=regime==='ICE_AND_SUBSURFACE_OCEAN'||regime==='SUBSURFACE_OCEAN'
-  ?'Océano subterráneo inferido por el modelo':potential!==null&&potential>0
+ const state=input.subsurfaceOceanState415;
+ const internal=state==='PRESENT_IN_SIMULATED_MODEL'?'Océano subsuperficial presente en el modelo físico':
+  state==='ABSENT_IN_SIMULATED_MODEL'?'Sin océano subsuperficial de agua en el modelo físico':
+  state==='UNRESOLVED_IN_SIMULATED_MODEL'?'Estado del océano subsuperficial no resuelto':
+  regime==='ICE_AND_SUBSURFACE_OCEAN'||regime==='SUBSURFACE_OCEAN'
+  ?'Potencial de océano subsuperficial (inferido, no confirmado)':potential!==null&&potential>0
   ?'Potencial de océano subterráneo (no confirmado)':regime==='NONE'||potential===0
   ?'Sin indicio en el modelo':'No caracterizada por el modelo';
- const surface=liquid===null?'No caracterizada':liquid===0?'Sin agua líquida superficial':input.persistent===true
+ const diagnostic=input.waterDiagnostic415;
+ const surface=diagnostic==='PHASE_UNRESOLVED'?'Fases no resueltas (cobertura del modelo heredado)'
+  :diagnostic==='THERMAL_INCONSISTENCY'?'Persistencia no acreditada'
+  :diagnostic==='NOT_EVALUABLE'||diagnostic==='EVAPORATION_REPLENISHMENT_UNRESOLVED'?'Persistencia no verificada (escenario)'
+  :diagnostic==='THERMALLY_ADMISSIBLE_UNCONFIRMED'?'Líquido térmicamente admisible (escenario)'
+  :liquid===null?'No caracterizada':input.visualCoverageOnly415
+  ?(liquid===0?'Sin agua líquida superficial representada':'Agua líquida superficial (reconstrucción)')
+  :liquid===0?'Sin agua líquida superficial':input.persistent===true
   ?'Agua líquida persistente (modelo)':input.persistent===false?'Agua líquida transitoria (escenario)':'Agua líquida superficial (escenario)';
  return {liquid,ice,potential,surface,internal};
 }

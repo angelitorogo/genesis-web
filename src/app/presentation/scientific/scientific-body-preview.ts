@@ -1,3 +1,4 @@
+import {auditPlanetSurfaceWaterPersistenceV3, type PlanetWaterPersistenceAuditStatus} from '../planet-detail/planet-surface-water-persistence-audit-v3';
 import {stellarVisualIdentitySURF2,type StellarVisualIdentitySURF2} from '../system/system-scene-stellar-visual-surf2';
 import {planetEnvironmentFacts396,moonEnvironmentFacts396,sceneSnowStarDirectionHF4} from '../environment/environment-facts-396';
 import type {EnvironmentFacts396} from '../environment/regional-environment-396';
@@ -122,6 +123,7 @@ export interface ScientificPlanetRingPreviewVisual {
 }
 
 export interface ScientificPlanetPreviewVisual {
+  readonly waterDiagnostic415?: PlanetWaterPersistenceAuditStatus | 'PHASE_UNRESOLVED';
   readonly environmentFacts396?:EnvironmentFacts396;
   readonly snowEnvironmentHF4?:EnvironmentFacts396;
   readonly title:
@@ -268,6 +270,8 @@ export interface ScientificMoonOrbitPreviewVisual {
 }
 
 export interface ScientificMoonPreviewVisual {
+  /** 41.5: CT-0 interior authority for the inspected lunar fiche; not a visual input. */
+  readonly subsurfaceOceanState415?: import('../../domain/planetary/moon-ocean-reality-32-f-2c').MoonSimulatedOceanState32F2c;
   readonly environmentFacts396?:EnvironmentFacts396;
   readonly snowEnvironmentHF4?:EnvironmentFacts396;
   /** VISCORB.1: stellar field independent of life/civilization knowledge. */
@@ -638,8 +642,10 @@ export class ScientificBodyPreviewAssembler {
     const planetInfrastructure = vida38InfrastructurePlansFromConfirmed386(confirmedBiology);
     const visual396=planetVisual(scene,sourcePlanet,target.detail.general.radiusEarth,vegetationProfile,nightCivilizationTier);
     const facts396=planetEnvironmentFacts396(target,visual396,confirmedBiology,scene.simulation.epochSimulationDay,scene.simulation.playbackDaysPerRealSecond);
+    const waterDiagnostic415=planetWaterDiagnostic415(target);
     const primary = Object.freeze({
       ...visual396,
+      ...(waterDiagnostic415?{waterDiagnostic415}:{}),
       ...(facts396?{environmentFacts396:facts396}:{}),
       ...(planetInfrastructure.length ? {infrastructurePlans:planetInfrastructure} : {}),
     });
@@ -654,6 +660,7 @@ export class ScientificBodyPreviewAssembler {
         ),
       );
 
+    const oceanStateByOrdinal415 = new Map(target.detail.moons.relevantMoons.map(moon=>[moon.moonOrdinal,moon.oceanReality32F2c?.state] as const));
     const moons =
       Object.freeze(
         scene.moons
@@ -673,6 +680,7 @@ export class ScientificBodyPreviewAssembler {
                   ),
                 ) ??
                   1,
+                oceanStateByOrdinal415.get(moonOrdinalFromSnapshot(moon)),
               ),
           )
           .sort(
@@ -734,7 +742,7 @@ export class ScientificBodyPreviewAssembler {
 
     const moonInfrastructure = vida38InfrastructurePlansFromConfirmed386(confirmedBiology);
     const visual396 = Object.freeze({
-      ...moonVisual(scene,sourceMoon,target.detail.orbit.semiMajorAxisPlanetRadii),
+      ...moonVisual(scene,sourceMoon,target.detail.orbit.semiMajorAxisPlanetRadii,target.detail.environment?.oceanReality32F2c?.state),
       stellarLightSources: compactPreviewStellarSourcesORBVIS3(scene, sourceMoon,
         new Set(scene.planets.find(planet => planet.id === hostPlanetId)?.orbitalHomeStarIds ?? [])) ??
         buildPreviewStellarLightSourcesVISSURF6(scene.stars, sourceMoon.position, new Set<string>()),
@@ -779,12 +787,11 @@ export class ScientificBodyPreviewAssembler {
         hostPlanetId,
       );
 
-    const hostPlanet =
-      planetVisual(
-        scene,
-        sourcePlanet,
-        hostPlanetTarget.detail.general.radiusEarth,
-      );
+    const hostWater415=planetWaterDiagnostic415(hostPlanetTarget);
+    const hostPlanet=Object.freeze({
+      ...planetVisual(scene,sourcePlanet,hostPlanetTarget.detail.general.radiusEarth),
+      ...(hostWater415?{waterDiagnostic415:hostWater415}:{}),
+    });
 
     const semiMajorByOrdinal =
       new Map(
@@ -796,6 +803,7 @@ export class ScientificBodyPreviewAssembler {
         ),
       );
 
+    const oceanStateByOrdinal415 = new Map(hostPlanetTarget.detail.moons.relevantMoons.map(moon=>[moon.moonOrdinal,moon.oceanReality32F2c?.state] as const));
     const moons =
       Object.freeze(
         scene.moons
@@ -806,7 +814,7 @@ export class ScientificBodyPreviewAssembler {
           )
           .map(moon => moon.id === sourceMoon.id
             ? primary
-            : moonVisual(scene,moon,semiMajorByOrdinal.get(moonOrdinalFromSnapshot(moon)) ?? 1))
+            : moonVisual(scene,moon,semiMajorByOrdinal.get(moonOrdinalFromSnapshot(moon)) ?? 1,oceanStateByOrdinal415.get(moonOrdinalFromSnapshot(moon))))
           .sort(
             (left, right) =>
               left.moonOrdinal -
@@ -1244,6 +1252,20 @@ export function buildPreviewStellarLightSourcesVISSURF6(
   })));
 }
 
+/** Presentation-only projection; no climate or hydrology recomputation. */
+function planetWaterDiagnostic415(target: PlanetScientificResolvedTarget): ScientificPlanetPreviewVisual['waterDiagnostic415'] {
+  const {surface,atmosphere,climate}=target.detail;
+  if(!surface?.hasDefinedSolidSurfaceBase || !atmosphere || !climate)return undefined;
+  if(surface.pre33WaterPhaseLimitation==='NON_CONVERGED_PHASE_MODEL')return 'PHASE_UNRESOLVED';
+  return auditPlanetSurfaceWaterPersistenceV3({
+    hasDefinedSolidSurfaceBase:surface.hasDefinedSolidSurfaceBase,
+    hasPersistentSurfaceLiquidWater:surface.hasPersistentSurfaceLiquidWater,
+    retainedSurfacePressurePascal:atmosphere.retainedSurfacePressurePascal,
+    meanSurfaceTemperatureKelvin:climate.meanSurfaceTemperatureKelvin,
+    retainedGasComposition:atmosphere.retainedGasComposition,
+  }).status;
+}
+
 function moonVisual(
   scene:
     SystemSceneSnapshot,
@@ -1253,6 +1275,7 @@ function moonVisual(
 
   semiMajorAxisPlanetRadii:
     number,
+  subsurfaceOceanState415?: ScientificMoonPreviewVisual['subsurfaceOceanState415'],
 ): ScientificMoonPreviewVisual {
 
   const visual =
@@ -1316,6 +1339,7 @@ function moonVisual(
     visualVariantUint32:
       visualVariant,
     ...(source.snowEnvironmentHF4?{snowEnvironmentHF4:source.snowEnvironmentHF4}:{}),
+    ...(subsurfaceOceanState415?{subsurfaceOceanState415}:{}),
   });
 }
 

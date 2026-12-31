@@ -240,7 +240,8 @@ describe(
           expect(sections.badges).toContain(
             'Potencial de habitabilidad V1 no corroborado (sin océano H₂O CT-0)');
         } else {
-          expect(field('Agua')?.value).toBe('Hielo y océano subsuperficial');
+          expect(field('Agua')?.value).toBe('Estado del océano subsuperficial no resuelto');
+          expect(sections.badges).toContain('Estado del océano subsuperficial no resuelto');
           expect(habit('Clasificación')?.value).toBe('Candidata subsuperficial');
           expect(sections.badges).not.toContain('Océano subsuperficial presente (universo simulado CT-0)');
         }

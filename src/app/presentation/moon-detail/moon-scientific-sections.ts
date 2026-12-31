@@ -231,12 +231,16 @@ export function lunarInternalWaterFields(
     ),
     field(
       'Criovulcanismo',
-      assessment.cryovolcanism === 'CONDITIONAL'
+      currentOcean?.reason === 'NO_FORMATION_H2O'
+        ? 'Sin H₂O en el escenario interior'
+        : assessment.cryovolcanism === 'CONDITIONAL'
         ? 'Posible (escenario)'
         : assessment.cryovolcanism === 'NOT_SUPPORTED_BY_SCENARIO'
           ? 'Sin soporte mareal suficiente en este escenario'
           : 'No evaluable',
-      'Requiere volátiles, fracturación, conductos y presión interna; la energía mareal por sí sola no garantiza erupciones.',
+      currentOcean?.reason === 'NO_FORMATION_H2O'
+        ? 'El inventario interior del escenario no contiene H₂O. No se acredita criovulcanismo acuoso; otros volátiles y mecanismos eruptivos no están caracterizados.'
+        : 'Escenario condicional de criovulcanismo, no una erupción modelada. Requiere volátiles, fracturación, conductos y presión interna; la energía mareal por sí sola no garantiza erupciones.',
     ),
     field(
       superseded ? 'Radionúclidos y propiedades del hielo sin caracterizar (C)' : 'Calor radiogénico y propiedades del hielo',
@@ -313,17 +317,17 @@ export function lunarOceanRealityFields32F2c(
       : 'No se genera un espesor de océano sin un perfil térmico y de fases válido.';
   return [
     field('Océano CT-0 del universo simulado (32.F.2c)', state,
-      'Propiedad del universo simulado, visible tras confirmar el sistema. No es una medición. Depende de composición, calor y fases constitutivas supuestas; no implica vida.'),
+      `Resultado del modelo físico, no una medición. ${labelOceanModelReason32F2c(model.reason)}.${model.reason === 'THERMAL_TRANSPORT_OUTSIDE_DOMAIN' && model.surfaceTemperatureKelvin < 100 ? ' La temperatura superficial es inferior a 100 K, límite inferior del modelo radial actual.' : ''} No implica vida ni agua líquida superficial.`),
     field('Geometría oceánica generada (32.F.2c)', geometry,
       'Distribución 1D de H₂O por masa; hielo Ih, líquido y hielo de alta presión aproximado (hasta 2 GPa). No determina su persistencia histórica.'),
     field('Balance hídrico de la estructura 32.F.2c',
       model.simulatedLiquidWaterMassKilograms === null ? 'No resoluble'
         : `${scientific(model.simulatedLiquidWaterMassKilograms)} kg líquidos · ${scientific(model.simulatedSolidWaterMassKilograms!)} kg sólidos`,
-      `Inventario inicial del escenario: ${scientific(model.waterInventoryKilograms)} kg; no se ha creado agua adicional.`),
+      `Inventario inicial del escenario de formación: ${scientific(model.waterInventoryKilograms)} kg; no se ha creado agua adicional. No cuantifica agua superficial.`),
     field('Flujo térmico CT-0 generado (32.F.2c)',
       model.generatedTotalSurfaceHeatFluxWattsPerSquareMeter === null ? 'No resoluble'
         : `${scientific(model.generatedTotalSurfaceHeatFluxWattsPerSquareMeter)} W/m²`,
-      'Parámetros mareales y radiogénicos seleccionados determinísticamente entre hipótesis físicamente acotadas, NO flujos medidos ni envejecimiento isotópico.'),
+      `Mareas: ${model.generatedTidalFluxWattsPerSquareMeter === null ? 'no resuelto' : scientific(model.generatedTidalFluxWattsPerSquareMeter) + ' W/m²'}; calor radiogénico: ${model.generatedRadiogenicFluxWattsPerSquareMeter === null ? 'no resuelto' : scientific(model.generatedRadiogenicFluxWattsPerSquareMeter) + ' W/m²'}. Son parámetros constitutivos, no flujos medidos ni potencia química.`),
     field('Salinidad del océano CT-0',
       model.state === 'ABSENT_IN_SIMULATED_MODEL'
         ? 'No aplica: océano subsuperficial H₂O ausente'
@@ -884,7 +888,7 @@ function environmentSection(
         ),
         environment.oceanReality32F2c
           ? environment.oceanReality32F2c.state === 'UNRESOLVED_IN_SIMULATED_MODEL'
-            ? `Clasificación ambiental e índice de inventario heredados V1 (${formatIndex(environment.waterInventoryIndex01)}); el modelo oceánico 32.F.2c no ha resuelto la fase CT-0. No implica presencia ni ausencia.`
+            ? `El modelo físico no ha resuelto la fase interior: ${labelOceanModelReason32F2c(environment.oceanReality32F2c.reason)}. El índice de inventario heredado (${formatIndex(environment.waterInventoryIndex01)}) no confirma presencia ni ausencia de líquido.`
             : `Índice heredado de inventario ${formatIndex(environment.waterInventoryIndex01)}. La presencia/ausencia del océano H₂O corresponde al modelo CT-0 de 32.F.2c, no al indicador V1.`
           : `Inventario ${formatIndex(environment.waterInventoryIndex01)}`,
       ),
@@ -1113,7 +1117,7 @@ export function lunarGeochemistryFields32F4(
       model.generatedHeatFluxWattsPerSquareMeter === null || model.generatedGlobalHeatPowerWatts === null
         ? 'No resuelta'
         : `${fmt(model.generatedHeatFluxWattsPerSquareMeter)} W/m² · ${fmt(model.generatedGlobalHeatPowerWatts)} W globales`,
-      'Flujo CT-0 procedente de 32.F.2c y área superficial V2. Calor disponible como transporte, NO potencia química ni energía biológica aprovechable.'),
+      'Flujo del modelo físico y potencia integrada sobre el área superficial. Calor disponible como transporte, no potencia química ni energía biológica aprovechable.'),
     field('Gradiente térmico conductivo del hielo CT-0',
       model.iceConductiveGradientKelvinPerKilometer === null
         ? 'No determinado'
@@ -1454,6 +1458,8 @@ function badges(
     result.push('Océano subsuperficial presente (universo simulado CT-0)');
   } else if (modeledOcean?.state === 'ABSENT_IN_SIMULATED_MODEL') {
     result.push('Sin océano subsuperficial H₂O en el modelo CT-0');
+  } else if (modeledOcean?.state === 'UNRESOLVED_IN_SIMULATED_MODEL') {
+    result.push('Estado del océano subsuperficial no resuelto');
   } else if (target.detail.environment.hasSubsurfaceOcean) {
     const thermal = target.detail.environment.internalWaterAssessment;
     result.push(
@@ -1803,7 +1809,8 @@ function labelWaterCT0OrLegacy(
   ocean: MoonOceanReality32F2c | null,
   legacy: string,
 ): string {
-  if (ocean === null || ocean.state === 'UNRESOLVED_IN_SIMULATED_MODEL') return legacy;
+  if (ocean === null) return legacy;
+  if (ocean.state === 'UNRESOLVED_IN_SIMULATED_MODEL') return 'Estado del océano subsuperficial no resuelto';
   return ocean.state === 'PRESENT_IN_SIMULATED_MODEL'
     ? 'Hielo y océano subsuperficial (realidad simulada CT-0)'
     : 'Sin océano subsuperficial H₂O en el modelo CT-0';

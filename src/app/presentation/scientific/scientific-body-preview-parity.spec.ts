@@ -39,6 +39,28 @@ describe(
   'ScientificBodyPreview absolute SystemScene visual parity',
   () => {
 
+    it('41.5 proyecta el estado físico del océano y el diagnóstico de persistencia sin tocar las máscaras', () => {
+      const scene=systemSceneFixture();
+      const base=planetTarget();
+      const planet={...base,detail:{...base.detail,
+        surface:{hasDefinedSolidSurfaceBase:true,hasPersistentSurfaceLiquidWater:true,pre33WaterPhaseLimitation:'NON_CONVERGED_PHASE_MODEL'},
+        atmosphere:{},climate:{},
+        moons:{...base.detail.moons,relevantMoons:base.detail.moons.relevantMoons.map(m=>({...m,oceanReality32F2c:{state:'UNRESOLVED_IN_SIMULATED_MODEL'}}))},
+      }} as unknown as PlanetScientificResolvedTarget;
+      const lunar=moonTarget();
+      const target={...lunar,detail:{...lunar.detail,environment:{oceanReality32F2c:{state:'UNRESOLVED_IN_SIMULATED_MODEL'}}}} as unknown as MoonScientificResolvedTarget;
+      const original=ScientificBodyPreviewAssembler.planet(base,scene);
+      const projected=ScientificBodyPreviewAssembler.planet(planet,scene);
+      const moon=ScientificBodyPreviewAssembler.moon(target,planet,scene);
+      if(original.kind!==ScientificBodyPreviewKind.PLANET||projected.kind!==ScientificBodyPreviewKind.PLANET||moon.kind!==ScientificBodyPreviewKind.MOON)throw new Error('Fichas incorrectas');
+      expect(projected.primary.waterDiagnostic415).toBe('PHASE_UNRESOLVED');
+      expect(moon.hostPlanet?.waterDiagnostic415).toBe('PHASE_UNRESOLVED');
+      expect(projected.moons[0]?.subsurfaceOceanState415).toBe('UNRESOLVED_IN_SIMULATED_MODEL');
+      expect(moon.primary.subsurfaceOceanState415).toBe('UNRESOLVED_IN_SIMULATED_MODEL');
+      expect(projected.primary.surface).toEqual(original.primary.surface);
+      expect(projected.moons[0]?.sourceMoonPresentation).toEqual(original.moons[0]?.sourceMoonPresentation);
+    });
+
     it('VISSURF.6 uses the same stellar sources without life and with native civilization', () => {
       const scene = systemSceneFixture();
       const target = planetTarget();

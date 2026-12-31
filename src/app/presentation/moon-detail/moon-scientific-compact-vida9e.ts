@@ -22,8 +22,9 @@ const DEFINITIONS: readonly CompactDefinition[] = [
   ]},
   { id:'environment', title:'Entorno y agua', summary:'Temperatura, hielo y agua del modelo actual.', selections:[
     field('Insolación media de referencia'),field('Temperatura superficial estimada'),
-    field('Agua'),field('Océano CT-0 del universo simulado (32.F.2c)','Océano subsuperficial'),
+    field('Agua',undefined,true),field('Océano CT-0 del universo simulado (32.F.2c)','Océano subsuperficial',true),
     field('Geometría oceánica generada (32.F.2c)','Hielo y océano interior'),
+    field('Balance hídrico de la estructura 32.F.2c','Balance de agua interior',true),
   ]},
   { id:'atmosphere', title:'Atmósfera', summary:'Condiciones gaseosas conocidas y no resueltas.', selections:[
     field('Atmósfera'), field('Presión superficial atmosférica (balance físico)','Presión superficial'),
@@ -37,9 +38,11 @@ const DEFINITIONS: readonly CompactDefinition[] = [
     field('Columna atmosférica y protección magnetosférica','Protección atmosférica y magnética'),
   ]},
   { id:'geochemistry', title:'Geología y energía', summary:'Actividad interna y fuentes físicas de energía.', selections:[
-    field('Geología'), field('Actividad geológica'),field('Retención de calor interno'),
+    field('Geología',undefined,true), field('Actividad geológica'),field('Retención de calor interno'),
+    field('Criovulcanismo',undefined,true),
     field('Contacto agua-roca del modelo','Contacto agua-roca'),
-    field('Potencia térmica interior del modelo 32.F.4','Potencia térmica interior'),
+    field('Potencia térmica interior del modelo 32.F.4','Potencia térmica interior',true),
+    field('Flujo térmico CT-0 generado (32.F.2c)','Flujo térmico interior',true),
     field('Geoquímica y fuentes de energía'),
   ]},
   { id:'habitability', title:'Habitabilidad', summary:'Candidaturas de superficie y subsuelo.', selections:[

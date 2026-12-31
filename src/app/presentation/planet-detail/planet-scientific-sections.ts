@@ -504,13 +504,22 @@ function surfaceSection(
     retainedGasComposition: detail.atmosphere.retainedGasComposition,
   });
 
-  const waterPersistenceNote = waterAudit.status === 'EVAPORATION_REPLENISHMENT_UNRESOLVED'
+  const phaseUnresolved = surface.pre33WaterPhaseLimitation === 'NON_CONVERGED_PHASE_MODEL';
+  const waterPersistenceNote = phaseUnresolved ? 'El modelo de fases no ha convergido: no se acredita la persistencia del líquido.' : waterAudit.status === 'EVAPORATION_REPLENISHMENT_UNRESOLVED'
     ? `Líquido permitido por presión total y temperatura; saturación de vapor ≈ ${DECIMAL_1.format(100 * waterAudit.relativeSaturation01!)} % (escenario). Sin ciclo hidrológico ni reposición modelados, la persistencia no está acreditada.`
     : waterAudit.status === 'THERMAL_INCONSISTENCY'
       ? 'Advertencia de coherencia: la etiqueta heredada de persistencia no concuerda con la ventana de agua líquida calculada.'
-      : surface.hasPersistentSurfaceLiquidWater
-        ? 'Presencia estable de agua líquida en la superficie (según criterios térmicos del modelo; ciclo hidrológico no resuelto)'
+      : waterAudit.status === 'NOT_EVALUABLE'
+        ? 'La persistencia es un resultado del modelo heredado; faltan datos suficientes para verificar presión, temperatura o saturación de vapor.'
+        : surface.hasPersistentSurfaceLiquidWater
+        ? 'Agua líquida admitida por los criterios térmicos del modelo; ciclo hidrológico y reposición no resueltos.'
         : 'No se mantiene agua líquida superficial de forma persistente';
+
+  const waterCoverage = surface.surfaceLiquidWaterCoverageFraction01;
+  const globalCoverageNote = surface.surfaceWaterRegime === 'GLOBAL_OCEAN'
+    ? ' La clase de océano global comienza en el 85 % de cobertura: no implica ausencia de continentes emergidos ni profundidad conocida.' : '';
+  const phaseNote = phaseUnresolved
+    ? ' El modelo de fases no ha convergido; las fracciones heredadas no certifican el reservorio actual.' : '';
 
   return section(
     'surface',
@@ -538,7 +547,7 @@ function surfaceSection(
         formatNormalizedIndex(
           surface.waterInventoryIndex01,
         ),
-        deepEnvelope ? 'Índice de inventario modelado; no acredita un océano ni una capa de hielo expuesta.' : null,
+        deepEnvelope ? 'Índice de inventario modelado; no acredita un océano ni una capa de hielo expuesta.' : 'Índice relativo del agua accesible del modelo; no es una fracción másica de H₂O ni una cantidad de océanos terrestres.' + phaseNote,
       ),
       field(
         'Fases dominantes del agua',
@@ -548,12 +557,12 @@ function surfaceSection(
       ),
       field(
         'Agua líquida superficial',
-        deepEnvelope ? 'No aplicable' : surface.hasPersistentSurfaceLiquidWater
+        deepEnvelope ? 'No aplicable' : phaseUnresolved ? 'Fases no resueltas' : waterAudit.status === 'THERMAL_INCONSISTENCY' ? 'Persistencia no acreditada' : surface.hasPersistentSurfaceLiquidWater
           ? labelSurfaceWater(
               surface.surfaceWaterRegime,
             )
           : 'No persistente',
-        deepEnvelope ? 'Sin superficie sólida expuesta; las fases y reservorios internos de agua no se deducen de este campo.' : waterPersistenceNote,
+        deepEnvelope ? 'Sin superficie sólida expuesta; las fases y reservorios internos de agua no se deducen de este campo.' : waterPersistenceNote + globalCoverageNote,
       ),
       field(
         'Distribución hielo / líquido / vapor',
@@ -562,18 +571,23 @@ function surfaceSection(
           surface.waterLiquidFraction01,
           surface.waterVaporFraction01,
         ),
+        deepEnvelope ? null : 'Fracciones del inventario accesible modelado, no de la masa total del planeta ni del área superficial.' + phaseNote,
       ),
       field(
         'Cobertura de hielo',
         deepEnvelope ? 'No aplicable' : formatNullablePercent(
           surface.surfaceIceCoverageFraction01,
         ),
+        deepEnvelope ? null : 'Fracción del área superficial estimada; no determina el espesor de hielo, la masa de H₂O ni la cantidad de otros condensables.' + phaseNote,
       ),
       field(
         'Cobertura de agua líquida',
         deepEnvelope ? 'No aplicable' : formatNullablePercent(
           surface.surfaceLiquidWaterCoverageFraction01,
         ),
+        deepEnvelope ? null : 'Área superficial estimada, no masa ni profundidad de agua.' + globalCoverageNote + phaseNote +
+          (waterCoverage !== null && waterCoverage > 0 && !surface.hasPersistentSurfaceLiquidWater ? ' Cobertura potencial; la persistencia no está acreditada.' : '') +
+          (surface.deepStructureScenario?.highPressureIcePossible ? ' Hielo de alta presión posible en un escenario profundo, no confirmado.' : ''),
       ),
       field(
         'Capas profundas y envoltura (hipótesis)',
@@ -819,7 +833,7 @@ function geologySection(
         deepEnvelope ? 'No aplicable' : labelVolcanism(
           geology.volcanismRegime,
         ),
-        deepEnvelope ? 'Sin superficie sólida expuesta.' : `Índice ${formatNullableNormalizedIndex(geology.volcanismIndex01)}. No determina cobertura de lava ni erupciones activas.`,
+        deepEnvelope ? 'Sin superficie sólida expuesta.' : `Índice ${formatNullableNormalizedIndex(geology.volcanismIndex01)}. No determina cobertura de lava ni erupciones activas. La actividad global no distingue por sí sola el volcanismo de silicatos del criovulcanismo; conductos, fusión y expulsión de volátiles no resueltos.`,
       ),
       field(
         'Tectónica',

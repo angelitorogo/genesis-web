@@ -1844,10 +1844,11 @@ export class ScientificBodyPreview
     const planetSurface=entry.planet?.surface,moon=entry.moon,mp=moon?.sourceMoonPresentation;
     this.surfaceHydrologySummary39.set(surfaceHydrologySummary39(planetSurface?.solidSurfaceAvailable?{
       liquidCoverage01:planetSurface.surfaceLiquidWaterCoverageFraction01,iceCoverage01:planetSurface.surfaceIceCoverageFraction01,
-      persistent:planetSurface.hasPersistentSurfaceLiquidWater
+      persistent:planetSurface.hasPersistentSurfaceLiquidWater,waterDiagnostic415:entry.planet?.waterDiagnostic415
     }:moon&&mp?.version===1&&mp.sourceMassEarth>0&&mp.sourceEstimatedSurfaceTemperatureKelvin>0?{
       liquidCoverage01:moon.presentationLiquidCoverage01,iceCoverage01:moon.presentationIceCoverage01,
-      subsurfaceRegime:mp.sourceWaterRegime,subsurfacePotential01:mp.sourceSubsurfaceOceanPotentialIndex01
+      subsurfaceRegime:mp.sourceWaterRegime,subsurfacePotential01:mp.sourceSubsurfaceOceanPotentialIndex01,
+      subsurfaceOceanState415:moon.subsurfaceOceanState415,visualCoverageOnly415:true
     }:{}));
     this.surfaceLocalHydrologyLabel39.set(orbitalGeography?.hydrology39?surfaceHydrologyLabel39(orbitalGeography.hydrology39.kind):'No disponible');
     this.colonySurfaceContextT7e=attachColvis3NativeTerrainT7i(
