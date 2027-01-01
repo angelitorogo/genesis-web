@@ -5,6 +5,9 @@ import {
   input,
 } from '@angular/core';
 
+import { BlackHoleLaboratoryRender } from '../laboratory/galactic-objects/black-hole-laboratory-render';
+import { blackHoleLaboratoryModel } from '../laboratory/galactic-objects/black-hole-laboratory-render-model';
+
 import {
   type ArchiveStellarSystemRenderDescriptor,
 } from './archive-stellar-system-card';
@@ -20,6 +23,8 @@ import {
   standalone:
     true,
 
+  imports: [BlackHoleLaboratoryRender],
+
   templateUrl:
     './stellar-system-procedural-render.html',
 
@@ -33,6 +38,14 @@ export class StellarSystemProceduralRender {
 
   readonly descriptor =
     input.required<ArchiveStellarSystemRenderDescriptor>();
+
+  readonly canonicalBlackHole417HF4 = computed(() => {
+    const components = this.descriptor().components;
+    const visual = components.length === 1 ? components[0]?.compactVisual : null;
+    const sample = visual?.illustrativeBlackHoleSampleIndex417HF4;
+    return visual?.kind === 'BLACK_HOLE' && sample !== undefined
+      ? blackHoleLaboratoryModel('STELLAR_MASS_BLACK_HOLE', sample) : null;
+  });
 
   readonly renderModel =
     computed(

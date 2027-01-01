@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type {ColsurfN1Source} from './colsurf-n1-local-night';
+import {compactSkyTarget417HF1} from './colsurf-compact-sky-417-hf1';
 import {colsurfN2LookAngles,colsurfN2WrapYaw} from './colsurf-n2-free-camera';
 
 export interface ColsurfN2HF5StarTarget {
@@ -16,14 +17,14 @@ const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
 const letters=['A','B','C'] as const;
 
 /** No incluir la luz de respaldo de fixtures antiguos ni vectores inválidos. */
-export function colsurfN2HF5Targets(sources:readonly ColsurfN1Source[]):readonly ColsurfN2HF5StarTarget[]{
+export function colsurfN2HF5Targets(sources:readonly ColsurfN1Source[], names?:ReadonlyMap<string,string>):readonly ColsurfN2HF5StarTarget[]{
   const result:ColsurfN2HF5StarTarget[]=[];
   sources.forEach((source,index)=>{
     const norm=Math.hypot(source.x,source.y,source.z);
     if(source.physicallyResolved===false || !Number.isFinite(norm) || norm<1e-8 ||
-      !Number.isFinite(source.weight01)||source.weight01<=0)return;
+      !Number.isFinite(source.weight01)||(source.weight01<=0&&!compactSkyTarget417HF1(source)))return;
     const ordinal=result.length;
-    const title=source.sourceStarId?.trim()||`Estrella ${letters[ordinal]??ordinal+1}`;
+    const title=(source.sourceStarId?names?.get(source.sourceStarId):undefined)||source.sourceStarId?.trim()||`Estrella ${letters[ordinal]??ordinal+1}`;
     result.push(Object.freeze({index,id:source.sourceStarId??String(index),
       label:title,weight01:source.weight01}));
   });

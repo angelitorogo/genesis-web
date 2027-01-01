@@ -5,6 +5,9 @@
   [attr.data-multiplicity]="descriptor().multiplicity?.name ?? 'UNRESOLVED'"
 >
   @if (renderModel(); as model) {
+    @if (canonicalBlackHole417HF4(); as blackHole) {
+      <app-black-hole-laboratory-render [model]="blackHole" [embedded]="true" [animationEnabled]="false" [archivePreview417HF4]="true" />
+    } @else {
     <svg
       class="stellar-system-render__viewport"
       viewBox="0 0 100 100"
@@ -249,9 +252,10 @@
         </text>
       }
     </svg>
+    }
 
     <footer class="stellar-system-render__legend">
-      <span>{{ !model.unresolved && descriptor().multiplicity?.name === 'SINGLE' ? 'RENDER ESTELAR PROCEDURAL' : 'ESQUEMA ORBITAL PROCEDURAL' }}</span>
+      <span>{{ canonicalBlackHole417HF4() ? 'RECONSTRUCCIÓN VISUAL · ACRECIÓN NO INFERIDA' : !model.unresolved && descriptor().multiplicity?.name === 'SINGLE' ? 'RENDER ESTELAR PROCEDURAL' : 'ESQUEMA ORBITAL PROCEDURAL' }}</span>
       <span>NO A ESCALA</span>
 
       @if (model.habitableBand) {

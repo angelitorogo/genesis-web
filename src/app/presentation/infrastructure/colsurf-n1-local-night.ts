@@ -44,6 +44,10 @@ import {hf11r1HostSkyProjection} from './colsurf-n2-hf11r1-host-projection';
 import {hf9BindLunarMaterial} from './colsurf-n2-hf9-lunar-material';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
 import {colsurfN2HF5OpticalFloorPixels} from './colsurf-n2-hf5-star-targets';
+import {compactSkyOptics417HF1,compactSkyTarget417HF1} from './colsurf-compact-sky-417-hf1';
+import {compactSkyDisk417HF3,COMPACT_DISK_FLOOR_PX_417HF3,COMPACT_DISK_CANONICAL_WIDTH_417HF4} from './colsurf-black-hole-sky-417-hf3';
+import {createCompactHostLaboratoryVisual,orientCompactBlackHoleToCamera} from '../system/system-compact-host-laboratory-visual';
+import type {LaboratoryCompactSceneGraph} from '../laboratory/galactic-objects/laboratory-compact-scene-graph';
 import {colsurfLunarvis1HF3RemoteStarOptics, colsurfLunarvis1HF3NearestDistance} from './colsurf-lunarvis1-hf3-remote-stars';
 import {colsurfN2DirectStarTransmission,colsurfN2TwilightDiffuseTransmission,colsurfN2HF7Exposure} from './colsurf-n2-stellar-horizon-occlusion';
 import {colsurfN2HF6CloudLightRGB} from './colsurf-n2-hf6-cloud-light';
@@ -63,6 +67,8 @@ export interface ColsurfN1Source extends HF13OpticalIdentity {
   readonly sourceRadiusSolar?:number|null;
   readonly sourceLuminositySolar?:number|null;
   readonly compactFieldORBVIS3?:boolean;
+  readonly sourceAccretionDiskVisual417HF3?:boolean;
+  readonly sourceCompactVisualIdentity417HF4?:string;
   /** La fuente de respaldo de fixtures antiguos no constituye un astro real. */
   readonly physicallyResolved?:boolean;
   readonly transmission01?:number;
@@ -474,6 +480,35 @@ export function attachColsurfN1LocalNight(
   sunGlareTexture.minFilter=THREE.LinearMipmapLinearFilter;
   sunGlareTexture.generateMipmaps=true;sunGlareTexture.needsUpdate=true;
   const solarDiscs=new Map<string,SunDisplay>();
+  // Keep the approved SystemScene graph, including its lensed arcs, shaders,
+  // palette and relative layer ordering. No second renderer or flat sprite.
+  const compactSolarIds417HF4=new Set<string>();
+  type CompactDisk417HF4={graph:LaboratoryCompactSceneGraph;identity:string;opacity:{uniform:{value:number};base:number}[]};
+  const compactDisks417HF3=new Map<string,CompactDisk417HF4>();
+  const makeCompactDisk417HF4=(key:string,identity:string):CompactDisk417HF4=>{
+    const graph=createCompactHostLaboratoryVisual('STELLAR_MASS_BLACK_HOLE',identity,.82,null,true);
+    graph.root.name='COLSURF.41.7-HF3 disco de acreción visual '+key;
+    graph.root.renderOrder=100;
+    const opacity:CompactDisk417HF4['opacity']=[];
+    const seen=new Set<THREE.Material>();
+    graph.root.traverse(object=>{
+      object.frustumCulled=false;
+      if(!(object instanceof THREE.Mesh))return;
+      for(const material of Array.isArray(object.material)?object.material:[object.material]){
+        if(seen.has(material))continue;seen.add(material);
+        if(material instanceof THREE.ShaderMaterial){
+          const uniform=material.uniforms['uOpacity'];
+          if(uniform&&typeof uniform.value==='number')opacity.push({uniform,base:uniform.value});
+        }
+      }
+    });
+    graph.update(0);scene.add(graph.root);
+    return {graph,identity,opacity};
+  };
+  const removeCompactDisk417HF4=(key:string)=>{
+    const disk=compactDisks417HF3.get(key);if(!disk)return;
+    disk.graph.root.removeFromParent();disk.graph.dispose();compactDisks417HF3.delete(key);
+  };
   let canonicalResourcesSURF2:SurfaceStarResourcesSURF2|undefined;
   const dysonDiscs=new Map<string,{layers:readonly ColsurfDysonLayer[];projection:ColsurfDysonProjection;direction:THREE.Vector3;sprite:THREE.Sprite;atmosphereHF18?:ReturnType<typeof bindColsurfDysonAtmosphereHF18>}>();
   const removeDyson=(key:string)=>{
@@ -756,8 +791,12 @@ export function attachColsurfN1LocalNight(
     // and irradiance remain unchanged. The optical mask and photosphere share
     // the same apparent radius, including the reference pixel floor.
     const nearestDistanceHF3=colsurfLunarvis1HF3NearestDistance(sources);
-    const remoteOpticsHF3=sources.map(source=>colsurfLunarvis1HF3RemoteStarOptics(source,nearestDistanceHF3,
-      colsurfN2HF5OpticalFloorPixels(source.weight01),source.angularRadiusRadians??SOLAR_RADIUS_AU));
+    const remoteOpticsHF3=sources.map(source=>{
+      const compact=compactSkyOptics417HF1(source);
+      return compact?{angularRadius:compact.angularRadius,floorPx:compact.floorPx,haloFloorFactor:1}:
+        colsurfLunarvis1HF3RemoteStarOptics(source,nearestDistanceHF3,
+          colsurfN2HF5OpticalFloorPixels(source.weight01),source.angularRadiusRadians??SOLAR_RADIUS_AU);
+    });
     const opticalRadii=remoteOpticsHF3.map(optics=>hf14VisualStarRadius(optics.angularRadius,
       optics.floorPx,referenceFovHF14,referenceViewportHF14));
     // Site-space silhouette is invariant under body spin and camera motion.
@@ -1123,20 +1162,47 @@ export function attachColsurfN1LocalNight(
     // normal de la colonia rota con el planeta. La salida y la puesta quedan
     // ligadas al MISMO tiempo y dirección que el terminador, sin animación fake.
     const desiredSolarIds=new Set<string>();
+    const desiredCompactDisks417HF3=new Set<string>();
     const hasCanonicalStarsSURF2=sources.some(s=>s.sourceStarvisVisualSURF2!==undefined);
     const solarDiagnostics:Array<{id:string;elevationDegrees:number;physicalPixels:number;
       renderedPixels:number;inCamera:boolean;weight01:number;
       nearestOtherStarDegrees:number|null}>=[];
     sources.forEach((source,index)=>{
+      const compact=compactSkyOptics417HF1(source);
+      const disk417HF3=compactSkyDisk417HF3(source);
       if(source.physicallyResolved===false || !Number.isFinite(source.weight01) ||
-         source.weight01<=0)return;
+         (!disk417HF3&&(source.weight01<=0||compact?.drawPoint===false)))return;
       const direction=new THREE.Vector3(source.x,source.y,source.z);
       if(!Number.isFinite(direction.x)||!Number.isFinite(direction.y)||
          !Number.isFinite(direction.z)||direction.lengthSq()<1e-12)return;
       direction.normalize();
       const id=source.sourceStarId??String(index);
       const key=index+':'+id;
+      // A disclosed black-hole disk is an optical illustration, not a stellar
+      // core. It uses the same sky direction and final terrain/body passes,
+      // but never enlarges HF14's optical eclipse or radiative light budget.
+      if(disk417HF3){
+        desiredCompactDisks417HF3.add(key);
+        const identity=source.sourceCompactVisualIdentity417HF4??id;
+        let disk=compactDisks417HF3.get(key);
+        if(disk&&disk.identity!==identity){removeCompactDisk417HF4(key);disk=undefined;}
+        if(!disk){disk=makeCompactDisk417HF4(key,identity);compactDisks417HF3.set(key,disk);}
+        const root=disk.graph.root;
+        const drawn=opticalDirection4013(direction,index);
+        root.position.copy(cameraPosition).addScaledVector(drawn,skyDistance);
+        const presentation=colsurfN1StellarDiscPresentation(camera,skyDistance,1e-7,viewportHeightPx,COMPACT_DISK_FLOOR_PX_417HF3);
+        root.scale.setScalar(presentation.renderedDiameter/COMPACT_DISK_CANONICAL_WIDTH_417HF4);
+        orientCompactBlackHoleToCamera(root,camera);
+        const altitude=Math.asin(clamp(normal.dot(direction),-1,1));
+        const state=hf4OpticalStarState(eclipses[index],altitude>=0,topographicOcclusionHF15R1);
+        const ray=atmosphericRays404[index]!;
+        root.visible=state.coreVisible;
+        const attenuation=sky.hasAtmosphere?ray.opticalTransmission01:1;
+        for(const entry of disk.opacity)entry.uniform.value=entry.base*attenuation;
+        return;
+      }
       desiredSolarIds.add(key);
+      if(source.sourceCompactKind!==undefined)compactSolarIds417HF4.add(key);
       let sun=solarDiscs.get(key);
       if(!sun){
         const identity=source.sourceStarvisVisualSURF2;
@@ -1160,7 +1226,7 @@ export function attachColsurfN1LocalNight(
       const starSkyDistanceSURF2=hasCanonicalStarsSURF2?skyDistance*Math.pow(.72,opticalRankSURF2):skyDistance;
       sun.outerHalo.renderOrder=rank+1;sun.halo.renderOrder=rank+2;sun.glare.renderOrder=rank+3;sun.core.renderOrder=rank+4;
       const altitude=Math.asin(clamp(normal.dot(direction),-1,1));
-      const radius=clamp(source.angularRadiusRadians??SOLAR_RADIUS_AU,.0004,.09);
+      const radius=compact?clamp(compact.angularRadius,1e-7,.09):clamp(source.angularRadiusRadians??SOLAR_RADIUS_AU,.0004,.09);
 
       const ray404=atmosphericRays404[index]!;
       const haze=sky.hasAtmosphere?ray404.legacyWarmth:0;
@@ -1288,9 +1354,13 @@ export function attachColsurfN1LocalNight(
     for(const [id,sun] of solarDiscs){
       if(desiredSolarIds.has(id))continue;
       sun.core.visible=false;sun.halo.visible=false;sun.outerHalo.visible=false;sun.glare.visible=false;
-      if(sun.canonical){scene.remove(...sun.canonical.objects);sun.canonical.dispose();solarDiscs.delete(id);}
+      if(sun.canonical){scene.remove(...sun.canonical.objects);sun.canonical.dispose();solarDiscs.delete(id);compactSolarIds417HF4.delete(id);}
+      else if(compactSolarIds417HF4.has(id)||sources.some((source,index)=>index+':'+(source.sourceStarId??String(index))===id&&source.sourceCompactKind!==undefined)){
+        for(const sprite of [sun.core,sun.halo,sun.outerHalo,sun.glare]){sprite.removeFromParent();sprite.material.dispose();}
+        solarDiscs.delete(id);compactSolarIds417HF4.delete(id);
+      }
     }
-
+    for(const key of compactDisks417HF3.keys())if(!desiredCompactDisks417HF3.has(key))removeCompactDisk417HF4(key);
     for(const key of dysonDiscs.keys())if(!desiredSolarIds.has(key))removeDyson(key);
 
     // El cielo lejano no tiene paralaje local: el observador está en el centro
@@ -1663,7 +1733,12 @@ export function attachColsurfN1LocalNight(
     for(const [index,source] of sources.entries()){
       const id=source.sourceStarId;if(!id||source.physicallyResolved===false)continue;
       const sun=solarDiscs.get(index+':'+id),direction=new THREE.Vector3(source.x,source.y,source.z).normalize();
-      if(sun?.core.visible&&centreVisible4010(direction,(source.distanceAuHF14??Infinity)/EARTH_RADIUS_AU_HF14,id))skyCentres4010.push({id,kind:'star',direction:opticalDirection4013(direction,index)});
+      // Labels may locate a dark compact host even when it emits no pixels.
+      // Do not turn the position marker into a light or bypass the terrain.
+      const disk=compactDisks417HF3.get(index+':'+id);
+      const locationOnly=compactSkyTarget417HF1(source)&&!compactSkyDisk417HF3(source)&&compactSkyOptics417HF1(source)?.drawPoint===false;
+      const centreDistance=compactSkyTarget417HF1(source)?source.geometry403?.distanceAu??source.distanceAuHF14:source.distanceAuHF14;
+      if((sun?.core.visible||disk?.graph.root.visible||locationOnly)&&centreVisible4010(direction,(centreDistance??Infinity)/EARTH_RADIUS_AU_HF14,id))skyCentres4010.push({id,kind:'star',direction:locationOnly?direction:opticalDirection4013(direction,index)});
     }
     for(const p of planetList){const direction=new THREE.Vector3(p.direction.x,p.direction.y,p.direction.z);if(planetPointsHF14.get(p.id)?.visible&&centreVisible4010(direction,p.distanceAu/EARTH_RADIUS_AU_HF14,p.id))skyCentres4010.push({id:p.id,kind:'planet',direction});}
     for(const draw of skyDraws){if(!draw.inFrame||!draw.object.visible)continue;
@@ -1691,6 +1766,7 @@ export function attachColsurfN1LocalNight(
         if(sun.canonical)background.push(...sun.canonical.objects);
         else background.push(sun.outerHalo,sun.halo,sun.glare,sun.core);
       }
+      for(const disk of compactDisks417HF3.values())background.push(disk.graph.root);
       for(const dyson of dysonDiscs.values())background.push(dyson.sprite);
       // Hidden bodies remain hidden in the terrain pass. Avoid a per-body
       // pass if its enclosing sphere is outside the camera frustum.
@@ -1709,6 +1785,8 @@ export function attachColsurfN1LocalNight(
       sun.core.material.dispose();sun.halo.material.dispose();sun.outerHalo.material.dispose();sun.glare.material.dispose();
     }
     solarDiscs.clear();canonicalResourcesSURF2?.dispose();
+    for(const key of compactDisks417HF3.keys())removeCompactDisk417HF4(key);
+    compactSolarIds417HF4.clear();
     for(const sprite of planetPointsHF14.values()){scene.remove(sprite);sprite.material.dispose();}
     planetPointsHF14.clear();
     for(const sprite of transitDiscs403.values()){scene.remove(sprite);sprite.material.dispose();}

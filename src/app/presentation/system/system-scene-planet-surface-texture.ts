@@ -127,12 +127,14 @@ export function buildSystemScenePlanetSurfaceTextureV1(
   const semantic = new Uint8Array(uniquePixelCount);
   semantic.fill(LAND);
 
+  // Unknown compact-host coverage renders only a mineral reconstruction.
+  // Null physical coverage stays null in the immutable surface snapshot.
   const iceTarget = coverageCount(
-    surface.surfaceIceCoverageFraction01!,
+    surface.surfaceIceCoverageFraction01 ?? 0,
     uniquePixelCount,
   );
   const liquidTarget = coverageCount(
-    surface.surfaceLiquidWaterCoverageFraction01!,
+    surface.surfaceLiquidWaterCoverageFraction01 ?? 0,
     uniquePixelCount,
   );
 

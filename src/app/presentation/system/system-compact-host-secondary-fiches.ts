@@ -1,3 +1,4 @@
+import { compactMinorLabel417, compactMinorDesignation417 } from '../scientific/nonconventional-worlds-417';
 import { satelliteOrbitFields416, satelliteSizeFields416 } from '../scientific/satellite-architecture-416';
 import { ObservedHabitabilityFiche31Fe } from '../scientific/observed-habitability-fiche-31-f-e';
 import { type CompactHostMoon, type CompactHostMinorBody } from '../../domain/planetary/compact-host-secondary-population';
@@ -53,6 +54,7 @@ function fallbackCompactCometPresentation(body: CompactHostMinorBody) {
 
 export function compactMoonPreview(moon:CompactHostMoon,sceneMoon:SystemSceneMoonSnapshot):ScientificMoonPreviewVisual {
   const visual=sceneMoon.visualPresentation;
+  const {presentationSeedUint32:visualVariant,...safeVisual}=visual;
   const orbit = Object.freeze({semiMajorAxisPlanetRadii:moon.semiMajorAxisPlanetRadii,
     eccentricity:moon.eccentricity,inclinationDegrees:moon.inclinationDegrees,
     rotationDegrees:sceneMoon.spin.epochPhaseDegrees,
@@ -76,7 +78,9 @@ export function compactMoonPreview(moon:CompactHostMoon,sceneMoon:SystemSceneMoo
     presentationBaseColorHex:visual.presentationBaseColorHex,
     presentationAccentColorHex:visual.presentationAccentColorHex,
     presentationAtmosphereColorHex:visual.presentationAtmosphereColorHex,
-    visualVariantUint32:visual.presentationSeedUint32});
+    sourceMoonPresentation:Object.freeze(safeVisual),
+    compactSurface417HF5:Object.freeze({temperatureScenarioK:moon.temperatureScenarioK}),
+    visualVariantUint32:visualVariant});
 }
 
 export function compactMoonFiche(model:ArchiveDiscoveryDetailModel,system:CompactHostPlanetarySystem,
@@ -86,6 +90,16 @@ export function compactMoonFiche(model:ArchiveDiscoveryDetailModel,system:Compac
   const sceneMoon=scene.moons.find(m=>m.id===`compact-moon-${moon.parentPlanetOrdinal}-${moon.ordinal}`);
   if (!sceneMoon) throw new Error('Missing compact moon scene correspondence.');
   const title=`${cardTitle} ${moon.parentPlanetOrdinal} ${moonRomanNumeralV1(moon.ordinal)}`;
+  const primary=compactMoonPreview(moon,sceneMoon);
+  // The context toggle must keep the selected moon present; an empty list
+  // used to replace the inspected moon with its planet, losing the surface.
+  const moons=Object.freeze(system.secondaries.moons.filter(m=>m.parentPlanetOrdinal===moon.parentPlanetOrdinal)
+    .map(m=>{
+      if(m.ordinal===moon.ordinal)return primary;
+      const sibling=scene.moons.find(item=>item.id===`compact-moon-${m.parentPlanetOrdinal}-${m.ordinal}`);
+      if(!sibling)throw new Error('Missing compact moon scene correspondence.');
+      return compactMoonPreview(m,sibling);
+    }).sort((a,b)=>a.moonOrdinal-b.moonOrdinal));
   const comparison=WorldEarthComparisonAssembler.build({worldLabel:title,massEarth:moon.massEarth,
     radiusEarth:moon.radiusEarth,densityGramsPerCubicCentimeter:moon.densityGramsCm3,
     surfaceGravityEarth:moon.massEarth/moon.radiusEarth**2});
@@ -130,17 +144,16 @@ export function compactMoonFiche(model:ArchiveDiscoveryDetailModel,system:Compac
     sections:Object.freeze({sections,comparison,badges:Object.freeze(['Roche/Hill cribado','Geofísica condicionada'])}),
     preview:Object.freeze({kind:ScientificBodyPreviewKind.MOON,
       accessibleLabel:`${title}: inspección procedural de luna en órbita de planeta compacto.`,
-      primary:compactMoonPreview(moon,sceneMoon),hostPlanet:hostPlanetPreview,
-      moons:Object.freeze([]),epochSimulationDay:scene.simulation.epochSimulationDay,
+      primary,hostPlanet:hostPlanetPreview,
+      moons,epochSimulationDay:scene.simulation.epochSimulationDay,
       spinPlaybackDaysPerRealSecond:scene.simulation.playbackDaysPerRealSecond}),
   })});
 }
 
 export function compactMinorFiche(model:ArchiveDiscoveryDetailModel,body:CompactHostMinorBody,scene:SystemSceneSnapshot):MinorBodyScientificFicheResolution {
   const systemName=model.stellarSystemCard!.title;
-  const kindLabel=body.kind===MinorBodyKind.ASTEROID?'Asteroide':body.kind===MinorBodyKind.COMET?'Cometa':
-    body.kind===MinorBodyKind.TRANS_NEPTUNIAN_OBJECT?'Objeto distante (análogo TNO)':'Candidato capturado';
-  const title=`${systemName} · ${kindLabel} ${body.ordinal}`;
+  const kindLabel=compactMinorLabel417(body.kind);
+  const title=compactMinorDesignation417(systemName,body.kind,body.ordinal);
   const sections=Object.freeze([
     section('general','General','Población menor intrínseca simulada en un anfitrión compacto.',[
       field('Clase',kindLabel),field('Diámetro',`${format(body.diameterKilometers)} km`),
@@ -157,6 +170,7 @@ export function compactMinorFiche(model:ArchiveDiscoveryDetailModel,body:Compact
     section('environment','Entorno','El origen histórico, actividad cometaria y exposición energética no están reconstruidos.',[
       field('Actividad física','No resuelta sin espectro o transferencia radiativa completa'),
       field('Historia de captura/supernova','No modelada'),
+      ...(body.kind===MinorBodyKind.CAPTURED_EXTRASOLAR_OBJECT ? [field('Origen extrasolar','Candidato; no determinado'),field('Mecanismo de captura','No modelado')] : []),
       field('Estabilidad','Criba sin integración N-body')]),
   ]);
   const scientificKind=body.kind===MinorBodyKind.ASTEROID?ScientificBodyPreviewKind.ASTEROID:

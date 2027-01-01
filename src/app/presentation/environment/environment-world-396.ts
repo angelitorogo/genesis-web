@@ -20,6 +20,7 @@ export interface EnvironmentPlanetVisual396 {
  readonly giantAtmosphere:unknown;readonly surfaceStyle:string;
 }
 export interface EnvironmentMoonVisual396 {
+ readonly compactSurface417HF5?:Readonly<{temperatureScenarioK:number|null}>;
  readonly sourceMoonPresentation?:Omit<SystemSceneMoonPresentationV1,'presentationSeedUint32'>;
  readonly visualVariantUint32:number;readonly radiusEarth:number;readonly presentationVolcanicCoverage01:number;
  readonly presentationIceCoverage01:number;readonly presentationLiquidCoverage01:number;readonly presentationAtmospherePresent:boolean;readonly surfaceStyle:string;
@@ -37,13 +38,15 @@ export function canonicalSurfaceGeology396(p:EnvironmentPlanetVisual396|undefine
  if(p&&ps?.solidSurfaceAvailable&&p.giantAtmosphere===null)return rememberProfile398(surfaceGeologyProfile39({identity:p.planetId,variant:p.surfaceVisualVariantUint32,
   radiusEarth:p.radiusEarth,gravityMps2:p.opticalSurfaceGravityMetersPerSecondSquared,activity01:ps.geologicalActivityIndex01,volcanism01:ps.volcanismIndex01,
   ice01:ps.surfaceIceCoverageFraction01,liquid01:ps.surfaceLiquidWaterCoverageFraction01,pressurePa:ps.retainedSurfacePressurePascal,temperatureK:ps.meanSurfaceTemperatureKelvin,style:p.surfaceStyle,moon:false}),p);
- if(!m||mp?.version!==1||!mp.sourceMoonIdentity||!Number.isFinite(mp.sourceMassEarth)||mp.sourceMassEarth<=0||!Number.isFinite(mp.sourceEstimatedSurfaceTemperatureKelvin)||mp.sourceEstimatedSurfaceTemperatureKelvin<=0||!mp.sourceGeologyRegime)return null;
+ const compact=m?.compactSurface417HF5;
+ if(!m||mp?.version!==1||!mp.sourceMoonIdentity||!Number.isFinite(mp.sourceMassEarth)||mp.sourceMassEarth<=0||
+  (!compact&&(!Number.isFinite(mp.sourceEstimatedSurfaceTemperatureKelvin)||mp.sourceEstimatedSurfaceTemperatureKelvin<=0))||!mp.sourceGeologyRegime)return null;
  const image=map?.image as {width?:number;height?:number}|undefined;
  const w=image?.width&&image.width>=2?image.width:Number.NaN,h=image?.height&&image.height>=2?image.height:Number.NaN;
  const lunarOrbitalSampler39=createLunarOrbitalSampler39({...mp,presentationSeedUint32:m.visualVariantUint32},w,h,map?.flipY??true);
  return rememberProfile398(surfaceGeologyProfile39({identity:mp.sourceMoonIdentity,variant:m.visualVariantUint32,radiusEarth:m.radiusEarth,gravityMps2:mp.sourceSurfaceGravityEarth*9.80665,
   activity01:mp.sourceGeologicalActivityIndex01,volcanism01:m.presentationVolcanicCoverage01,ice01:m.presentationIceCoverage01,liquid01:m.presentationLiquidCoverage01,
-  pressurePa:m.presentationAtmospherePresent?null:0,temperatureK:mp.sourceEstimatedSurfaceTemperatureKelvin,style:m.surfaceStyle,moon:true,lunarOrbitalSampler39}),undefined,m);
+  pressurePa:compact?null:m.presentationAtmospherePresent?null:0,temperatureK:compact?compact.temperatureScenarioK:mp.sourceEstimatedSurfaceTemperatureKelvin,style:m.surfaceStyle,moon:true,lunarOrbitalSampler39}),undefined,m);
 }
 /** Per active preview/world. No persistent cache, no access to private VIDA.
  * The atlas and D.3 sampler are the same ones already used for the surface. */

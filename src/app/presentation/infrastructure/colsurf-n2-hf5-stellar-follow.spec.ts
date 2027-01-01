@@ -24,6 +24,14 @@ describe('GENESIS COLSURF.N2-HF5 · óptica y seguimiento de soles locales',()=>
     expect(colsurfN2HF5Targets([{...a,weight01:0},{...b,x:NaN}])).toHaveLength(0);
   });
 
+  it('41.7-HF1: permite centrar y seguir un compacto oscuro con nombre público, no una luz de respaldo',()=>{
+    const dark={...source('compact-host-A',0,.6,-.8,0),sourceCompactKind:'STELLAR_MASS_BLACK_HOLE' as const};
+    const names=new Map([['compact-host-A','Anfitrión · Agujero negro estelar']]);
+    expect(colsurfN2HF5Targets([dark],names)).toEqual([{index:0,id:'compact-host-A',label:'Anfitrión · Agujero negro estelar',weight01:0}]);
+    expect(colsurfN2HF5AimForSource(new THREE.Quaternion(),dark)).not.toBeNull();
+    expect(colsurfN2HF5AimForSource(new THREE.Quaternion(),{...dark,y:-.6})).toBeNull();
+    expect(colsurfN2HF5Targets([{...dark,physicallyResolved:false}],names)).toHaveLength(0);
+  });
   it('amplía a 8–16 píxeles sin variar radios angulares físicos',()=>{
     const camera=new THREE.PerspectiveCamera(60,16/9,.001,.3);
     const distance=.14;

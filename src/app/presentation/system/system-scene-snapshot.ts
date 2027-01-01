@@ -1,3 +1,4 @@
+import { capturedDesignation417 } from '../scientific/nonconventional-worlds-417';
 import type {GalaxySky4013,MagneticSky4013} from '../../simulation/astronomy/sky-phenomena-4013';
 import {lunarvisSolidHostRadius,lunarvisOverviewRadius} from './viscorb-local-orbit-projection';
 import {scenePlanetSnowFactsHF4,sceneMoonSnowFactsHF4} from '../environment/environment-facts-396';
@@ -1262,6 +1263,7 @@ export class SystemSceneSnapshotBuilder {
     // V2-only optical presentation; V1 snapshots retain their exact radii.
     if ((source.generatorVersionCode !== GeneratorVersion.V2.code && source.generatorVersionCode !== GeneratorVersion.V3.code)) return projected;
     const visuallyAdjusted = Object.freeze({ ...projected,
+      minorBodies: Object.freeze(projected.minorBodies.map(body => body.minorBodyKind === MinorBodyKind.CAPTURED_EXTRASOLAR_OBJECT ? Object.freeze({ ...body, title: capturedDesignation417(source.stellarSystemCard.title, host.label, body.label) }) : body)),
       stars: Object.freeze(projected.stars.map(star => Object.freeze({
         ...star, radiusScene: star.radiusScene * 0.78,
         opticalRadiusScene: (star.opticalRadiusScene ?? star.radiusScene) * 0.78,

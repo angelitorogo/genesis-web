@@ -88,9 +88,14 @@ export function buildSystemScenePlanetSurfacePresentationV1(
     throw new RangeError('Liquid persistence must be boolean or unknown.');
   }
   const ice = input.surfaceIceCoverageFraction01;
-  const solidSurfaceAvailable = liquid !== null && ice !== null;
+  const coverageResolved = liquid !== null && ice !== null;
+  // Compact-host planets in 31.4F are rocky/super-Earth bodies. Their
+  // solid substrate is known independently of the conditional climate.
+  // Do not turn missing hydrology into a deep gaseous envelope.
+  const compactSolid = input.source === 'COMPACT_HOST_CONDITIONAL_31_4F';
+  const solidSurfaceAvailable = coverageResolved || compactSolid;
 
-  if (!solidSurfaceAvailable) {
+  if (!coverageResolved) {
     if (liquid !== null || ice !== null) {
       throw new RangeError(
         'Point-25.3 requires liquid/ice surface coverages to be both null or both defined.',
@@ -99,7 +104,7 @@ export function buildSystemScenePlanetSurfacePresentationV1(
 
     return Object.freeze({
       source: input.source ?? 'PHASE_20_SURFACE_ENVIRONMENT' as const,
-      solidSurfaceAvailable: false,
+      solidSurfaceAvailable,
       retainedGasComposition: input.retainedGasComposition === undefined ? undefined : Object.freeze(input.retainedGasComposition.map(component => Object.freeze({ ...component }))),
       waterInventoryIndex01: input.waterInventoryIndex01,
       surfaceLiquidWaterCoverageFraction01: liquid,

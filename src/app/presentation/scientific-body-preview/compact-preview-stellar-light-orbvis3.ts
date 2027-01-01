@@ -9,7 +9,7 @@ import { stellarLightPresentationSTARVIS2R3 } from '../system/system-scene-starv
  * attenuation or the historical starless fallback. Retain the identity and
  * true luminosity of each source, including an explicitly dark system. */
 export function compactPreviewStellarSourcesORBVIS3(
-  scene: Pick<SystemSceneSnapshot, 'stars' | 'motions' | 'simulation'>,
+  scene: Pick<SystemSceneSnapshot, 'stars' | 'motions' | 'simulation'> & Partial<Pick<SystemSceneSnapshot, 'proceduralIdentity'>>,
   body: Pick<SystemSceneBodySnapshot, 'motionContributions'>,
   homeIds: ReadonlySet<string> = new Set<string>(),
 ): readonly ScientificPlanetStarLightSourceV1[] | undefined {
@@ -62,6 +62,8 @@ export function compactPreviewStellarSourcesORBVIS3(
       sourceRadiusSolar:star.sourceRadiusSolar??null, sourceLuminositySolar:star.sourceLuminositySolar??null,
       sourceStarvisFamily:star.starvisFamily, sourceStarvisGlareScale:star.starvisGlareScale,
       sourceCompactKind:star.compactHostKind, physicallyResolved:true,
+      ...(star.compactHostKind==='STELLAR_MASS_BLACK_HOLE'&&star.compactHostHasOrbitingPlanets===true
+        ?{sourceAccretionDiskVisual417HF3:true,sourceCompactVisualIdentity417HF4:scene.proceduralIdentity??star.id}:{}),
       ...(row.distanceAu>0?{distanceAuHF14:row.distanceAu}:{}),
       ...(row.distanceAu>0 && source.photosphereRadiusAu>0?{
         angularRadiusRadians:Math.asin(Math.min(1,source.photosphereRadiusAu/row.distanceAu))}:{}),

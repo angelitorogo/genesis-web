@@ -206,6 +206,9 @@ export interface ScientificPlanetStarLightSourceV1 {
   readonly sourceStarvisGlareScale?: number;
   readonly sourceStarvisVisualSURF2?: StellarVisualIdentitySURF2;
   readonly sourceCompactKind?: SystemSceneBodySnapshot['compactHostKind'];
+  /** Visual disk disclosed by SystemScene, not a physical emission channel. */
+  readonly sourceAccretionDiskVisual417HF3?: boolean;
+  readonly sourceCompactVisualIdentity417HF4?: string;
   /** ORBVIS.3: real source identity with inspection-only energy, not measured luminosity. */
   readonly presentationOnlyORBVIS3?: boolean;
   /** Mark the compact preview field even when all weights are zero. */
@@ -270,6 +273,9 @@ export interface ScientificMoonOrbitPreviewVisual {
 }
 
 export interface ScientificMoonPreviewVisual {
+  /** Compact lunar geology is characterized independently of climate. The raw
+   * scene appearance may contain optical fallback values, never physical facts. */
+  readonly compactSurface417HF5?: Readonly<{temperatureScenarioK:number|null}>;
   /** 41.5: CT-0 interior authority for the inspected lunar fiche; not a visual input. */
   readonly subsurfaceOceanState415?: import('../../domain/planetary/moon-ocean-reality-32-f-2c').MoonSimulatedOceanState32F2c;
   readonly environmentFacts396?:EnvironmentFacts396;

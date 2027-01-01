@@ -1,3 +1,4 @@
+import { COMPACT_CAPTURE_CANDIDATE_417 } from '../scientific/nonconventional-worlds-417';
 import { inject, Injectable } from '@angular/core';
 
 import { AsteroidCompositionRegime } from '../../domain/planetary/asteroid-composition-regime';
@@ -46,6 +47,7 @@ const TNO_FILTERS = Object.freeze([
 const CAPTURED_FILTERS = Object.freeze([
   ...Object.values(CapturedExtrasolarObjectCompositionRegime),
   ...Object.values(CapturedExtrasolarObjectCaptureRegime),
+  COMPACT_CAPTURE_CANDIDATE_417,
 ] as string[]);
 
 @Injectable({ providedIn: 'root' })
@@ -223,7 +225,7 @@ function capturedDescriptor(subtype: string | null): GalaxyKnowledgeCatalogDescr
     category: 'captured' as const,
     title: subtype === null ? 'Objetos capturados conocidos' : `Capturados · ${subtypeLabel(subtype)}`,
     description:
-      'Objetos de origen extrasolar capturados de forma permanente y materializados individualmente en sistemas confirmados.',
+      'Objetos menores ligados de origen extrasolar modelado y candidatos a captura en anfitriones compactos. No certifica estabilidad a largo plazo.',
     identityLabel: 'CAPTURADO',
     filterLabel: subtype === null ? 'TODOS' : subtypeLabel(subtype),
     sortOptions: commonSortOptions([
@@ -460,6 +462,7 @@ function subtypeLabel(value: string): string {
     DETACHED: 'Desacoplado',
     DWARF_PLANET_SCALE: 'Escala planeta enano',
     ROCK_DOMINATED: 'Dominado por roca',
+    [COMPACT_CAPTURE_CANDIDATE_417]: 'Candidato; composición extrasolar no resuelta',
     MIXED: 'Mixto',
     VOLATILE_RICH: 'Rico en volátiles',
     PLANETARY_SCATTERING: 'Dispersión planetaria',

@@ -11,6 +11,16 @@
         <strong>Inspección visual adaptativa</strong>
         <span>WebGL · escala visual no comparativa</span>
       }
+      @if (model.kind === 'PLANET' && model.primary.surface?.source === 'COMPACT_HOST_CONDITIONAL_31_4F' && model.primary.surface.surfaceLiquidWaterCoverageFraction01 === null) {
+        <span class="scientific-preview__surface-caveat" data-testid="compact-mineral-reconstruction-417-hf2">
+          Reconstrucción del sustrato mineral; agua, hielo y clima superficiales no resueltos.
+        </span>
+      }
+      @if (model.kind === 'MOON' && model.primary.compactSurface417HF5) {
+        <span class="scientific-preview__surface-caveat" data-testid="compact-lunar-reconstruction-417-hf5">
+          Reconstrucción del terreno lunar; atmósfera, agua y océano interior no evaluados.
+        </span>
+      }
       @if (transientSurfaceWaterNote(); as waterNote) {
         <span class="scientific-preview__surface-caveat" data-testid="scientific-body-preview-transient-water-note">
           {{ waterNote }}
@@ -753,7 +763,7 @@
             }
             @if (!colony) {
               @if (surfaceEnvironment39(); as environment) {
-                <div><dt>Temperatura media del mundo</dt><dd>{{temperatureLabel396(environment.temperatureKelvin)}}</dd></div>
+                <div><dt>{{model.kind === 'MOON' && model.primary.compactSurface417HF5 ? 'Temperatura radiativa (escenario)' : 'Temperatura media del mundo'}}</dt><dd>{{temperatureLabel396(environment.temperatureKelvin)}}</dd></div>
                 <div><dt>Presión del mundo</dt><dd>{{surfacePressureLabelHF4(environment.pressurePascal)}}</dd></div>
               }
             }

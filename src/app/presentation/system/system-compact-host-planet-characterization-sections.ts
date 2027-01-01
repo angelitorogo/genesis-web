@@ -1,3 +1,4 @@
+import { compactFluxNote417, compactParticles417 } from '../scientific/nonconventional-worlds-417';
 import { AtmosphereGas } from '../../domain/planetary/atmosphere-gas';
 import { atmospherePressureRegimeForSurfacePressurePascal, AtmospherePressureRegime } from '../../domain/planetary/atmosphere-pressure-regime';
 import { planetGeologyRegimeForActivityIndex01, PlanetGeologyRegime } from '../../domain/planetary/planet-geology-regime';
@@ -117,8 +118,8 @@ export function compactHostPlanetScientificSections(planet:CompactHostPlanet,
         'Condicionada por un reservorio superficial disponible; no se incorpora al índice de mundos con agua conocida.'),
       field('Exposición energética modelada',index(c.radiationExposureIndex01)),
       field('Protección magnetosférica modelada',index(c.magneticProtectionIndex01)),
-      field('Entorno de partículas no cuantificado',env.particleEnvironment==='UNRESOLVED'?'No determinado':env.particleEnvironment),
-      field('Radiación superficial','No evaluable','El flujo de partículas y el blindaje atmosférico no están caracterizados.'),
+      field('Entorno de partículas no cuantificado',compactParticles417(env)),
+      field('Radiación superficial','No evaluable',`${compactParticles417(env)}. El blindaje atmosférico no está caracterizado.`),
       field('Protección radiativa','No evaluable','El índice de campo magnético no demuestra protección radiativa superficial.'),
     ]),
     section('atmosphere','Atmósfera','Inventario simulado, escape condicionado y equilibrio multiespecie del motor de GENESIS.',[
@@ -128,7 +129,7 @@ export function compactHostPlanetScientificSections(planet:CompactHostPlanet,
       field('Régimen gaseoso final',atmosphericRegime(c.atmosphereRegime)),
       field('Estado atmosférico',c.atmosphericPressurePa===null?'No determinado':
         c.atmosphereRegime==='VACUUM'?'Vacío en escenario condicionado':'Atmósfera de escenario; supervivencia no evaluada',
-        'Estado condicionado, no confirmado a partir de evolución o observación.'),
+        `Estado condicionado, no confirmado a partir de evolución o observación. ${cryogenicNote}`),
       field('Presión gaseosa escenario',planetPressurePaBarEarth(c.atmosphericPressurePa),
         c.atmosphericPressurePa===null?'No calculable sin forzamiento térmico estable.':atmosphereNote),
       field('Factor de retención por escape (proxy parcial)',percent(c.gasRetentionFraction01),retentionNote),
@@ -150,7 +151,7 @@ export function compactHostPlanetScientificSections(planet:CompactHostPlanet,
         'Coeficientes efectivos supuestos, independientes del albedo de Bond; no sumar de nuevo (1 − albedo). La emisión de partículas no cuantificada queda fuera.'),
       field('Calor geotérmico incluido',number(c.internalHeatFluxReferenceWm2,'W/m²'),
         '31.3 muestra solo la referencia radiativa del anfitrión; el equilibrio 31.4h incluye además este flujo interno hipotético.'),
-      field('Temperatura de equilibrio escenario',planetTemperatureKelvinCelsius(c.equilibriumTemperatureK),climateNote),
+      field('Temperatura de equilibrio escenario',planetTemperatureKelvinCelsius(c.equilibriumTemperatureK),`${climateNote} ${compactFluxNote417(env)} Calor interno de referencia incluido: ${number(c.internalHeatFluxReferenceWm2,'W/m²')}.`),
       field('Temperatura superficial escenario',planetTemperatureKelvinCelsius(c.surfaceTemperatureScenarioK),climateNote),
       field('Temperatura superficial real','No determinada'),
       field('Calentamiento invernadero escenario',planetTemperatureDifference(c.greenhouseWarmingScenarioK)),

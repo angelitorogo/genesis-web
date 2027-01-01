@@ -62,6 +62,7 @@ export class BlackHoleLaboratoryRender implements AfterViewInit, OnChanges, OnDe
   @Input() embedded = false;
   @Input() quiescentMode = false;
   @Input() animationEnabled = true;
+  @Input() archivePreview417HF4 = false;
 
   readonly renderUnavailable = signal(false);
   readonly paused = signal(false);
@@ -85,12 +86,13 @@ export class BlackHoleLaboratoryRender implements AfterViewInit, OnChanges, OnDe
     }
 
     if (!this.renderer) return;
-    if (changes['embedded']) {
+    if (changes['embedded'] || changes['archivePreview417HF4']) {
       this.renderer.setClearColor(0x010204, this.embedded ? 0 : 1);
       this.resize();
     }
     if (changes['model'] || changes['embedded'] || changes['quiescentMode'] || changes['animationEnabled']) {
       this.rebuildScene();
+      if (this.archivePreview417HF4) this.resize();
     }
   }
 
@@ -1180,7 +1182,10 @@ export class BlackHoleLaboratoryRender implements AfterViewInit, OnChanges, OnDe
     }
 
     this.renderer.render(this.scene, this.camera);
-    this.animationFrame = requestAnimationFrame(this.animate);
+    // Archive cards show a static reconstruction; do not keep two extra
+    // WebGL canvases rendering continuously. Resize redraws the static frame.
+    this.animationFrame = this.archivePreview417HF4 && !this.animationEnabled
+      ? null : requestAnimationFrame(this.animate);
   };
 
   private resize(): void {
@@ -1193,7 +1198,17 @@ export class BlackHoleLaboratoryRender implements AfterViewInit, OnChanges, OnDe
       : Math.max(320, Math.min(660, Math.round(width * 0.56)));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
+    if (this.archivePreview417HF4) {
+      // Preserve the canonical composition, but keep the disk wings in frame
+      // on narrow component cards. No changes to the laboratory or SystemScene.
+      const distance = Math.min(60, Math.max(6.45, 7.8 / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect)));
+      this.camera.position.set(0, .22, distance);
+      this.camera.lookAt(0, .04, 0);
+    }
     this.camera.updateProjectionMatrix();
+    if (this.archivePreview417HF4 && !this.animationEnabled && this.scene) {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   private disposeSceneObjects(): void {

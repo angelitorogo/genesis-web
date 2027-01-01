@@ -1,3 +1,6 @@
+import {compactHostVisualSampleIndex} from '../system/compact-host-visual-identity';
+import { compactActivity417, radiationBasis417 } from '../scientific/nonconventional-worlds-417';
+import { CompactHostEnvironmentEngine } from '../../simulation/planetary/compact-host-environment-engine';
 import { DiscoveryState, type DiscoveryStateValue } from '../../domain/discovery/discovery-state';
 import { ExtremeType } from '../../domain/galactic-object/extreme-object-type';
 import { type CompactHostPlanetarySystem } from '../../domain/planetary/compact-host-planetary-system';
@@ -16,6 +19,7 @@ export function compactHostStellarCard(
   baseline: ArchiveStellarSystemCardModel,
   system: CompactHostPlanetarySystem,
   state: DiscoveryStateValue,
+  proceduralIdentity: string,
 ): ArchiveStellarSystemCardModel {
   if (state.code < DiscoveryState.CATALOGUED.code) throw new RangeError('Compact identity is catalogued-only.');
   const host = system.host;
@@ -26,8 +30,9 @@ export function compactHostStellarCard(
   const facts: ArchiveStellarSystemFactModel[] = [
     fact('Anfitrión', label),
     fact('Masa actual', `${host.scientificState.massSolar.toLocaleString('es-ES', {maximumFractionDigits:4})} M☉`),
-    fact('Régimen actual', host.scientificState.activityRegime),
-    fact('Carácter físico', isBlackHole ? 'Sin fotosfera; acreción no acreditada' : 'Objeto compacto; emisión de alta energía no cuantificada'),
+    fact('Régimen actual', compactActivity417(host.scientificState.activityRegime)),
+    fact('Carácter físico', isBlackHole ? (host.scientificState.accretionLuminositySolar !== null && host.scientificState.accretionLuminositySolar > 0 ? 'Sin fotosfera; acreción bolométrica modelada' : 'Sin fotosfera; acreción no acreditada') : 'Objeto compacto; espectro y dosis de partículas no resueltos'),
+    fact('Emisión de referencia', radiationBasis417(CompactHostEnvironmentEngine.resolveHostRadiation(host))),
   ];
   if (host.scientificState.rotationPeriodSeconds !== null) facts.push(
     fact('Período de rotación', `${host.scientificState.rotationPeriodSeconds.toLocaleString('es-ES', {maximumSignificantDigits:5})} s`));
@@ -36,7 +41,13 @@ export function compactHostStellarCard(
   facts.push(fact('Planetas', state.code >= DiscoveryState.CONFIRMED.code
     ? `${system.planets.length} modelados (órbitas Kepler/Roche/Hill, no validadas N-body)`
     : 'Inventario no revelado hasta Confirmado'));
-  const visual = compactObjectScientificVisual(visualKind);
+  const baseVisual = compactObjectScientificVisual(visualKind);
+  // Exactly the same disclosure criterion as projectCompactHostScene: no
+  // disk (or revealed planet inventory) before confirmation or if isolated.
+  const visual = isBlackHole && state.code >= DiscoveryState.CONFIRMED.code && system.planets.length > 0
+    ? Object.freeze({...baseVisual,label:'Agujero negro · reconstrucción visual del disco',
+        illustrativeBlackHoleSampleIndex417HF4:compactHostVisualSampleIndex(proceduralIdentity)})
+    : baseVisual;
   return Object.freeze({
     ...baseline,
     summary: `Sistema simple con anfitrión compacto ${label.toLowerCase()}. Modelo de universo snapshot; sin historia estelar inferida.`,

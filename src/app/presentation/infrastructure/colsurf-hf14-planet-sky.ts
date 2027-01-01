@@ -117,7 +117,12 @@ export function projectColsurfPlanetsHF14(snapshot:Pick<SystemSceneSnapshot,'pla
     const luminosityKnown=luminosity>0||resolvedLuminosity===0;
     return [{body,p,luminosity:Number.isFinite(luminosity)?Math.max(0,luminosity):0,luminosityKnown,radius:(body.sourceRadiusSolar??0)*SOLAR_RADIUS_AU}];
   });
-  const ref=references.filter(s=>s.physicallyResolved!==false&&s.weight01>0&&s.sourceStarId&&unit(s))
+  // A compact host with zero emission still defines a real orbital direction.
+  // Only accept an explicitly resolved compact reference; do not broaden the
+  // legacy luminous-source rule to unnamed/ordinary fallback lights.
+  const ref=references.filter(s=>s.physicallyResolved!==false&&s.sourceStarId&&unit(s)&&
+      (s.weight01>0||(s.physicallyResolved===true&&s.weight01===0&&
+        stars.some(star=>star.body.id===s.sourceStarId&&star.body.compactHostKind!==undefined))))
     .sort((a,b)=>Number(host.orbitalHomeStarIds?.includes(b.sourceStarId!)??false)-Number(host.orbitalHomeStarIds?.includes(a.sourceStarId!)??false)||b.weight01-a.weight01)
     .find(s=>stars.some(star=>star.body.id===s.sourceStarId));
   const anchor=ref&&stars.find(star=>star.body.id===ref.sourceStarId);

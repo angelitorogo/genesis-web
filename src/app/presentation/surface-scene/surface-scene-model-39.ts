@@ -27,17 +27,21 @@ export function surfaceWorld39(model:ScientificBodyPreviewModel):SurfaceWorld39|
   }
   if(model.kind==='MOON'){
     const m=model.primary,s=m.sourceMoonPresentation;
-    // Identity-only/fallback moons do not qualify. No invented environment.
+    const compact=m.compactSurface417HF5;
+    // Identity-only/fallback moons do not qualify. Compact moons carry a
+    // separate climate contract: unresolved temperature does not erase rock.
     if(!s||s.version!==1||!s.sourceMoonIdentity||!Number.isFinite(s.sourceMassEarth)||s.sourceMassEarth<=0||
-      !Number.isFinite(s.sourceEstimatedSurfaceTemperatureKelvin)||s.sourceEstimatedSurfaceTemperatureKelvin<=0||!s.sourceGeologyRegime||
+      (!compact&&(!Number.isFinite(s.sourceEstimatedSurfaceTemperatureKelvin)||s.sourceEstimatedSurfaceTemperatureKelvin<=0))||!s.sourceGeologyRegime||
       !Number.isFinite(m.radiusEarth)||m.radiusEarth<=0)return null;
     return {title:m.title,variant:m.visualVariantUint32,radiusEarth:m.radiusEarth,
       spinHours:m.spin.rotationPeriodHours,retrograde:m.spin.isRetrograde===true,synchronized:m.spin.isSynchronized,
       insolation:model.hostPlanet?.opticalReferenceInsolationEarth??null,equatorialScale:1,polarScale:1,
       environment:{moon:true,surfaceStyle:m.surfaceStyle,baseColorHex:m.presentationBaseColorHex,iceCoverage01:m.presentationIceCoverage01,
-        pressurePascal:m.presentationAtmospherePresent?null:0,atmospherePresent:m.presentationAtmospherePresent,
-        temperatureKelvin:s.sourceEstimatedSurfaceTemperatureKelvin,atmosphereTintHex:colsurf4AtmosphereTintFromModel(s,m),
-        cloudCoverageFraction01:m.presentationAtmospherePresent?m.presentationCloudCoverage01:0,function:'RECONSTRUCTION'}};
+        pressurePascal:compact?null:m.presentationAtmospherePresent?null:0,
+        atmospherePresent:compact?null:m.presentationAtmospherePresent,
+        temperatureKelvin:compact?compact.temperatureScenarioK:s.sourceEstimatedSurfaceTemperatureKelvin,
+        atmosphereTintHex:compact?null:colsurf4AtmosphereTintFromModel(s,m),
+        cloudCoverageFraction01:compact?null:m.presentationAtmospherePresent?m.presentationCloudCoverage01:0,function:'RECONSTRUCTION'}};
   }
   return null;
 }

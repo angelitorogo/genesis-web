@@ -1,3 +1,4 @@
+import { capturedDesignation417, capturedComposition417, captureMechanism417, modeledValue417 } from '../scientific/nonconventional-worlds-417';
 import { resolveV2MinorBodySource, type V2MinorBodySource } from './minor-body-v2-source';
 import { buildSystemSceneCapturedPresentationV1 } from '../system/system-scene-captured-presentation';
 import { ScientificBodyPreviewKind } from '../scientific/scientific-body-preview';
@@ -356,10 +357,10 @@ function capturedCard(
   const orbit = object.orbit;
   const format = (value: number) => new Intl.NumberFormat('es-ES',
     { maximumFractionDigits: 4 }).format(value);
-  const field = (label: string, value: string) => Object.freeze({
-    label, value, note: null as string | null,
+  const field = (label: string, value: string, note: string | null = null) => Object.freeze({
+    label, value, note,
   });
-  const designation = object.localDesignation;
+  const designation = capturedDesignation417(model.stellarSystemCard!.title, source.host.label, object.localDesignation);
   const hostName = `${model.stellarSystemCard!.title} · estrella ${source.host.label}`;
   return Object.freeze({
     kind: MinorBodyScientificFicheResolutionKind.AVAILABLE,
@@ -379,11 +380,15 @@ function capturedCard(
             summary: 'Propiedades materiales calculadas por el generador de objetos capturados.',
             fields: Object.freeze([
               field('Diámetro', `${format(p.diameterKilometers)} km`),
-              field('Composición', p.compositionRegime),
-              field('Mecanismo de captura', p.captureRegime),
+              field('Composición', capturedComposition417(p.compositionRegime)),
+              field('Mecanismo de captura modelado', captureMechanism417(p.captureRegime), 'Clasificación procedimental; no reconstruye una captura histórica.'),
               field('Densidad', `${format(p.bulkDensityGramsPerCubicCentimeter)} g/cm³`),
               field('Fracción volátil', `${format(p.volatileFraction01 * 100)} %`),
               field('Albedo geométrico', format(p.geometricAlbedo)),
+              field('Fracción refractaria', `${format(p.refractoryFraction01 * 100)} %`),
+              field('Porosidad', `${format(p.porosityIndex01 * 100)} %`),
+              field('Velocidad hiperbólica de llegada modelada', modeledValue417(p.incomingHyperbolicExcessVelocityKmPerSecond, 'km/s'), 'Parámetro de origen del modelo; no es la velocidad orbital actual.'),
+              field('Índice de extracción de energía', `${format(p.captureEnergyRemovalIndex01 * 100)} %`, 'Índice procedimental, no energía histórica medida.'),
             ]),
           }),
           Object.freeze({
@@ -396,6 +401,7 @@ function capturedCard(
               field('Periastro', `${format(orbit.periapsisAu)} UA`),
               field('Apoastro', `${format(orbit.apoapsisAu)} UA`),
               field('Periodo físico', `${format(orbit.periodYears)} años`),
+              field('Energía orbital específica', modeledValue417(orbit.specificOrbitalEnergyAu2PerYear2, 'UA²/año²'), 'Negativa en la aproximación kepleriana ligada; no demuestra estabilidad multicuerpo a largo plazo.'),
             ]),
           }),
         ]),

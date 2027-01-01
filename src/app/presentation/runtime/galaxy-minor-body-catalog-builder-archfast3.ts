@@ -1,3 +1,4 @@
+import { compactMinorDesignation417, COMPACT_CAPTURE_CANDIDATE_417 } from '../scientific/nonconventional-worlds-417';
 /** Pure projection extracted unchanged from the catalogue runtime for Web Workers. */
 import { canonicalGalaxyKnownDiscoveries } from '../../domain/exploration/galaxy-known-discoveries-canonical';
 import { MinorBodyKind } from '../../domain/planetary/minor-body-kind';
@@ -79,10 +80,10 @@ export function buildGalaxyMinorBodyCatalogSnapshot(
             body.kind===MinorBodyKind.TRANS_NEPTUNIAN_OBJECT?'TNO':'CAPTURED';
         const entry:GalaxyKnowledgeMinorBodyCatalogEntry=Object.freeze({
           id:minorBodyId(locator,kind,body.proceduralId),kind,proceduralId:body.proceduralId,
-          designation:`${systemDesignation} ${kind} ${body.ordinal}`,
+          designation:kind==='CAPTURED'?compactMinorDesignation417(systemDesignation,body.kind,body.ordinal):`${systemDesignation} ${kind} ${body.ordinal}` ,
           parentSystemLocator:locator,systemDesignation,hostLabel:'A',
           subtype:kind==='ASTEROID'?'SILICACEOUS':kind==='COMET'?(body.orbitalPeriodDays<200*365.25?'SHORT_PERIOD':'LONG_PERIOD'):
-            kind==='TNO'?'COLD_CLASSICAL':'ROCK_DOMINATED',
+            kind==='TNO'?'COLD_CLASSICAL':COMPACT_CAPTURE_CANDIDATE_417,
           secondarySubtype:null,tertiarySubtype:null,
           diameterKilometers:body.diameterKilometers,semiMajorAxisAu:body.semiMajorAxisAu,
           eccentricity:body.eccentricity,inclinationDegrees:body.inclinationDegrees,

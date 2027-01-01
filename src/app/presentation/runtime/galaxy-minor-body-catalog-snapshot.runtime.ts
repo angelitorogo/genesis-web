@@ -1,3 +1,4 @@
+import { legacyCompactCaptureProjection417 } from '../scientific/nonconventional-worlds-417';
 import {buildArchiveCatalogInWorkersArchfast3} from './galaxy-catalog-worker-pool-archfast3';
 import type {ArchivePerformanceModeArchfast3} from './galaxy-catalog-worker-protocol-archfast3';
 import {buildGalaxyMinorBodyCatalogSnapshot, type GalaxyKnowledgeMinorBodyKind, type GalaxyKnowledgeMinorBodyCatalogEntry, type GalaxyKnowledgeMinorBodyCatalogSnapshot} from './galaxy-minor-body-catalog-builder-archfast3';
@@ -177,8 +178,11 @@ interface RawSnapshot {
 }
 
 function restoreEntry(raw: RawEntry): GalaxyKnowledgeMinorBodyCatalogEntry {
+  // 41.7: migrate only the old derived compact candidate label, not IDs or physics.
+  const oldCompact = legacyCompactCaptureProjection417(raw);
   return Object.freeze({
     ...raw,
+    ...oldCompact,
     parentSystemLocator: new SystemLocator(
       raw.parentSystemLocator.galaxyIndex,
       raw.parentSystemLocator.sectorKey,

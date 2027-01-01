@@ -1,3 +1,4 @@
+import { capturedDesignation417 } from '../scientific/nonconventional-worlds-417';
 import { buildV2CometVisualOrbit, type V2CometVisualOrbit,
   V2_COMET_MAX_LOCAL_APOAPSIS_SCENE } from './system-scene-v2-comet-orbit-presentation';
 import { type BodyLocator } from '../../domain/generation/procedural-locator';
@@ -346,7 +347,7 @@ export class SystemSceneMultihostComposition {
       for (const minor of local.minorBodies) {
         const parts = partsFor(minor.motionContributions);
         minorBodies.push(Object.freeze({ ...minor, id: namespaced(minor.id), label: `${source.label} · ${minor.label}`,
-          title: `${source.label} · ${minor.title}`, orbitId: namespaced(minor.orbitId),
+          title: minor.minorBodyKind.name === 'CAPTURED_EXTRASOLAR_OBJECT' ? capturedDesignation417(materialized.publicSystemDesignation, source.label, minor.label) : `${source.label} · ${minor.title}`, orbitId: namespaced(minor.orbitId),
           radiusScene: minor.radiusScene * factor, position: position(parts), motionContributions: parts,
           cometPresentation: minor.cometPresentation === null ? null : Object.freeze({
             ...minor.cometPresentation,

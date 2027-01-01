@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
+import {createCompactHostLaboratoryVisual} from '../system/system-compact-host-laboratory-visual';
 import {
   attachColsurfN1LocalNight,colsurfN1EvaluateDaylight,colsurfN1MoonAboveHorizon,
 } from './colsurf-n1-local-night';
@@ -79,6 +80,81 @@ describe('GENESIS COLSURF.N1 — noche local, visibilidad y cuerpos físicos',()
       context.update(camera,[{...source,y:-.6}],[]);expect(context.skyCentres4010?.().map(p=>p.id)).not.toContain('estrella-confirmada');
       context.enableSkyCentres4010?.(false);expect(context.skyCentres4010?.()).toEqual([]);
     }finally{context.dispose();}
+  });
+  it('41.7-HF1: muestra un compacto puntual, conserva su trayectoria y localiza un agujero negro sin fingir emisión',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.01,100);
+    scene.add(site);site.updateMatrixWorld(true);
+    const context=attachColsurfN1LocalNight(scene,site,.01,123,env)!;
+    const source={x:0,y:.6,z:-.8,weight01:1,sourceStarId:'compact-host-A',sourceCompactKind:'NEUTRON_STAR' as const,
+      sourceStarColorHex:'#BCDFFF',physicallyResolved:true,distanceAuHF14:1,sourceRadiusSolar:null,sourceLuminositySolar:null};
+    const key='COLSURF.N1R1 disco estelar 0:compact-host-A';
+    camera.lookAt(new THREE.Vector3(source.x,source.y,source.z));camera.updateMatrixWorld(true);
+    try{
+      context.enableSkyCentres4010?.(true);context.update(camera,[source],[],800);
+      const point=scene.getObjectByName(key)!;
+      expect(point.visible).toBe(true);
+      expect(context.skyCentres4010?.().map(p=>p.id)).toContain(source.sourceStarId);
+      const initial=point.position.clone();
+      context.update(camera,[{...source,x:.2}],[],800);
+      expect(point.position.distanceTo(initial)).toBeGreaterThan(0);
+      context.update(camera,[{...source,y:-.6}],[],800);
+      expect(context.skyCentres4010?.().map(p=>p.id)).not.toContain(source.sourceStarId);
+      const dark={...source,weight01:0,sourceCompactKind:'STELLAR_MASS_BLACK_HOLE' as const};
+      context.update(camera,[dark],[],800);
+      expect(scene.getObjectByName(key)).toBeUndefined();
+      expect(scene.getObjectByName('COLSURF.N1R1 halo estelar 0:compact-host-A')).toBeUndefined();
+      expect(context.skyCentres4010?.().map(p=>p.id)).toContain(dark.sourceStarId);
+      expect(context.localSourcesHF11R4()[0]?.weight01).toBe(0);
+      context.update(camera,[{...dark,y:-.6}],[],800);
+      expect(context.skyCentres4010?.().map(p=>p.id)).not.toContain(dark.sourceStarId);
+      context.update(camera,[{...dark,physicallyResolved:false}],[],800);
+      expect(context.skyCentres4010?.()).toEqual([]);
+    }finally{context.dispose();}
+  });
+  it('41.7-HF3: proyecta el disco de acreción, incluso con peso cero, sin alterar la noche ni dejar objetos residuales',()=>{
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.01,100);
+    scene.add(site);site.updateMatrixWorld(true);
+    const context=attachColsurfN1LocalNight(scene,site,.01,123,env)!;
+    const source={x:0,y:.6,z:-.8,weight01:0,sourceStarId:'compact-host-A',sourceCompactKind:'STELLAR_MASS_BLACK_HOLE' as const,
+      sourceAccretionDiskVisual417HF3:true,sourceCompactVisualIdentity417HF4:'G1 / S-21474836479 / O0',physicallyResolved:true,distanceAuHF14:1};
+    const name='COLSURF.41.7-HF3 disco de acreción visual 0:compact-host-A';
+    camera.lookAt(new THREE.Vector3(source.x,source.y,source.z));camera.updateMatrixWorld(true);
+    try{
+      context.enableSkyCentres4010?.(true);context.update(camera,[source],[],800);
+      const disk=scene.getObjectByName(name) as THREE.Group;
+      expect(disk).toBeInstanceOf(THREE.Group);expect(disk.visible).toBe(true);
+      const meshes:THREE.Mesh[]=[];disk.traverse(object=>{if(object instanceof THREE.Mesh)meshes.push(object);});
+      expect(meshes.length).toBeGreaterThan(5);
+      expect(meshes.some(mesh=>mesh.material instanceof THREE.ShaderMaterial)).toBe(true);
+      expect(meshes.some(mesh=>mesh.geometry instanceof THREE.SphereGeometry)).toBe(true);
+      const canonical=createCompactHostLaboratoryVisual('STELLAR_MASS_BLACK_HOLE',source.sourceCompactVisualIdentity417HF4,.82,null,true);
+      try {
+        const signature=(root:THREE.Object3D)=>{
+          const rows:unknown[]=[];
+          root.traverse(object=>{if(object instanceof THREE.Mesh)rows.push({
+            geometry:object.geometry.type,vertices:object.geometry.getAttribute('position').count,
+            order:object.renderOrder,shaders:(Array.isArray(object.material)?object.material:[object.material]).map(material=>
+              material instanceof THREE.ShaderMaterial?[material.vertexShader,material.fragmentShader]:material.type),
+          });});
+          return rows;
+        };
+        expect(signature(disk)).toEqual(signature(canonical.root));
+      } finally { canonical.dispose(); }
+      expect(context.skyCentres4010?.().map(p=>p.id)).toContain(source.sourceStarId);
+      expect(context.localSourcesHF11R4()[0]?.weight01).toBe(0);
+      const before=disk.position.clone(),dayState=context.dayState401?.();
+      context.update(camera,[{...source,x:.2}],[],800);
+      expect(disk.position.distanceTo(before)).toBeGreaterThan(0);
+      expect(context.dayState401?.()?.state).toBe(dayState?.state);
+      const scale=disk.scale.x;camera.zoom=2;camera.updateProjectionMatrix();
+      context.update(camera,[{...source,x:.2}],[],800);expect(disk.scale.x).toBeCloseTo(scale,10);
+      context.update(camera,[{...source,y:-.6}],[],800);
+      expect(disk.visible).toBe(false);expect(context.skyCentres4010?.().map(p=>p.id)).not.toContain(source.sourceStarId);
+      context.update(camera,[{...source,sourceAccretionDiskVisual417HF3:false}],[],800);
+      expect(scene.getObjectByName(name)).toBeUndefined();
+      context.update(camera,[source],[],800);expect(scene.getObjectByName(name)).toBeDefined();
+    }finally{context.dispose();}
+    expect(scene.getObjectByName(name)).toBeUndefined();
   });
   it('40.11 añade luz lunar calibrada sin cambiar el reloj ni las fuentes estelares y la elimina al ocultarse',()=>{
     const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera();scene.add(site);

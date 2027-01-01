@@ -11,6 +11,7 @@ import { ArchiveDiscoveryLocatorKind, type ArchiveDiscoveryDetailModel } from '.
 import { compactHostTypeLabel } from '../genesis-archive/archive-compact-host-card';
 import { type PlanetScientificFicheResolution, PlanetScientificFicheResolutionKind } from '../planet-detail/planet-scientific-card';
 import { ScientificBodyPreviewKind } from '../scientific/scientific-body-preview';
+import { compactPreviewStellarSourcesORBVIS3 } from '../scientific-body-preview/compact-preview-stellar-light-orbvis3';
 import { WorldEarthComparisonAssembler } from '../scientific/world-earth-comparison';
 import { type SystemSceneSnapshot } from './system-scene-snapshot';
 import { projectCompactHostScene } from './system-compact-host-scene';
@@ -127,6 +128,10 @@ export class SystemCompactHostScientificSession {
           sourceRadiusScene:planetScene.radiusScene,baseColorHex:planetScene.colorHex,
           surfaceStyle:planetScene.surfaceStyle==='emissive'?'rocky' as const:planetScene.surfaceStyle,
           spin:planetScene.spin,surface:planetScene.surfaceEnvironment,giantAtmosphere:null,ring:null,
+          // 41.7-HF1: the compact fiche previously omitted its real orbital
+          // light-field. The moon fiche inherits this same host reference.
+          stellarLightSources:compactPreviewStellarSourcesORBVIS3(this.scene,planetScene,
+            new Set(this.scene.stars.map(star=>star.id))),
           equatorialScale:1,polarScale:1,albedoVisualVariantUint32:systemScenePlanetTextureSeed({
             systemIdentity:textureSystemIdentity,planetId:planetScene.id,surfaceStyle:planetScene.surfaceStyle==='emissive'?'rocky':planetScene.surfaceStyle}),
           surfaceVisualVariantUint32:systemScenePlanetSurfaceTextureSeedV1(textureSystemIdentity,planetScene.id),

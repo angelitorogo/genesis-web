@@ -1,6 +1,9 @@
 <figure class="compact-science" data-testid="compact-object-scientific-render"
   [attr.data-compact-kind]="visual().kind" [attr.data-disk]="visual().hasAccretionDisk"
   [attr.data-jets]="visual().hasRelativisticJets">
+  @if (canonicalBlackHole417HF4(); as model) {
+    <app-black-hole-laboratory-render [model]="model" [embedded]="true" [animationEnabled]="false" [archivePreview417HF4]="true" />
+  } @else {
   <svg viewBox="0 0 320 192" role="img" [attr.aria-label]="visual().label + '. Ilustración, no imagen observada ni representación a escala.'">
     <rect x="0" y="0" width="320" height="192" rx="12" fill="#07101e" />
     <circle cx="160" cy="96" r="75" fill="none" stroke="#3d6583" stroke-opacity=".25" stroke-dasharray="2 7" />
@@ -36,5 +39,6 @@
     }
     <text x="14" y="179" fill="#aac3d5" font-size="8.6" letter-spacing="1.1">DIAGRAMA CIENTÍFICO · NO A ESCALA</text>
   </svg>
+  }
   <figcaption>{{ visual().label }}. Los elementos representados son ilustrativos; no son una observación.</figcaption>
 </figure>

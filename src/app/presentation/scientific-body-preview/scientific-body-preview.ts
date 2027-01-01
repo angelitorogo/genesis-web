@@ -1,3 +1,6 @@
+import {compactSkyOptics417HF1} from '../infrastructure/colsurf-compact-sky-417-hf1';
+import {compactSkyDisk417HF3} from '../infrastructure/colsurf-black-hole-sky-417-hf3';
+import {compactHostTypeLabel} from '../genesis-archive/archive-compact-host-card';
 import {rotateFiche4013HF5,ficheWheelFactor4013HF5,FICHE_ROTATION_PER_PIXEL4013HF5,FICHE_ZOOM_STEP4013HF5} from './fiche-controls-4013-hf5';
 import {auroraActivity4013,DEFAULT_PHENOMENA4013,type Options4013,type Phenomenon4013} from '../../simulation/astronomy/sky-phenomena-4013';
 import {attachSeasonalMaterial4012,type SeasonalMaterial4012} from '../environment/seasonal-material-4012';
@@ -1431,7 +1434,8 @@ export class ScientificBodyPreview
           if(t.kind==='star'){
             const star=snapshot?.stars.find(s=>s.id===t.id);
             const families:Readonly<Record<string,string>>={WHITE_DWARF:'Enana blanca',BROWN_DWARF:'Enana marrón',RGB:'Gigante roja',AGB:'Gigante evolucionada',SUPERGIANT:'Supergigante',O:'Clase espectral O',B:'Clase espectral B',A:'Clase espectral A',F:'Clase espectral F',G:'Clase espectral G',K:'Clase espectral K',M:'Clase espectral M'};
-            if(star?.starvisFamily&&!star.compactHostKind)rows.push({label:'Familia de presentación estelar',value:families[star.starvisFamily]??'No resuelta'});
+            if(star?.compactHostKind)rows.push({label:'Tipo de anfitrión',value:compactHostTypeLabel(star.compactHostKind)});
+            else if(star?.starvisFamily)rows.push({label:'Familia de presentación estelar',value:families[star.starvisFamily]??'No resuelta'});
           }else if(t.kind==='planet'||t.kind==='host'){
             const planetId=t.kind==='host'?this.colonyHostPlanetHF11R1()?.planetId:t.id;
             const planet=[...(snapshot?.planets??[]),...(snapshot?.pulsarPlanetVisuals??[])].find(p=>p.id===planetId);
@@ -1440,7 +1444,7 @@ export class ScientificBodyPreview
             const moon=this.lunarModelsHF11R3().find(m=>String(m.moonOrdinal)===t.id);
             rows.push({label:'Tipo de superficie',value:styles[moon?.surfaceStyle.toLowerCase()??'']??'No resuelto'});
           }
-          if(this.labelsOpen4010())rows.push({label:'Centro en la vista actual',value:points.some(p=>p.key===t.key)?'Visible en el visor (estimado)':'No visible en la vista actual'});if(t.kind==='moon'||t.kind==='planet'||t.kind==='host')for(const star of targets.filter(s=>s.kind==='star'&&this.colonyProjectedStars402.some(p=>p.id===s.id&&p.luminositySolar!==null&&p.luminositySolar>0))){const fraction=phase4010(t.direction,t.distanceKm??NaN,star.direction,star.distanceKm??NaN);rows.push({label:`Fase geométrica · ${star.name}`,value:fraction===null?'No resuelta':`${(fraction*100).toLocaleString('es-ES',{maximumFractionDigits:1})} %`});}
+          if(this.labelsOpen4010())rows.push({label:'Centro en la vista actual',value:points.some(p=>p.key===t.key)?(t.kind==='star'&&snapshot?.stars.some(s=>s.id===t.id&&s.compactHostKind!==undefined)?'Localizable en el visor (estimado)':'Visible en el visor (estimado)'):'No visible en la vista actual'});if(t.kind==='moon'||t.kind==='planet'||t.kind==='host')for(const star of targets.filter(s=>s.kind==='star'&&this.colonyProjectedStars402.some(p=>p.id===s.id&&p.luminositySolar!==null&&p.luminositySolar>0))){const fraction=phase4010(t.direction,t.distanceKm??NaN,star.direction,star.distanceKm??NaN);rows.push({label:`Fase geométrica · ${star.name}`,value:fraction===null?'No resuelta':`${(fraction*100).toLocaleString('es-ES',{maximumFractionDigits:1})} %`});}
           this.selectedDetails4010.set({...detail,rows});
         }else this.selectedDetails4010.set(null);
       }
@@ -1567,13 +1571,13 @@ export class ScientificBodyPreview
       const calibrated=Number.isFinite(source.distanceAuHF14)&&source.distanceAuHF14!>0;
       const physicalRadius=physical?physical.angularRadius:calibrated?source.angularRadiusRadians??null:null;
       add({id,name:star.title,kind:star.compactHostKind?'Objeto compacto':'Estrella',
-        physicalDirection:physical?bodyDirection(physical.direction):null,visualDirection:bodyDirection(source),
+        physicalDirection:physical?bodyDirection(physical.direction):null,visualDirection:compactSkyOptics417HF1(source)?.drawPoint===false&&!compactSkyDisk417HF3(source)?null:bodyDirection(source),
         distanceKm:physical?physical.distanceAu*SKY_AU_KM_402:calibrated?source.distanceAuHF14!*SKY_AU_KM_402:null,
         physicalRadiusRadians:physicalRadius,parallaxRadians:physical?.parallaxRadians,
         horizonDirection:physical?horizonDirection(physical.direction):null,horizonProfile:this.skyHorizonProfile402,
         directGain01:directGain,stellar403:source.eclipse403,fluxEarth403:source.geometry403?.fluxEarth,atmosphere404:source.atmosphereRay404,physicalAtmosphere404HF1:this.colonyNightN1?.physicalAtmosphereRay404HF1?.(source),
         directRemaining403:colsurfN2DirectStarTransmission(localUp,source)*(source.directTransmissionHF14??source.transmission01??1)*(source.atmosphereDirect404??1),
-        approximation:source.dynamicDirection403?'Efemérides dinámicas relativas al anfitrión; escala y ganancia de inspección conservadas.':physical?'Efemérides del motor orbital orientadas al cielo actual. La posición estelar representada conserva la reconstrucción existente.':'Dirección representada; distancia calibrada por el modelo si está disponible.'});
+        approximation:star.compactHostKind?(compactSkyDisk417HF3(source)?'Posición orbital estimada; disco de acreción ilustrativo de la escena científica, tamaño de inspección y luminosidad visible no medida.':compactSkyOptics417HF1(source)?.drawPoint===false?'Posición orbital estimada; marcador de localización, sin emisión visible acreditada.':'Posición orbital estimada; punto óptico de inspección, no fotosfera ni luminosidad visible medida.'):source.dynamicDirection403?'Efemérides dinámicas relativas al anfitrión; escala y ganancia de inspección conservadas.':physical?'Efemérides del motor orbital orientadas al cielo actual. La posición estelar representada conserva la reconstrucción existente.':'Dirección representada; distancia calibrada por el modelo si está disponible.'});
       seen.add(id);
     }
     // Non-emitting compact bodies can have a resolved position without
@@ -1845,7 +1849,7 @@ export class ScientificBodyPreview
     this.surfaceHydrologySummary39.set(surfaceHydrologySummary39(planetSurface?.solidSurfaceAvailable?{
       liquidCoverage01:planetSurface.surfaceLiquidWaterCoverageFraction01,iceCoverage01:planetSurface.surfaceIceCoverageFraction01,
       persistent:planetSurface.hasPersistentSurfaceLiquidWater,waterDiagnostic415:entry.planet?.waterDiagnostic415
-    }:moon&&mp?.version===1&&mp.sourceMassEarth>0&&mp.sourceEstimatedSurfaceTemperatureKelvin>0?{
+    }:moon&&!moon.compactSurface417HF5&&mp?.version===1&&mp.sourceMassEarth>0&&mp.sourceEstimatedSurfaceTemperatureKelvin>0?{
       liquidCoverage01:moon.presentationLiquidCoverage01,iceCoverage01:moon.presentationIceCoverage01,
       subsurfaceRegime:mp.sourceWaterRegime,subsurfacePotential01:mp.sourceSubsurfaceOceanPotentialIndex01,
       subsurfaceOceanState415:moon.subsurfaceOceanState415,visualCoverageOnly415:true
@@ -1914,7 +1918,9 @@ export class ScientificBodyPreview
         );
         this.colonyReferenceSources403=this.colonyStellarSourcesN1;
         this.colonyHostSources403=this.colonyStellarSourcesN1;
-        this.colonyStarTargetsN2.set(colsurfN2HF5Targets(this.colonyStellarSourcesN1));
+        const compactNames=new Map((this.colonyPlanetSkyHF14?.stars??[]).filter(star=>star.compactHostKind!==undefined)
+          .map(star=>[star.id,`${star.title} · ${compactHostTypeLabel(star.compactHostKind!)}`] as const));
+        this.colonyStarTargetsN2.set(colsurfN2HF5Targets(this.colonyStellarSourcesN1,compactNames));
         const worldKey=this.surfaceWorldKey39;
         const worldVariant=entry.planet?.surfaceVisualVariantUint32??entry.moon?.visualVariantUint32;
         const skySeed=worldKey&&worldVariant!==undefined&&entry.surfaceMesh===this.surfaceMesh39

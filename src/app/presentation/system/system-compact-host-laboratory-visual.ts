@@ -1,3 +1,5 @@
+import {compactHostVisualSampleIndex} from './compact-host-visual-identity';
+export {compactHostVisualSampleIndex} from './compact-host-visual-identity';
 import * as THREE from 'three';
 import { ExtremeType, type ExtremeType as ExtremeTypeValue } from '../../domain/galactic-object/extreme-object-type';
 import { BlackHoleLaboratoryRender } from '../laboratory/galactic-objects/black-hole-laboratory-render';
@@ -93,13 +95,6 @@ function isolatedBlackHoleLensSTARVIS2R3(): LaboratoryCompactSceneGraph {
 }
 
 /** Deterministic presentation choice, independent of physics or PRNG streams. */
-export function compactHostVisualSampleIndex(proceduralIdentity: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < proceduralIdentity.length; i += 1) {
-    hash = Math.imul(hash ^ proceduralIdentity.charCodeAt(i), 0x01000193);
-  }
-  return (hash >>> 0) % 8;
-}
 
 /** Camera-stable laboratory projection: the entire canonical BH geometry,
  * including the tilted main disk, rotates as one visual unit with the camera.

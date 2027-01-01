@@ -29,6 +29,25 @@ describe(
       },
     );
 
+    it('renders the confirmed illustrative black hole through the canonical laboratory renderer', () => {
+      const fixture = TestBed.createComponent(StellarSystemProceduralRender);
+      fixture.componentRef.setInput('descriptor', {
+        accessibleLabel: 'Agujero negro de prueba',
+        knowledgeLevel: ArchiveStellarSystemKnowledgeLevel.CONFIRMED,
+        multiplicity: StellarSystemMultiplicity.SINGLE,
+        components: [{label:'A',colorHex:'#121921',radiusScale:1,massSolar:14,
+          compactVisual:{kind:'BLACK_HOLE',label:'Reconstrucción visual',hasAccretionDisk:false,
+            hasRelativisticJets:false,isIllustration:true,illustrativeBlackHoleSampleIndex417HF4:4}}],
+        innerOrbitEccentricity:null,outerOrbitEccentricity:null,
+        stableHabitableZoneFraction:null,hasStableHabitableZone:false,
+      });
+      fixture.detectChanges();
+      const root=fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('app-black-hole-laboratory-render')).toBeTruthy();
+      expect(root.querySelector('[data-testid="stellar-system-render-compact-object"]')).toBeNull();
+      expect(root.textContent).toContain('ACRECIÓN NO INFERIDA');
+    });
+
     it(
       'should render a resolved SINGLE with one solid photosphere plus external glow and layered diffraction',
       () => {

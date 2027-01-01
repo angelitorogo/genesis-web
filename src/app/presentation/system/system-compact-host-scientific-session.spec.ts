@@ -17,6 +17,7 @@ import { ExtremeType } from '../../domain/galactic-object/extreme-object-type';
 import { compactHostVisualRadiusScene, COMPACT_BLACK_HOLE_INSPECTION_LIGHT_FLUX,
   COMPACT_BLACK_HOLE_INSPECTION_PLANET_FILL01, projectCompactHostScene } from './system-compact-host-scene';
 import { type CompactHostPlanetarySystem } from '../../domain/planetary/compact-host-planetary-system';
+import { surfaceWorld39 } from '../surface-scene/surface-scene-model-39';
 
 const seed = UniverseSeed.parse('7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B1');
 const key = new UniverseGenerationKey(seed, GeneratorVersion.V2);
@@ -196,6 +197,89 @@ describe('31.4: atomic public compact-host system and planet cutover',()=>{
     for (const planet of session.scene.planets) {
       expect(Object.isFrozen(planet.motionContributions)).toBe(true);
       expect(planet.motionContributions.every(part => Object.isFrozen(part))).toBe(true);
+    }
+  });
+
+  it('41.7-HF2: preserves solid geometry for a generated black-hole planet with unresolved climate',()=>{
+    // Real V3 fixture from the 41.0 inventory (independent audit seed).
+    const fixtureKey=new UniverseGenerationKey(UniverseSeed.parse('1234-5678-90AB-CDEF-0123-4567-89AB-CDEF'),GeneratorVersion.V3);
+    const locator=new SystemLocator(1n,-21474836479n,0n);
+    const state=DiscoveryState.CONFIRMED;
+    const model=Object.freeze({...fixture(state),universeSeed:fixtureKey.universeSeed.serialize(),
+      generatorVersionCode:GeneratorVersion.V3.code,galaxyIndex:locator.galaxyIndex,sectorKey:locator.sectorKey,
+      galacticObjectIndex:locator.galacticObjectIndex,proceduralIdentity:'41.7-HF2-BH-fixture',
+      stellarSystemCard:ArchiveV2StellarSystemCardAssembler.build(fixtureKey,locator,state)}) as ArchiveDiscoveryDetailModel;
+    const session=SystemCompactHostScientificSession.buildOrNull(model)!;
+    expect(session.system.host.type).toBe(ExtremeType.STELLAR_MASS_BLACK_HOLE);
+    expect(session.planetCount).toBeGreaterThan(0);
+    const result=session.planetFiche(0n);
+    if(result.kind!==PlanetScientificFicheResolutionKind.AVAILABLE||result.card.preview.kind!=='PLANET')throw new Error('Expected compact planet');
+    const preview=result.card.preview.primary;
+    const surface=preview.surface!;
+    expect(surface).toBe(session.scene.planets[0]!.surfaceEnvironment);
+    expect(surface.solidSurfaceAvailable).toBe(true);
+    expect(preview.giantAtmosphere).toBeNull();
+    expect(preview.surfaceStyle).toBe('rocky');
+    expect(surface.surfaceLiquidWaterCoverageFraction01).toBeNull();
+    expect(surface.surfaceIceCoverageFraction01).toBeNull();
+    expect(surface.meanSurfaceTemperatureKelvin).toBeNull();
+    expect(surface.retainedSurfacePressurePascal).toBeNull();
+    expect(preview.stellarLightSources?.[0]?.sourceStarId).toBe(session.scene.stars[0]!.id);
+    const world=surfaceWorld39(result.card.preview);
+    expect(world).not.toBeNull();
+    expect(world?.environment.pressurePascal).toBeNull();
+    expect(world?.environment.temperatureKelvin).toBeNull();
+    expect(world?.radiusEarth).toBe(preview.radiusEarth);
+  });
+
+  it('41.7-HF5: allows exploration of Aaenaion 1 I using the exact scene lunar presentation',()=>{
+    const fixtureKey=new UniverseGenerationKey(UniverseSeed.parse('7F21-A9D4-18CE-4B70-92F1-6A0C-6E35-D8B5'),GeneratorVersion.V3);
+    const locator=new SystemLocator(0n,47244640265n,0n);
+    const state=DiscoveryState.CONFIRMED;
+    const model=Object.freeze({...fixture(state),universeSeed:fixtureKey.universeSeed.serialize(),
+      generatorVersionCode:GeneratorVersion.V3.code,galaxyIndex:locator.galaxyIndex,sectorKey:locator.sectorKey,
+      galacticObjectIndex:locator.galacticObjectIndex,proceduralIdentity:'41.7-HF5-Aaenaion',
+      stellarSystemCard:ArchiveV2StellarSystemCardAssembler.build(fixtureKey,locator,state)}) as ArchiveDiscoveryDetailModel;
+    const session=SystemCompactHostScientificSession.buildOrNull(model)!;
+    expect(session.system.host.type).toBe(ExtremeType.PULSAR);
+    const moon=session.system.secondaries.moons.find(m=>m.parentPlanetOrdinal===1&&m.ordinal===1)!;
+    const result=session.moonFiche(0n,0n);
+    if(result.kind!=='AVAILABLE'||result.card.preview.kind!=='MOON')throw new Error('Expected Aaenaion moon');
+    const preview=result.card.preview,visual=preview.primary;
+    const {presentationSeedUint32,...sceneVisual}=session.scene.moons.find(m=>m.id==='compact-moon-1-1')!.visualPresentation;
+    expect(visual.sourceMoonPresentation).toEqual(sceneVisual);
+    expect(visual.visualVariantUint32).toBe(presentationSeedUint32);
+    expect(visual.compactSurface417HF5?.temperatureScenarioK).toBe(moon.temperatureScenarioK);
+    expect(visual.radiusEarth).toBe(moon.radiusEarth);
+    expect(preview.moons.find(m=>m.moonOrdinal===visual.moonOrdinal)).toBe(visual);
+    expect(preview.moons).toHaveLength(session.system.secondaries.moons.filter(m=>m.parentPlanetOrdinal===1).length);
+    const world=surfaceWorld39(preview);
+    expect(world?.radiusEarth).toBe(moon.radiusEarth);
+    expect(world?.environment.temperatureKelvin).toBe(moon.temperatureScenarioK);
+    expect(world?.environment.pressurePascal).toBeNull();
+    expect(world?.environment.atmospherePresent).toBeNull();
+    expect(world?.environment.cloudCoverageFraction01).toBeNull();
+    expect(preview.hostPlanet?.stellarLightSources?.[0]?.sourceStarId).toBe(session.scene.stars[0]!.id);
+  });
+
+  it('41.7-HF1: passes the same named orbital source to the planet and its moons',()=>{
+    const session=SystemCompactHostScientificSession.buildOrNull(fixture(DiscoveryState.CONFIRMED))!;
+    for(const planet of session.system.planets){
+      const result=session.planetFiche(planet.locator.bodyIndex);
+      if(result.kind!==PlanetScientificFicheResolutionKind.AVAILABLE||result.card.preview.kind!=='PLANET')throw new Error('Expected compact planet');
+      const sources=result.card.preview.primary.stellarLightSources!;
+      expect(sources).toHaveLength(1);
+      expect(sources[0]!.sourceStarId).toBe(session.scene.stars[0]!.id);
+      expect(sources[0]!.sourceCompactKind).toBe(session.system.host.type);
+      expect(sources[0]!.physicallyResolved).toBe(true);
+      expect(sources[0]!.isOrbitalHost).toBe(true);
+      expect(sources[0]!.sourceLuminositySolar).toBeNull();
+      expect(sources[0]!.distanceAuHF14).toBeGreaterThan(0);
+      for(const moon of session.system.secondaries.moons.filter(m=>m.parentPlanetOrdinal===planet.ordinal)){
+        const result=session.moonFiche(planet.locator.bodyIndex,BigInt(moon.ordinal-1));
+        if(result.kind!=='AVAILABLE'||result.card.preview.kind!=='MOON')throw new Error('Expected compact moon');
+        expect(result.card.preview.hostPlanet?.stellarLightSources).toEqual(sources);
+      }
     }
   });
 

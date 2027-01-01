@@ -16,6 +16,8 @@ export interface CompactObjectScientificVisual {
   readonly hasAccretionDisk: boolean;
   readonly hasRelativisticJets: boolean;
   readonly isIllustration: true;
+  /** Same illustrative disk sample as SystemScene; not physical accretion evidence. */
+  readonly illustrativeBlackHoleSampleIndex417HF4?: number;
 }
 
 export function compactObjectScientificVisual(

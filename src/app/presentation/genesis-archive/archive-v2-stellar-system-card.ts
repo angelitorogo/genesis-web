@@ -1,3 +1,6 @@
+import { InterstellarObjectGenerator } from '../../simulation/planetary/interstellar-object-generator';
+import type { GeneratedSingleHost } from '../../simulation/stellar/stellar-multihost-formation';
+import { interstellarFact417 } from '../scientific/nonconventional-worlds-417';
 import { CompactHostPlanetarySystemGenerator } from '../../simulation/planetary/compact-host-planetary-system-generator';
 import { compactHostStellarCard } from './archive-compact-host-card';
 import { DiscoveryState, type DiscoveryStateValue } from '../../domain/discovery/discovery-state';
@@ -41,13 +44,27 @@ export class ArchiveV2StellarSystemCardAssembler {
     });
     if (state.code < DiscoveryState.CATALOGUED.code) return safeBase;
     const compact = CompactHostPlanetarySystemGenerator.generateOrNull(key, locator);
-    if (compact !== null) return compactHostStellarCard(safeBase, compact, state);
-    if (baseline.render.multiplicity?.name === 'SINGLE') return safeBase;
+    if (compact !== null) return compactHostStellarCard(safeBase, compact, state, `G${locator.galaxyIndex} / S${locator.sectorKey} / O${locator.galacticObjectIndex}`);
+    if (baseline.render.multiplicity?.name === 'SINGLE') {
+      if (state.code < DiscoveryState.CONFIRMED.code) return safeBase;
+      const host = StellarMultihostFormation.generateV2SingleOrNull(key, locator);
+      return withInterstellarFacts417(safeBase, host === null ? [] : [host]);
+    }
 
     const formation = StellarMultihostFormation.generateOrNull(key, locator);
     if (formation === null || formation.multiplicity !== baseline.render.multiplicity) {
       throw new Error('La identidad estelar V2 no coincide con la formación física del sistema.');
     }
-    return SystemMultihostStellarCardAssembler.build(safeBase, formation);
+    const card = SystemMultihostStellarCardAssembler.build(safeBase, formation);
+    return state.code >= DiscoveryState.CONFIRMED.code ? withInterstellarFacts417(card, formation.components) : card;
   }
+}
+
+/** Only confirmed systems disclose the existing minor-body visitor inventory. */
+function withInterstellarFacts417(card: ArchiveStellarSystemCardModel, hosts: readonly GeneratedSingleHost[]): ArchiveStellarSystemCardModel {
+  const sources = hosts.filter(host => host.planetarySystem !== null);
+  if (sources.length === 0) return card;
+  const facts = sources.flatMap(host => InterstellarObjectGenerator.generate(host.internalGenerationKey, host.planetarySystem!).relevantObjects.map(object => interstellarFact417(card.title, host.label, object)));
+  if (facts.length === 0) return card;
+  return Object.freeze({ ...card, systemFacts: Object.freeze([...card.systemFacts, ...facts]) });
 }

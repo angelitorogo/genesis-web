@@ -1,3 +1,4 @@
+import { compactMinorLabel417, compactMinorDesignation417 } from '../scientific/nonconventional-worlds-417';
 import {lunarvisSolidHostRadius,lunarvisOverviewRadius} from './viscorb-local-orbit-projection';
 import { MinorBodyKind } from '../../domain/planetary/minor-body-kind';
 import { systemSceneMoonPresentationTimeScaleV3 } from './system-scene-secondary-motion';
@@ -204,7 +205,7 @@ export function projectCompactHostSecondaries(system: CompactHostPlanetarySystem
       rotationDegrees:body.longitudeNodeDegrees,inclinationDegrees:body.inclinationDegrees,
       epochMeanAnomalyDegrees:body.ordinal*47}));
     orbits.push(Object.freeze({id:orbitId,kind:'minor-body' as const,
-      label:`Órbita ${body.kind.name.toLowerCase()} ${body.ordinal}`,
+      label:`Órbita · ${compactMinorLabel417(body.kind)} ${body.ordinal}`,
       colorHex:'#687987',opacity:0.18,semiMajorScene:body.semiMajorAxisAu*minorScale,
       semiMinorScene:body.semiMajorAxisAu*Math.sqrt(1-body.eccentricity**2)*minorScale,
       focusOffsetScene:body.semiMajorAxisAu*body.eccentricity*minorScale,
@@ -212,7 +213,7 @@ export function projectCompactHostSecondaries(system: CompactHostPlanetarySystem
       motionId,motionScale:1,linearScenePerAu:minorScale,
       anchorMotionContributions:Object.freeze([])}));
     minorBodies.push(Object.freeze({id:sceneBodyId,kind:'minor-body' as const,
-      minorBodyKind:body.kind,label:`${body.ordinal}`,title:`${systemName} · ${body.kind.name} ${body.ordinal}`,
+      minorBodyKind:body.kind,label:`${body.ordinal}`,title:compactMinorDesignation417(systemName,body.kind,body.ordinal),
       colorHex:body.kind===MinorBodyKind.COMET?'#95C0CC':'#A6A29C',
       radiusScene:Math.min(0.034,0.009+0.014*Math.cbrt(body.diameterKilometers/100)),
       position:Object.freeze({x:0,y:0,z:0}),orbitId,
