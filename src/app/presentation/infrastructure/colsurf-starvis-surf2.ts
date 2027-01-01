@@ -38,7 +38,10 @@ export function createSurfaceStarVisualSURF2(identity:StellarVisualIdentitySURF2
     {sprite:halo,diameter:optics.aureoleDiameter,opacity:optics.aureoleOpacity,role:'inner' as const},
     {sprite:glare,diameter:optics.glareDiameter,opacity:optics.glareOpacity,role:'glare' as const},
   ].map(layer=>({...layer,color:layer.sprite.material.color.clone()}));
-  for(const layer of layers)bindStellarExteriorOpticsSURF2HF1(layer.sprite,core,.5);
+  // 41.8-HF3: surface stars keep the same visual assets but ordinary
+  // families receive a stronger soft-limb overlap to eliminate the contour.
+  const stellarLimbInset=identity.starvisFamily==='WHITE_DWARF'?1:1.9;
+  for(const layer of layers)bindStellarExteriorOpticsSURF2HF1(layer.sprite,core,.5,true,stellarLimbInset);
   const objects=[core,outerHalo,bloom,halo,glare] as const;
   for(const object of objects)object.frustumCulled=false;
   const warmLinear=new THREE.Color('#e8a36f');

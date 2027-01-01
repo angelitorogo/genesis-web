@@ -154,3 +154,25 @@ describe('GENESIS COLSURF.N2-HF2 · luz estelar con oclusión por el planeta',()
     expect(colsurfN2DirectStarTransmission(up,sunFixed)).toBe(1);
   });
 });
+
+describe('41.8 · cromatismo del terreno bajo anfitriones fríos',()=>{
+  it('conserva el tono cálido en luz directa y difusa y restaura la inspección orbital',()=>{
+    const hemi=new THREE.HemisphereLight('#aaccff','#333333',.28);
+    const key=new THREE.DirectionalLight('#ffffff',2.35);
+    const source={x:0,y:1,z:0,weight01:1,sourceStarColorHex:'#A86143',sourceStarvisFamily:'BROWN_DWARF' as const};
+    const gate=colsurfN2CreateStellarHorizonGate([hemi,key],[source]);
+    const sky=hemi.color.clone(),ground=hemi.groundColor.clone();
+    gate.update(new THREE.Vector3(0,1,0));
+    expect(key.color.getHexString()).toBe('a86143');
+    expect(hemi.color.r).toBeGreaterThan(hemi.color.b);
+    expect(hemi.groundColor.r).toBeGreaterThan(hemi.groundColor.b);
+    expect(key.intensity).toBeCloseTo(2.35);
+    gate.update(new THREE.Vector3(0,-1,0));
+    expect(key.intensity).toBe(0);
+    expect(hemi.intensity).toBeCloseTo(COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX);
+    gate.update(null);
+    expect(key.color.getHexString()).toBe('ffffff');
+    expect(hemi.color.equals(sky)).toBe(true);
+    expect(hemi.groundColor.equals(ground)).toBe(true);
+  });
+});

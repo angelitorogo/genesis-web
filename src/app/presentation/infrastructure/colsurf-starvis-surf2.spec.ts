@@ -18,6 +18,16 @@ function resources():SurfaceStarResourcesSURF2{
   return {geometry,corona,bloom,glare,dispose(){geometry.dispose();corona.dispose();bloom.dispose();glare.dispose();}};
 }
 describe('GENESIS STARVIS.SURF.2 — autoridad estelar orbital en superficie',()=>{
+
+  it('41.8-HF2: usa el recorte suavizado también para estrellas no enanas blancas',()=>{
+    const res=resources(),visual=createSurfaceStarVisualSURF2(star,res);
+    try{
+      expect(visual.outerHalo.material.customProgramCacheKey?.()).toBe('STARVIS.41.8-HF2/soft-stellar-limb/v1');
+      expect(visual.bloom.material.customProgramCacheKey?.()).toBe('STARVIS.41.8-HF2/soft-stellar-limb/v1');
+      expect(visual.halo.material.customProgramCacheKey?.()).toBe('STARVIS.41.8-HF2/soft-stellar-limb/v1');
+      expect(visual.glare.material.customProgramCacheKey?.()).toBe('STARVIS.41.8-HF2/soft-stellar-limb/v1');
+    }finally{visual.dispose();res.dispose();}
+  });
   it('conserva la identidad del snapshot en las fuentes que recibe el cielo local',()=>{
     const sources=buildPreviewStellarLightSourcesVISSURF6([{...star,position:{x:1,y:0,z:0},sourceLuminositySolar:1,sourceRadiusSolar:.8}],{x:0,y:0,z:0},new Set(['A']));
     expect(sources[0]?.sourceStarvisVisualSURF2).toEqual(stellarVisualIdentitySURF2(star));

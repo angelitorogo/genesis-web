@@ -44,7 +44,7 @@ test('STARVIS.SURF.2: composición gráfica de la misma estrella en órbita y su
           [resources.bloom,p.aureoleDiameter,p.aureoleOpacity,p.visualColor],
           [resources.glare,p.glareDiameter,p.glareOpacity,row.starvisFamily==='BROWN_DWARF'?p.visualColor:stellarDiffractionColor(p.visualColor,p.energy01)],
         ] as const;
-        const sprites=layers.map(([map,d,o,c])=>{const sprite=new THREE.Sprite(stellarSpriteMaterial(map,c,o));sprite.scale.set(d,d,1);orbital.add(sprite);bindStellarExteriorOpticsSURF2HF1(sprite,core,.5);return sprite;});
+        const sprites=layers.map(([map,d,o,c])=>{const sprite=new THREE.Sprite(stellarSpriteMaterial(map,c,o));sprite.scale.set(d,d,1);orbital.add(sprite);bindStellarExteriorOpticsSURF2HF1(sprite,core,.5,true,row.starvisFamily==='WHITE_DWARF'?1:1.9);return sprite;});
         const v=createSurfaceStarVisualSURF2(star,resources);surface.add(...v.objects);
         v.update(2*star.radiusScene,80,.008,true,1,1,0,0);
         renderer.render(orbital,camera);const a=reads();renderer.render(surface,camera);const b=reads();

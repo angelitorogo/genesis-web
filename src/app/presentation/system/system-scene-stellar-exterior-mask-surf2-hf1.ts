@@ -16,6 +16,14 @@ export function stellarRayHitsPhotosphereSURF2HF1(point:StellarViewPointSURF2HF1
   return Math.hypot(y*center.z-z*center.y,z*center.x-x*center.z,x*center.y-y*center.x)<radius;
 }
 
+/** 41.8-HF1: a full lat/long sphere is inscribed in its analytic sphere.
+ * The convex tessellated sphere contains a ball of this conservative radius.
+ * The original photosphere and the depth test remain the visual authority. */
+export function stellarInscribedMaskScale418HF1(widthSegments:number,heightSegments:number):number {
+  if(!Number.isInteger(widthSegments)||widthSegments<3||!Number.isInteger(heightSegments)||heightSegments<2)return 1;
+  return Math.cos(Math.PI/widthSegments)*Math.cos(Math.PI/(2*heightSegments))*(1-1e-6);
+}
+
 /** Applied only to additive artwork. No depth writes, depth remapping or
  * changes to the opaque photosphere/other occluders. Use the actual view ray
  * through each sprite fragment, including off-axis/asymmetric projections. */
@@ -40,7 +48,24 @@ export const STELLAR_EXTERIOR_MASK_GLSL_SURF2HF1 = `
   }
 `;
 
-export function stellarExteriorShaderSourcesSURF2HF1(vertex:string,fragment:string) {
+// Soft-limb variant used when the exterior optical layers need a
+// conservative overlap to hide the raster seam at the stellar contour.
+const STELLAR_SOFT_LIMB_MASK_GLSL_418HF1 = `
+  uniform float uStarRasterInsetSURF2HF1;
+  bool starInsideRasterLimb418HF1(float distanceToAxis, float r) {
+    // Leave a fragment footprint to the existing depth test, including
+    // partially covered MSAA pixels. Do not mask the polygon/sphere gap.
+    // HF2: ordinary stars need a slightly stronger overlap than white dwarfs
+    // because their visible disk is less overexposed and the seam remains
+    // perceptible unless the additive envelope enters a touch farther.
+    float inset = min(0.18*r, max(1.0, uStarRasterInsetSURF2HF1) * fwidth(distanceToAxis));
+    return distanceToAxis < max(0.0, r-inset);
+  }
+`+STELLAR_EXTERIOR_MASK_GLSL_SURF2HF1
+  .replace('dot(delta, delta) < r*r','starInsideRasterLimb418HF1(length(delta), r)')
+  .replace('dot(perpendicular, perpendicular) < r*r','starInsideRasterLimb418HF1(length(perpendicular), r)');
+
+export function stellarExteriorShaderSourcesSURF2HF1(vertex:string,fragment:string,softLimb418HF1=false) {
   const vertexMarker='#include <logdepthbuf_vertex>';
   const fragmentMarker='#include <clipping_planes_fragment>';
   if(!vertex.includes(vertexMarker)||!fragment.includes(fragmentMarker)) {
@@ -49,7 +74,7 @@ export function stellarExteriorShaderSourcesSURF2HF1(vertex:string,fragment:stri
   return {
     vertexShader:'varying vec3 vStarOpticalViewSURF2HF1;\n'+vertex.replace(vertexMarker,
       'vStarOpticalViewSURF2HF1 = mvPosition.xyz;\n'+vertexMarker),
-    fragmentShader:STELLAR_EXTERIOR_MASK_GLSL_SURF2HF1+'\n'+fragment.replace(fragmentMarker,
+    fragmentShader:(softLimb418HF1?STELLAR_SOFT_LIMB_MASK_GLSL_418HF1:STELLAR_EXTERIOR_MASK_GLSL_SURF2HF1)+'\n'+fragment.replace(fragmentMarker,
       fragmentMarker+'\nif (starInsideOwnPhotosphereSURF2HF1()) discard;'),
   };
 }

@@ -136,3 +136,15 @@ describe('HF4h-R4 · reversible optical night inspection',()=>{
     }finally{geometry.dispose();surface.dispose();atmosphere.dispose();}
   });
 });
+
+describe('41.8 · paridad cromática con la escena científica',()=>{
+  it('transmite el color calibrado de la enana marrón sin variar pesos ni luminosidad',()=>{
+    const star={id:'brown',position:{x:1,y:0,z:0},sourceLuminositySolar:.0001,colorHex:'#FFDEAA',starvisFamily:'BROWN_DWARF' as const,sourceEffectiveTemperatureKelvin:1600};
+    const actual=buildPreviewStellarLightSourcesVISSURF6([star],position,new Set(['brown']))[0]!;
+    expect(actual.sourceStarColorHex).toBe('#A96345');
+    expect(actual.sourceStarvisFamily).toBe('BROWN_DWARF');
+    expect(actual.weight01).toBe(1);
+    expect(actual.sourceLuminositySolar).toBe(.0001);
+    expect(star.colorHex).toBe('#FFDEAA');
+  });
+});

@@ -1,3 +1,4 @@
+import {activityFacts418,referenceFacts418} from '../scientific/evolved-host-ct0-418';
 import {
   DiscoveryState,
   type DiscoveryStateValue,
@@ -946,6 +947,7 @@ function primaryComponentCard(
       spectral.color.hex,
     facts: Object.freeze([
       ...stellarPhysicalFacts(physical, lifetime),
+      ...activityFacts418(StellarGenerator.generateActivityProfile(system.generationKey,system.locator,physical,lifetime)),
       ...compact.facts,
     ]),
     compactVisual: compact.visual,
@@ -1011,7 +1013,7 @@ function compactPrimaryDetails(
         fact('Remanente compacto', 'Agujero negro estelar'),
         fact('Masa del remanente (estimada)', `${formatNumber(blackHole.massSolar)} M☉`),
         fact('Radio de Schwarzschild (referencia)', `${formatNumber(blackHole.schwarzschildRadiusKm)} km`),
-        fact('Canal de formación', blackHole.formationChannel.name),
+        fact('Canal de formación (modelo)', blackHole.formationChannel.name==='DIRECT_COLLAPSE'?'Colapso directo':'Colapso del núcleo con material de retorno'),
         fact('Edad del remanente (estimada)', formatStellarAge(blackHole.ageSinceFormationBillionYears)),
       ]),
       visual: blackHole === null ? null : compactObjectScientificVisual('BLACK_HOLE'),
@@ -1046,7 +1048,7 @@ function compactPrimaryDetails(
         fact('Masa del remanente (estimada)', `${formatNumber(neutron.massSolar)} M☉`),
         fact('Radio material (estimado)', `${formatNumber(neutron.radiusKm)} km`),
         fact('Compacidad GM/Rc² (aproximada)', formatNumber(neutron.compactness)),
-        fact('Canal de formación', neutron.formationChannel.name),
+        fact('Canal de formación (modelo)', neutron.formationChannel.name==='IRON_CORE_COLLAPSE'?'Colapso del núcleo de hierro':'Colapso por captura electrónica'),
         fact('Edad del remanente (estimada)', formatStellarAge(neutron.ageSinceFormationBillionYears)),
         ...subtypeFacts,
       ]),
@@ -1079,7 +1081,7 @@ function stellarPhysicalFacts(
       `${formatNumber(physical.luminositySolar)} L☉`,
     ),
     fact(
-      'Temperatura efectiva',
+      'Temperatura efectiva de referencia',
       `${Math.round(physical.effectiveTemperatureKelvin)} K`,
     ),
     fact(
@@ -1088,6 +1090,7 @@ function stellarPhysicalFacts(
         lifetime.ageBillionYears,
       ),
     ),
+    ...referenceFacts418(physical,lifetime),
   ]);
 }
 

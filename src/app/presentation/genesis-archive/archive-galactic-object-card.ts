@@ -1794,6 +1794,7 @@ function buildPhysicalCard(
           ),
         ];
 
+      facts.push(fact('Estado del remanente', 'Propiedades modeladas en el estado actual; sin expansión temporal ni explosión simulada durante la exploración.'));
       if (
         confirmed
       ) {

@@ -4,6 +4,7 @@
  * inspeccionamos su superficie. No altera materiales, geometría ni cielo.
  */
 import * as THREE from 'three';
+import type {StarvisFamily} from '../system/system-scene-star-visual-profile-starvis1';
 import {colsurfN2HF7SourceGain} from './colsurf-n2-hf6-cloud-light';
 
 export interface ColsurfN2IlluminatingSource {
@@ -15,6 +16,7 @@ export interface ColsurfN2IlluminatingSource {
   readonly physicallyResolved?:boolean;
   readonly angularRadiusRadians?:number;
   readonly sourceStarColorHex?:string;
+  readonly sourceStarvisFamily?:StarvisFamily;
   readonly atmosphereDirect404?:number;
   readonly atmosphereColor404?:readonly [number,number,number];
   readonly transmission01?:number;
@@ -211,12 +213,13 @@ export function colsurfN2CreateStellarHorizonGate(
       // seguía revelando las rocas. Conservar su intensidad sólo de día.
       const twilight=localUp===null?1:(colsurfN2HF7Exposure(localUp,active)??
         colsurfN2TwilightDiffuseTransmission(localUp,active));
-      mixture.setRGB(0,0,0);let chromaWeight=0;
+      mixture.setRGB(0,0,0);let chromaWeight=0,warmWeight418=0;
       if(localUp!==null)for(const source of active){
         if(source.physicallyResolved===false||!/^#[0-9a-f]{6}$/i.test(source.sourceStarColorHex??''))continue;
         const weight=(source.weight01??1)*colsurfN2TwilightDiffuseTransmission(localUp,[source])*clamp01(source.diffuseTransmissionHF16??source.transmission01??1);
         if(!Number.isFinite(weight)||weight<=0)continue;
         tint.set(source.sourceStarColorHex!).multiplyScalar(weight);mixture.add(tint);chromaWeight+=weight;
+        if(source.sourceStarvisFamily==='BROWN_DWARF'||source.sourceStarvisFamily==='RGB'||source.sourceStarvisFamily==='AGB'||(source.sourceStarvisFamily==='SUPERGIANT'&&tint.r>tint.b))warmWeight418+=weight;
       }
       if(chromaWeight>0)mixture.multiplyScalar(1/chromaWeight);
       ambient.forEach((light,index)=>{
@@ -225,7 +228,21 @@ export function colsurfN2CreateStellarHorizonGate(
           COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX +
           Math.max(0,saved-COLSURF_N2_DEEP_NIGHT_AMBIENT_MAX)*twilight;
         light.color.copy(originalSky[index]!);light.groundColor.copy(originalGround[index]!);
-        if(localUp!==null&&chromaWeight>0){light.color.multiply(mixture);light.groundColor.multiply(mixture);}
+        if(localUp!==null&&chromaWeight>0){
+          light.color.multiply(mixture);light.groundColor.multiply(mixture);
+          // 41.8: a blue inspection hemisphere is not a second emitter.
+          // For the calibrated evolved/substellar contribution preserve the
+          // stellar RGB ratios while retaining the existing diffuse power.
+          const blend=clamp01(warmWeight418/chromaWeight);
+          const peak=Math.max(mixture.r,mixture.g,mixture.b);
+          if(blend>0&&peak>1e-12){
+            for(const color of [light.color,light.groundColor]){
+              const existingPeak=Math.max(color.r,color.g,color.b);
+              tint.copy(mixture).multiplyScalar(existingPeak/peak);
+              color.lerp(tint,blend);
+            }
+          }
+        }
         // No alterar la iluminación orbital persistida.
       });
     },

@@ -1,4 +1,5 @@
 import {auditPlanetSurfaceWaterPersistenceV3, type PlanetWaterPersistenceAuditStatus} from '../planet-detail/planet-surface-water-persistence-audit-v3';
+import {stellarLightPresentationSTARVIS2R3} from '../system/system-scene-starvis2r3-contract';
 import {stellarVisualIdentitySURF2,type StellarVisualIdentitySURF2} from '../system/system-scene-stellar-visual-surf2';
 import {planetEnvironmentFacts396,moonEnvironmentFacts396,sceneSnowStarDirectionHF4} from '../environment/environment-facts-396';
 import type {EnvironmentFacts396} from '../environment/regional-environment-396';
@@ -1223,7 +1224,9 @@ export function buildPreviewStellarLightSourcesVISSURF6(
         x: dx / length, y: dy / length, z: dz / length,
         flux, isOrbitalHost: orbitalHomeStarIds.has(star.id),
         sourceStarId:star.id,
-        sourceStarColorHex:star.colorHex,
+        sourceStarColorHex:star.colorHex === undefined && star.starvisFamily === undefined ? undefined :
+          stellarLightPresentationSTARVIS2R3({colorHex:star.colorHex??'#ffffff',family:star.starvisFamily,
+            effectiveTemperatureKelvin:star.sourceEffectiveTemperatureKelvin}).colorHex,
         sourceRadiusSolar:star.sourceRadiusSolar??null,
         sourceLuminositySolar:star.sourceLuminositySolar??null,
         sourceStarvisFamily:star.starvisFamily,

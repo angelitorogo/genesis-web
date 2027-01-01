@@ -1,3 +1,5 @@
+import {activityFacts418,referenceFacts418} from '../scientific/evolved-host-ct0-418';
+import {StellarGenerator} from '../../simulation/stellar/stellar-generator';
 import { ArchiveStellarSystemKnowledgeLevel,
   type ArchiveStellarSystemCardModel,
   type ArchiveStellarSystemComponentCardModel,
@@ -31,9 +33,11 @@ function componentCard(host: GeneratedSingleHost, parentTitle: string, v3: boole
       fact('Masa de referencia', `${format(host.physical.initialMassSolar)} M☉`),
       fact('Radio de referencia', `${format(host.physical.radiusSolar)} R☉`),
       fact('Luminosidad de referencia', `${format(host.physical.luminositySolar)} L☉`),
-      fact(v3 ? 'Temperatura efectiva de referencia (no CT-0)' : 'Temperatura efectiva',
+      fact(v3 ? 'Temperatura efectiva de referencia (no CT-0)' : 'Temperatura efectiva de referencia',
         `${Math.round(host.physical.effectiveTemperatureKelvin)} K`),
       fact('Edad estelar', `${format(host.lifetime.ageBillionYears)} miles de millones de años`),
+      ...referenceFacts418(host.physical,host.lifetime),
+      ...activityFacts418(StellarGenerator.generateActivityProfile(host.internalGenerationKey,host.stellarSystem.locator,host.physical,host.lifetime)),
       fact('Planetas circumestelares', String(host.planets.length)),
       fact('Lunas relevantes', String(host.moonSystems.reduce((sum, system) => sum + system.relevantMoonCount, 0))),
     ]),

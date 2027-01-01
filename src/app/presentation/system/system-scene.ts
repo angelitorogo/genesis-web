@@ -5563,10 +5563,13 @@ class ThreeSystemSceneRuntime
     glare.name =
       `${star.label} diffraction glare`;
 
-    // A view-facing optical plane can cross the sphere's silhouette off-axis.
-    // Mask only its own disk; all exterior artwork and depth tests stay intact.
+    // 41.8-HF3: use the same soft-limb masking path everywhere, but give
+    // ordinary stars a slightly stronger raster overlap than white dwarfs so
+    // the additive envelope fully hides the dark contour without changing the
+    // star's established colour, glare or geometry.
+    const stellarLimbInset = star.starvisFamily === 'WHITE_DWARF' ? 1 : 1.9;
     for (const layer of [corona, bloom, aureole, glare]) {
-      bindStellarExteriorOpticsSURF2HF1(layer, photosphere, 1);
+      bindStellarExteriorOpticsSURF2HF1(layer, photosphere, 1, true, stellarLimbInset);
     }
 
     const visualIlluminator = stellarLightPresentationSTARVIS2R3({

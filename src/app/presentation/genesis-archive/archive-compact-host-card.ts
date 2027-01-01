@@ -1,3 +1,4 @@
+import {compactFacts418} from '../scientific/evolved-host-ct0-418';
 import {compactHostVisualSampleIndex} from '../system/compact-host-visual-identity';
 import { compactActivity417, radiationBasis417 } from '../scientific/nonconventional-worlds-417';
 import { CompactHostEnvironmentEngine } from '../../simulation/planetary/compact-host-environment-engine';
@@ -33,6 +34,7 @@ export function compactHostStellarCard(
     fact('Régimen actual', compactActivity417(host.scientificState.activityRegime)),
     fact('Carácter físico', isBlackHole ? (host.scientificState.accretionLuminositySolar !== null && host.scientificState.accretionLuminositySolar > 0 ? 'Sin fotosfera; acreción bolométrica modelada' : 'Sin fotosfera; acreción no acreditada') : 'Objeto compacto; espectro y dosis de partículas no resueltos'),
     fact('Emisión de referencia', radiationBasis417(CompactHostEnvironmentEngine.resolveHostRadiation(host))),
+    ...compactFacts418(host.type,host.scientificState),
   ];
   if (host.scientificState.rotationPeriodSeconds !== null) facts.push(
     fact('Período de rotación', `${host.scientificState.rotationPeriodSeconds.toLocaleString('es-ES', {maximumSignificantDigits:5})} s`));
