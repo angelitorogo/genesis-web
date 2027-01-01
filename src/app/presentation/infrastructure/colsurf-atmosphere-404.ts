@@ -1,4 +1,5 @@
 import {aerialDistance39} from './surface-aerial-camera-39';
+import {normalizedGases419} from '../scientific/atmospheric-extremes-419';
 import {AtmosphereGas} from '../../domain/planetary/atmosphere-gas';
 import {skyAtmosphereFrame404,type SkyAtmosphereFrame404,type SkyAtmosphere404,type SkyAerosols404} from '../../simulation/astronomy/sky-atmosphere-404';
 import {buildAtmosphereOpticalScienceV1} from '../system/system-scene-atmosphere-optical-science';
@@ -13,7 +14,7 @@ const nonnegative=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(
  * retention flags are not retained pressure or measured aerosol opacity.
  * The old visual profile remains authoritative when the column is unresolved. */
 export function colsurfAtmosphere404(env:Colsurf3Environment,radiusMeters:number|null,
-  surface?:SystemScenePlanetSurfacePresentationSnapshot|null,gravity?:number|null,
+  surface?:Pick<SystemScenePlanetSurfacePresentationSnapshot,'solidSurfaceAvailable'|'retainedSurfacePressurePascal'|'retainedGasComposition'|'meanSurfaceTemperatureKelvin'>|null,gravity?:number|null,
   referenceFlux?:number|null,temperature?:number|null,explicitAerosols?:SkyAerosols404|null):ColsurfAtmosphere404 {
   const pressure=nonnegative(env.pressurePascal)?env.pressurePascal:null;
   const radius=positive(radiusMeters)?radiusMeters:null;
@@ -77,4 +78,11 @@ export function colsurfAtmosphereFrames404HF1(column:SkyAtmosphere404,heightMete
   const physical=skyAtmosphereFrame404(column,heightMeters,density01);
   const height=colsurfInspectionHeight404HF1(column,physical.heightMeters,footprintScene,bodyRadiusScene,freeEyeScene);
   return {physical,inspection:height===physical.heightMeters?physical:skyAtmosphereFrame404(column,height,density01)};
+}
+
+/** No conditional lunar gas or parent atmosphere may enter this adapter. */
+export function lunarOpticalColumn419(facts:import('../environment/regional-environment-396').EnvironmentFacts396|undefined){
+  if(facts?.pressureBasis!=='MODELED'||!positive(facts.pressurePa)||facts.pressurePa<100||!positive(facts.gravity)||!facts.lunarMolecularGases419)return null;
+  const gases=normalizedGases419(facts.lunarMolecularGases419);if(!gases)return null;
+  return {solidSurfaceAvailable:true,retainedSurfacePressurePascal:facts.pressurePa,retainedGasComposition:gases,meanSurfaceTemperatureKelvin:facts.temperatureK};
 }

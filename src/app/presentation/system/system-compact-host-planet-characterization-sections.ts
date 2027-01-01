@@ -1,3 +1,4 @@
+import { atmosphericFields419, magneticFields419 } from '../scientific/atmospheric-extremes-419';
 import { compactFluxNote417, compactParticles417 } from '../scientific/nonconventional-worlds-417';
 import { AtmosphereGas } from '../../domain/planetary/atmosphere-gas';
 import { atmospherePressureRegimeForSurfacePressurePascal, AtmospherePressureRegime } from '../../domain/planetary/atmosphere-pressure-regime';
@@ -142,6 +143,7 @@ export function compactHostPlanetScientificSections(planet:CompactHostPlanet,
       field('Condensación criogénica / límites',c.surfaceTemperatureScenarioK===null?'No evaluable sin temperatura':
         c.surfaceTemperatureScenarioK<85?'Extrapolación por debajo de puntos triples':'Escenario multiespecie',cryogenicNote),
       field('Erosión por viento/partículas','No cuantificada; requiere espectro y presión del viento'),
+      ...atmosphericFields419({pressure:c.atmosphericPressurePa,temperature:c.surfaceTemperatureScenarioK,gravity:9.80665*planet.massEarth/planet.radiusEarth**2,gases:c.atmosphericGasMoleFractions?.map(g=>({gas:g.gas,moleFraction01:g.fraction01}))??null,conditional:true}),
     ]),
     section('climate','Clima','Balance radiativo y columna multiespecie, sin convertir imágenes ilustrativas en energía física.',[
       field('Balance radiativo del anfitrión',c.climateAssessment==='CONDITIONAL_REFERENCE'?'Escenario modelado':'No resuelto: emisión física ausente'),
@@ -182,6 +184,7 @@ export function compactHostPlanetScientificSections(planet:CompactHostPlanet,
       field('Magnetosfera','No evaluable','Falta presión de viento, geometría del campo y entorno de partículas.'),
       field('Protección magnetosférica',index(c.magneticProtectionIndex01),
         'Sin espectro completo ni presión de viento, no afirma blindaje real.'),
+      ...magneticFields419({dynamoPotentialIndex01:c.dynamoIndex01,intrinsicMagneticFieldIndex01:c.magneticFieldIndex01,magnetosphericProtectionIndex01:c.magneticProtectionIndex01}),
     ]),
     section('moons','Lunas','El modelo 31.2 no genera lunas ni permite deducir su ausencia física.',[
       field('Lunas modeladas','Ninguna (población no simulada)'),

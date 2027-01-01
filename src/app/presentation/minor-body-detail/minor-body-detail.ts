@@ -1,3 +1,4 @@
+import { GenesisFieldInfo } from '../../ui/components/genesis-field-info/genesis-field-info';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -48,6 +49,7 @@ import {
     true,
 
   imports: [
+    GenesisFieldInfo,
     GenesisScreen,
     RouterLink,
     ScientificBodyPreview,

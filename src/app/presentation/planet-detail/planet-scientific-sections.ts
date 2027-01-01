@@ -1,3 +1,4 @@
+import { atmosphericFields419, magneticFields419 } from '../scientific/atmospheric-extremes-419';
 import { satellitePopulationFields416, ringDiagnosticFields416, satelliteSizeFields416 } from '../scientific/satellite-architecture-416';
 import type { SystemScenePlanetRingPresentationV1 } from '../system/system-scene-planet-special-presentation';
 import { PLANET_RARITY_V1_METAL_RICH_MIN_FRACTION_OF_SOLIDS01, PLANET_RARITY_V1_VOLATILE_RICH_MIN_ICE_BEARING_FRACTION_OF_SOLIDS01 } from '../../domain/planetary/planet-rarity-assessment';
@@ -723,6 +724,7 @@ function atmosphereSection(
           'El escenario físico actual no permite acreditar vegetación estable, fauna aerobia avanzada ni civilización. No se inventa oxígeno ni presión.'),
       ] : []),
       ...atmosphereClosureFieldsPRE3306(atmosphere.closurePRE3306 ?? null),
+      ...atmosphericFields419({pressure:atmosphere.isVacuum?0:atmosphere.retainedSurfacePressurePascal,temperature:detail.climate.meanSurfaceTemperatureKelvin,gravity:detail.general.surfaceGravityMetersPerSecondSquared,gases:atmosphere.retainedGasComposition,deep:deepEnvelope}),
     ],
   );
 }
@@ -903,6 +905,7 @@ function geologySection(
         'Índices de campo / protección magnetosférica',
         `${formatNormalizedIndex(geology.intrinsicMagneticFieldIndex01)} / ${formatNormalizedIndex(geology.magnetosphericProtectionIndex01)}`,
       ),
+      ...magneticFields419(geology),
       ...geoChemicalFieldsPRE3307(detail.geochemistryPRE3307 ?? null),
     ],
   );

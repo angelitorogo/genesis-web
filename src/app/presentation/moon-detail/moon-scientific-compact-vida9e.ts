@@ -1,3 +1,4 @@
+import { ATMOSPHERIC_LABELS419 } from '../scientific/atmospheric-extremes-419';
 import type { MoonScientificSectionsModel, MoonScientificSectionModel, MoonScientificFieldModel, MoonScientificSectionId } from './moon-scientific-sections';
 
 /** VIDA.9e: selección de PRESENTACIÓN. No recalcula ni altera los modelos lunares.
@@ -31,6 +32,7 @@ const DEFINITIONS: readonly CompactDefinition[] = [
     field('Atmósfera'), field('Presión superficial atmosférica (balance físico)','Presión superficial'),
     field('Presión superficial atmosférica (escenario)','Presión superficial (escenario)'),
     field('Composición gaseosa candidata','Composición gaseosa (escenario)'),
+    ...ATMOSPHERIC_LABELS419.map(label=>field(label,undefined,true)),
   ]},
   { id:'radiation', title:'Radiación', summary:'Exposición y protección radiativa.', selections:[
     field('Exposición ionizante y protección'),

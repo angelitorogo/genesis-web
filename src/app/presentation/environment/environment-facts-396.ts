@@ -69,7 +69,7 @@ export function moonEnvironmentFacts396(target:MoonScientificResolvedTarget,host
  const p=vacuum?0:physical;
  const partials=balance?.physicalPartialPressuresPascal??[];
  const gas=physical!==null&&physical>0?(partials.length?partials.map(s=>({gas:s.gas,moleFraction01:s.pressurePascal/physical})):independent?.sourceKind==='INDEPENDENT_MASS_AND_FLUXES'?independent.gasResults.map(s=>({gas:s.gas,moleFraction01:s.partialPressurePascal/physical})):[]):[];
- return Object.freeze({temperatureK:number(e.estimatedSurfaceTemperatureKelvin),referenceInsolationEarth:number(e.referenceMeanInsolationEarth),tiltDegrees:number(v.spin.axialTiltDegrees),pressurePa:p,
+ return Object.freeze({...(physical!==null&&physical>=100&&gas.length&&independent?.regime!=='EXOSPHERE'?{lunarMolecularGases419:Object.freeze(gas)}:{}),temperatureK:number(e.estimatedSurfaceTemperatureKelvin),referenceInsolationEarth:number(e.referenceMeanInsolationEarth),tiltDegrees:number(v.spin.axialTiltDegrees),pressurePa:p,
   pressureBasis:vacuum?'VACUUM':p!==null?'MODELED':'UNKNOWN',gravity:number(d.general.surfaceGravityEarth*9.80665),radiusEarth:d.general.radiusEarth,
   redistribution01:vacuum?0:p!==null?p/(p+25000):null,eccentricity:null,spinHours:number(d.tides.rotationPeriodHours),seasonalK:null,diurnalK:null,heatCapacity:heatCapacity(gas),
   waterVapor01:gas.length?gas.find(s=>s.gas==='WATER_VAPOR')?.moleFraction01??0:null,persistentWater:null,liquidCoverage01:number(v.presentationLiquidCoverage01),tidalHeating01:number(d.tides.tidalHeatingIndex01),
@@ -94,7 +94,7 @@ export function sceneMoonSnowFactsHF4(moon:import('../../domain/planetary/releva
  const physical=independent?.sourceKind==='INDEPENDENT_MASS_AND_FLUXES'?number(independent.surfacePressurePascal):null;
  const vacuum=e.atmosphereRegime==='NONE'&&!e.hasAtmosphere&&physical===null,p=vacuum?0:physical;
  const gas=physical!==null&&physical>0&&independent?.sourceKind==='INDEPENDENT_MASS_AND_FLUXES'?independent.gasResults.map(s=>({gas:s.gas,moleFraction01:s.partialPressurePascal/physical})):[];
- return Object.freeze({temperatureK:number(e.estimatedSurfaceTemperatureKelvin),referenceInsolationEarth:number(e.sourceReferenceMeanInsolationEarth),tiltDegrees:null,pressurePa:p,
+ return Object.freeze({...(physical!==null&&physical>=100&&gas.length&&independent?.regime!=='EXOSPHERE'?{lunarMolecularGases419:Object.freeze(gas)}:{}),temperatureK:number(e.estimatedSurfaceTemperatureKelvin),referenceInsolationEarth:number(e.sourceReferenceMeanInsolationEarth),tiltDegrees:null,pressurePa:p,
   pressureBasis:vacuum?'VACUUM':p!==null?'MODELED':'UNKNOWN',gravity:number(moon.physicalProperties.surfaceGravityEarth*9.80665),radiusEarth:moon.physicalProperties.radiusEarth,
   redistribution01:vacuum?0:p!==null?p/(p+25000):null,eccentricity:null,spinHours:number(moon.rotationPeriodHours),seasonalK:null,diurnalK:null,heatCapacity:heatCapacity(gas),
   waterVapor01:gas.length?gas.find(s=>s.gas==='WATER_VAPOR')?.moleFraction01??0:null,persistentWater:null,liquidCoverage01:number(liquidCoverage01),tidalHeating01:number(moon.tidalState.tidalHeatingIndex01),tides:[],rotation:moon.isTidallyLocked?'PLANET_LOCKED':'FREE',sourceCount:0,biology:null,surfaceLife:null,subsurfacePotential:null});

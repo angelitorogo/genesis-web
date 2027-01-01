@@ -1,3 +1,4 @@
+import { atmosphericFields419 } from '../scientific/atmospheric-extremes-419';
 import { satelliteOrbitFields416, satelliteSizeFields416 } from '../scientific/satellite-architecture-416';
 import { lunarContinuityFieldsPRE3309 } from '../scientific/environmental-continuity-fields-pre33-09';
 import { geoChemicalFieldsPRE3307 } from '../scientific/geochemistry-fields-pre33-07';
@@ -974,8 +975,21 @@ function atmosphereSection(
       }),
       ...lunarAtmosphereBalanceFieldsPRE3306(environment.atmosphereBalancePRE3306 ?? null),
       ...lunarTransversalAtmosphereFieldsPRE3306(environment.atmosphereClosurePRE3306 ?? null),
+      ...lunarColumnFields419(target),
     ],
   );
+}
+
+/** Prefer independent pressure and partial pressures over the conditional scenario. */
+function lunarColumnFields419(target:MoonScientificResolvedTarget) {
+  const e=target.detail.environment,a=e.atmosphereAssessment,b=e.atmosphereBalancePRE3306;
+  const independent=a?.physicalBalance32F1?.sourceKind==='INDEPENDENT_MASS_AND_FLUXES'?a.physicalBalance32F1:null;
+  const physical=b?.physicalSurfacePressurePascal??independent?.surfacePressurePascal??null;
+  const partials=b?.physicalPartialPressuresPascal??[];
+  const scenario=physical===null&&a?.pressureBasis==='CONDITIONAL_SCENARIO';
+  const p=physical??(scenario?a?.estimatedSurfacePressurePascal??null:null);
+  const gases=physical!==null&&physical>0?(partials.length?partials.map(s=>({gas:s.gas,moleFraction01:s.pressurePascal/physical})):independent?.gasResults.map(s=>({gas:s.gas,moleFraction01:s.partialPressurePascal/physical}))??null):scenario?a?.species??null:null;
+  return atmosphericFields419({pressure:p,temperature:e.estimatedSurfaceTemperatureKelvin,gravity:target.detail.general.surfaceGravityEarth*9.80665,gases,conditional:scenario});
 }
 
 /** PRE-33.06: one additional diagnostic within the existing Atmosphere section. */

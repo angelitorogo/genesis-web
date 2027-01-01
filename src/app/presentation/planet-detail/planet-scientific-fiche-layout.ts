@@ -1,3 +1,4 @@
+import { ATMOSPHERIC_LABELS419, MAGNETIC_LABELS419 } from '../scientific/atmospheric-extremes-419';
 import {
   type PlanetScientificFieldModel,
   type PlanetScientificSectionModel,
@@ -25,7 +26,7 @@ export const PLANET_FICHE_FIELD_LAYOUT = Object.freeze({
   ],
   atmosphere: [
     'Régimen potencial inicial', 'Régimen gaseoso actual', 'Presión superficial gaseosa',
-    'Densidad de referencia', 'Composición dominante', 'Efecto invernadero', 'Estado atmosférico',
+    'Densidad de referencia', 'Composición dominante', 'Efecto invernadero', 'Estado atmosférico', ...ATMOSPHERIC_LABELS419,
   ],
   climate: [
     'Temperatura de equilibrio', 'Temperatura superficial media', 'Calentamiento invernadero',
@@ -34,7 +35,7 @@ export const PLANET_FICHE_FIELD_LAYOUT = Object.freeze({
   ],
   geology: [
     'Régimen geológico', 'Vulcanismo', 'Tectónica', 'Índice de retención de calor interno',
-    'Campo magnético', 'Magnetosfera',
+    'Campo magnético', 'Magnetosfera', ...MAGNETIC_LABELS419,
   ],
 } as const);
 
@@ -113,7 +114,7 @@ export function unifyPlanetFicheSections(
     if (!isEditableSection(section.id)) {
       return Object.freeze({ ...section, ...meta });
     }
-    const fields = PLANET_FICHE_FIELD_LAYOUT[section.id].map(label => {
+    const fields: PlanetScientificFieldModel[] = PLANET_FICHE_FIELD_LAYOUT[section.id].map(label => {
       const source = findField(section.fields, label);
       return Object.freeze({
         label,
@@ -122,7 +123,7 @@ export function unifyPlanetFicheSections(
       });
     });
     // VIDA.9b: keep the scientific engines untouched, but publish only the
-    // approved compact fields. Extended PRE-33 diagnostics live in their own
+    // approved compact fields plus the explicitly approved 41.9 diagnostics. Extended PRE-33 diagnostics live in their own
     // scientific contracts; they are not pasted back into this game-facing fiche.
     return Object.freeze({ ...section, ...meta, fields: Object.freeze(fields) });
   }));

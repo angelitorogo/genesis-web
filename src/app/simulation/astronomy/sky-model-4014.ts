@@ -60,8 +60,9 @@ export function skyModel4014(input:SkyInput401,channels:SkyChannelsInput4014={})
  * controls the emitting auroral layers. Neither channel is irradiance.
  * Keep magnetic orientation and shader coordinates in the per-view adapter. */
 export function skyOpticalChannels4014(input:AtmospherePhenomena4013,referenceColumn:number|null|undefined,body:AuroraBody4013|null|undefined,auroraEnabled:boolean){
- const state=atmosphericPhenomena4013(input);
- const auroraInput={...input,column:referenceColumn??input.column};
+ const enriched={...input,hydrogen:body?.hydrogen??input.hydrogen??0};
+ const state=atmosphericPhenomena4013(enriched);
+ const auroraInput={...enriched,column:referenceColumn??input.column};
  const profile=auroraEnabled?auroraProfile4013(auroraInput,body):null;
  return {state,auroraInput,profile,resolution:'ESTIMATED' as const,galaxyResolution:'RECONSTRUCTED' as const};
 }

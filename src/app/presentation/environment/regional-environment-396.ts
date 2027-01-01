@@ -9,6 +9,8 @@ export type Direction396=readonly [number,number,number];
 export type HabitatSpecies396=Pick<Vida6Species,'habitat'|'nutrition'|'group'>;
 export interface TideSource396 {readonly id:string;readonly massEarth:number;readonly distanceKm:number;readonly eccentricity?:number;readonly fixedDirection?:Direction396}
 export interface EnvironmentFacts396 {
+ /** Independent lunar gas column only; never conditional candidate chemistry. */
+ readonly lunarMolecularGases419?:readonly {readonly gas:string;readonly moleFraction01:number}[];
  readonly temperatureK:number|null;readonly referenceInsolationEarth:number|null;readonly tiltDegrees:number|null;
  readonly pressurePa:number|null;readonly gravity:number|null;readonly radiusEarth:number;
  readonly redistribution01:number|null;readonly eccentricity:number|null;readonly spinHours:number|null;

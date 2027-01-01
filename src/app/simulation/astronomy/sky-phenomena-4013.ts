@@ -2,7 +2,7 @@
 export type SkyVec4013=readonly [number,number,number];
 export interface GalaxySky4013 {readonly seed:string;readonly morphology:string;readonly x:number;readonly y:number;readonly flattening:number;readonly concentration:number;readonly asymmetry:number}
 export interface MagneticSky4013 {readonly field:number;readonly wind:number}
-export interface AtmospherePhenomena4013 {readonly pressure:number|null;readonly temperature:number|null;readonly molecular:boolean;readonly column:number;readonly oxygen:number;readonly nitrogen:number;readonly water:number;readonly cloud:number;readonly magnetic:MagneticSky4013|null;readonly activity:number|null;readonly latitude:number|null;readonly day:number;readonly night:number;readonly stellarElevation:number;readonly stellarTransmission:number;readonly irradiance:number|null}
+export interface AtmospherePhenomena4013 {readonly pressure:number|null;readonly temperature:number|null;readonly molecular:boolean;readonly column:number;readonly oxygen:number;readonly nitrogen:number;readonly hydrogen?:number;readonly water:number;readonly cloud:number;readonly magnetic:MagneticSky4013|null;readonly activity:number|null;readonly latitude:number|null;readonly day:number;readonly night:number;readonly stellarElevation:number;readonly stellarTransmission:number;readonly irradiance:number|null}
 export const PHENOMENA4013=['aurora','halo','refraction','airglow','galaxy'] as const;
 export type Phenomenon4013=typeof PHENOMENA4013[number];
 export type Options4013=Readonly<Record<Phenomenon4013,boolean>>;
@@ -45,7 +45,7 @@ export function atmosphericPhenomena4013(p:AtmospherePhenomena4013){
   const magnetic=!!p.magnetic&&finite(p.magnetic.field)&&p.magnetic.field>=.12&&finite(p.magnetic.wind)&&p.magnetic.wind>0;
   const latitude=finite(p.latitude)?Math.abs(p.latitude):0;
   const pulse=finite(p.day)? .55+.45*Math.sin(p.day*.37)**2:0;
-  const auroraCompatible=atmosphere&&magnetic&&finite(p.activity)&&activity>.02&&gases>.02&&finite(p.latitude);
+  const auroraCompatible=atmosphere&&magnetic&&finite(p.activity)&&activity>.02&&(gases>.02||unit(p.hydrogen??0)>.02)&&finite(p.latitude);
   const auroraBase=auroraCompatible?column*night*(1-cloud*.72)*smooth(34,68,latitude)*smooth(.02,.65,activity)*unit(Math.sqrt(p.magnetic!.wind)):0;
   /** Display-only auroral gain: improves visibility/colour separation without entering the physical lighting budget. */
   const aurora=auroraCompatible?unit(auroraBase*(0.82+.78*pulse)+auroraBase*auroraBase*.28):0;
@@ -70,6 +70,7 @@ export interface AuroraProfile4013 {
   readonly east:SkyVec4013;
   /** Independent potential visible emission channels: O, N, H. */
   readonly spectrum:SkyVec4013;
+  readonly hydrogenFraction419:number;
   readonly energy:number;
   readonly lowerKm:number;
   readonly upperKm:number;
@@ -95,7 +96,7 @@ export function auroraActivity4013(stars:readonly {activity:number|null|undefine
   return unit(sum/weights);
 }
 export function auroraProfile4013(p:AtmospherePhenomena4013,body:AuroraBody4013|null|undefined):AuroraProfile4013|null{
-  if(!body?.identity||!finite(body.radiusKm)||body.radiusKm<=0||!atmosphericPhenomena4013(p).auroraCompatible)return null;
+  if(!body?.identity||!finite(body.radiusKm)||body.radiusKm<=0||!atmosphericPhenomena4013({...p,hydrogen:body.hydrogen}).auroraCompatible)return null;
   const seed=hash4013(body.identity+'|AURORA-HF3'),field=unit(p.magnetic!.field),activity=unit(p.activity!);
   // Logarithmic compression retains differences above one Earth proxy.
   const wind=unit(Math.log1p(p.magnetic!.wind)/Math.log(101));
@@ -116,7 +117,7 @@ export function auroraProfile4013(p:AtmospherePhenomena4013,body:AuroraBody4013|
   const upperKm=Math.max(lowerKm*1.6,Math.min(body.radiusKm*.24,(230+85*(1-energy)+55*rnd(seed,2))*scale*pressureScale));
   const oval=(12+13*energy+5*(1-field)+4*rnd(seed,3))*Math.PI/180;
   const width=(2.0+2.6*energy+1.6*(1-field)+1.2*rnd(seed,4))*Math.PI/180;
-  return {pole,east,spectrum,energy,lowerKm,upperKm,oval,width,
+  return {pole,east,spectrum,hydrogenFraction419:unit(body.hydrogen),energy,lowerKm,upperKm,oval,width,
     shape:unit(.55*rnd(seed,5)+.28*energy+.17*(1-field)),
     fold:.014+.045*rnd(seed,6)+.025*energy,
     waves:2+Math.floor(5*rnd(seed,7)),filaments:45+Math.floor(85*rnd(seed,8)),
@@ -129,7 +130,7 @@ export function auroraMagneticLatitude4013(up:SkyVec4013,pole:SkyVec4013):number
 }
 export function auroraDisplay4013(p:AtmospherePhenomena4013,profile:AuroraProfile4013|null,magneticLatitude:number|null):number{
   if(!profile||!finite(p.day)||!finite(magneticLatitude)||Math.abs(magneticLatitude)>90)return 0;
-  const state=atmosphericPhenomena4013({...p,latitude:magneticLatitude,day:(auroraPhase4013(p.day,profile.speed)+profile.offset)/.37});
+  const state=atmosphericPhenomena4013({...p,hydrogen:p.hydrogen??profile.hydrogenFraction419,latitude:magneticLatitude,day:(auroraPhase4013(p.day,profile.speed)+profile.offset)/.37});
   // Mild optical compression only; no minimum emission, no extra lights.
   return Math.pow(state.aurora,.72)*(.76+.24*profile.energy);
 }
@@ -151,5 +152,14 @@ export function refraction4013(elevation:number,pressure:number|null,temperature
 /** No current snapshot contains either a resolved low-altitude gradient or a
  * calibrated diffuse orbital dust column. A belt/ring is not such a column. */
 export function unresolvedOptics4013():readonly {label:string;value:string}[]{
-  return [{label:'Espejismos',value:'No resueltos · falta gradiente térmico'},{label:'Luz zodiacal',value:'No resuelta · falta distribución de polvo'}];
+  return [{label:'Espejismos',value:'No resueltos · falta gradiente térmico'},{label:'Luz zodiacal',value:'No resuelta · falta distribución de polvo'},{label:'Arcoíris',value:'No resueltos · falta distribución de gotas líquidas'},{label:'Destello cromático',value:'No resuelto · falta dispersión refractiva espectral'}];
+}
+
+/** Differential refraction across an isolated resolved disc, in the same
+ * bounded Earth-like approximation. Only full discs above the horizon.
+ * Diagnostic only: do not deform the physical sphere or its eclipse mask. */
+export function refractionDisc419(elevation:number,radius:number,pressure:number|null,temperature:number|null,column:number):number|null {
+  if(!finite(elevation)||!finite(radius)||radius<=0||radius>.09||elevation-radius<0||elevation+radius>15*Math.PI/180||!finite(pressure)||pressure<=0||!finite(temperature)||temperature<=0||!finite(column)||column<=0)return null;
+  const bottom=refraction4013(elevation-radius,pressure,temperature,column),top=refraction4013(elevation+radius,pressure,temperature,column);
+  return Math.max(.5,Math.min(1,1+(top-bottom)/(2*radius)));
 }

@@ -1,3 +1,4 @@
+import { MAGNETIC_LABELS419 } from '../scientific/atmospheric-extremes-419';
 import { PLANET_FICHE_FIELD_LAYOUT, PLANET_FICHE_SECTION_METADATA, unifyPlanetFicheSections } from './planet-scientific-fiche-layout';
 import {
   planetRadiusKilometers, planetOrbitAuAndKilometers, planetRotationHoursAndDays,
@@ -97,7 +98,7 @@ describe('Planet fiche: unified ordinary and compact scientific presentation', (
     ]);
     expect(labels('geology')).toEqual([
       'Régimen geológico', 'Vulcanismo', 'Tectónica',
-      'Índice de retención de calor interno', 'Campo magnético', 'Magnetosfera',
+      'Índice de retención de calor interno', 'Campo magnético', 'Magnetosfera', ...MAGNETIC_LABELS419,
     ]);
     expect(labels('climate')).not.toContain('PRE-33.09 — Continuidad ambiental histórica');
   });

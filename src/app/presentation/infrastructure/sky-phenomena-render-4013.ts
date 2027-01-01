@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import {galaxyFrame4013,galaxyDisplayGain4013,type GalaxySky4013,type Options4013,DEFAULT_PHENOMENA4013} from '../../simulation/astronomy/sky-phenomena-4013';
 /** One additive, non-light-emitting sky shell per view; no render targets. */
 export function createPhenomenaShell4013(){
-  const u={pole:{value:new THREE.Vector3(0,1,0)},centre:{value:new THREE.Vector3(1,0,0)},up:{value:new THREE.Vector3(0,1,0)},magneticPole:{value:new THREE.Vector3(0,1,0)},magneticEast:{value:new THREE.Vector3(1,0,0)},auroraSpectrum:{value:new THREE.Vector3()},auroraHeights:{value:new THREE.Vector2()},auroraShape:{value:new THREE.Vector4()},auroraWaves:{value:new THREE.Vector4()},auroraObserver:{value:1},auroraEnergy:{value:0},sun:{value:new THREE.Vector3(0,1,0)},band:{value:0},width:{value:.2},radial:{value:0},disc:{value:1},asymmetry:{value:0},aurora:{value:0},halo:{value:0},airglow:{value:0},phase:{value:0},localSky:{value:0}};
+  const u={pole:{value:new THREE.Vector3(0,1,0)},centre:{value:new THREE.Vector3(1,0,0)},up:{value:new THREE.Vector3(0,1,0)},magneticPole:{value:new THREE.Vector3(0,1,0)},magneticEast:{value:new THREE.Vector3(1,0,0)},auroraSpectrum:{value:new THREE.Vector3()},auroraHeights:{value:new THREE.Vector2()},auroraShape:{value:new THREE.Vector4()},auroraWaves:{value:new THREE.Vector4()},auroraObserver:{value:1},auroraEnergy:{value:0},sun:{value:new THREE.Vector3(0,1,0)},band:{value:0},width:{value:.2},radial:{value:0},disc:{value:1},asymmetry:{value:0},aurora:{value:0},halo:{value:0},primaryHaloColor419:{value:new THREE.Vector3(1,1,1)},extraHalos419:{value:[new THREE.Vector4(),new THREE.Vector4()]},extraHaloColors419:{value:[new THREE.Vector3(1,1,1),new THREE.Vector3(1,1,1)]},airglow:{value:0},phase:{value:0},localSky:{value:0}};
   const geometry=new THREE.SphereGeometry(1,32,16);
   const material=new THREE.ShaderMaterial({uniforms:u,side:THREE.BackSide,transparent:true,depthTest:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
     vertexShader:`varying vec3 ray; void main(){ray=normalize((modelMatrix*vec4(position,1.0)).xyz-cameraPosition);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
     fragmentShader:`varying vec3 ray; uniform vec3 pole,centre,up,magneticPole,magneticEast,auroraSpectrum,sun; uniform float band,width,radial,disc,asymmetry,aurora,halo,airglow,phase,localSky,auroraObserver,auroraEnergy;
+    uniform vec3 primaryHaloColor419; uniform vec4 extraHalos419[2]; uniform vec3 extraHaloColors419[2];
     uniform vec2 auroraHeights; uniform vec4 auroraShape,auroraWaves;
     // HF4: continuous line-of-sight integration of the same HF3 emitting shell.
     // No new physical sources, heights, magnetic parameters or spectral channels.
@@ -125,6 +126,8 @@ export function createPhenomenaShell4013(){
     // Continuous noise in galactic coordinates, not screen coordinates: no seams or camera drift.
     float hashG(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     float noiseG(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hashG(i),hashG(i+vec2(1.,0.)),f.x),mix(hashG(i+vec2(0.,1.)),hashG(i+vec2(1.,1.)),f.x),f.y);}
+    vec3 halo419(vec3 d,vec3 sun,float halo){if(halo<=0.00001)return vec3(0.0);float a=acos(clamp(dot(d,sun),-1.0,1.0));float ring=exp(-pow(abs(a-0.384)/0.012,2.0));vec3 tangent=cross(up,sun);float l=length(tangent);if(l>0.001){tangent/=l;vec3 p1=normalize(sun*cos(0.384)+tangent*sin(0.384));vec3 p2=normalize(sun*cos(0.384)-tangent*sin(0.384));float p=max(dot(d,p1),dot(d,p2));ring+=0.8*exp(-(1.0-clamp(p,-1.0,1.0))/0.0007);}
+    return halo*ring*mix(vec3(0.68,0.79,1.0),vec3(1.0,0.62,0.32),1.0-smoothstep(0.37,0.39,a))*0.21;}
     void main(){vec3 d=normalize(ray);float h=dot(d,up);float horizon=mix(1.0,smoothstep(-0.02,0.07,h),localSky);float b=dot(d,pole);float core=max(0.0,dot(d,centre));
     vec3 c=vec3(0.0);
     if(band>0.00001){
@@ -144,8 +147,9 @@ export function createPhenomenaShell4013(){
       c=tint*band*density*clouds*(1.0+asymmetry*(n0-0.5)*0.24)*horizon;
     }
     if(aurora>0.00001){c+=auroraCurtainsHF4(d);}
-    if(halo>0.00001){float a=acos(clamp(dot(d,sun),-1.0,1.0));float ring=exp(-pow(abs(a-0.384)/0.012,2.0));vec3 tangent=cross(up,sun);float l=length(tangent);if(l>0.001){tangent/=l;vec3 p1=normalize(sun*cos(0.384)+tangent*sin(0.384));vec3 p2=normalize(sun*cos(0.384)-tangent*sin(0.384));float p=max(dot(d,p1),dot(d,p2));ring+=0.8*exp(-(1.0-clamp(p,-1.0,1.0))/0.0007);}
-    c+=halo*ring*mix(vec3(0.68,0.79,1.0),vec3(1.0,0.62,0.32),1.0-smoothstep(0.37,0.39,a))*0.21*horizon;}c+=vec3(0.15,0.45,0.24)*airglow*exp(-pow(abs(h-0.12)/0.14,2.0))*0.11*horizon;
+    c+=halo419(d,sun,halo)*primaryHaloColor419*horizon;
+    for(int i=0;i<2;i++){if(extraHalos419[i].w>0.00001)c+=halo419(d,extraHalos419[i].xyz,extraHalos419[i].w)*extraHaloColors419[i]*horizon;}
+    c+=vec3(0.15,0.45,0.24)*airglow*exp(-pow(abs(h-0.12)/0.14,2.0))*0.11*horizon;
     gl_FragColor=vec4(max(c,vec3(0)),1.0);}`});
   const mesh=new THREE.Mesh(geometry,material);mesh.name='40.13 Reconstrucción estadística y óptica';mesh.frustumCulled=false;mesh.renderOrder=-100;mesh.visible=false;
   let frame:ReturnType<typeof galaxyFrame4013>|null=null;
@@ -154,6 +158,6 @@ export function createPhenomenaShell4013(){
       mesh.position.copy(camera.getWorldPosition(new THREE.Vector3()));mesh.scale.setScalar(distance*.95);
       u.band.value=frame&&options.galaxy?galaxyDisplayGain4013(frame.strength,contrast):0;
       if(frame){u.pole.value.set(...frame.pole);u.centre.value.set(...frame.centre);if(orientation){u.pole.value.applyQuaternion(orientation);u.centre.value.applyQuaternion(orientation);}u.width.value=frame.width;u.radial.value=frame.radial;u.disc.value=frame.disc?1:0;u.asymmetry.value=frame.asymmetry;}
-      mesh.visible=u.band.value+u.aurora.value+u.halo.value+u.airglow.value>1e-5;
+      mesh.visible=u.band.value+u.aurora.value+u.halo.value+u.extraHalos419.value.reduce((sum,h)=>sum+h.w,0)+u.airglow.value>1e-5;
     },dispose(){mesh.removeFromParent();geometry.dispose();material.dispose();}};
 }

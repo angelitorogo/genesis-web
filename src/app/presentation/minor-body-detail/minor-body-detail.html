@@ -190,11 +190,12 @@
                       <dl class="minor-body-detail__section-facts">
                         @for (item of section.fields; track item.label) {
                           <div>
-                            <dt>{{ item.label }}</dt>
+                            <dt>{{ item.label }}
+                              @if (item.note; as note) {
+                                <genesis-field-info [label]="item.label" [note]="note" />
+                              }
+                            </dt>
                             <dd>{{ item.value }}</dd>
-                            @if (item.note) {
-                              <small>{{ item.note }}</small>
-                            }
                           </div>
                         }
                       </dl>

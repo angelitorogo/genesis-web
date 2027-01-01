@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
-import {colsurfAtmosphere404,colsurfAtmosphereFrames404HF1} from './colsurf-atmosphere-404';
+import {colsurfAtmosphere404,colsurfAtmosphereFrames404HF1,lunarOpticalColumn419} from './colsurf-atmosphere-404';
 import {aerialPose39,aerialAltitudeMetersHF4i} from './surface-aerial-camera-39';
 import {colsurfN2SafeEyeHeight} from './colsurf-n2-free-camera';
 import {colsurf4SkyProfile} from './colsurf4-colonial-atmosphere';
@@ -12,6 +12,7 @@ import {skyAtmosphereFrame404,skyAtmosphereRay404} from '../../simulation/astron
 import {buildAtmosphereOpticalScienceV1,atmosphereStellarContinuumV1} from '../system/system-scene-atmosphere-optical-science';
 import {AtmosphereGas} from '../../domain/planetary/atmosphere-gas';
 import type {Colsurf3Environment} from './colsurf3-colonial-geology';
+import type {EnvironmentFacts396} from '../environment/regional-environment-396';
 import {buildSystemScenePlanetSurfacePresentationV1} from '../system/system-scene-planet-surface-presentation';
 const env:Colsurf3Environment={moon:false,surfaceStyle:'rocky',iceCoverage01:.2,baseColorHex:'#999999',pressurePascal:101325,temperatureKelvin:288,
   atmospherePresent:true,atmosphereTintHex:'#7aa4d0',function:'RECONSTRUCTION',cloudCoverageFraction01:.8,
@@ -24,6 +25,23 @@ const surface=buildSystemScenePlanetSurfacePresentationV1({retainedSurfacePressu
 const optics=colsurfAtmosphere404(env,6371000,surface,9.80665,1,5772);
 const source=(x:number,y:number,weight01:number,id:string):ColsurfN1Source=>({x,y,z:0,weight01,sourceStarId:id,sourceStarColorHex:'#ffffff',physicallyResolved:true});
 describe('GENESIS 40.4 · consumidores atmosféricos compartidos',()=>{
+  it('41.9: una luna usa solo su columna gaseosa física y no la del planeta',()=>{
+    const facts:EnvironmentFacts396={
+      pressureBasis:'MODELED',pressurePa:20000,temperatureK:250,gravity:2,
+      radiusEarth:1700/6371,referenceInsolationEarth:null,tiltDegrees:null,
+      redistribution01:null,eccentricity:null,spinHours:null,seasonalK:null,diurnalK:null,
+      waterVapor01:null,persistentWater:null,liquidCoverage01:null,tidalHeating01:null,
+      tides:[],rotation:'LOCK_UNRESOLVED',sourceCount:1,biology:null,surfaceLife:null,
+      subsurfacePotential:null,lunarMolecularGases419:[{gas:AtmosphereGas.NITROGEN,moleFraction01:1}],
+    };
+    const column=lunarOpticalColumn419(facts)!;
+    expect(colsurfAtmosphere404({...env,moon:true,pressurePascal:20000,temperatureKelvin:250},1700000,column,2).column.status).toBe('MOLECULAR');
+    expect(colsurfAtmosphere404({...env,moon:true,pressurePascal:101325},1700000,column,2).column.status).toBe('UNRESOLVED');
+    expect(lunarOpticalColumn419({...facts,pressureBasis:'UNKNOWN'})).toBeNull();
+    expect(lunarOpticalColumn419({...facts,lunarMolecularGases419:undefined})).toBeNull();
+    expect(lunarOpticalColumn419({...facts,pressurePa:10})).toBeNull();
+  });
+
   it('reutiliza exactamente ATM-VIS y mantiene el tinte explícito',()=>{
     const science=buildAtmosphereOpticalScienceV1({columnKind:'SOLID_SURFACE',retainedGasComposition:composition,retainedSurfacePressurePascal:101325,
       meanSurfaceTemperatureKelvin:288,surfaceGravityMetersPerSecondSquared:9.80665,referenceBolometricFluxEarth:1,stellarEffectiveTemperatureKelvin:5772});

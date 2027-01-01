@@ -11,6 +11,8 @@ describe('GENESIS 40.13 · recursos y paridad del fondo',()=>{
     const disposeGeometry=vi.spyOn(a.mesh.geometry,'dispose'),disposeMaterial=vi.spyOn(a.mesh.material,'dispose');
     a.update(camera,10,1,null);b.update(camera,10,0,null);expect(a.mesh.visible).toBe(true);expect(a.uniforms.band.value).toBeCloseTo(galaxyDisplayGain4013(galaxyFrame4013(galaxy).strength,1));expect(b.uniforms.band.value).toBe(0);expect(b.mesh.visible).toBe(false);expect(a.mesh.material.depthWrite).toBe(false);expect(scene.children.every(x=>!(x instanceof THREE.Light))).toBe(true);
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),1);a.update(camera,10,1,q);expect(a.uniforms.pole.value.distanceTo(b.uniforms.pole.value)).toBeGreaterThan(0);
+    expect(a.uniforms.extraHalos419.value).not.toBe(b.uniforms.extraHalos419.value);
+    a.uniforms.extraHalos419.value[0]!.w=.2;a.update(camera,10,0,null,{...DEFAULT_PHENOMENA4013,galaxy:false});expect(a.mesh.visible).toBe(true);expect(b.uniforms.extraHalos419.value[0]!.w).toBe(0);
     a.dispose();expect(disposeGeometry).toHaveBeenCalledOnce();expect(disposeMaterial).toHaveBeenCalledOnce();expect(scene.children).toEqual([b.mesh]);b.dispose();
   });
   it('la misma reconstrucción se conserva al mover el observador y apagar los efectos',()=>{

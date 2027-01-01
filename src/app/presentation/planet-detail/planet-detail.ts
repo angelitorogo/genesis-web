@@ -1,3 +1,4 @@
+import { GenesisFieldInfo } from '../../ui/components/genesis-field-info/genesis-field-info';
 import {colonyPlanetSkySourceHF14} from '../scientific-body-preview/colony-planet-sky-source';
 import {injectDysonColonySky} from '../scientific-body-preview/dyson-colony-sky-source';
 import { effect, signal } from '@angular/core';
@@ -57,6 +58,7 @@ import {
     true,
 
   imports: [
+    GenesisFieldInfo,
     GenesisScreen,
     RouterLink,
     ScientificBodyPreview,

@@ -20,7 +20,7 @@ import {surfaceSkyEvent407,type SkyEvent407} from './sky-events-surface-407';
 import {calculateCalendarRow409,calendarQueries409,calendarSort409,calendarDuration409,calendarObserverKey409,type CalendarInput409,type CalendarRequest409,type CalendarResponse409,type CalendarRow409,type CalendarGroup409} from './sky-calendar-409';
 import type {SkySeasonSource406} from '../../simulation/astronomy/sky-season-406';
 import {skyRotation405,skyMeanSpin405,skyReconcileSpin405,skyOpticalLibration405,skySigned405,type SkySpinAnchor405} from '../../simulation/astronomy/sky-host-405';
-import {colsurfAtmosphere404} from '../infrastructure/colsurf-atmosphere-404';
+import {lunarOpticalColumn419,colsurfAtmosphere404} from '../infrastructure/colsurf-atmosphere-404';
 import {skyDynamicSources403,skyHostSources403} from '../../simulation/astronomy/sky-stellar-403';
 import type {HF14BodyGeometry} from '../infrastructure/colsurf-n2-hf14-eclipses';
 import {surfacePressureLabelHF4,surfaceLightSummaryHF4,surfaceHostRowsHF4,type SurfaceLightSummaryHF4} from './surface-readable-hf4';
@@ -1886,8 +1886,8 @@ export class ScientificBodyPreview
       const planet404=entry.planet,moon404=entry.moon;
       const radius404=moon404?.radiusEarth??planet404?.radiusEarth;
       const optical404=colsurfAtmosphere404(environment,radius404!==undefined?radius404*SKY_EARTH_RADIUS_KM_402*1000:null,
-        moon404?null:planet404?.surface,moon404?null:planet404?.opticalSurfaceGravityMetersPerSecondSquared,
-        moon404?null:planet404?.opticalReferenceInsolationEarth,moon404?null:planet404?.opticalPhotosphereTemperatureKelvin);
+        moon404?lunarOpticalColumn419(moon404.environmentFacts396):planet404?.surface,moon404?moon404.environmentFacts396?.gravity:planet404?.opticalSurfaceGravityMetersPerSecondSquared,
+        moon404?moon404.environmentFacts396?.referenceInsolationEarth:planet404?.opticalReferenceInsolationEarth,moon404?null:planet404?.opticalPhotosphereTemperatureKelvin);
       const atmosphere=colsurf4SkyProfile(environment,optical404.molecularTintHex);
       this.colonySkyPreviousCOLSURF4=this.scene.background;
       this.colonySkyAppliedCOLSURF4=true;
@@ -6094,13 +6094,13 @@ export class ScientificBodyPreview
       const snapshot=this.colonyPlanetSkyHF14,planet=this.colonyInspectedPlanetHF11R1??this.colonyHostPlanetHF11R1();
       const moon=this.colonyInspectedMoonHF11R1;
       const body=moon?undefined:snapshot?.planets.find(p=>p.id===planet?.planetId);
-      const gases=moon?undefined:planet?.surface?.retainedGasComposition;
+      const gases=moon?lunarOpticalColumn419(moon.environmentFacts396)?.retainedGasComposition:planet?.surface?.retainedGasComposition;
       const gas=(name:string)=>gases?.find(g=>g.gas===name)?.moleFraction01??0;
       const activitySources=(snapshot?.stars??[]).filter(s=>!s.compactHostKind).map(s=>({activity:s.skyActivity4013,distanceAu:this.colonyStellarSourcesN1.find(source=>source.sourceStarId===s.id&&source.physicallyResolved!==false)?.distanceAuHF14}));
       const knownActivity=activitySources.filter(s=>typeof s.activity==='number'&&Number.isFinite(s.activity)&&s.activity>=0&&s.activity<=1).length;
       const surfaceIndex=this.colonyInspectionIndexCOLVIS2();
       const surfaceMesh=surfaceIndex===null?null:this.activeSurfaceMesh39(surfaceIndex);
-      night.configurePhenomena4013({galaxy:snapshot?.galaxySky4013??null,magnetic:body?.skyMagnetic4013??null,activity:auroraActivity4013(activitySources),oxygen:gas('OXYGEN'),nitrogen:gas('NITROGEN'),water:gas('WATER_VAPOR'),irradiance:moon?null:planet?.opticalReferenceInsolationEarth??null,latitude:this.skyObserverSample402?.frame.latitudeDegrees??null,day:this.localSimulationDay,orientation:this.root?.getWorldQuaternion(new THREE.Quaternion())??null,options:this.phenomenaOptions4013?.()??DEFAULT_PHENOMENA4013,
+      night.configurePhenomena4013({galaxy:snapshot?.galaxySky4013??null,magnetic:body?.skyMagnetic4013??null,activity:auroraActivity4013(activitySources),oxygen:gas('OXYGEN'),nitrogen:gas('NITROGEN'),water:gas('WATER_VAPOR'),irradiance:moon?moon.environmentFacts396?.referenceInsolationEarth??null:planet?.opticalReferenceInsolationEarth??null,latitude:this.skyObserverSample402?.frame.latitudeDegrees??null,day:this.localSimulationDay,orientation:this.root?.getWorldQuaternion(new THREE.Quaternion())??null,options:this.phenomenaOptions4013?.()??DEFAULT_PHENOMENA4013,
         auroraBody:!moon&&planet&&snapshot?{identity:`${snapshot.universeSeed}|${snapshot.proceduralIdentity}|${planet.planetId}`,radiusKm:planet.radiusEarth*SKY_EARTH_RADIUS_KM_402,gravity:planet.opticalSurfaceGravityMetersPerSecondSquared??null,hydrogen:gas('HYDROGEN')}:null,
         auroraBodyOrientation:surfaceMesh?.getWorldQuaternion(new THREE.Quaternion())??null,activityCoverage:`${knownActivity}/${activitySources.length} fuentes con perfil disponible`});
     }

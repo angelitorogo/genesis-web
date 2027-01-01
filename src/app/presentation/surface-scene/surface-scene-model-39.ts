@@ -33,12 +33,14 @@ export function surfaceWorld39(model:ScientificBodyPreviewModel):SurfaceWorld39|
     if(!s||s.version!==1||!s.sourceMoonIdentity||!Number.isFinite(s.sourceMassEarth)||s.sourceMassEarth<=0||
       (!compact&&(!Number.isFinite(s.sourceEstimatedSurfaceTemperatureKelvin)||s.sourceEstimatedSurfaceTemperatureKelvin<=0))||!s.sourceGeologyRegime||
       !Number.isFinite(m.radiusEarth)||m.radiusEarth<=0)return null;
+    const physical=m.environmentFacts396;
+    const lunarPressure=!compact&&physical?.pressureBasis==='MODELED'&&(physical.pressurePa===0||physical.lunarMolecularGases419?.length)?physical.pressurePa:null;
     return {title:m.title,variant:m.visualVariantUint32,radiusEarth:m.radiusEarth,
       spinHours:m.spin.rotationPeriodHours,retrograde:m.spin.isRetrograde===true,synchronized:m.spin.isSynchronized,
       insolation:model.hostPlanet?.opticalReferenceInsolationEarth??null,equatorialScale:1,polarScale:1,
       environment:{moon:true,surfaceStyle:m.surfaceStyle,baseColorHex:m.presentationBaseColorHex,iceCoverage01:m.presentationIceCoverage01,
-        pressurePascal:compact?null:m.presentationAtmospherePresent?null:0,
-        atmospherePresent:compact?null:m.presentationAtmospherePresent,
+        pressurePascal:compact?null:lunarPressure??(m.presentationAtmospherePresent?null:0),
+        atmospherePresent:compact?null:lunarPressure!==null?lunarPressure>0:m.presentationAtmospherePresent,
         temperatureKelvin:compact?compact.temperatureScenarioK:s.sourceEstimatedSurfaceTemperatureKelvin,
         atmosphereTintHex:compact?null:colsurf4AtmosphereTintFromModel(s,m),
         cloudCoverageFraction01:compact?null:m.presentationAtmospherePresent?m.presentationCloudCoverage01:0,function:'RECONSTRUCTION'}};

@@ -1,3 +1,4 @@
+import { GenesisFieldInfo } from '../../ui/components/genesis-field-info/genesis-field-info';
 import {colonyPlanetSkySourceHF14} from '../scientific-body-preview/colony-planet-sky-source';
 import {injectDysonColonySky} from '../scientific-body-preview/dyson-colony-sky-source';
 import {PlanetConfirmedBiologyDataSource38BisT4} from '../planet-detail/planet-confirmed-biology-38bis-t4';
@@ -68,6 +69,7 @@ import {
     true,
 
   imports: [
+    GenesisFieldInfo,
     GenesisScreen,
     RouterLink,
     ScientificBodyPreview,

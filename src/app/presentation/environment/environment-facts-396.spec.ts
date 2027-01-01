@@ -7,10 +7,10 @@ const visual={spin:{axialTiltDegrees:null},stellarLightSources:[],presentationLi
 describe('GENESIS 39.6 · physical lunar adapter',()=>{
  it('never promotes a conditional endmember to an atmosphere or stellar synchronization',()=>{
   const facts=moonEnvironmentFacts396(target(null,50000),null,visual,null)!;
-  expect(facts.pressurePa).toBeNull();expect(facts.pressureBasis).toBe('UNKNOWN');expect(facts.rotation).toBe('PLANET_LOCKED');expect(facts.biology).toBeNull();expect(facts.tiltDegrees).toBeNull();
+  expect(facts.lunarMolecularGases419).toBeUndefined();expect(facts.pressurePa).toBeNull();expect(facts.pressureBasis).toBe('UNKNOWN');expect(facts.rotation).toBe('PLANET_LOCKED');expect(facts.biology).toBeNull();expect(facts.tiltDegrees).toBeNull();
  });
  it('propagates actual physical pressure without altering geometry inputs',()=>{
   const input=target(20000,50000),before=JSON.stringify(input);const facts=moonEnvironmentFacts396(input,null,visual,null)!;
-  expect(facts.pressurePa).toBe(20000);expect(facts.pressureBasis).toBe('MODELED');expect(facts.heatCapacity).toBeCloseTo(1040);expect(JSON.stringify(input)).toBe(before);
+  expect(facts.pressurePa).toBe(20000);expect(facts.pressureBasis).toBe('MODELED');expect(facts.heatCapacity).toBeCloseTo(1040);expect(facts.lunarMolecularGases419).toEqual([{gas:'NITROGEN',moleFraction01:1}]);expect(JSON.stringify(input)).toBe(before);
  });
 });
