@@ -1,3 +1,4 @@
+import {refractionDisplayScale4112} from './stellar-refraction-4112';
 import {multipleHalos419} from '../../simulation/astronomy/sky-multiple-halos-419';
 import {skyOpticalChannels4014} from '../../simulation/astronomy/sky-model-4014';
 import {auroraMagneticLatitude4013,auroraDisplay4013,auroraPhase4013,type AuroraBody4013,type AtmospherePhenomena4013,galaxyStars4013,refraction4013,refractionDisc419,unresolvedOptics4013,DEFAULT_PHENOMENA4013,type GalaxySky4013,type MagneticSky4013,type Options4013} from '../../simulation/astronomy/sky-phenomena-4013';
@@ -1162,6 +1163,7 @@ export function attachColsurfN1LocalNight(
     // La estrella local está fija en el marco astronómico, mientras la
     // normal de la colonia rota con el planeta. La salida y la puesta quedan
     // ligadas al MISMO tiempo y dirección que el terminador, sin animación fake.
+    const appliedRefraction4112=new Map<number,number>();
     const desiredSolarIds=new Set<string>();
     const desiredCompactDisks417HF3=new Set<string>();
     const hasCanonicalStarsSURF2=sources.some(s=>s.sourceStarvisVisualSURF2!==undefined);
@@ -1265,6 +1267,40 @@ export function attachColsurfN1LocalNight(
           presentation.renderedDiameter/presentation.renderedPixels*remoteHF3.haloFloorFactor,
           opticalStateHF4.coreVisible,attenuation,optics.transmission,haze,rank,
           sky.hasAtmosphere&&scene.background instanceof THREE.Color?scene.background:undefined,ray404.colorFilter);
+        // CT-0: use the calibrated physical disc for the differential, and
+        // the actual rendered footprint for the isolation guard. The original
+        // eclipse, atmosphere, illumination and ephemeris samples are read-only.
+        if(drawn4013!==direction){
+          const e4112=eclipses[index];
+          const apparent4112=Math.asin(Math.min(.999999,presentation.renderedDiameter/(2*starSkyDistanceSURF2)));
+          let clearance4112=Infinity;
+          const edge4112=(other:THREE.Vector3,angle:number)=>{
+            if(other.lengthSq()>0&&Number.isFinite(other.lengthSq())&&Number.isFinite(angle))
+              clearance4112=Math.min(clearance4112,direction.angleTo(other)-Math.max(0,angle));
+          };
+          for(const b of bodies){
+            edge4112(new THREE.Vector3(b.direction.x,b.direction.y,b.direction.z),b.physicalAngle);
+            const v=b.visualDirectionHF6??b.direction;
+            edge4112(new THREE.Vector3(v.x,v.y,v.z),b.visualAngle);
+          }
+          sources.forEach((s,i)=>{if(i!==index&&s.physicallyResolved!==false){
+            edge4112(new THREE.Vector3(s.x,s.y,s.z),Math.max(eclipses[i]?.visualRadius??0,eclipses[i]?.physicalRadius??0));
+          }});
+          const compression4112=refractionDisplayScale4112({
+            eligible:opticalStateHF4.coreVisible&&source.sourceCompactKind===undefined&&
+              !!source.sourceStarId&&e4112?.physicalCalibrated===true&&
+              !dysonSky.has(source.sourceStarId),
+            elevation:Math.asin(clamp(atmosphericUp404.dot(direction),-1,1)),
+            physicalRadius:e4112?.physicalRadius??0,visualRadius:apparent4112,
+            pressure,temperature:environment.temperatureKelvin,column:physicalAtmosphereFrame404HF1.molecularFraction??0,
+            shift:drawn4013.angleTo(direction),
+            transmission:Math.min(e4112?.physical.transmission??0,e4112?.optical.transmission??0,e4112?.transmission??0),
+            horizonTransmission:Math.min(e4112?.horizonTransmissionHF16??1,e4112?.physicalHorizonHF4?.available??1),
+            ringPresent:!!hostRing,clearance:clearance4112,
+          });
+          const applied4112=sun.canonical.setRefraction4112(drawn4013,atmosphericUp404,compression4112);
+          if(applied4112<1)appliedRefraction4112.set(index,applied4112);
+        }
       }else{
         sun.halo.scale.set(optics.innerDiameter,optics.innerDiameter,1);
         sun.outerHalo.scale.set(optics.outerDiameter,optics.outerDiameter,1);
@@ -1406,11 +1442,14 @@ export function attachColsurfN1LocalNight(
         else{u4013.extraHalos419.value[i-1]!.set(direction.x,direction.y,direction.z,h.gain);u4013.extraHaloColors419.value[i-1]!.set(tint.r/peak,tint.g/peak,tint.b/peak);}});
       u4013.airglow.value=ctx4013.options.airglow?state4013.airglow:0;
       const refractionRows419=ctx4013.options.refraction&&state4013.refractionCompatible?localSources.flatMap((source,index)=>{
-        if(source.sourceCompactKind!==undefined||source.physicallyResolved===false||!source.sourceStarId||source.angularRadiusRadians===undefined)return [];
+        if(source.sourceCompactKind!==undefined||source.physicallyResolved===false||!source.sourceStarId)return [];
+        const physicalRadius=eclipses[index]?.physicalCalibrated?eclipses[index]!.physicalRadius:source.angularRadiusRadians;
+        if(physicalRadius===undefined)return [];
         const direction=new THREE.Vector3(source.x,source.y,source.z).normalize();
         if(opticalDirection4013(direction,index).angleTo(direction)<1e-8)return [];
-        const scale=refractionDisc419(Math.asin(clamp(atmosphericUp404.dot(direction),-1,1)),source.angularRadiusRadians,pressure,environment.temperatureKelvin,physicalAtmosphereFrame404HF1.molecularFraction??0);
-        return scale===null?[]:[{label:`Achatamiento refractivo estimado · ${source.sourceStarvisVisualSURF2?.label??`Estrella ${index+1}`}`,value:`${((1-scale)*100).toLocaleString('es-ES',{maximumFractionDigits:2})} % · diagnóstico, disco gráfico sin deformar`}];
+        const scale=refractionDisc419(Math.asin(clamp(atmosphericUp404.dot(direction),-1,1)),physicalRadius,pressure,environment.temperatureKelvin,physicalAtmosphereFrame404HF1.molecularFraction??0);
+        const applied=appliedRefraction4112.get(index);
+        return scale===null&&applied===undefined?[]:[{label:`Achatamiento refractivo estimado · ${source.sourceStarvisVisualSURF2?.label??`Estrella ${index+1}`}`,value:`${((1-(applied??scale??1))*100).toLocaleString('es-ES',{maximumFractionDigits:2})} % · ${applied===undefined?'diagnóstico, disco gráfico sin deformar':'aplicado al disco visual'}`}];
       }):[];
       const status=(enabled:boolean,compatible:boolean,gain:number)=>!enabled?'Desactivado':!compatible?'No resuelto o incompatible':gain>.001?'Reconstrucción estimada activa':'Compatible · no visible ahora';
       phenomenaRows4013=[{label:'Auroras',value:status(ctx4013.options.aurora,state4013.auroraCompatible&&!!profile4013&&magneticLatitude4013!==null,u4013.aurora.value)},{label:'Halos y parhelios',value:status(ctx4013.options.halo,state4013.haloCompatible,halos419.reduce((sum,h)=>sum+h.gain,0))},{label:'Refracción estelar',value:!ctx4013.options.refraction?'Desactivada':state4013.refractionCompatible?'Estimación óptica de estrellas aisladas':'No resuelta'},{label:'Resplandor atmosférico',value:status(ctx4013.options.airglow,state4013.airglowCompatible,state4013.airglow)},...(profile4013&&magneticLatitude4013!==null?[{label:'Latitud magnética estimada',value:`${magneticLatitude4013.toFixed(1)}°`},{label:'Canales de emisión potencial',value:[profile4013.spectrum[0]>.05?'Oxígeno (verde/rojo)':'',profile4013.spectrum[1]>.05?'Nitrógeno (azul/violeta/rosa)':'',profile4013.spectrum[2]>.05?'Hidrógeno (rojo/violeta)':''].filter(Boolean).join(' · ')},{label:'Morfología auroral estimada',value:profile4013.shape<.30?'Arcos estrechos':profile4013.shape<.60?'Cortinas onduladas':'Cortinas múltiples'},{label:'Alturas ópticas reconstruidas',value:`${Math.round(profile4013.lowerKm)}–${Math.round(profile4013.upperKm)} km`},{label:'Actividad estelar disponible',value:ctx4013.activityCoverage??'Estimada'}]:[]),...refractionRows419,...unresolvedOptics4013(),{label:'Fondo galáctico',value:ctx4013.options.galaxy?(ctx4013.galaxy?'Reconstrucción estadística orientada':'Reconstrucción estadística de referencia'):'Desactivado'}];

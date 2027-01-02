@@ -1,3 +1,4 @@
+import {bindSurfaceRefraction4112} from './colsurf-refraction-4112';
 import {bindStellarExteriorOpticsSURF2HF1} from '../system/system-scene-stellar-exterior-optics-surf2-hf1';
 import * as THREE from 'three';
 import {stellarCanonicalOpticsSURF2, type StellarVisualIdentitySURF2} from '../system/system-scene-stellar-visual-surf2';
@@ -42,6 +43,7 @@ export function createSurfaceStarVisualSURF2(identity:StellarVisualIdentitySURF2
   // families receive a stronger soft-limb overlap to eliminate the contour.
   const stellarLimbInset=identity.starvisFamily==='WHITE_DWARF'?1:1.9;
   for(const layer of layers)bindStellarExteriorOpticsSURF2HF1(layer.sprite,core,.5,true,stellarLimbInset);
+  const setRefraction4112=bindSurfaceRefraction4112(core,[outerHalo,bloom,halo,glare]);
   const objects=[core,outerHalo,bloom,halo,glare] as const;
   for(const object of objects)object.frustumCulled=false;
   const warmLinear=new THREE.Color('#e8a36f');
@@ -51,6 +53,7 @@ export function createSurfaceStarVisualSURF2(identity:StellarVisualIdentitySURF2
   const filterLinear404=new THREE.Color(1,1,1),filterDisplay404=new THREE.Color(1,1,1);
   const update=(diameter:number,diameterPixels:number,worldPerPixel:number,
       coreVisible:boolean,coreTransmission:number,haloTransmission:number,haze:number,rank:number,skyColor?:THREE.Color,spectralFilter404?:readonly [number,number,number])=>{
+    setRefraction4112(core.position,core.up,1);
     const scale=diameter/(2*identity.radiusScene);
     // The .5 unit sphere uses the existing HF5 presentation diameter.
     core.scale.setScalar(diameter);
@@ -81,6 +84,6 @@ export function createSurfaceStarVisualSURF2(identity:StellarVisualIdentitySURF2
       s.visible=s.material.opacity>0;
     }
   };
-  return {core,halo,outerHalo,glare,bloom,objects,update,dispose(){for(const object of objects)object.material.dispose();}};
+  return {core,halo,outerHalo,glare,bloom,objects,update,setRefraction4112,dispose(){for(const object of objects)object.material.dispose();}};
 }
 export type SurfaceStarVisualSURF2=ReturnType<typeof createSurfaceStarVisualSURF2>;

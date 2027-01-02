@@ -79,10 +79,52 @@ test('STARVIS.SURF.2: composición gráfica de la misma estrella en órbita y su
         comparisons.push({family:row.starvisFamily,error:error/Math.max(1,energy),exterior,center,dark,restored:restored.every((n,i)=>n===b[i]),insidePixels,insideDifferences,externalEnergy});
         v.dispose();core.material.dispose();for(const sprite of sprites)sprite.material.dispose();
       }
-      return {comparisons,errors};
+      // 41.12: exercise the actual altered shader with the same material and
+      // textures, and demand exact restoration when refraction is disabled.
+      const refractionStar={id:'refraction',label:'Estrella de control',radiusScene:.35,opticalRadiusScene:.35,lightIntensity:2,sourceEffectiveTemperatureKelvin:4400,starvisFamily:'K' as const,colorHex:'#df946a'};
+      const v=createSurfaceStarVisualSURF2(refractionStar,resources),graph=new THREE.Scene();graph.add(...v.objects);
+      const layers=[v.outerHalo,v.bloom,v.halo,v.glare];
+      const update=()=>v.update(.7,80,.008,true,1,1,0,0);
+      const lit=(p:Uint8Array,i:number)=>p[i]!+p[i+1]!+p[i+2]!>0;
+      const bounds=(p:Uint8Array)=>{
+        let x0=384,y0=384,x1=-1,y1=-1;
+        for(let y=0;y<384;y++)for(let x=0;x<384;x++)if(lit(p,(y*384+x)*4)){
+          x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);
+        }
+        return {width:x1-x0+1,height:y1-y0+1};
+      };
+      try{
+        update();renderer.render(graph,camera);const baseline=reads();
+        for(const layer of layers)layer.visible=false;
+        renderer.render(graph,camera);const circular=bounds(reads());
+        v.setRefraction4112(new THREE.Vector3(0,0,-1),new THREE.Vector3(0,1,0),.7);
+        renderer.render(graph,camera);const bare=reads(),flat=bounds(bare);
+        for(const layer of layers)layer.visible=true;
+        renderer.render(graph,camera);const composed=reads();
+        let inner=0,innerChanges=0,edge=0,edgeDark=0;
+        for(let y=4;y<380;y++)for(let x=4;x<380;x++){
+          const i=(y*384+x)*4;
+          if([i,i-12,i+12,i-4608,i+4608].every(j=>lit(bare,j))){
+            inner++;if([0,1,2].some(c=>bare[i+c]!==composed[i+c]))innerChanges++;
+          }else if(!lit(bare,i)&&[i-4,i+4,i-1536,i+1536].some(j=>lit(bare,j))){
+            edge++;if(!lit(composed,i))edgeDark++;
+          }
+        }
+        update();renderer.render(graph,camera);const restored=reads();
+        return {comparisons,errors,refraction:{circular,flat,inner,innerChanges,edge,edgeDark,restored:restored.every((n,i)=>n===baseline[i])}};
+      }finally{v.dispose();}
     }finally{resources.dispose();renderer.dispose();}
   },{prefix});
   expect(result.errors).toEqual([]);
+  expect(result.refraction.circular.width).toBeGreaterThan(50);
+  expect(Math.abs(result.refraction.flat.width-result.refraction.circular.width)).toBeLessThanOrEqual(2);
+  expect(result.refraction.flat.height/result.refraction.circular.height).toBeGreaterThan(.66);
+  expect(result.refraction.flat.height/result.refraction.circular.height).toBeLessThan(.74);
+  expect(result.refraction.inner).toBeGreaterThan(100);
+  expect(result.refraction.innerChanges).toBe(0);
+  expect(result.refraction.edge).toBeGreaterThan(100);
+  expect(result.refraction.edgeDark).toBe(0);
+  expect(result.refraction.restored).toBe(true);
   for(const sample of result.comparisons){
     expect(sample.error,`Diferencia fotométrica de ${sample.family}`).toBeLessThan(.035);
     expect(sample.exterior).toBeGreaterThan(100);expect(sample.center).toBeGreaterThan(100);

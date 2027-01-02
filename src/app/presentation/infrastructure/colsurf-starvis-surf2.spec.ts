@@ -1,4 +1,6 @@
 import {describe,it,expect,vi} from 'vitest';
+import {DEFAULT_PHENOMENA4013} from '../../simulation/astronomy/sky-phenomena-4013';
+import type {PhenomenaContext4013} from './colsurf-n1-local-night';
 import * as THREE from 'three';
 import {createSurfaceStarVisualSURF2,type SurfaceStarResourcesSURF2} from './colsurf-starvis-surf2';
 import {stellarCanonicalOpticsSURF2,stellarVisualIdentitySURF2,type StellarVisualIdentitySURF2} from '../system/system-scene-stellar-visual-surf2';
@@ -93,4 +95,58 @@ describe('GENESIS STARVIS.SURF.2 — autoridad estelar orbital en superficie',()
       let bDisposed=0;b.glare.addEventListener('dispose',()=>bDisposed++);a.dispose();expect(bDisposed).toBe(0);
     }finally{va.dispose();vb.dispose();b.dispose();}
   });
+  it('41.12 instala la deformación solo al activarla, con estado por estrella y restauración en cada actualización',()=>{
+    const res=resources(),a=createSurfaceStarVisualSURF2(star,res),b=createSurfaceStarVisualSURF2(star,res);
+    const direction=new THREE.Vector3(0,.1,-1).normalize(),up=new THREE.Vector3(0,1,0);
+    const shader=a.core.material.vertexShader,key=a.halo.material.customProgramCacheKey();
+    try{
+      expect(a.setRefraction4112(direction,up,1)).toBe(1);
+      expect(a.core.material.vertexShader).toBe(shader);
+      expect(a.setRefraction4112(direction,up,.7)).toBe(.7);
+      expect(a.core.geometry).toBe(b.core.geometry);
+      expect(a.core.material.vertexShader).toContain('uSurfaceRefraction4112');
+      expect(b.core.material.vertexShader).toBe(shader);
+      expect(b.halo.material.customProgramCacheKey()).toBe(key);
+      expect(a.halo.material.customProgramCacheKey()).toContain('surface-refraction-4112');
+      expect((a.core.material.uniforms['uSurfaceRefraction4112']!.value as THREE.Vector4).w).toBe(.7);
+      a.update(.5,100,.004,true,1,1,0,0);
+      expect((a.core.material.uniforms['uSurfaceRefraction4112']!.value as THREE.Vector4).w).toBe(1);
+      expect(a.core.scale.toArray()).toEqual([.5,.5,.5]);
+      expect(a.halo.material.depthTest).toBe(true);expect(a.halo.material.depthWrite).toBe(false);
+      expect(b.core.material.uniforms['uSurfaceRefraction4112']).toBeUndefined();
+    }finally{a.dispose();b.dispose();res.dispose();}
+  });
+
+  it('41.12 aplica el diagnóstico al cielo real y lo revierte sin alterar luz, reloj o eclipses',()=>{
+    const gradient={addColorStop:()=>{}};
+    const ctx={createRadialGradient:()=>gradient,createLinearGradient:()=>gradient,fillRect:()=>{},save:()=>{},restore:()=>{},translate:()=>{},rotate:()=>{},beginPath:()=>{},moveTo:()=>{},lineTo:()=>{},stroke:()=>{}};
+    const spy=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    const scene=new THREE.Scene(),site=new THREE.Group(),camera=new THREE.PerspectiveCamera(60,1,.001,20);
+    scene.add(site);scene.background=new THREE.Color(0);camera.lookAt(0,.05,-1);camera.updateMatrixWorld(true);
+    const env:Colsurf3Environment={moon:false,surfaceStyle:'ROCKY',baseColorHex:'#777777',iceCoverage01:0,pressurePascal:101325,temperatureKelvin:283,atmospherePresent:true,function:'HABITATION'};
+    const optical={column:{status:'MOLECULAR' as const,pressurePascal:101325,radiusMeters:6371000,scaleHeightMeters:8000,densityKgM3:1.2,rayleigh:{at450Nm:.2,at550Nm:.1,at650Nm:.05},aerosols:null},molecularTintHex:null};
+    const binding=attachColsurfN1LocalNight(scene,site,.01,123,env,true,undefined,null,optical)!;
+    const d={x:0,y:Math.sin(.05),z:-Math.cos(.05)};
+    const source:ColsurfN1Source=Object.freeze({...d,sourceStarId:'A',sourceStarColorHex:star.colorHex,sourceStarvisVisualSURF2:star,weight01:1,physicallyResolved:true,angularRadiusRadians:.004,
+      geometry403:{direction:d,distanceAu:1,angularRadius:.004,hostDirection:d,hostDistanceAu:1,hostAngularRadius:.004,fluxEarth:1,luminositySolar:1}});
+    const context:PhenomenaContext4013={galaxy:null,magnetic:null,activity:null,oxygen:.21,nitrogen:.79,water:0,irradiance:1,latitude:0,day:0,orientation:null,options:DEFAULT_PHENOMENA4013};
+    const update=()=>binding.update(camera,[source],[],840,undefined,[],undefined,[],undefined,undefined,[],0,new THREE.Vector3(0,1,0));
+    try{
+      binding.configurePhenomena4013?.(context);update();
+      const core=scene.getObjectByName('COLSURF.N1R1 disco estelar 0:A') as THREE.Mesh<THREE.SphereGeometry,THREE.ShaderMaterial>;
+      const original=core.position.clone(),physical=binding.localSourcesHF11R4(),day=binding.dayState401?.()?.night01;
+      expect(core.material.uniforms['uSurfaceRefraction4112']).toBeUndefined();
+      binding.configurePhenomena4013?.({...context,options:{...DEFAULT_PHENOMENA4013,refraction:true}});update();
+      const u=core.material.uniforms['uSurfaceRefraction4112']!.value as THREE.Vector4;
+      expect(u.w).toBeLessThan(1);expect(u.w).toBeGreaterThanOrEqual(.5);
+      expect(core.position.distanceTo(original)).toBeGreaterThan(0);
+      expect(binding.localSourcesHF11R4()).toEqual(physical);
+      expect(binding.dayState401?.()?.night01).toBe(day);
+      expect(binding.phenomenaRows4013?.().some(r=>r.value.includes('aplicado al disco visual'))).toBe(true);
+      binding.configurePhenomena4013?.(context);update();
+      expect(u.w).toBe(1);expect(core.position.distanceTo(original)).toBeLessThan(1e-10);
+      expect(binding.localSourcesHF11R4()).toEqual(physical);
+    }finally{binding.dispose();spy.mockRestore();}
+  });
+
 });

@@ -65,8 +65,10 @@ const opticalBody={identity:'planet-A',radiusKm:6371,gravity:9.81,hydrogen:0};
 for(const day of [-100,0,100])for(const column of [0,.25,1])for(const molecular of [false,true])for(const enabled of [false,true])for(const latitude of [-75,0,75]){
  const input={...optical,day,column,molecular,latitude};const before=JSON.stringify(input);
  const result=M.skyOpticalChannels4014(input,1,opticalBody,enabled);
- eq(result.state,F.atmosphericPhenomena4013(input));eq(result.auroraInput,{...input,column:1});
- eq(result.profile,enabled?F.auroraProfile4013({...input,column:1},opticalBody):null);eq(JSON.stringify(input),before);
+ // 41.9: the explicit hydrogen channel is part of the existing contract.
+ const enriched={...input,hydrogen:opticalBody.hydrogen};
+ eq(result.state,F.atmosphericPhenomena4013(enriched));eq(result.auroraInput,{...enriched,column:1});
+ eq(result.profile,enabled?F.auroraProfile4013({...enriched,column:1},opticalBody):null);eq(JSON.stringify(input),before);
 }
 console.log(`GENESIS 40.14: ${n} comprobaciones CPU superadas. Autoridades reales, paridad orbital, altura, fases, eclipses y ciclo de vida de relojes. No certifica Angular/WebGL/FPS.`);
 

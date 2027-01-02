@@ -41,6 +41,7 @@ try {
   assert.throws(()=>inject('',''));checks++;
   const scene=readFileSync(join(system,'system-scene.ts'),'utf8');
   const adapter=readFileSync(resolve('src/app/presentation/infrastructure/colsurf-starvis-surf2.ts'),'utf8');
-  assert.ok(scene.includes('bindStellarExteriorOpticsSURF2HF1(layer, photosphere, 1)')&&adapter.includes('bindStellarExteriorOpticsSURF2HF1(layer.sprite,core,.5)'));checks++;
+  // 41.8-HF3: the approved mask receives the raster inset for each family.
+  assert.ok(scene.includes('bindStellarExteriorOpticsSURF2HF1(layer, photosphere, 1, true, stellarLimbInset)')&&adapter.includes('bindStellarExteriorOpticsSURF2HF1(layer.sprite,core,.5,true,stellarLimbInset)'));checks++;
   console.log(`STARVIS.SURF.2-HF1: ${checks} comprobaciones. ${interior} rayos interiores, ${exterior} exteriores. ${legacyLeaks} rayos interiores podían recibir brillo del plano anterior (casos sintéticos); máscara corregida: 0.`);
 }finally{rmSync(out,{recursive:true,force:true});}
