@@ -1,0 +1,64 @@
+<genesis-screen>
+  <main class="science-center" data-testid="scientific-exploration-page" aria-labelledby="science-title">
+    <header class="center-header">
+      <div><p class="eyebrow">UNIVERSO CONOCIDO</p>
+        <h1 id="science-title">Hitos científicos</h1>
+        <p class="muted">Récords del universo descubierto.</p>
+      </div>
+      <a class="control" routerLink="/" data-testid="scientific-exploration-home-link">← Volver al inicio</a>
+    </header>
+    @if (service.error()) {<p class="status warning" role="alert">No se ha podido actualizar el registro. Se conserva el progreso anterior.</p>}
+    @if (!service.hasUniverse()) {
+      <section class="panel"><p role="status">Consultando el universo activo. Si no existe ninguno, selecciónalo o créalo desde el inicio.</p></section>
+    } @else {
+      <section class="panel progress-panel" aria-label="Estado de los hitos científicos">
+        <div class="section-heading"><div><h2>Estado de los hitos</h2><p class="muted">Los récords se actualizan automáticamente con tus descubrimientos.</p></div>
+          <div class="actions">
+            <button type="button" class="control" (click)="service.setPaused(!service.paused())" data-testid="milestones-pause">{{service.paused()?'Reanudar':'Pausar cálculo'}}</button>
+            <button type="button" class="control" (click)="service.refresh()">Actualizar estado</button>
+          </div>
+        </div>
+        <div class="summary-grid">
+          <div><small>GALAXIAS DESCUBIERTAS</small><strong>{{format(service.galaxies().length)}}</strong></div>
+          <div><small>RÉCORDS DISPONIBLES</small><strong>{{format(service.records().length)}}</strong></div>
+          <div><small>ESTADO</small><strong data-testid="milestones-update-status">{{updateStatus().label}}</strong></div>
+        </div>
+        @if (service.progress().expected>0) {
+          <div class="progress-line"><progress [value]="percent()" max="100" aria-label="Progreso del cálculo"></progress><strong>{{percent()}} %</strong></div>
+          <p class="muted" role="status">{{format(service.progress().examined)}} / {{format(service.progress().total)}} datos revisados.
+            {{updateStatus().message}}
+          </p>
+          @if(coverageIncomplete()){
+            <p class="muted" data-testid="milestones-coverage">Algunos datos científicos no están disponibles. Los récords se basan en los datos que han podido consultarse.</p>
+          }
+        }
+        <p class="muted">Solo se tienen en cuenta los objetos confirmados.
+          <genesis-field-info label="Cobertura de los hitos" note="Cada récord compara los objetos descubiertos que tienen esa magnitud disponible. Las estimaciones se identifican en su descripción."/>
+        </p>
+      </section>
+      <nav class="tabs" aria-label="Categorías de récords">
+        @for(item of categories;track item.id){
+          <button type="button" [class.active]="category()===item.id" [attr.aria-pressed]="category()===item.id" (click)="select(item.id)">{{item.label}}</button>
+        }
+      </nav>
+      <section class="milestone-grid" aria-label="Récords de la categoría">
+        @for(card of recordCards();track card.definition.id){
+          <article class="record-card" data-testid="milestone-card">
+            <div class="record-label"><span class="trophy" aria-hidden="true">🏆</span><h2>{{card.definition.label}}</h2>
+              @if(card.note){<genesis-field-info [label]="card.definition.label" [note]="card.note"/>}
+            </div>
+            @if(card.winner;as winner){
+              <div class="record-value" [style.--value-width]="card.widthFactor" [attr.title]="card.fullValue" [attr.aria-label]="card.fullValue">{{card.value}}</div>
+              <h3>{{winner.title}}</h3>
+              @if (card.definition.category!=='galaxies' && galaxyName(winner.galaxyIndex)!==winner.title) {<p class="muted">{{galaxyName(winner.galaxyIndex)}}</p>}
+              <p class="muted record-meta">{{format(winner.resolved)}} objetos comparados · Registrado: {{date(winner.recordedAt)}}</p>
+              <a class="control record-link" [routerLink]="winner.action.route" [queryParams]="params(winner)">Abrir ficha científica →</a>
+            } @else {
+              <p class="muted">{{complete()?'No determinado':'Sin datos disponibles todavía'}}</p>
+            }
+          </article>
+        }
+      </section>
+    }
+  </main>
+</genesis-screen>

@@ -1,3 +1,4 @@
+import {hasArchivePublicationListeners4113,notifyArchivePublication4113,type ArchivePublicationDelta4113} from './genesis-universal-archive-publication-4113-hf1';
 import {archivePickJobArchfast3,archiveOnlyBiologyRevisionArchfast3,ARCHFAST3_BIOLOGY_SORT_FIELDS,archiveRowDeltaArchfast3,archiveBatchWriteSizeArchfast3} from './genesis-universal-archive-archfast3';
 import {archivePerformanceModeArchfast3,type ArchivePerformanceModeArchfast3} from '../../runtime/galaxy-catalog-worker-protocol-archfast3';
 import { namegen1HistoricalAlias } from '../../../domain/nomenclature/namegen1';
@@ -709,6 +710,7 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
       throw new Error('38.bis: fragmento de índice incoherente; no publicar');
     }
     await this.open();
+    const notice:{value?:ArchivePublicationDelta4113}={};
     await this.transaction('rw',[this.rows,this.sections,this.sortRows,this.sortRevisions,this.progressCheckpoints,this.pageBatchesArchfast2,this.dirtyJobs],async()=>{
       await this.assertArchiveClaimArchfast2(claim);
       // Toda reconstrucción de un fragmento invalida sus claves derivadas.
@@ -727,6 +729,12 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
       if(previous){
         const existing=await this.rows.where('[scope+category+galaxyIndex]').equals(selector).toArray();
         const delta=archiveRowDeltaArchfast3(existing,rows);
+        // Reuse the already computed delta; keep large publications off the
+        // notification path. Recovery only reads the affected fragment.
+        if(hasArchivePublicationListeners4113()&&delta.removed.length+delta.changed.length<=2048){
+          const ids=new Set([...delta.removed,...delta.changed.map(row=>row.id)]);
+          notice.value={previous,section,before:existing.filter(row=>ids.has(row.id)),after:delta.changed};
+        }
         const size=archiveBatchWriteSizeArchfast3(Math.max(delta.removed.length,delta.changed.length));
         for(let i=0;i<delta.removed.length;i+=size)await this.rows.bulkDelete(delta.removed.slice(i,i+size));
         for(let i=0;i<delta.changed.length;i+=size)await this.rows.bulkPut(delta.changed.slice(i,i+size));
@@ -747,6 +755,7 @@ export class GenesisUniversalArchiveStore38Bis extends Dexie {
         phase:'DONE',updatedAtEpochMs:Date.now(),
       });
     });
+    if(notice.value)notifyArchivePublication4113(notice.value);
   }
 
   /** Durable sort intents: a previously used field stays discoverable even

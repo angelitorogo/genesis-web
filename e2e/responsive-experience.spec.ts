@@ -55,6 +55,10 @@ const responsiveDestinations = [
     testId: 'observatory-page',
   },
   {
+    route: '/scientific-exploration',
+    testId: 'scientific-exploration-page',
+  },
+  {
     route: '/statistics',
     testId: 'statistics-page',
   },
@@ -331,7 +335,7 @@ test.describe(
               'galaxy-map-link',
               'archive-link',
               'observatory-link',
-              'statistics-link',
+              'scientific-exploration-link',
             ]
           ) {
             await expect(
@@ -358,7 +362,7 @@ test.describe(
                 'galaxy-map-link',
                 'archive-link',
                 'observatory-link',
-                'statistics-link',
+                'scientific-exploration-link',
               ]
             ) {
               await expectTouchTarget(

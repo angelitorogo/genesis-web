@@ -385,6 +385,11 @@ describe('GENESIS routes', () => {
     expect(harness.routeNativeElement?.querySelector('[data-testid="codes-accept"]')).toBeTruthy();
   });
 
+  it('should navigate to Scientific exploration without removing Statistics', async () => {
+    const harness = await RouterTestingHarness.create('/scientific-exploration');
+    expect(harness.routeNativeElement?.querySelector('[data-testid="scientific-exploration-page"]')).toBeTruthy();
+  });
+
   it('should navigate to Statistics', async () => {
     const harness =
       await RouterTestingHarness.create(

@@ -303,6 +303,12 @@ export const genesisRoutes: Routes = [
     redirectTo: 'laboratory/spectroscopy',
   },
   {
+    path: 'scientific-exploration',
+    loadComponent: () => import('./presentation/scientific-exploration/scientific-exploration')
+      .then(module => module.ScientificExploration),
+    title: 'Hitos científicos | GENESIS',
+  },
+  {
     path: 'statistics',
     loadComponent: () =>
       import(

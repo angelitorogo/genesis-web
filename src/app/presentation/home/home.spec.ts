@@ -356,7 +356,7 @@ describe(
         expect(
           element
             .querySelector(
-              '[data-testid="statistics-link"]',
+              '[data-testid="scientific-exploration-link"]',
             ),
         ).toBeTruthy();
 
@@ -367,7 +367,7 @@ describe(
     );
 
     it(
-      'should preserve the point-9.2 exploration action alongside the point-9.6 Statistics access',
+      'should preserve the point-9.2 exploration action alongside the scientific exploration access',
       async () => {
         const {
           element,
@@ -403,7 +403,7 @@ describe(
         const statisticsLink =
           element
             .querySelector(
-              '[data-testid="statistics-link"]',
+              '[data-testid="scientific-exploration-link"]',
             ) as HTMLAnchorElement | null;
 
         expect(
@@ -412,7 +412,7 @@ describe(
               'href',
             ),
         ).toBe(
-          '/statistics',
+          '/scientific-exploration',
         );
 
         expect(

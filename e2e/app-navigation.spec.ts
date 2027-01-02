@@ -305,16 +305,16 @@ const modules = [
   },
   {
     name:
-      'Statistics',
+      'Scientific exploration',
 
     linkTestId:
-      'statistics-link',
+      'scientific-exploration-link',
 
     route:
-      '/statistics',
+      '/scientific-exploration',
 
     pageTestId:
-      'statistics-page',
+      'scientific-exploration-page',
   },
   {
     name:
