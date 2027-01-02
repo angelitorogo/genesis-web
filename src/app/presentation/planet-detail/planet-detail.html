@@ -361,6 +361,9 @@
                           <small>SECCIÓN 07</small>
                           <h2 id="planet-section-title-vida">Vida</h2>
                         </header>
+                        <app-habitability-4110-panel [assessment]="card.vida2" [record]="verifiedPlanetBiology38BisT4()"
+                          [pending]="persistedPlanetPending38BisT4()" [physicalAudit]="card.coherenceAuditVIDA9a"
+                          [auditedDigest]="card.confirmedBiologyVIDA9?.digest" />
                         @if (persistedPlanetPending38BisT4()) {
                           <p class="planet-detail__empty-detail" role="status">Verificando registro biológico planetario persistido…</p>
                         } @else if (verifiedPlanetBiology38BisT4(); as vida) {

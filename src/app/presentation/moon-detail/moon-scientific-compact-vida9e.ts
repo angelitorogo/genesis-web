@@ -49,7 +49,7 @@ const DEFINITIONS: readonly CompactDefinition[] = [
     field('Geoquímica y fuentes de energía'),
   ]},
   { id:'habitability', title:'Habitabilidad', summary:'Candidaturas de superficie y subsuelo.', selections:[
-    field('Clasificación'),field('Ruta superficial'),field('Ruta subsuperficial'),field('Índice global'),
+    field('Clasificación',undefined,true),field('Ruta superficial',undefined,true),field('Ruta subsuperficial',undefined,true),field('Índice global',undefined,true),
   ]},
   { id:'comparison', title:'Comparación con la Tierra', summary:'Tamaño y propiedades respecto a la Tierra.', selections:[
     field('Radio relativo'),field('Masa relativa'),field('Área superficial relativa'),

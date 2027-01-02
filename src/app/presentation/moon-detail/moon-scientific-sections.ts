@@ -1344,7 +1344,7 @@ function habitabilitySection(
           ? 'Índice comparativo V1 sin recalcular. No certifica habitabilidad, aunque el estado oceánico H₂O esté resuelto en el modelo físico CT-0.'
           : target.detail.environment.internalWaterAssessment && habitability.subsurfaceCandidate
             ? 'Índice comparativo V1: no equivale a una probabilidad ni confirma la existencia de agua líquida interior.'
-            : null,
+            : 'Índice comparativo heredado. No es una probabilidad de vida ni evalúa todos los refugios subsuperficiales. Consulta la evaluación biológica independiente en Vida.',
       ),
       field(
         'Ruta superficial',

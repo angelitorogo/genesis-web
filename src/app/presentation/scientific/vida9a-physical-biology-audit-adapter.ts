@@ -62,6 +62,7 @@ export function moonVida9aAudit(
   const geo = physical.detail.environment.geochemistryPRE3307 ?? null;
   return Vida9aPhysicalBiologyCoherence.moon({
     kind:'MOON',
+    nativeSubsurfaceHabitat:record.ecosystem.habitat === 'SUBSURFACE',
     oceanState:physical.detail.environment.oceanReality32F2c?.state ?? null,
     geochemistry: geo ? {niche:geo.niche.niche,solventState:geo.niche.solventState} : null,
     biology:biology(record),

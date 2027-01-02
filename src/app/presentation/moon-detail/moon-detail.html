@@ -206,6 +206,9 @@
                           <small>SECCIÓN 09</small>
                           <h2 id="moon-section-title-vida">Vida</h2>
                         </header>
+                        <app-habitability-4110-panel [assessment]="card.vida2" [record]="visibleMoonBiology38BisA4()"
+                          [pending]="persistedMoonPending38BisA4()" [physicalAudit]="card.coherenceAuditVIDA9a"
+                          [auditedDigest]="card.confirmedBiologyVIDA9?.digest" />
                         @if (persistedMoonPending38BisA4()) {
                           <p class="moon-detail__empty-detail" role="status">Verificando registro biológico lunar persistido…</p>
                         } @else if (visibleMoonBiology38BisA4(); as biology9) {

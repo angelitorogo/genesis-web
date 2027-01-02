@@ -49,6 +49,7 @@ export interface Vida9aPlanetInput {
 }
 export interface Vida9aMoonInput {
   readonly kind: 'MOON';
+  readonly nativeSubsurfaceHabitat?: boolean;
   readonly oceanState: 'PRESENT_IN_SIMULATED_MODEL' | 'ABSENT_IN_SIMULATED_MODEL' |
     'UNRESOLVED_IN_SIMULATED_MODEL' | null;
   readonly geochemistry: Readonly<{ niche: string; solventState: string }> | null;
@@ -197,6 +198,12 @@ export class Vida9aPhysicalBiologyCoherence {
   }
   static moon(input: Vida9aMoonInput): Vida9aAuditResult {
     const f: Vida9aFinding[] = [];
+    if (input.biology.nativeLife && input.nativeSubsurfaceHabitat && input.oceanState !== 'PRESENT_IN_SIMULATED_MODEL') {
+      f.push(finding('LUNAR_NATIVE_NICHE_UNRESOLVED','LIMITATION','Vida interior y océano: resolución independiente',
+        input.oceanState === 'ABSENT_IN_SIMULATED_MODEL'
+          ? 'El modelo no contiene un océano global de agua. El nicho registrado requiere revisión física independiente; no se presupone otro solvente ni se modifica la biosfera.'
+          : 'El océano no está resuelto. La plausibilidad de refugios interiores es condicional; el índice comparativo heredado no demuestra ausencia de vida. No se confirma agua líquida ni bioenergía.'));
+    }
     if (input.oceanState === 'PRESENT_IN_SIMULATED_MODEL' && !input.biology.nativeLife) {
       f.push(finding('OCEAN_WITHOUT_LIFE','INFO','Océano subsuperficial sin vida nativa',
         'El océano CT-0 demuestra la existencia de agua en el modelo, pero no garantiza bioenergía ni aparición de vida.'));

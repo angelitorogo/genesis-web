@@ -47,6 +47,10 @@ describe('VIDA.9e — ficha lunar compacta, solo presentación', () => {
     expect(JSON.stringify(original)).toBe(originalJson);
   });
 
+  it('41.10 conserva las aclaraciones de habitabilidad para los tooltips', () => {
+    const section=compactMoonSectionsVIDA9e(create()).find(s=>s.id==='habitability');
+    expect(section?.fields.every(f=>f.note==='Explicación heredada extensa')).toBe(true);
+  });
   it('un valor no resuelto sigue sin resolverse, nunca es inventado', () => {
     const sections = compactMoonSectionsVIDA9e(create());
     expect(sections.find(section => section.id === 'atmosphere')?.fields.find(item => item.label === 'Presión superficial (escenario)')?.value)
