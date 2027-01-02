@@ -9,10 +9,16 @@ describe('GENESIS 40.13 · recursos y paridad del fondo',()=>{
   it('separa instancias, no crea luces y libera recursos',()=>{
     const a=createPhenomenaShell4013(),b=createPhenomenaShell4013(),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();scene.add(a.mesh,b.mesh);a.configure(galaxy);b.configure(galaxy);
     const disposeGeometry=vi.spyOn(a.mesh.geometry,'dispose'),disposeMaterial=vi.spyOn(a.mesh.material,'dispose');
+    // La intensidad w de ambos halos debe empezar en cero (Vector4 usa w=1 por defecto).
+    expect(a.uniforms.extraHalos419.value.map(h=>h.toArray())).toEqual([[0,0,0,0],[0,0,0,0]]);
+    expect(b.uniforms.extraHalos419.value.map(h=>h.toArray())).toEqual([[0,0,0,0],[0,0,0,0]]);
     a.update(camera,10,1,null);b.update(camera,10,0,null);expect(a.mesh.visible).toBe(true);expect(a.uniforms.band.value).toBeCloseTo(galaxyDisplayGain4013(galaxyFrame4013(galaxy).strength,1));expect(b.uniforms.band.value).toBe(0);expect(b.mesh.visible).toBe(false);expect(a.mesh.material.depthWrite).toBe(false);expect(scene.children.every(x=>!(x instanceof THREE.Light))).toBe(true);
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),1);a.update(camera,10,1,q);expect(a.uniforms.pole.value.distanceTo(b.uniforms.pole.value)).toBeGreaterThan(0);
     expect(a.uniforms.extraHalos419.value).not.toBe(b.uniforms.extraHalos419.value);
     a.uniforms.extraHalos419.value[0]!.w=.2;a.update(camera,10,0,null,{...DEFAULT_PHENOMENA4013,galaxy:false});expect(a.mesh.visible).toBe(true);expect(b.uniforms.extraHalos419.value[0]!.w).toBe(0);
+    a.uniforms.extraHalos419.value[0]!.set(0,0,0,0);a.update(camera,10,0,null);expect(a.mesh.visible).toBe(false);
+    a.uniforms.extraHalos419.value[1]!.set(0,1,0,.2);a.update(camera,10,0,null);expect(a.mesh.visible).toBe(true);expect(b.mesh.visible).toBe(false);
+    a.uniforms.extraHalos419.value[1]!.set(0,0,0,0);a.update(camera,10,0,null);expect(a.mesh.visible).toBe(false);
     a.dispose();expect(disposeGeometry).toHaveBeenCalledOnce();expect(disposeMaterial).toHaveBeenCalledOnce();expect(scene.children).toEqual([b.mesh]);b.dispose();
   });
   it('la misma reconstrucción se conserva al mover el observador y apagar los efectos',()=>{
