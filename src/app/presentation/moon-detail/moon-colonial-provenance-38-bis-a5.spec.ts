@@ -114,5 +114,9 @@ describe('38.bis-a5 — procedencia nominal segura de colonias en la ficha lunar
     expect(root.textContent).toContain('Aaras A-3');
     const link=root.querySelector('[data-testid="vida9-colonias"] a');
     expect(link?.getAttribute('href')).toContain('/system/0/1/2/planet/1');
+    expect(root.querySelector('[data-testid="colonization-4111"]')).not.toBeNull();
+    expect(root.textContent).toContain('Población colonial: 12–150');
+    expect(root.textContent).toContain('Viabilidad integral');
+    expect(root.querySelector('[data-testid="colonization-4111"] genesis-field-info')).not.toBeNull();
   });
 });

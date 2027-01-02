@@ -2,13 +2,16 @@ import { namegen1SpeciesName, namegen1LocalBiologicalName } from '../../domain/n
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Vida9BiologyRecord } from '../../domain/life/vida9-biology-exploration';
+import { Colonization4111Panel } from './colonization-4111-panel';
+import { colonyPopulationLabel4111, type ColonialEnvironment4111 } from './colonization-4111';
+import type { Vida2WorldAssessment } from '../../simulation/life/life-plausibility-engine-vida2';
 import { etiquetaVidaEs } from './vida9-etiquetas-es';
 import type {MoonColonialProvenances38BisA5} from '../moon-detail/moon-colonial-provenance-38-bis-a5';
 
 /** Vista resumida de VIDA.9: información ya revelada únicamente en sistemas CONFIRMED. */
 @Component({
   selector:'app-vida9-full-system-biology-panel', standalone:true,
-  imports:[RouterLink], changeDetection:ChangeDetectionStrategy.OnPush,
+  imports:[RouterLink,Colonization4111Panel], changeDetection:ChangeDetectionStrategy.OnPush,
   styles:[`
     :host { display:block; min-width:0; }
     .vida9-acordeon {display:grid;gap:.65rem;}
@@ -67,7 +70,7 @@ import type {MoonColonialProvenances38BisA5} from '../moon-detail/moon-colonial-
           @if (!record.colonization.colonies.length) {<p>Sin colonias tecnológicas generadas.</p>}
           @for (colonia of record.colonization.colonies; track colonia.id) {
             <p><strong>Colonia {{ nombreColonia($index) }}</strong> · {{etiqueta(colonia.settlement.habitatTechnology)}} · {{etiqueta(colonia.settlement.populationBand)}}</p>
-            <p>Población colonial: {{colonia.settlement.colonialPopulationRange[0]}}–{{colonia.settlement.colonialPopulationRange[1]}} habitantes.</p>
+            <p>Población colonial: {{populationLabel(colonia)}}@if (populationLabel(colonia) !== 'No evaluable') { habitantes}.</p>
             <p>Procedencia: {{etiqueta(colonia.origin.lineage)}} · Civilización {{etiqueta(colonia.origin.tier).toLocaleLowerCase('es-ES')}}.</p>
             @if (mostrarOrigenColonial38BisA5) {
               @if (origenesColoniales38BisA5?.[colonia.id]; as origen) {
@@ -88,6 +91,9 @@ import type {MoonColonialProvenances38BisA5} from '../moon-detail/moon-colonial-
           }
         </div>
       </details>
+      @if (record.intelligence.civilization || record.colonization.colonies.length) {
+        <app-colonization-4111-panel [record]="record" [assessment]="assessment4111" [environment]="environment4111"/>
+      }
     </div>
   `,
 })
@@ -97,6 +103,9 @@ export class Vida9FullSystemBiologyPanel {
   @Input() parametrosOrigen: { readonly u: string } | null = null;
   @Input() mostrarOrigenColonial38BisA5 = false;
   @Input() origenesColoniales38BisA5:MoonColonialProvenances38BisA5|null=null;
+  @Input() assessment4111:Vida2WorldAssessment|null|undefined=null;
+  @Input() environment4111:ColonialEnvironment4111|null|undefined=null;
+  readonly populationLabel=colonyPopulationLabel4111;
   readonly etiqueta=etiquetaVidaEs;
   nombreEspecie(id:string):string | null {
     const species=this.record.ecosystem.species.find(especie=>especie.id===id);
